@@ -17,6 +17,9 @@
  *   (`Workspace.addFile` answers `exists` or `clash`): nothing is applied, the base stays, and the
  *   paths are surfaced (`SyncCore.clashes`, a provider failure), never dropped.
  * - The text is applied only to the snapshot the merge saw (`stale` merges again).
+ *
+ * A little over 400 lines: the pull, a waiting conflict and its resolution share the merge in
+ * steps, the new base and the review, which must stay one rule for all three.
  */
 import { decodeSnapshot } from '../storage/codec';
 import { folderChange } from '../storage/folder-changes';

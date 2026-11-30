@@ -24,6 +24,10 @@
  * - **resolve** (8.3): the merge computed again from the text now, the choices kept by id; once
  *   every conflict has a choice, the result applied as one undo step and checked.
  * Merging and taking remote text are merge-flow.ts.
+ *
+ * Over 400 lines: one class holds the state every flow reads and changes (the base, the queue, the
+ * conflict, the waits, the review) and the order the flows run in; the pure rules are in queue.ts,
+ * check.ts and commit-message.ts, and the merge flow in merge-flow.ts.
  */
 import { buildIndex } from '../tjp/index';
 import type { SymbolIndex } from '../tjp/index';
