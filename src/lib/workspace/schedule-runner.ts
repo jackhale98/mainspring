@@ -2,9 +2,10 @@
 /**
  * The schedule runner (phase-1.md 6.8, phase-2.md 6.9): keeps the engine's view of the plan up to
  * date while the text changes, and publishes what the status strip, the outline, the Gantt and
- * the lint layer show. The contract the edit dispatcher builds on is in run-types.ts. (A little
- * over 400 lines: one class owns the runner's private state; the derive steps are in
- * run-derive.ts, the view in run-view.ts and the types in run-types.ts.)
+ * the lint layer show. The contract the edit dispatcher builds on is in run-types.ts. (About 500
+ * lines: one class owns the runner's private state, which the checks read too; the derive steps
+ * are in run-derive.ts, the checks in run-check.ts, the view in run-view.ts and the types in
+ * run-types.ts.)
  *
  * Runs
  * - The runner subscribes to the workspace (15.7). A change with origin 'typing' waits for
@@ -33,6 +34,12 @@
  *   runs again (the runner does not retry by itself: the same text would fail the same way).
  * - The runner never schedules anything itself: finish dates and hints are read from results.
  *
+ * Checks (phase-4.md 6.5, 26; T7; run-check.ts)
+ * - `checked(version)` answers with the first record (or failure) that covers `version`, with the
+ *   snapshot that run sent: what a commit writes. It sends nothing of its own.
+ * - `scheduleOther` sends a text that is not the workspace's (a merge's base or remote side) only
+ *   while the runner has no run of its own open or waiting; it never touches what is shown.
+ *
  * Derived state (run-derive.ts, run-view.ts)
  * - Every change, typed or not, updates engine diagnostic positions and syntax diagnostics at
  *   once (`quickView`), so every state describes the text as it is. Everything else is derived
@@ -53,10 +60,11 @@
  *   change; a state equal to the last one published is not published again.
  */
 import type { EngineClient, EngineState, ScheduleOutcome } from '../../engine/client';
-import type { Revision } from '../../engine/protocol';
+import type { Revision, ScheduleResult, WorkspacePath } from '../../engine/protocol';
 import { report } from '../report';
 import { finishOf } from '../schedule/finish';
 import type { SymbolIndex } from '../tjp/index';
+import { answer, Checks, GAVE_UP, Others, type Held } from './run-check';
 import { Deriver, type Sent, type Shown } from './run-derive';
 import {
 	DEFAULT_DEBOUNCE_MS,
@@ -70,18 +78,30 @@ import {
 	type RunnerListener,
 	type RunnerState,
 	type RunRecord,
+	type ScheduleCheck,
 	type ScheduleRunner,
 	type ScheduleRunnerOptions,
 	type Timers,
 } from './run-types';
 import { runnerStatus } from './run-view';
-import { scheduleRequestOf, type ChangeOrigin, type Workspace } from './workspace';
+import {
+	scheduleRequestOf,
+	type ChangeOrigin,
+	type Workspace,
+	type WorkspaceSnapshot,
+} from './workspace';
 
 export type { DiagnosticCounts, RunnerStatus } from './run-view';
 export * from './run-types';
 
 /** The last revision used per client: revisions must increase per client (protocol). */
 const lastRevision = new WeakMap<EngineClient, Revision>();
+
+function nextRevision(client: EngineClient): Revision {
+	const revision = (lastRevision.get(client) ?? 0) + 1;
+	lastRevision.set(client, revision);
+	return revision;
+}
 
 export function createScheduleRunner(o: ScheduleRunnerOptions): ScheduleRunner {
 	return new Runner(o);
@@ -112,6 +132,11 @@ class Runner implements ScheduleRunner {
 	#latest: RunRecord | null = null;
 	#lastGood: RunRecord | null = null;
 	#failure: RunnerFailure | null = null;
+	/** The snapshots `#latest` and `#failure` scheduled (what `checked` answers with). */
+	#latestSnap: WorkspaceSnapshot | null = null;
+	#failureSnap: WorkspaceSnapshot | null = null;
+	readonly #checks = new Checks();
+	readonly #others: Others;
 	readonly #derive: Deriver;
 	#engine: EngineState;
 	/** When the engine last became ready; null while it starts. Round trips start no earlier. */
@@ -128,6 +153,11 @@ class Runner implements ScheduleRunner {
 		this.#debounceMs = o.debounceMs ?? DEFAULT_DEBOUNCE_MS;
 		this.#sliceMs = o.sliceMs ?? SLICE_MS;
 		this.#timers = defaultTimers(o.timers ?? {});
+		this.#others = new Others(
+			o.client,
+			() => nextRevision(o.client),
+			() => !this.#disposed && this.#open.size === 0 && !this.#debounceSlot.armed,
+		);
 		// The request first: the first schedule does not wait for the first index.
 		if (o.runAtStart ?? true) this.#runNow();
 		this.#derive = new Deriver(this.#ws, o.zones, () => this.#timers.now());
@@ -146,6 +176,41 @@ class Runner implements ScheduleRunner {
 
 	ensureIndex(): SymbolIndex {
 		return this.#derive.ensureIndex();
+	}
+
+	checked(version: number, signal?: AbortSignal): Promise<ScheduleCheck | null> {
+		if (this.#disposed) return Promise.resolve(null);
+		return this.#checks.wait(version, answer(this.#held(), version), signal);
+	}
+
+	scheduleOther(
+		files: Readonly<Record<WorkspacePath, string>>,
+		entry: WorkspacePath,
+		signal?: AbortSignal,
+	): Promise<ScheduleResult | null> {
+		if (this.#disposed) return Promise.resolve(null);
+		const p = this.#others.add(files, entry, signal);
+		this.#pumpOthers();
+		return p;
+	}
+
+	#held(): Held {
+		const latest = this.#latest;
+		const failure = this.#failure;
+		return {
+			record: latest && this.#latestSnap ? { r: latest, snapshot: this.#latestSnap } : null,
+			failure:
+				failure && this.#failureSnap
+					? { revision: failure.revision, snapshot: this.#failureSnap, error: failure.error }
+					: null,
+			gaveUp:
+				this.#engine === 'failed' ? { snapshot: this.#ws.snapshot(), error: GAVE_UP } : null,
+		};
+	}
+
+	/** Others are sent only while nothing of the runner's own is open or waiting (run-types.ts). */
+	#pumpOthers(): void {
+		this.#others.pump();
 	}
 
 	changed(kind: 'typing' | 'now'): void {
@@ -172,6 +237,8 @@ class Runner implements ScheduleRunner {
 		for (const revision of [...this.#open.keys()]) this.#client.cancel(revision);
 		this.#open.clear();
 		this.#listeners.clear();
+		this.#checks.dispose();
+		this.#others.dispose();
 	}
 
 	#onEngine(s: EngineState): void {
@@ -292,8 +359,7 @@ class Runner implements ScheduleRunner {
 		this.#clear(this.#debounceSlot, this.#timers.clearTimeout);
 		const snapshot = this.#ws.snapshot();
 		for (const s of this.#open.values()) if (s.snapshot.version === snapshot.version) return;
-		const revision = (lastRevision.get(this.#client) ?? 0) + 1;
-		lastRevision.set(this.#client, revision);
+		const revision = nextRevision(this.#client);
 		const sent: Sent = { revision, snapshot, at: this.#timers.now() };
 		this.#open.set(revision, sent);
 		this.#client.schedule(scheduleRequestOf(this.#ws, revision)).then(
@@ -324,6 +390,7 @@ class Runner implements ScheduleRunner {
 				this.#kick();
 			} else if (outcome.status === 'failed') {
 				if (!this.#failure || sent.revision > this.#failure.revision) {
+					this.#failureSnap = sent.snapshot;
 					this.#failure = {
 						revision: sent.revision,
 						workspaceVersion: sent.snapshot.version,
@@ -355,6 +422,7 @@ class Runner implements ScheduleRunner {
 			},
 		};
 		this.#latest = record;
+		this.#latestSnap = sent.snapshot;
 		if (result.ok) this.#lastGood = record;
 		if (this.#failure && this.#failure.revision < sent.revision) this.#failure = null;
 	}
@@ -366,7 +434,11 @@ class Runner implements ScheduleRunner {
 			fn();
 		} finally {
 			this.#depth--;
-			if (this.#depth === 0) this.#publish();
+			if (this.#depth === 0) {
+				this.#publish();
+				if (!this.#disposed) this.#checks.settle(this.#held());
+				this.#pumpOthers();
+			}
 		}
 	}
 

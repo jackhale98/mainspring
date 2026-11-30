@@ -78,13 +78,17 @@
  *   would write replacement characters unasked (18.11) without it. Set once, when the plan is made.
  * - A folder's `SyncBase` is the decoded `RemoteSnapshot` of its read or of Save to…'s write, with
  *   `kept` empty and `summary` null (no schedule of it yet).
+ * - (T7) `SyncBase.merge` keeps a merge taken in and not yet written: the revision its queue's
+ *   commits follow (the merge commit's first parent is the tip of the chain made on it) and what
+ *   "needs review" counts (sync/types.ts, phase-4.md 26). It is optional: a base without one has
+ *   no merge waiting.
  * - **Proposal for T8 and T15, not implemented:** `relocate(id, location, base)`, one transaction
  *   that sets a stored plan's `location` (and `name`) and its base, keeping the id, the files, the
  *   queue and so the preferences (`ws:<id>`). Save to… today stores the plan anew at the target (a
  *   new id, the preferences copied) and removes the browser copy (state/app-storage.ts, T5 notes);
  *   with `relocate` it would be one atomic step, and "Save to GitHub…" (T8) the same.
  */
-import type { ScheduleSummary } from '../sync/types';
+import type { ReviewEdit, ScheduleSummary } from '../sync/types';
 import type { Resolution } from '../tjp/merge/types';
 import type { SampleId } from '../workspace/samples';
 import type { Location, WorkspaceId, WorkspacePath } from './types';
@@ -139,6 +143,30 @@ export interface SyncBase extends DecodedFiles {
 	 * without the finish line.
 	 */
 	readonly summary: ScheduleSummary | null;
+	/** A merge taken in and not written yet (T7, contract notes); absent or null when none. */
+	readonly merge?: StoredMerge | null;
+}
+
+/**
+ * A merge applied to the workspace whose text is not written yet (sync/types.ts, "History" and
+ * "Needs review"; T7). It ends when a write moves the base.
+ */
+export interface StoredMerge {
+	/**
+	 * The revision the queue's commits follow when the merge took the remote head in: they go out
+	 * as a chain on it, under a merge commit with the chain's tip and the base as parents (18.10).
+	 * Null when the queue was empty: the merged text then goes out as an ordinary commit on the base.
+	 */
+	readonly chain: string | null;
+	/**
+	 * Message keys (`level:id`, fatal, error and warning) the merged schedule had beyond what ours
+	 * and theirs brought (phase-4.md 26), each with the count the two sides allow. Empty: nothing new.
+	 */
+	readonly over: ReadonlyMap<string, number>;
+	/** The new warnings were accepted with one tap (`save({ anyway: true })`). */
+	readonly accepted: boolean;
+	/** Both sides' edits, for the review (empty when nothing is over). */
+	readonly edits: readonly ReviewEdit[];
 }
 
 /** One write waiting in the sync queue (6.2, 7.3). The queue is oldest first. */

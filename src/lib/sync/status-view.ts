@@ -54,6 +54,8 @@ export function viewOf(s: Shown): StatusView {
 			return view(L.conflict(s.conflicts), 'route', 'error', s.kind, true);
 		case 'blocked':
 			return view(L.blocked, 'alert', 'error', s.kind, true);
+		case 'review':
+			return view(L.review, 'alert', 'attention', s.kind, true);
 		case 'needs-access':
 			return view(L.access[s.access], 'retry', 'attention', `${s.kind}-${s.access}`, true);
 		case 'failed':

@@ -1,0 +1,199 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/**
+ * The schedule summary and the generated commit message (phase-4.md 6.5; sync/types.ts
+ * `SummarizeFn`, `CommitMessageFn`). Pure and deterministic: the same two summaries and files give
+ * the same message on every device (dates in `en-GB` with `Intl`, in the plan's zone).
+ *
+ * - **The summary** comes from the checked run's result alone (ids, names, parents, dates in the
+ *   first active scenario, the people booked, booked minutes per person, the finish, the zone).
+ *   `index` is the index of that same snapshot (ADR-0018); nothing is read from it today.
+ * - **The subject** names what changed in the schedule, in a short human sentence: tasks added
+ *   and removed (the outermost one of a subtree), tasks moved (a leaf task's start, else its end,
+ *   compared as instants since the start may move), and people added to or removed from a task.
+ *   The first three clauses, then "and N more changes": "Move 'Build' 2 days later; add Ana to
+ *   'Test'". With nothing to name, or no `before`, it names the files ("Edit plan.tjp").
+ * - **The body** lists every clause with its dates, the finish before and after (only with a
+ *   `before` that has one), the people whose booked time changed, and the files.
+ */
+import type { Minutes, ScheduleResult } from '../../engine/protocol';
+import { finishMinutes, finishScenario } from '../schedule/finish';
+import { syncStrings } from '../strings-sync';
+import type { SymbolIndex } from '../tjp/index';
+import type { WorkspacePath } from '../storage/types';
+import type { CommitMessageFn, ScheduleSummary, SummarizeFn, TaskSummary } from './types';
+
+const M = syncStrings.message;
+const MINUTE_MS = 60_000;
+const SUBJECT_CLAUSES = 3;
+
+export const summarize: SummarizeFn = (r: ScheduleResult, _index: SymbolIndex): ScheduleSummary => {
+	const scenario = finishScenario(r);
+	const tasks = new Map<string, TaskSummary>();
+	for (const t of r.tasks) {
+		const s = scenario === null ? undefined : t.scenarios[scenario];
+		tasks.set(t.id, {
+			name: t.name,
+			parent: t.parent,
+			start: s?.start ?? null,
+			end: s?.end ?? null,
+			allocated: s ? [...s.allocated] : [],
+		});
+	}
+	const booked = new Map<string, number>();
+	for (const b of r.bookings) {
+		if (b.scenario !== scenario) continue;
+		let n = booked.get(b.resource) ?? 0;
+		for (const [from, to] of b.intervals) n += to - from;
+		booked.set(b.resource, n);
+	}
+	const names = new Map<string, string>();
+	for (const p of r.resources) names.set(p.id, p.name);
+	return {
+		finish: finishMinutes(r),
+		start: r.project?.start ?? '',
+		zone: r.project?.timezone ?? null,
+		tasks,
+		booked,
+		names,
+	};
+};
+
+/** The instant of `minutes` in a summary, ms since the epoch; null without a start. */
+function instant(s: ScheduleSummary, minutes: Minutes | null): number | null {
+	const start = Date.parse(s.start);
+	return minutes === null || Number.isNaN(start) ? null : start + minutes * MINUTE_MS;
+}
+
+function formatter(zone: string | null, year: boolean): Intl.DateTimeFormat {
+	const o: Intl.DateTimeFormatOptions = {
+		day: 'numeric',
+		month: 'short',
+		...(year ? { year: 'numeric' } : {}),
+	};
+	try {
+		return new Intl.DateTimeFormat('en-GB', { ...o, timeZone: zone ?? 'UTC' });
+	} catch {
+		// A zone this browser does not know: UTC, as the plan's display does.
+		return new Intl.DateTimeFormat('en-GB', { ...o, timeZone: 'UTC' });
+	}
+}
+
+/** "12 Mar -> 19 Mar 2027": the year only on the second date, or on both when they differ. */
+function span(zone: string | null, a: number, b: number): string {
+	const y = formatter(zone, true);
+	const differ = y.format(a).slice(-4) !== y.format(b).slice(-4);
+	return M.dates(formatter(zone, differ).format(a), y.format(b));
+}
+
+/** A calendar distance in words: days, else hours, else minutes. */
+function distance(ms: number): string {
+	const min = Math.round(Math.abs(ms) / MINUTE_MS);
+	if (min >= 1440) return M.days(Math.round(min / 1440));
+	if (min >= 60) return M.hours(Math.round(min / 60));
+	return M.minutes(min);
+}
+
+interface Clause {
+	readonly text: string;
+	/** The body line's dates, if any. */
+	readonly detail: string | null;
+}
+
+/** Whether `id`'s parent chain holds a task of `set` (only the outermost of a subtree is named). */
+function underOne(tasks: ScheduleSummary['tasks'], id: string, set: ReadonlySet<string>): boolean {
+	for (let p = tasks.get(id)?.parent ?? null; p !== null; p = tasks.get(p)?.parent ?? null) {
+		if (set.has(p)) return true;
+	}
+	return false;
+}
+
+function clausesOf(before: ScheduleSummary, after: ScheduleSummary): Clause[] {
+	const out: Clause[] = [];
+	const added = new Set([...after.tasks.keys()].filter((id) => !before.tasks.has(id)));
+	const removed = new Set([...before.tasks.keys()].filter((id) => !after.tasks.has(id)));
+	for (const id of added) {
+		if (!underOne(after.tasks, id, added)) out.push({ text: M.add(after.tasks.get(id)!.name), detail: null });
+	}
+	for (const id of removed) {
+		if (!underOne(before.tasks, id, removed)) {
+			out.push({ text: M.remove(before.tasks.get(id)!.name), detail: null });
+		}
+	}
+	const parents = new Set<string>();
+	for (const t of after.tasks.values()) if (t.parent !== null) parents.add(t.parent);
+	const name = (s: ScheduleSummary, p: string) => s.names.get(p) ?? p;
+	for (const [id, t] of after.tasks) {
+		const b = before.tasks.get(id);
+		if (!b) continue;
+		if (!parents.has(id)) {
+			const [s0, s1] = [instant(before, b.start), instant(after, t.start)];
+			const [e0, e1] = [instant(before, b.end), instant(after, t.end)];
+			if (s0 !== null && s1 !== null && s0 !== s1) {
+				out.push({
+					text: M.move(t.name, distance(s1 - s0), s1 > s0),
+					detail: span(after.zone, s0, s1),
+				});
+			} else if (e0 !== null && e1 !== null && e0 !== e1) {
+				out.push({
+					text: M.ends(t.name, distance(e1 - e0), e1 > e0),
+					detail: span(after.zone, e0, e1),
+				});
+			}
+		}
+		const had = new Set(b.allocated);
+		const has = new Set(t.allocated);
+		for (const p of t.allocated) {
+			if (!had.has(p)) out.push({ text: M.assign(name(after, p), t.name), detail: null });
+		}
+		for (const p of b.allocated) {
+			if (!has.has(p)) out.push({ text: M.unassign(name(before, p), t.name), detail: null });
+		}
+	}
+	return out;
+}
+
+const capital = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** "+16", "-8": booked minutes as whole hours with a sign (one decimal when not whole). */
+function hours(min: number): [string, string] {
+	const h = Math.round((Math.abs(min) / 60) * 10) / 10;
+	return [min < 0 ? '-' : '+', String(h)];
+}
+
+export const commitMessage: CommitMessageFn = (before, after, files) => {
+	const clauses = before ? clausesOf(before, after) : [];
+	const sorted: readonly WorkspacePath[] = [...files].sort();
+	const shown = clauses.slice(0, SUBJECT_CLAUSES).map((c) => c.text);
+	if (clauses.length > SUBJECT_CLAUSES) shown.push(M.more(clauses.length - SUBJECT_CLAUSES));
+	const subject = shown.length > 0 ? capital(shown.join('; ')) : M.edit(sorted);
+	const body: string[] = clauses.map(
+		(c) => `- ${capital(c.text)}${c.detail === null ? '' : ` (${c.detail})`}`,
+	);
+	if (before) {
+		const [f0, f1] = [instant(before, before.finish), instant(after, after.finish)];
+		if (f0 !== null && f1 !== null && f0 !== f1) body.push(M.finish(...spanParts(after.zone, f0, f1)));
+		const people = new Set([...before.booked.keys(), ...after.booked.keys()]);
+		const changed: string[] = [];
+		for (const p of [...people].sort()) {
+			const d = (after.booked.get(p) ?? 0) - (before.booked.get(p) ?? 0);
+			if (d === 0) continue;
+			const [sign, h] = hours(d);
+			changed.push(M.bookedOne(after.names.get(p) ?? before.names.get(p) ?? p, sign, h));
+		}
+		if (changed.length > 0) body.push(M.booked(changed.join(', ')));
+	}
+	if (sorted.length > 0) body.push(M.files(sorted.join(', ')));
+	return { subject, body: body.join('\n') };
+};
+
+/** The two dates of `span`, apart (the finish line words them itself). */
+function spanParts(zone: string | null, a: number, b: number): [string, string] {
+	const y = formatter(zone, true);
+	const differ = y.format(a).slice(-4) !== y.format(b).slice(-4);
+	return [formatter(zone, differ).format(a), y.format(b)];
+}
+
+/** The message as one string: subject, a blank line, the body (types.ts `WriteRequest.message`). */
+export function messageText(m: { readonly subject: string; readonly body: string }): string {
+	return m.body === '' ? m.subject : `${m.subject}\n\n${m.body}`;
+}

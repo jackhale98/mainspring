@@ -11,7 +11,8 @@ import { decodePlanFile, encodePlanFile } from '../codec';
 import type { AccountInfo } from '../store-types';
 import type { Access, GitHubLocation, WriteResult } from '../types';
 import type { TokenSignIn } from './auth';
-import { createGitHubClient, type GitHubClient } from './github-client';
+import type { GitHubClient } from './github-client';
+import { githubClient } from './shared';
 import type { PlanFolder } from './listing';
 
 export const GITHUB_HOOK_KEY = '__mainspringGitHub';
@@ -45,7 +46,7 @@ export interface GitHubHook {
 /** Installs the hook in `doc`'s window; returns the uninstall. */
 export function installGitHubHook(
 	doc: Document = document,
-	gh: GitHubClient = createGitHubClient(),
+	gh: GitHubClient = githubClient(),
 ): () => void {
 	const hook: GitHubHook = {
 		deviceFlow: gh.auth.deviceFlow,

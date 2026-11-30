@@ -933,6 +933,8 @@ export const strings = {
 			},
 			conflict: (n: number) => plural(n, 'conflict', 'conflicts'),
 			blocked: 'Fix errors',
+			/** A merge brought new warnings (phase-4.md 26): one tap accepts them. */
+			review: 'Review merge',
 			access: {
 				granted: 'Connected',
 				prompt: 'Reconnect',

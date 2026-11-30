@@ -34,7 +34,8 @@
  * called inside the tap only when the chunk is loaded already (`AppState.warmFiles`).
  */
 import { decodeSnapshot, encodeFiles } from '../storage/codec';
-import { caseClash, createFolderProvider, type FolderProvider } from '../storage/folder';
+import { caseClash } from '../storage/folder';
+import { folderProvider } from '../storage/folder-shared';
 import { importName, planEntries, readImport, type ImportFile } from '../storage/import';
 import type { StoredPlan, SyncBase } from '../storage/store-types';
 import {
@@ -138,13 +139,7 @@ export interface PlanFilesHost {
 	key(): string;
 }
 
-let provider: FolderProvider | null = null;
-
-/** The folder provider, one for the page (a test gives its own). */
-export function folderProvider(p?: FolderProvider): FolderProvider {
-	if (p) provider = p;
-	return (provider ??= createFolderProvider());
-}
+export { folderProvider };
 
 /** The sentence for a failure (strings-storage.ts `files`). */
 function sentence(e: StorageError): string {

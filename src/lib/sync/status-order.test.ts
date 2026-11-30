@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The order of phase-4.md 22: a store failure outranks everything; then working, conflict, blocked,
-// provider failure, queued (also when it waits for access), needs-access, changes, saved or
+// review (T7), provider failure, queued (also when it waits for access), needs-access, changes, saved or
 // browser-only.
 import { describe, expect, it } from 'vitest';
 import { storageError } from '../storage/types';
@@ -14,6 +14,7 @@ const ORDER: readonly SyncStatus[] = [
 	{ kind: 'working', what: 'saving' },
 	{ kind: 'conflict', conflicts: 1 },
 	{ kind: 'blocked', errors: 1 },
+	{ kind: 'review', warnings: 1 },
 	{ kind: 'failed', where: 'provider', error: ERR },
 	{ kind: 'queued', writes: 1, why: 'needs-access', retryAt: null },
 	{ kind: 'needs-access', access: 'signed-out' },
@@ -37,7 +38,7 @@ describe('the status order', () => {
 		});
 		expect(rankOf(q('offline'))).toBe(rankOf(q('needs-access')));
 		expect(rankOf(q('retrying'))).toBe(rankOf(q('offline')));
-		expect(rankOf({ kind: 'browser-only', savedAt: null })).toBe(rankOf(ORDER[8]!));
+		expect(rankOf({ kind: 'browser-only', savedAt: null })).toBe(rankOf(ORDER[9]!));
 	});
 
 	it('strongest picks the first of the order, whatever the input order', () => {

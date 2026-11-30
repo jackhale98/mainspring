@@ -121,8 +121,11 @@ describe('codec and records (6.2)', () => {
 				finish: 4800,
 				start: '2027-01-01T00:00:00Z',
 				zone: 'Europe/Berlin',
-				tasks: new Map([['t', { name: 'T', parent: null, start: 0, end: 4800 }]]),
+				tasks: new Map([
+					['t', { name: 'T', parent: null, start: 0, end: 4800, allocated: ['dev'] }],
+				]),
 				booked: new Map([['dev', 2400]]),
+				names: new Map([['dev', 'Dev']]),
 			},
 		};
 		const write: PendingWrite = {

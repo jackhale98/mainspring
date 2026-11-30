@@ -98,6 +98,35 @@
  *   instants (`start` plus minutes), as `finishDelta` does, since the project start may move.
  * - A plan that is not stored (a sample before its first edit, 18.7) has no controller
  *   (state/app-storage.ts `sync` is null).
+ *
+ * ## Needs review (phase-4.md 26, the caller's half of tjp/merge/types.ts G3; T7)
+ *
+ * - **When.** After a clean merge with local text (a pull with local changes or a queue, or a
+ *   resolved conflict), on GitHub, the merged version is scheduled by the runner like any edit.
+ *   When its result has errors or warnings (fatal, error and warning messages, by level and id),
+ *   the base and the remote side are scheduled too (run-types.ts `OtherScheduler`), and a key
+ *   whose count is over what the two sides bring together, count(merged) > max(count(ours),
+ *   count(theirs), count(ours) + count(theirs) − count(base)), is new. (The max keeps a message
+ *   that one side alone has from counting as new where the other side removed one the base had;
+ *   the nightly property counts the same way.) Ours is the workspace's result just before the
+ *   merge was applied.
+ * - **What it does.** New errors, or a merged text that does not schedule, are `blocked`: the
+ *   commit (the merge commit, or the next commit of the merged text) waits until the text is fixed
+ *   (no "Commit anyway", 18.9). New warnings only are `review`: the merge commit waits for one tap,
+ *   `save({ anyway: true })` after the `review` outcome (the same flag as "Commit anyway"; a newer
+ *   version with more new warnings asks again). `SyncController.review` holds the new messages in
+ *   the merged text and both sides' edits, for T14 part two and T16 to show.
+ * - **Kept.** The keys over and what they allow are stored with the base (store-types.ts
+ *   `SyncBase.merge`), so a reload keeps the state; each later check of the text counts again, so
+ *   fixing the text (the count back within what is allowed) ends it, and so does writing the merged
+ *   text (the base moves). A folder never reviews or blocks (18.9: saving to a folder is never
+ *   blocked); its merges are applied and saved as they are.
+ *
+ * Contract notes (T7):
+ * - `SyncStatus` and `SyncOutcome` gain `review`, `SyncController` gains `review` and `unsent`
+ *   (what `AppState.dirty` widens to: the provider lacks some of the text), and `TaskSummary`
+ *   gains `allocated`, `ScheduleSummary` `names`, so the message can say "add Ana to 'Test'".
+ *   `review` ranks with `blocked` (after it): both stop a commit.
  */
 import type { Minutes, ScheduleResult } from '../../engine/protocol';
 import type { TjpDiagnostic } from '../tjp/diagnostics-types';
@@ -136,6 +165,8 @@ export type SyncStatus =
 	| { readonly kind: 'conflict'; readonly conflicts: number }
 	/** The text to commit does not schedule (18.9): `errors` engine errors. */
 	| { readonly kind: 'blocked'; readonly errors: number }
+	/** A merge brought `warnings` warnings neither side had (26): one tap accepts them. */
+	| { readonly kind: 'review'; readonly warnings: number }
 	/** The location needs access before anything can be read or written (Reconnect, sign in). */
 	| { readonly kind: 'needs-access'; readonly access: Access }
 	/**
@@ -180,6 +211,11 @@ export type SyncOutcome =
 	| { readonly kind: 'conflict'; readonly conflicts: number }
 	/** The text to commit does not schedule: a merge cannot be committed (18.9, no override). */
 	| { readonly kind: 'blocked'; readonly errors: readonly TjpDiagnostic[] }
+	/**
+	 * A merge brought warnings neither side had (26, module comment): nothing was written; one
+	 * tap (`save({ anyway: true })`) accepts them and commits.
+	 */
+	| { readonly kind: 'review'; readonly review: MergeReview }
 	/**
 	 * Asks first, then `save({ anyway: true })`: engine errors on an ordinary commit (18.9) and
 	 * changed files that had invalid bytes (18.11), both for workspace `version`.
@@ -240,6 +276,26 @@ export interface ConflictState {
 	readonly choices: readonly Resolution[];
 }
 
+/** One file a side of a merge changed, for the review (26): its text on each side, null where none. */
+export interface ReviewEdit {
+	readonly file: WorkspacePath;
+	readonly base: string | null;
+	readonly ours: string | null;
+	readonly theirs: string | null;
+}
+
+/** A merge whose schedule has something new (26, module comment "Needs review"). */
+export interface MergeReview {
+	/** The workspace version whose check this is. */
+	readonly version: number;
+	/** The new messages, as the engine placed them in that version's text (not mapped). */
+	readonly messages: readonly TjpDiagnostic[];
+	/** An error among them, or the text does not schedule: the commit waits for a fix. */
+	readonly blocks: boolean;
+	/** Both sides' edits: every file a side changed, with base, ours and theirs. */
+	readonly edits: readonly ReviewEdit[];
+}
+
 /** One per stored plan (6.3). Reactive members are Svelte runes state. */
 export interface SyncController {
 	readonly location: Location;
@@ -248,6 +304,13 @@ export interface SyncController {
 	readonly queue: readonly PendingWrite[];
 	/** Set while a conflict waits (also after a reload: it is stored); null otherwise. */
 	readonly conflict: ConflictState | null;
+	/** Set while a merge needs review (26; also after a reload: it is stored); null otherwise. */
+	readonly review: MergeReview | null;
+	/**
+	 * The provider lacks some of the text: changes, queued writes, a conflict or a merge waiting
+	 * (6.7 `dirty`). False for a browser-only plan, which autosave keeps.
+	 */
+	readonly unsent: boolean;
 	/**
 	 * Folder: writes the text as it is now, never waiting for a check (18.9). GitHub: waits for the
 	 * runner's check of the current version (6.5), then commits that version's snapshot (queued
@@ -283,6 +346,8 @@ export interface TaskSummary {
 	readonly parent: TaskId | null;
 	readonly start: Minutes | null;
 	readonly end: Minutes | null;
+	/** The people booked on it (`TaskScenarioResult.allocated`), in the engine's order. */
+	readonly allocated: readonly ResourceId[];
 }
 
 /** What the commit message compares (6.5): one schedule, reduced. Stored in `SyncBase`. */
@@ -296,6 +361,8 @@ export interface ScheduleSummary {
 	readonly tasks: ReadonlyMap<TaskId, TaskSummary>;
 	/** Booked minutes per resource, first active scenario. */
 	readonly booked: ReadonlyMap<ResourceId, number>;
+	/** Every resource's name, for the message ("add Ana to 'Test'"). */
+	readonly names: ReadonlyMap<ResourceId, string>;
 }
 
 /**
