@@ -10,6 +10,11 @@
  *
  * Every request goes through one net.ts instance, whose allowlist is `api.github.com` and the
  * configured relay (config.ts; none in a build without one, so the device flow cannot start).
+ *
+ * **One client per page.** T7 (sync) and T15 (the sign-in and repository views) must share one
+ * `GitHubClient` in a page (a module-level instance made on first use), not make one each: the
+ * one-refresh-at-a-time rule, the ETags and the object cache are per client. Across tabs, refreshes
+ * are kept apart by a Web Lock (auth.ts), but two clients in one page would each refresh.
  */
 import { createNet, type Fetch, type NetOptions } from '../net';
 import type { CredentialStore } from '../store-types';
@@ -36,17 +41,20 @@ export interface GitHubClientOptions extends Omit<NetOptions, 'relayOrigin' | 'f
 	readonly store?: CredentialStore;
 	/** For the credential store when `store` is not given. */
 	readonly indexedDB?: IDBFactory | undefined;
+	/** Default `navigator.locks`: refreshes take a lock per account across tabs (auth.ts). */
+	readonly locks?: LockManager | null;
 }
 
 export function createGitHubClient(o: GitHubClientOptions = {}): GitHubClient {
 	const app = o.app === undefined ? githubAppConfig() : o.app;
-	const { app: _app, store: _store, indexedDB, ...netOptions } = o;
+	const { app: _app, store: _store, indexedDB, locks: _locks, ...netOptions } = o;
 	const net = createNet({ ...netOptions, relayOrigin: app?.relayOrigin ?? null });
 	const store = o.store ?? createCredentialStore('indexedDB' in o ? { indexedDB } : {});
 	const auth = createGitHubAuth({
 		net,
 		store,
 		app,
+		...(o.locks === undefined ? {} : { locks: o.locks }),
 		...(o.now ? { now: o.now } : {}),
 		...(o.sleep ? { sleep: o.sleep } : {}),
 	});

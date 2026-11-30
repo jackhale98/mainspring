@@ -102,6 +102,7 @@ export async function startDeviceFlow(d: DeviceDeps, signal?: AbortSignal): Prom
 					'accessToken',
 					{ client_id: cfg.clientId, device_code: code, grant_type: GRANT },
 					w.signal,
+					{ retries: 0 }, // the loop polls again; a resent exchange could only be refused
 				);
 			} catch (e) {
 				if (w.signal?.aborted) throw w.signal.reason;

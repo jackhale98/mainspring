@@ -83,7 +83,10 @@ describe('the device flow (7.3 B)', () => {
 		const states: string[] = [];
 		const out = await flow.wait({ keep: 'session', onState: (s) => states.push(s) });
 		expect(out).toMatchObject({ status: 'signed-in', account: { keep: 'session' } });
-		expect(states).toEqual(['pending']);
+		// Each failed poll waits for the next interval; none is sent twice at once.
+		expect(states).toEqual(['pending', 'pending', 'pending', 'pending']);
+		expect(r.gh.requestsOf('accessToken')).toHaveLength(5);
+		expect(r.slept).toEqual([5000, 5000, 5000, 5000, 5000]);
 	});
 
 	it('fails on an answer it does not know how to wait for', async () => {

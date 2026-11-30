@@ -23,8 +23,8 @@
  *   at random), honouring a `retry-after` that is not longer than `maxWaitMs`; then `server`.
  *   GitHub's **secondary** rate limit (403 or 429 with `retry-after`, a 429 without it, or a 403
  *   whose message names a secondary rate limit) waits `retry-after` (60 s when absent, as GitHub
- *   asks) and tries again while that wait is at most `maxWaitMs`; a longer one is `rate-limited`
- *   with `retryAfterMs`. The **primary** limit (403 or 429 with `x-ratelimit-remaining: 0` and no
+ *   asks) and tries again while the waits of the call stay within `maxWaitMs` in all; past that it
+ *   is `rate-limited` with `retryAfterMs`. A request with `retries: 0` is sent once (a refresh). The **primary** limit (403 or 429 with `x-ratelimit-remaining: 0` and no
  *   `retry-after`) is never waited for here: it is `rate-limited` at once, `retryAfterMs` from
  *   `x-ratelimit-reset`. A retried POST or PATCH is safe on GitHub's Git Data API: blobs and trees
  *   are named by their content, a second commit object is an orphan, and a ref update to the same
@@ -52,6 +52,12 @@ export interface NetRequest {
 	readonly fresh?: boolean;
 	/** Per attempt; default `NET_TIMEOUT_MS`. */
 	readonly timeoutMs?: number;
+	/**
+	 * Tries after the first; default the instance's. 0 for a call that must not be sent twice: a
+	 * token refresh, which GitHub may have carried out (rotating the token) before the answer was
+	 * lost.
+	 */
+	readonly retries?: number;
 }
 
 export interface NetResponse {
@@ -264,6 +270,8 @@ export function createNet(o: NetOptions = {}): Net {
 		const where = `${req.method} ${u.pathname}`;
 		const signal = req.signal;
 
+		const tries = req.retries ?? retries;
+		let waited = 0; // secondary-limit waits so far: at most `maxWait` in all
 		for (let attempt = 0; ; attempt++) {
 			if (signal?.aborted) throw signal.reason;
 			if (!online()) throw fail('offline', 'net: offline');
@@ -294,7 +302,7 @@ export function createNet(o: NetOptions = {}): Net {
 					});
 					throw f;
 				}
-				if (attempt >= retries) throw fail('offline', 'net: timeout');
+				if (attempt >= tries) throw fail('offline', 'net: timeout');
 				await sleep(backoff(attempt), signal);
 				continue;
 			} finally {
@@ -310,7 +318,7 @@ export function createNet(o: NetOptions = {}): Net {
 			const t = now();
 			if (res.status >= 500) {
 				const after = retryAfter(res.headers, t);
-				if (attempt >= retries || (after !== null && after > maxWait)) {
+				if (attempt >= tries || (after !== null && after > maxWait)) {
 					throw fail('server', `net: ${res.status}`, after ?? undefined);
 				}
 				await sleep(Math.max(after ?? 0, backoff(attempt)), signal);
@@ -319,9 +327,10 @@ export function createNet(o: NetOptions = {}): Net {
 			const limit = limitOf(res.status, res.headers, json, t);
 			if (limit?.kind === 'primary') throw fail('rate-limited', 'net: rate limit', limit.ms);
 			if (limit?.kind === 'secondary') {
-				if (attempt >= retries || limit.ms > maxWait) {
+				if (attempt >= tries || waited + limit.ms > maxWait) {
 					throw fail('rate-limited', 'net: secondary rate limit', limit.ms);
 				}
+				waited += limit.ms;
 				await sleep(limit.ms, signal);
 				continue;
 			}

@@ -12,7 +12,10 @@ import {
 	type FakeGitHubOptions,
 	type TokenOptions,
 } from '../../../../tests/fakes/github';
+import { createCredentialStore } from '../github/credentials';
 import { createGitHubClient, type GitHubClient } from '../github/github-client';
+import type { CredentialStore } from '../store-types';
+import { fakeLocks } from './fake-locks';
 import type { Fetch } from '../net';
 import { send } from '../../../../tests/fakes/github/testing';
 import type { GitHubLocation } from '../types';
@@ -45,13 +48,19 @@ export interface RigOptions {
 	/** Wraps the fake's fetch (to watch or change requests). */
 	readonly fetch?: (f: Fetch) => Fetch;
 	readonly online?: () => boolean;
+	/** Another tab of the same browser: its database (default a new one). */
+	readonly idb?: IDBFactory;
+	/** The browser's Web Locks, shared by its tabs (default a new fake; null: none). */
+	readonly locks?: LockManager | null;
+	/** Wraps the credential store (to watch or hold its writes). */
+	readonly store?: (s: CredentialStore) => CredentialStore;
 }
 
 export function githubRig(o: RigOptions = {}): GitHubRig {
 	const gh = o.gh ?? new FakeGitHub(o.fake);
 	const slept: number[] = [];
 	const logs: string[] = [];
-	const idb = new IDBFactory();
+	const idb = o.idb ?? new IDBFactory();
 	const sleep = async (ms: number, signal?: AbortSignal): Promise<void> => {
 		if (signal?.aborted) throw signal.reason;
 		slept.push(ms);
@@ -63,7 +72,10 @@ export function githubRig(o: RigOptions = {}): GitHubRig {
 	const client = createGitHubClient({
 		fetch: o.fetch ? o.fetch(base) : base,
 		app: o.app === false ? null : { relayOrigin: gh.relayOrigin, clientId: gh.clientId },
-		indexedDB: idb,
+		...(o.store
+			? { store: o.store(createCredentialStore({ indexedDB: idb })) }
+			: { indexedDB: idb }),
+		locks: o.locks === undefined ? fakeLocks() : o.locks,
 		now: () => gh.clock.now(),
 		sleep,
 		random: () => 0,

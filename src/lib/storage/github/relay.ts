@@ -43,13 +43,18 @@ const KNOWN_ERRORS: readonly string[] = [
 	'device_flow_disabled',
 ] satisfies readonly AccessTokenError[];
 
-/** One relay call; its JSON body (module comment). */
+/**
+ * One relay call; its JSON body (module comment). An access-token call is sent with `retries: 0`
+ * by its callers: GitHub may have carried out a refresh or a code exchange whose answer was lost,
+ * and the same call again can then only be refused.
+ */
 export async function relayCall(
 	net: Net,
 	app: GitHubAppConfig | null,
 	name: RelayCall,
 	body: object,
 	signal?: AbortSignal,
+	o: { readonly retries?: number } = {},
 ): Promise<unknown> {
 	if (!app) throw failure('unsupported', 'github: no sign-in relay');
 	const r = await net.send({
@@ -57,6 +62,7 @@ export async function relayCall(
 		method: SIGN_IN_RELAY[name].method,
 		body,
 		...(signal ? { signal } : {}),
+		...(o.retries === undefined ? {} : { retries: o.retries }),
 	});
 	if (r.status !== 200) throw failure('server', `github: relay ${name} ${r.status}`);
 	return r.json;

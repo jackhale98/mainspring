@@ -222,6 +222,27 @@ describe('retries and rate limits on the fake clock (13.1)', () => {
 		expect(slept).toEqual([60_000]);
 	});
 
+	it('waits at most 60 s for secondary limits in one call, in all (review item 4)', async () => {
+		const { gh, net, slept } = setup();
+		gh.rateLimited({ endpoint: 'user', retryAfter: 30, times: 3 });
+		expect(await storageErrorOf(net.send({ url: USER, method: 'GET', token: TOKEN }))).toEqual({
+			kind: 'rate-limited',
+			retryAfterMs: 30_000,
+			detail: 'net: secondary rate limit',
+		});
+		expect(slept).toEqual([30_000, 30_000]);
+	});
+
+	it('a request may ask for no retry at all', async () => {
+		const { gh, net, slept } = setup();
+		gh.failNext({ endpoint: 'user', status: 502 });
+		expect(
+			(await storageErrorOf(net.send({ url: USER, method: 'GET', token: TOKEN, retries: 0 }))).kind,
+		).toBe('server');
+		expect(gh.requestsOf('user')).toHaveLength(1);
+		expect(slept).toEqual([]);
+	});
+
 	it('a long secondary limit is rate-limited with its retry-after', async () => {
 		const { gh, net, slept } = setup();
 		gh.rateLimited({ endpoint: 'user', status: 429, retryAfter: 600 });
