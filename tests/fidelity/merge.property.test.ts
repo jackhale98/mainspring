@@ -5,7 +5,8 @@
 // (the built public/engine bundle in Node) schedules the merged text with nothing new:
 // - `ok` is true when it is on both sides;
 // - no message (error, fatal or warning, as level and id) appears more often than the two edits
-//   bring together: count(merged) <= count(ours) + count(theirs) - count(base). That is what would
+//   bring together: count(merged) <= max(0, count(ours) + count(theirs) - count(base)) (phase-4.md
+//   26, with its floor, as the sync controller counts, sync/check.ts). That is what would
 //   have caught a value said twice in one block (`attr_overwrite`, review H1);
 // - for statements typed into one block by both sides (typed-testing.ts: weekdays, purge, one-line
 //   bodies, `{` on its own line, tasks without ids), the two sides' statements put at the end of
@@ -167,11 +168,7 @@ describe('merged plans schedule (13.1)', () => {
 			const bad: string[] = [];
 			let review = false;
 			for (const [k, n2] of cm) {
-				const allowed = Math.max(
-					ca.get(k) ?? 0,
-					ct.get(k) ?? 0,
-					(ca.get(k) ?? 0) + (ct.get(k) ?? 0) - (cb.get(k) ?? 0),
-				);
+				const allowed = Math.max(0, (ca.get(k) ?? 0) + (ct.get(k) ?? 0) - (cb.get(k) ?? 0));
 				if (n2 <= allowed) continue;
 				if (GUARANTEED.has(k.split(':')[1] ?? '')) bad.push(`${k} ${n2} > ${allowed}`);
 				else {

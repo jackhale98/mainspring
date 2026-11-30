@@ -105,11 +105,10 @@
  *   resolved conflict), on GitHub, the merged version is scheduled by the runner like any edit.
  *   When its result has errors or warnings (fatal, error and warning messages, by level and id),
  *   the base and the remote side are scheduled too (run-types.ts `OtherScheduler`), and a key
- *   whose count is over what the two sides bring together, count(merged) > max(count(ours),
- *   count(theirs), count(ours) + count(theirs) − count(base)), is new. (The max keeps a message
- *   that one side alone has from counting as new where the other side removed one the base had;
- *   the nightly property counts the same way.) Ours is the workspace's result just before the
- *   merge was applied.
+ *   whose count is over what the two sides bring together, count(merged) > max(0, count(ours) +
+ *   count(theirs) − count(base)), is new (phase-4.md 26 with its floor, user 2026-11-30; the
+ *   nightly property counts the same way). Ours is the workspace's result just before the merge
+ *   was applied (or the pending record's, store-types.ts `StoredMerge.pending`).
  * - **What it does.** New errors, or a merged text that does not schedule, are `blocked`: the
  *   commit (the merge commit, or the next commit of the merged text) waits until the text is fixed
  *   (no "Commit anyway", 18.9). New warnings only are `review`: the merge commit waits for one tap,

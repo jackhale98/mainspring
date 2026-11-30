@@ -79,9 +79,11 @@
  * - A folder's `SyncBase` is the decoded `RemoteSnapshot` of its read or of Save to…'s write, with
  *   `kept` empty and `summary` null (no schedule of it yet).
  * - (T7 review) `LocalStore.written` sets the base and drops the writes that went out in one
- *   transaction; `StoredMerge.pending` marks a merge about to be applied (its remote revision and
- *   ours' message counts), so a tab that dies between applying it and moving the base still counts
- *   what is new against ours as it was.
+ *   transaction; `StoredMerge.pending` marks remote text about to be applied (its revision and text,
+ *   and ours' message counts): when the tab dies, or the store refuses, between applying it and
+ *   moving the base, the next pull takes that revision in again first (a merge of text that holds
+ *   it already is clean and applies nothing), so the workspace's copy of their changes never reads
+ *   as a local change, and what is new is still counted against ours as it was.
  * - (T7) `SyncBase.merge` keeps a merge taken in and not yet written: the revision its queue's
  *   commits follow (the merge commit's first parent is the tip of the chain made on it) and what
  *   "needs review" counts (sync/types.ts, phase-4.md 26). It is optional: a base without one has
@@ -172,11 +174,15 @@ export interface StoredMerge {
 	/** Both sides' edits, for the review (empty when nothing is over). */
 	readonly edits: readonly ReviewEdit[];
 	/**
-	 * A merge with the remote `revision` about to be applied (T7 review C1): ours' engine message
-	 * counts before it (`level:id`), kept until the base moves to `revision`, so the next merge of
-	 * that revision counts against them. Absent otherwise.
+	 * Remote text about to be applied (T7 review C1; contract notes): its revision and text with the
+	 * header data, and ours' engine message counts before it (`level:id`). Kept until the base moves
+	 * to it. Absent otherwise.
 	 */
-	readonly pending?: { readonly revision: string; readonly ours: ReadonlyMap<string, number> };
+	readonly pending?: {
+		readonly revision: string;
+		readonly theirs: StoredConflict['theirs'];
+		readonly ours: ReadonlyMap<string, number>;
+	};
 }
 
 /** One write waiting in the sync queue (6.2, 7.3). The queue is oldest first. */

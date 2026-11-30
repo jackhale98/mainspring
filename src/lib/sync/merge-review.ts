@@ -3,10 +3,10 @@
  * What a merge records, and the base's summary (phase-4.md 6.5, 26; sync/types.ts "Needs review").
  * Part of the controller (core.ts, merge-flow.ts).
  *
- * - **`pendingMerge`**: before a merge with local text is applied, the base records it as pending
- *   (`StoredMerge.pending`: the remote revision and ours' message counts), so a tab that dies
- *   between applying it and moving the base still counts the next merge of that revision against
- *   ours as it was (T7 review C1, limit a).
+ * - **`pendingMerge`**: before remote text is applied, the base records it as pending
+ *   (`StoredMerge.pending`: the remote revision and text, ours' message counts). When the tab dies
+ *   or the store refuses before the base moves, the next pull takes that revision in again first
+ *   (merge-flow.ts), and counts what is new against ours as it was (T7 review C1, limit a).
  * - **`reviewMerge`**: the `StoredMerge` the new base carries: the chain of a queue, and the message
  *   keys the merged schedule has beyond what the two sides bring together (check.ts, floored), each
  *   with what it allows; both sides' edits when something is over.
@@ -14,7 +14,7 @@
  *   the summary of the runner's check of that text (T7 review M2), so the next message has a
  *   "before".
  */
-import type { StoredMerge, SyncBase } from '../storage/store-types';
+import type { StoredConflict, StoredMerge, SyncBase } from '../storage/store-types';
 import type { ScheduleCheck } from '../workspace/run-types';
 import type { WorkspaceSnapshot } from '../workspace/workspace';
 import { countsOf, overOf } from './check';
@@ -39,13 +39,13 @@ export function oursCounts(
 /** Marks a merge of `revision` as about to be applied (module comment). */
 export async function pendingMerge(
 	c: SyncCore,
-	revision: string,
+	theirs: StoredConflict['theirs'],
 	ours: ReadonlyMap<string, number>,
 ): Promise<void> {
-	if (c.base.merge?.pending?.revision === revision) return;
+	if (c.base.merge?.pending?.revision === theirs.revision) return;
 	await c.setBase({
 		...c.base,
-		merge: { ...(c.base.merge ?? EMPTY), pending: { revision, ours } },
+		merge: { ...(c.base.merge ?? EMPTY), pending: { revision: theirs.revision, theirs, ours } },
 	});
 }
 

@@ -210,7 +210,8 @@ async function open(
 		runner,
 		store,
 		provider,
-		flush: () => saves.flush().then(() => !saves.pending),
+		// As the app's: true once what autosave held is stored (a store failure is the store's own).
+		flush: () => saves.flush().then(() => true),
 		base: opened.base,
 		queue: opened.queue,
 		conflict: opened.conflict,

@@ -245,6 +245,13 @@ export class MergeFlow {
 	/** Takes the provider's text in (module comment). */
 	async take(theirs: Theirs, kind: 'github' | 'folder'): Promise<Taken> {
 		const c = this.#c;
+		// Remote text that was being applied when the tab died or the store refused: taken in again
+		// first (merge-review.ts `pendingMerge`), so the workspace's copy of it is not ours.
+		const pending = c.base.merge?.pending;
+		if (pending && pending.revision !== theirs.revision) {
+			const done = await this.take(pending.theirs, kind);
+			if (done.kind !== 'clean') return done;
+		}
 		for (let attempt = 0; attempt < 3; attempt++) {
 			// Each try stores the text it merges first (8.1 #1), also after a `stale`.
 			if (!(await c.flushed())) return stop({ kind: 'failed', error: c.storeFailure! });
@@ -257,6 +264,8 @@ export class MergeFlow {
 				const target = new Map(remote);
 				for (const p of keptOf(c.base, remote)) target.set(p, c.base.files.get(p) ?? '');
 				const label = kind === 'github' ? U.pulledGitHub : U.reloaded;
+				await pendingMerge(c, theirs, new Map());
+				if (c.d.workspace.snapshot().version !== from.version) continue;
 				const r = c.apply(from, target, label);
 				if (r.kind === 'stale') continue;
 				if (r.kind === 'clash') return stop(this.#clash(r.paths));
@@ -280,7 +289,8 @@ export class MergeFlow {
 				return stop({ kind: 'conflict', conflicts: m.conflicts.length });
 			}
 			const mine = kind === 'github' ? oursCounts(c.base, theirs.revision, before) : null;
-			if (mine) await pendingMerge(c, theirs.revision, mine);
+			await pendingMerge(c, theirs, mine ?? new Map());
+			if (c.d.workspace.snapshot().version !== from.version) continue;
 			const label = kind === 'github' ? U.mergedGitHub : U.mergedDisk;
 			const r = c.apply(from, m.files, label);
 			if (r.kind === 'stale') continue;
@@ -405,7 +415,8 @@ export class MergeFlow {
 				const files = m.conflicts.length === 0 ? m.files : resolve(m, kept);
 				if (isUnresolved(files)) return { kind: 'conflict', conflicts: files.unresolved.length };
 				const mine = c.github ? oursCounts(c.base, s.theirs.revision, before) : null;
-				if (mine) await pendingMerge(c, s.theirs.revision, mine);
+				await pendingMerge(c, s.theirs, mine ?? new Map());
+				if (c.d.workspace.snapshot().version !== from.version) continue;
 				const label = c.github ? U.mergedGitHub : U.mergedDisk;
 				const a = c.apply(from, files, label);
 				if (a.kind === 'stale') continue;

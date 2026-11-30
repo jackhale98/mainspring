@@ -6,7 +6,9 @@
  * - A message's key is its level and id (`warning:priority_inversion`); fatal, error and warning
  *   count, info and debug do not.
  * - A key is **over** when the merged text has it more often than the two sides bring together:
- *   count(merged) > max(count(ours), count(theirs), count(ours) + count(theirs) − count(base)).
+ *   count(merged) > max(0, count(ours) + count(theirs) − count(base)) (phase-4.md 26, with its
+ *   floor; T7 review M3: a max with each side alone hid a real interaction, a message ours fixed
+ *   that the merge brings back elsewhere).
  *   Without the base's and theirs' results (their runs failed), only ours counts, which can only
  *   find more to review, never less.
  * - Later checks count **again** against what was allowed (`stillOver`): the text fixed is the
@@ -46,10 +48,7 @@ export function overOf(
 	const over = new Map<string, number>();
 	for (const [k, n] of merged) {
 		const o = ours.get(k) ?? 0;
-		const allowed =
-			theirs && base
-				? Math.max(o, theirs.get(k) ?? 0, o + (theirs.get(k) ?? 0) - (base.get(k) ?? 0))
-				: o;
+		const allowed = theirs && base ? Math.max(0, o + (theirs.get(k) ?? 0) - (base.get(k) ?? 0)) : o;
 		if (n > allowed) over.set(k, allowed);
 	}
 	return over;

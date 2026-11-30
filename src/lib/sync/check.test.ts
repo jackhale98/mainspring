@@ -43,7 +43,7 @@ describe('overOf (26)', () => {
 	const W = 'warning:priority_inversion';
 	const E = 'error:task_overspecified';
 
-	it('is what the merged text has beyond max(ours, theirs, ours + theirs - base)', () => {
+	it('is what the merged text has beyond max(0, ours + theirs - base)', () => {
 		const merged = new Map([
 			[W, 1],
 			[E, 1],
@@ -55,11 +55,19 @@ describe('overOf (26)', () => {
 		]);
 		// Each side alone had the warning, the base did not: both edits bring two.
 		expect([...overOf(new Map([[W, 2]]), new Map([[W, 1]]), new Map([[W, 1]]), none)]).toEqual([]);
-		// The base had one, theirs removed it, ours kept it: one is still allowed (max with ours).
-		expect([...overOf(new Map([[W, 1]]), new Map([[W, 1]]), none, new Map([[W, 1]]))]).toEqual([]);
-		expect([...overOf(new Map([[W, 2]]), new Map([[W, 1]]), none, new Map([[W, 1]]))]).toEqual([
-			[W, 1],
+		// The base had one, theirs removed it, ours kept it: the merge allows none (the floor's 0).
+		expect([...overOf(new Map([[W, 1]]), new Map([[W, 1]]), none, new Map([[W, 1]]))]).toEqual([
+			[W, 0],
 		]);
+		// The review's case (M3): base 1, ours fixed it (0), theirs left it (1), the merge has one:
+		// allowed 0 + 1 - 1 = 0, so it is new (a max with theirs alone would have allowed it).
+		expect([...overOf(new Map([[W, 1]]), none, new Map([[W, 1]]), new Map([[W, 1]]))]).toEqual([
+			[W, 0],
+		]);
+		// Both sides kept the base's one: one is allowed.
+		expect([
+			...overOf(new Map([[W, 1]]), new Map([[W, 1]]), new Map([[W, 1]]), new Map([[W, 1]])),
+		]).toEqual([]);
 	});
 
 	it('counts against ours alone when the other sides could not be scheduled', () => {

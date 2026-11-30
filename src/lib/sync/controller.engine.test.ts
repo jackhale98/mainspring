@@ -8,7 +8,7 @@
 // run build:engine); skipped without it unless MERGE_ENGINE=1.
 import fs from 'node:fs';
 import path from 'node:path';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { ScheduleResult } from '../../engine/protocol';
 import { bootNodeEngine } from '../../../engine/golden/run-wasm.mjs';
 import { ROOT } from '../../../tests/grammar/corpus';
@@ -52,6 +52,8 @@ async function setup(files: Record<string, string>, online = true) {
 }
 
 describe.skipIf(!REQUIRED && !fs.existsSync(ENGINE))('needs review on the engine (26)', () => {
+	// Every run is a real schedule (about a second each under load): no test's default 5 s.
+	vi.setConfig({ testTimeout: 60_000 });
 	beforeAll(async () => {
 		engine = (await bootNodeEngine({ log: () => {} })) as Engine;
 	}, 120_000);

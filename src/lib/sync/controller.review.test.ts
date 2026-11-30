@@ -77,6 +77,33 @@ describe('C1: closing the plan during a pull-merge', () => {
 	});
 });
 
+describe('C1: a pull whose base could not be stored after applying', () => {
+	it('is taken in again first by the next pull, so their change never reads as ours', async () => {
+		const { r, d, push } = await rig();
+		d.type('people.tji', '"QA"', '"Quality"');
+		push({ 'plan.tjp': X8() });
+		// The store refuses right after the merged text is applied (the flush after it).
+		const core = d.c.core as unknown as { d: { flush: () => Promise<boolean> } };
+		const real = core.d.flush;
+		let calls = 0;
+		core.d = { ...core.d, flush: () => (++calls === 2 ? Promise.resolve(false) : real()) };
+		expect((await d.c.sync()).kind).toBe('failed');
+		expect(d.texts()['plan.tjp']).toContain('effort 8d');
+		core.d = { ...core.d, flush: real };
+		// Their next change, to the same value: the 8d in the workspace is theirs, not a change of
+		// ours, so it merges cleanly to their 9d (before the fix: a conflict, 8d "mine").
+		push({
+			'plan.tjp': edited(PLAN, { type: 'setAttr', task: 'x', attr: 'effort', value: '9d' })[
+				'plan.tjp'
+			]!,
+		});
+		expect((await d.c.sync()).kind).toBe('synced');
+		await d.c.save();
+		expect(remoteTexts(r)['plan.tjp']).toContain('effort 9d');
+		expect(remoteTexts(r)['people.tji']).toContain('"Quality"');
+	});
+});
+
 describe('H1: sync() commits only what the user committed', () => {
 	it('text typed during the merge commit check waits for Commit', async () => {
 		let online = false;
