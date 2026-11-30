@@ -25,6 +25,8 @@ export default defineConfig({
 		trace: 'off',
 		screenshot: 'off',
 		video: 'off',
+		// The app's service worker would install while the long tasks are measured (phase-4.md 9.1).
+		serviceWorkers: 'block',
 	},
 	projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions } }],
 	webServer: {

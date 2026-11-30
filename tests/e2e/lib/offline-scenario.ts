@@ -114,28 +114,28 @@ export async function offlineScenario(
 
 	await test.step('back online, a damaged engine file is fetched again', async () => {
 		await context.setOffline(false);
-		const ruby = await page.evaluate(async () => {
+		const wasm = await page.evaluate(async () => {
 			const c = await caches.open('mainspring-engine');
-			const key = (await c.keys()).find((r) => /\/ruby\.[0-9a-f]{12}\.wasm\.gz$/.test(r.url));
+			const key = (await c.keys()).find((r) => /\/[a-z]+\.[0-9a-f]{12}\.wasm\.gz$/.test(r.url));
 			if (!key) return null;
 			// The gzip magic and nothing after it: the worker's check fails.
 			await c.put(key, new Response(new Uint8Array([0x1f, 0x8b, 8, 0])));
 			return new URL(key.url).pathname;
 		});
-		expect(ruby).not.toBeNull();
+		expect(wasm).not.toBeNull();
 		const at = site.hits.length;
 		await page.reload();
 		await scheduled(page);
-		expect(site.hits.slice(at)).toContain(ruby);
+		expect(site.hits.slice(at)).toContain(wasm);
 		const size = (p: string) => fs.statSync(path.join(DIST, p.slice(site.base.length))).size;
 		await expect
 			.poll(() =>
 				page.evaluate(async (u) => {
 					const r = await (await caches.open('mainspring-engine')).match(u);
 					return r ? (await r.arrayBuffer()).byteLength : 0;
-				}, ruby!),
+				}, wasm!),
 			)
-			.toBe(size(ruby!));
+			.toBe(size(wasm!));
 	});
 
 	const id = JSON.parse(fs.readFileSync(path.join(DIST, 'version.json'), 'utf8')) as { id: string };

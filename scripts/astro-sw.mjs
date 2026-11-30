@@ -28,7 +28,8 @@ import { gzipSync } from 'node:zlib';
 export const NOT_PRECACHED = new Set(['sw.js', 'version.json']);
 /** A hashed engine file name, as engine/build-bundle.mjs writes them. */
 const ENGINE_FILE = /^engine\/[A-Za-z0-9_-]+\.[0-9a-f]{12}\.[A-Za-z0-9.]+$/;
-const ROLES = /** @type {const} */ (['ruby', 'bundle', 'docs']);
+/** The engine manifest's assets, in order (engine/build-bundle.mjs; docs since ADR-0017). */
+export const ENGINE_ROLES = /** @type {const} */ (['ruby', 'bundle', 'docs']);
 
 /** @param {Uint8Array} b */
 const sha256 = (b) => createHash('sha256').update(b).digest('hex');
@@ -73,7 +74,7 @@ export function precacheList(dir, base, build) {
 	const files = listFiles(dir);
 	if (files.includes('engine/manifest.json')) {
 		const m = JSON.parse(read('engine/manifest.json').toString('utf8'));
-		for (const role of ROLES) {
+		for (const role of ENGINE_ROLES) {
 			const ref = m[role];
 			if (ref === undefined && role === 'docs') continue;
 			if (typeof ref?.path !== 'string' || typeof ref.sha256 !== 'string') {
@@ -109,6 +110,7 @@ export function precacheList(dir, base, build) {
 		if (rel.startsWith('_astro/')) hashed.push(urlOf(base, rel));
 		else checked.push([urlOf(base, rel), sha256(b)]);
 	}
+	engine.sort((a, b) => ENGINE_ROLES.indexOf(a.role) - ENGINE_ROLES.indexOf(b.role));
 	for (const rel of named.keys()) {
 		if (!files.includes(rel))
 			throw new Error(`astro-sw: the engine manifest names ${rel}, which is not in the build`);

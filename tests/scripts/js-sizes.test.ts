@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The JS budgets (scripts/js-sizes.mjs; phase-2.md 13.4, amended by the user 2026-11-16): first
 // loads are capped, the whole app has a loose guard, and named lazy chunks have their own caps.
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
 	checkBudgets,
@@ -9,6 +12,7 @@ import {
 	isViewChunk,
 	PEOPLE_VIEWS_CAP,
 	peopleViewsSize,
+	serviceWorkerSize,
 	TEXT_FIRST_CAP,
 	TOTAL_CAP,
 	unmatchedCaps,
@@ -285,5 +289,22 @@ describe('the People views together (T22)', () => {
 
 	it('caps the chunk the heatmap and the lanes share', () => {
 		expect(CHUNK_CAPS.some((c) => c.pattern.test('WhichTask.DNL4xTRu.js'))).toBe(true);
+	});
+});
+
+describe('serviceWorkerSize (phase-4.md 12.1)', () => {
+	it('reports sw.js apart from the page loads, or null when the build has none', () => {
+		const dir = mkdtempSync(path.join(tmpdir(), 'js-sizes-'));
+		try {
+			expect(serviceWorkerSize(dir)).toBeNull();
+			writeFileSync(path.join(dir, 'sw.js'), 'self.addEventListener("fetch",()=>{});'.repeat(20));
+			const sw = serviceWorkerSize(dir);
+			expect(sw?.file).toBe('sw.js');
+			expect(sw?.raw).toBe(760);
+			expect(sw!.gzip).toBeGreaterThan(0);
+			expect(sw!.gzip).toBeLessThan(sw!.raw);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
 	});
 });

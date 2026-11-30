@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The precache list builder and the service worker bundle (scripts/astro-sw.mjs; phase-4.md 9.1,
-// 13.1 "Precache list generation (every dist file, base path)").
+// The precache list builder and the service worker script it emits (scripts/astro-sw.mjs;
+// phase-4.md 9.1, 13.1 "Precache list generation (every dist file, base path)"). The engine's
+// assets are named by the builder's own roles (`ENGINE_ROLES`): the interpreter, the TaskJuggler
+// files and the keyword docs.
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,26 +11,29 @@ import { gzipSync } from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
 	bundleServiceWorker,
+	ENGINE_ROLES,
 	NOT_PRECACHED,
 	precacheList,
 	urlOf,
 } from '../../scripts/astro-sw.mjs';
 
+type Role = (typeof ENGINE_ROLES)[number];
+const [INTERP, FILES, DOCS] = ENGINE_ROLES;
+
 const sha = (b: Buffer | string) => createHash('sha256').update(b).digest('hex');
-const RAW = {
-	ruby: Buffer.from('\0asm ruby'),
-	bundle: Buffer.from('{"files":{}}'),
-	docs: Buffer.from('{}'),
+const RAW: Record<Role, Buffer> = {
+	[INTERP]: Buffer.from('\0asm interp'),
+	[FILES]: Buffer.from('{"files":{}}'),
+	[DOCS]: Buffer.from('{}'),
 };
-const GZ = {
-	ruby: gzipSync(RAW.ruby),
-	bundle: gzipSync(RAW.bundle),
-	docs: gzipSync(RAW.docs),
-};
-const NAMES = {
-	ruby: 'ruby.4b814fc9d135.wasm.gz',
-	bundle: 'tj-bundle.8cbf15e0a41a.json.gz',
-	docs: 'tj-docs.951e36ef993e.json.gz',
+const GZ = Object.fromEntries(ENGINE_ROLES.map((r) => [r, gzipSync(RAW[r])])) as Record<
+	Role,
+	Buffer
+>;
+const NAMES: Record<Role, string> = {
+	[INTERP]: 'interp.4b814fc9d135.wasm.gz',
+	[FILES]: 'tj-files.8cbf15e0a41a.json.gz',
+	[DOCS]: 'tj-docs.951e36ef993e.json.gz',
 };
 
 let dir = '';
@@ -40,7 +45,7 @@ function put(rel: string, body: Buffer | string): void {
 }
 
 function manifest(o: { docs?: boolean } = {}): string {
-	const ref = (k: keyof typeof NAMES) => ({
+	const ref = (k: Role) => ({
 		path: NAMES[k],
 		sha256: sha(RAW[k]),
 		bytes: GZ[k].length,
@@ -48,9 +53,9 @@ function manifest(o: { docs?: boolean } = {}): string {
 	});
 	return JSON.stringify({
 		schemaVersion: 1,
-		ruby: ref('ruby'),
-		bundle: ref('bundle'),
-		...(o.docs === false ? {} : { docs: ref('docs') }),
+		[INTERP]: ref(INTERP),
+		[FILES]: ref(FILES),
+		...(o.docs === false ? {} : { [DOCS]: ref(DOCS) }),
 	});
 }
 
@@ -67,9 +72,9 @@ beforeAll(() => {
 	put('fonts/NOTICES.txt', 'ofl');
 	put('engine/NOTICES.txt', 'notices');
 	put('engine/manifest.json', manifest());
-	for (const k of ['ruby', 'bundle', 'docs'] as const) put(`engine/${NAMES[k]}`, GZ[k]);
+	for (const k of ENGINE_ROLES) put(`engine/${NAMES[k]}`, GZ[k]);
 	// Left from an older engine build: the manifest does not name it.
-	put('engine/ruby.000000000000.wasm.gz', 'old');
+	put('engine/interp.000000000000.wasm.gz', 'old');
 	put('version.json', '{"id":"b"}');
 	put('sw.js', 'old worker');
 });
@@ -111,7 +116,7 @@ describe.each(['/', '/mainspring/'])('precacheList under %s', (base) => {
 		const all = [...p.hashed, ...p.checked.map(([u]) => u), ...p.engine.map((e) => e.url)];
 		expect(all.every((u) => u.startsWith(base))).toBe(true);
 		for (const name of NOT_PRECACHED) expect(all).not.toContain(base + name);
-		expect(skipped).toEqual(['engine/ruby.000000000000.wasm.gz']);
+		expect(skipped).toEqual(['engine/interp.000000000000.wasm.gz']);
 	});
 
 	it('checks the files without a hash in their name by their SHA-256', () => {
@@ -124,7 +129,7 @@ describe.each(['/', '/mainspring/'])('precacheList under %s', (base) => {
 	it('puts the engine assets the manifest names in the engine cache, by both hashes', () => {
 		const { precache: p } = precacheList(dir, base, 'b');
 		expect(p.engine).toEqual(
-			(['ruby', 'bundle', 'docs'] as const).map((role) => ({
+			ENGINE_ROLES.map((role) => ({
 				role,
 				url: `${base}engine/${NAMES[role]}`,
 				sha256: sha(GZ[role]),
@@ -132,7 +137,7 @@ describe.each(['/', '/mainspring/'])('precacheList under %s', (base) => {
 				bytes: GZ[role].length,
 			})),
 		);
-		expect(p.bytes.engine).toBe(GZ.ruby.length + GZ.bundle.length + GZ.docs.length);
+		expect(p.bytes.engine).toBe(GZ[INTERP].length + GZ[FILES].length + GZ[DOCS].length);
 		expect(p.bytes.app).toBeGreaterThan(0);
 	});
 });
@@ -142,8 +147,8 @@ describe('engine manifests', () => {
 		put('engine/manifest.json', manifest({ docs: false }));
 		try {
 			const { precache: p, skipped } = precacheList(dir, '/', 'b');
-			expect(p.engine.map((e) => e.role)).toEqual(['ruby', 'bundle']);
-			expect(skipped).toContain(`engine/${NAMES.docs}`);
+			expect(p.engine.map((e) => e.role)).toEqual([INTERP, FILES]);
+			expect(skipped).toContain(`engine/${NAMES[DOCS]}`);
 		} finally {
 			put('engine/manifest.json', manifest());
 		}
@@ -154,7 +159,7 @@ describe('engine manifests', () => {
 		try {
 			mkdirSync(path.join(other, 'engine'));
 			writeFileSync(path.join(other, 'engine/manifest.json'), manifest());
-			expect(() => precacheList(other, '/', 'b')).toThrow(/names engine\/ruby\./);
+			expect(() => precacheList(other, '/', 'b')).toThrow(/names engine\/interp\./);
 		} finally {
 			rmSync(other, { recursive: true, force: true });
 		}
