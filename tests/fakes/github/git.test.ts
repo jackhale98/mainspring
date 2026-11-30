@@ -49,10 +49,7 @@ describe('object ids equal git', () => {
 			{ name: 'x.tji', mode: '100644', sha: b },
 			{ name: 'run.sh', mode: '100755', sha: b },
 		]);
-		const innerGit = git(
-			['mktree'],
-			`100644 blob ${b}\tx.tji\n100755 blob ${b}\trun.sh\n`,
-		);
+		const innerGit = git(['mktree'], `100644 blob ${b}\tx.tji\n100755 blob ${b}\trun.sh\n`);
 		expect(inner.sha).toBe(innerGit);
 		const outer = makeTree([
 			{ name: 'a', mode: '40000', sha: inner.sha },
@@ -74,7 +71,11 @@ describe('object ids equal git', () => {
 
 	it('commit: with and without a parent, and a message with no final newline', () => {
 		const empty = git(['mktree'], '');
-		const author = { name: 'Octo Cat', email: '1+octocat@users.noreply.github.com', time: 1767225600 };
+		const author = {
+			name: 'Octo Cat',
+			email: '1+octocat@users.noreply.github.com',
+			time: 1767225600,
+		};
 		const env = {
 			GIT_AUTHOR_NAME: author.name,
 			GIT_AUTHOR_EMAIL: author.email,

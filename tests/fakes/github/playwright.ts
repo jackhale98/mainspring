@@ -14,6 +14,8 @@ export async function installFakeGitHub(
 	fake: FakeGitHub,
 ): Promise<void> {
 	const hosts = new Set(fake.hosts);
+	const browser = 'browser' in target ? target.browser() : target.context().browser();
+	const fullBodyFor304 = browser?.browserType().name() === 'webkit';
 	await target.route(
 		(url) => hosts.has(url.host),
 		async (route) => {
@@ -27,6 +29,7 @@ export async function installFakeGitHub(
 						headers: req.headers(),
 						...(body === null ? {} : { body: new Uint8Array(body) }),
 					}),
+					{ fullBodyFor304 },
 				);
 			} catch {
 				await route.abort('internetdisconnected');

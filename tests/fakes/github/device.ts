@@ -148,7 +148,8 @@ export class DeviceFlows {
 		if (scripted === 'pending') return { error: 'authorization_pending' };
 		if (scripted === 'expired') return { error: 'expired_token' };
 		if (scripted === 'denied') return { error: 'access_denied' };
-		if (scripted === 'success' && flow.state !== 'approved') this.approve({ userCode: flow.userCode });
+		if (scripted === 'success' && flow.state !== 'approved')
+			this.approve({ userCode: flow.userCode });
 
 		if (flow.state === 'expired' || now >= flow.expiresAt) return { error: 'expired_token' };
 		if (flow.state === 'denied') return { error: 'access_denied' };

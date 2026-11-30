@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
+ * Over 400 lines because the fake is one object: its state, controls and `handle` share private
+ * state, and splitting them would only pass that state around (the endpoint handlers and the
+ * device flow, which need little of it, are in routes.ts and device.ts).
+ *
  * The fake GitHub (phase-4.md 13.3, ADR-0019): one in-memory GitHub that answers exactly the
  * endpoints of `src/lib/storage/github/endpoints.ts` and the two relayed sign-in calls, with
  * GitHub's semantics for what the provider relies on. The state is one object, so every client of
@@ -80,6 +84,15 @@ export interface FailSpec extends Match {
 	readonly times?: number;
 	/** Let this many matching requests through first. */
 	readonly skip?: number;
+}
+export interface HandleOptions {
+	/**
+	 * Answer a conditional read that matches with 200 and the full body, though the request log
+	 * says 304. Playwright's WebKit cannot fulfill a 3xx (`route.fulfill` refuses it), so the
+	 * Playwright installer sets this there; a provider that compares the head's SHA still sees
+	 * "unchanged". Vitest and Chromium get the real 304.
+	 */
+	readonly fullBodyFor304?: boolean;
 }
 export interface Hold {
 	/** Resolves when a matching request has arrived and waits. */
@@ -461,7 +474,7 @@ export class FakeGitHub {
 		this.handle(new Request(input, init));
 
 	/** Answers one request; rejects with a `TypeError` for a host the fake does not serve. */
-	async handle(req: Request): Promise<Response> {
+	async handle(req: Request, opts: HandleOptions = {}): Promise<Response> {
 		if (this.offline) throw new TypeError('Failed to fetch (the fake GitHub is offline)');
 		const url = new URL(req.url);
 		const relay = url.origin === this.relayOrigin;
@@ -490,8 +503,8 @@ export class FakeGitHub {
 			at: this.clock.now(),
 		};
 		this.log.push(rec);
-		const res = await this.respond(rec, match, relayName, text);
-		rec.status = res.status;
+		const res = await this.respond(rec, match, relayName, text, opts);
+		rec.status = res.logStatus ?? res.status;
 		const out = new Headers(res.headers);
 		out.set('access-control-allow-origin', '*');
 		out.set(
@@ -527,7 +540,13 @@ export class FakeGitHub {
 		match: GitHubRequestMatch | null,
 		relayName: string | null,
 		text: string,
-	): Promise<{ status: number; body: string | null; headers: Record<string, string> }> {
+		opts: HandleOptions,
+	): Promise<{
+		status: number;
+		logStatus?: number;
+		body: string | null;
+		headers: Record<string, string>;
+	}> {
 		if (rec.method === 'OPTIONS') {
 			return {
 				status: 204,
@@ -570,10 +589,15 @@ export class FakeGitHub {
 			);
 		}
 		if (match === null) return this.json(404, { message: 'Not Found' });
-		if (text !== '' && rec.body === text) return this.json(400, { message: 'Problems parsing JSON' });
+		if (text !== '' && rec.body === text)
+			return this.json(400, { message: 'Problems parsing JSON' });
 
 		const token = rec.token === null ? undefined : this.tokens.get(rec.token);
-		if (!token || token.revoked || (token.expiresAt !== null && this.clock.now() >= token.expiresAt)) {
+		if (
+			!token ||
+			token.revoked ||
+			(token.expiresAt !== null && this.clock.now() >= token.expiresAt)
+		) {
 			return this.json(401, {
 				message: 'Bad credentials',
 				documentation_url: 'https://docs.github.com/rest',
@@ -615,13 +639,20 @@ export class FakeGitHub {
 			headers['cache-control'] = 'private, max-age=60, s-maxage=60';
 			headers['vary'] = 'Accept, Authorization, Cookie, X-GitHub-OTP';
 			const inm = rec.headers['if-none-match'];
-			if (inm !== undefined && inm.split(',').some((t) => t.trim().replace(/^W\//, '') === etag.slice(2))) {
+			if (
+				inm !== undefined &&
+				inm.split(',').some((t) => t.trim().replace(/^W\//, '') === etag.slice(2))
+			) {
 				status = 304;
 				out = null;
 			}
 		}
 		// A 304 does not count against the rate limit.
 		if (status !== 304) bucket.used++;
+		if (status === 304 && opts.fullBodyFor304) {
+			// What the log (and the rate limit) say is the 304; what the browser gets is the body.
+			return { status: 200, logStatus: 304, body, headers: { ...headers, ...rate() } };
+		}
 		return { status, body: out, headers: { ...headers, ...rate() } };
 	}
 }

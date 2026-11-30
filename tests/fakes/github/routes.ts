@@ -2,9 +2,13 @@
 /**
  * The endpoint handlers of the fake GitHub: one `case` per entry of `GITHUB_ENDPOINTS`
  * (src/lib/storage/github/endpoints.ts), answering as GitHub does for what the provider relies on.
+ * Over 400 lines because it is one `switch` over the endpoint table plus the JSON shapes it needs.
  * The shapes are checked against GitHub's OpenAPI description by openapi-drift.test.ts.
  */
-import { GITHUB_API_ORIGIN, type GitHubRequestMatch } from '../../../src/lib/storage/github/endpoints';
+import {
+	GITHUB_API_ORIGIN,
+	type GitHubRequestMatch,
+} from '../../../src/lib/storage/github/endpoints';
 import { base64Lines, decodeBase64, isTreeMode, makeCommit, type TreeEntry } from './git';
 import type { FakeGitHub, TokenRecord } from './fake-github';
 import { GitError, type FileRef, type GitRepo } from './store';
@@ -419,7 +423,12 @@ function route(f: FakeGitHub, c: Call): Api {
 			}
 			const author = f.signature(t.login);
 			const sha = r.put(
-				makeCommit({ tree: b['tree'], parents: parents as string[], author, message: b['message'] }),
+				makeCommit({
+					tree: b['tree'],
+					parents: parents as string[],
+					author,
+					message: b['message'],
+				}),
 			);
 			f.clock.advance(1000);
 			return ok(commitJson(r, sha), 201);
