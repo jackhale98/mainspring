@@ -79,6 +79,44 @@ describe('signing in with a token', () => {
 		);
 	});
 
+	it('works when the browser hides headers GitHub does not expose (review item 6)', async () => {
+		// What a page sees of a cross-origin response: the CORS-safelisted headers and the exposed
+		// ones. GitHub sends these two, but likely does not expose them.
+		const SAFE = ['cache-control', 'content-language', 'content-length', 'content-type', 'expires'];
+		const cors =
+			(f: Fetch): Fetch =>
+			async (i, init) => {
+				const res = await f(i, init);
+				const all = new Headers(res.headers);
+				all.set('github-authentication-token-expiration', '2027-01-01 00:00:00 UTC');
+				if (res.status === 403) all.set('x-accepted-github-permissions', 'contents=write');
+				const exposed = (all.get('access-control-expose-headers') ?? '')
+					.split(',')
+					.map((x) => x.trim().toLowerCase());
+				const seen = new Headers();
+				all.forEach((v, k) => {
+					if (SAFE.includes(k) || exposed.includes(k)) seen.set(k, v);
+				});
+				return new Response(res.body, { status: res.status, headers: seen });
+			};
+		const r = githubRig({ fetch: cors });
+		r.gh.seedRepo({ owner: 'octo', name: 'plans', files: { 'a.tjp': 'x\n' } });
+		r.gh.addToken(TOKEN, { login: 'octo' });
+		const s = await r.client.auth.signInWithToken(TOKEN, { keep: 'device' });
+		expect(s).toMatchObject({ status: 'signed-in', account: { expiresAt: null } });
+		if (s.status !== 'signed-in') return;
+		r.gh.addToken(TOKEN, { login: 'octo', contents: 'read' });
+		const w = await r.client.provider.write(r.loc(s.account.account), {
+			base: r.gh.head('octo/plans') ?? '',
+			files: new Map([['a.tjp', new TextEncoder().encode('y\n')]]),
+			message: 'm',
+		});
+		expect(w).toEqual({
+			status: 'failed',
+			error: { kind: 'permission', retryAfterMs: null, detail: 'github: createBlob 403' },
+		});
+	});
+
 	it('an empty repository cannot be probed: the hint decides', async () => {
 		const r = githubRig();
 		r.gh.seedRepo({ owner: 'octo', name: 'fresh', empty: true });

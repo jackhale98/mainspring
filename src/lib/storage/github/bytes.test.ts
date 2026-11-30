@@ -25,7 +25,10 @@ describe('base64 (endpoints.ts, Bytes)', () => {
 
 	it('encodes a large file in chunks', () => {
 		const big = new Uint8Array(200_000).map((_, i) => (i * 7) & 0xff);
-		expect(base64ToBytes(bytesToBase64(big))).toEqual(big);
+		const back = base64ToBytes(bytesToBase64(big));
+		// Buffer.equals: a deep equality of 200,000 elements is slow under load.
+		expect(back !== null && Buffer.from(back).equals(Buffer.from(big))).toBe(true);
+		expect(bytesToBase64(big)).toBe(Buffer.from(big).toString('base64'));
 	});
 
 	it('refuses what is not base64', () => {

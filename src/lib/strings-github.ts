@@ -4,6 +4,15 @@
  * pasted token cannot do, in plain words, naming the permissions to set on GitHub. Loaded with the
  * sign-in view (T15), never by a first load. The view's own copy (buttons, steps, the device code)
  * is T15's and goes here beside it.
+ *
+ * Notes for T15's copy (T8 review):
+ * - A session-only sign-in ends when the page reloads or the tab closes (it is kept in memory
+ *   only): say so where it is chosen, e.g. "You will sign in again after a reload".
+ * - Choosing session-only for an account that is kept on this device removes the kept sign-in of
+ *   that account (credentials.ts), so say that too.
+ * - GitHub may not let the page read which permission a refusal needed, nor a pasted token's
+ *   expiry (endpoints.ts, contract notes T8): the words for a `permission` failure are generic
+ *   ("This account cannot change this repository"), and an expiry is shown only when known.
  */
 import type { TokenProblem } from './storage/github/auth';
 

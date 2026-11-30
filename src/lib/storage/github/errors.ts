@@ -8,7 +8,7 @@
  * | Status | Kind | Why |
  * | --- | --- | --- |
  * | 401 | `auth` | after the one refresh (api.ts) |
- * | 403 | `permission` | rate-limit 403s never get here (net.ts); `x-accepted-github-permissions` goes in the detail |
+ * | 403 | `permission` | rate-limit 403s never get here (net.ts); `x-accepted-github-permissions` goes in the detail when the page may read it (endpoints.ts, contract notes T8) |
  * | 404, 410 | `not-found` | GitHub answers 404 for a private repository the account cannot see too |
  * | 409 | `not-found` | "Git Repository is empty": no branch, so nothing to read or commit on; the git endpoints cannot make a first commit |
  * | 422 | `server` | `updateRef`'s 422 is turned into `moved` by the provider before it gets here |

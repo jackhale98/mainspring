@@ -69,6 +69,22 @@
  *   forever (T5 re-check).
  * - **A lost digest means stamps alone.** If the browser's store refuses the folder's digests, a
  *   file is checked by its stamp only, as before the content check; one folder key holds one plan.
+ *
+ * Contract notes (T8, the GitHub provider; github/provider.ts, T8 review):
+ * - **A write that changes no bytes makes no commit.** A github write whose files all have the
+ *   bytes they have at `base`, without `parents`, is `written` at `base`, as an empty map is: the
+ *   provider compares git blob ids before it uploads, so nothing is uploaded or committed.
+ * - **`access` cannot answer `denied` offline, nor before anything asked.** It answers from the
+ *   stored credential and from what `requestAccess` learned in this page (its check lists the
+ *   repository's branches, one item); a repository never checked is `granted` until a request is
+ *   refused. Being offline never answers `denied` or `signed-out` for a usable credential.
+ * - **A folder that is a file is refused up front**, before anything is uploaded: a written path
+ *   whose folder is a file (or a link, or a submodule) at `base` is `failed` (`server`), and a
+ *   `dir` that is a file is `not-found` for `read` and `write`.
+ * - **A truncated listing of `dir`** (over 100,000 entries) is `too-large` for `read` and
+ *   `write`; only the repository listing walks subtrees (github/listing.ts).
+ * - **A base GitHub no longer has** (the branch was rewritten) is `moved` with `commit: null`;
+ *   one it lacks while the branch still points at it is `not-found`.
  */
 import type { WorkspacePath } from '../workspace/paths';
 import { hasIncludeSuffix, isProjectFile } from '../workspace/paths';

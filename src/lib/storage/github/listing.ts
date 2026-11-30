@@ -11,7 +11,7 @@
  *   only, likely the user's role rather than a fine-grained token's Contents permission (sign-in
  *   decides with a probe, token-sign-in.ts; verify on the real GitHub at T10).
  * - **An installation's account** is its `login`, or its `slug` where GitHub sends no login (an
- *   enterprise installation; schemas.ts types only `login`, T8 contract notes).
+ *   enterprise installation; schemas.ts, contract notes T8).
  * - **Plan folders.** The branch head's whole tree (`recursive=1`); a listing GitHub truncated is
  *   walked again a folder at a time, each subfolder with `recursive=1`, so a big repository still
  *   lists every plan folder. A folder whose own entries are truncated (over 100,000), or a walk past

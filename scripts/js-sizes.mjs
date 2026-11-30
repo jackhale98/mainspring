@@ -11,7 +11,7 @@
 //      is fetched in Text and Split, never in Visual: enforced too. So is the keyword docs asset
 //      (`engine/tj-docs.*.json.gz`, ADR-0017): a Visual-first load never requests it (a Text-first
 //      load does, after the editor mounts; that is reported, not enforced);
-//   2. the total gzip of every script in dist/_astro: a guard of 650,000 bytes against accidents,
+//   2. the total gzip of every script in dist/_astro: a guard of 700,000 bytes against accidents,
 //      enforced;
 //   3. each named lazy chunk (CHUNK_CAPS, matched by file name): its own cap, enforced.
 //
@@ -29,7 +29,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 
-export const TOTAL_CAP = 650_000;
+/**
+ * The whole app, every script in dist/_astro (the build with the test pages in CI): a tripwire
+ * against creep, not a budget (user, 2026-11-30; phase-4.md 27). Raised from 650,000 to 700,000
+ * when the lazy GitHub provider (T8, 10,429 bytes) took the CI build to 651,147, with the rest of
+ * Phase 4's lazy views still to come (the Pages build that ships was 638,035).
+ */
+export const TOTAL_CAP = 700_000;
 export const VISUAL_FIRST_CAP = 350_000;
 export const TEXT_FIRST_CAP = 455_000;
 /**
