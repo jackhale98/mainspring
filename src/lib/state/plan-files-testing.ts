@@ -69,6 +69,8 @@ export function browser(
 		readonly store?: () => LocalStore;
 		/** Loads the plan-files chunk (a test holds it back or fails it). */
 		readonly files?: () => Promise<typeof import('./plan-files')>;
+		/** The tabs' engine (default one that answers only when told). */
+		readonly client?: () => FakeEngineClient;
 	} = {},
 ) {
 	const factory = new IDBFactory();
@@ -81,7 +83,7 @@ export function browser(
 	const confirm = vi.fn((_m: string) => true);
 	const tab = (): AppState =>
 		new AppState({
-			client: new FakeEngineClient(),
+			client: o.client?.() ?? new FakeEngineClient(),
 			samples: [SAMPLE, OTHER, CASES],
 			confirm,
 			keyTarget: null,
