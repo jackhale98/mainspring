@@ -147,6 +147,10 @@ describe('needs review (26)', () => {
 		});
 		const o = await a.c.sync();
 		expect(o.kind).toBe('blocked');
+		// The engine's errors, pinned (T7 review: `waiting()` gave none).
+		expect(o.kind === 'blocked' && o.errors.map((e) => e.messageId)).toEqual([
+			'task_overspecified',
+		]);
 		expect(a.c.status).toEqual({ kind: 'blocked', errors: 1 });
 		expect(a.c.review?.blocks).toBe(true);
 		expect(a.c.review?.messages.map((m) => m.messageId)).toEqual(['task_overspecified']);

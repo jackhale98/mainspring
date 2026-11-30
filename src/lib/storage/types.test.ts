@@ -125,6 +125,7 @@ describe('locations and providers (6.1)', () => {
 			readonly kind: 'folder';
 			readonly handle: string;
 			readonly name: string;
+			readonly autoSave?: boolean;
 		}>();
 		expectTypeOf<GitHubLocation>().toEqualTypeOf<{
 			readonly kind: 'github';

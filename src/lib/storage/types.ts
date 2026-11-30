@@ -108,9 +108,15 @@ export type Location =
 	| { readonly kind: 'browser' }
 	/**
 	 * A local folder (Chromium, 7.2). `handle` is the key of the stored `FileSystemDirectoryHandle`
-	 * in the local store's database; `name` is the folder's name, for display.
+	 * in the local store's database; `name` is the folder's name, for display. `autoSave` (T7;
+	 * 18.6, "Save to the folder automatically"): opt-in, off when absent; T17 adds the setting.
 	 */
-	| { readonly kind: 'folder'; readonly handle: string; readonly name: string }
+	| {
+			readonly kind: 'folder';
+			readonly handle: string;
+			readonly name: string;
+			readonly autoSave?: boolean;
+	  }
 	/**
 	 * A folder of a GitHub repository (7.3). `account` is the signed-in account's key
 	 * (store-types.ts `GitHubCredential.account`); `branch` is the branch that was opened, the only

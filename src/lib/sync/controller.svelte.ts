@@ -12,6 +12,9 @@
  *   again (never by polling, folder-changes.ts `onReturn`).
  * - **What it watches**: the workspace (the changes are counted again a moment after typing
  *   stops) and the runner (a merge waiting is blocked or reviewed by each new result).
+ * - **A folder saves itself** only with "Save to the folder automatically" on (18.6; the
+ *   location's `autoSave`, off by default): `FOLDER_AUTOSAVE_MS` after the last change. Invalid
+ *   bytes still ask (the save answers `confirm`, which the setting does not answer).
  */
 import { onReturn } from '../storage/folder-changes';
 import type { Location } from '../storage/types';
@@ -21,6 +24,11 @@ import { SyncCore, type CoreView, type SyncDeps } from './core';
 
 /** How long after a change the changes are counted again. */
 export const RECOUNT_MS = 150;
+/**
+ * A folder with "Save to the folder automatically" on (18.6) saves this long after the last change
+ * (after autosave has kept it in the browser).
+ */
+export const FOLDER_AUTOSAVE_MS = 2_000;
 /** GitHub is asked on focus at most this often (6.3). */
 export const FOCUS_SYNC_MS = 60_000;
 
@@ -56,6 +64,8 @@ export interface ControllerOptions extends SyncDeps {
 	readonly page?: Page | null;
 	/** Sync once on start (default true). */
 	readonly syncAtStart?: boolean;
+	/** Default `FOLDER_AUTOSAVE_MS` (tests). */
+	readonly folderAutoSaveMs?: number;
 }
 
 export class Controller implements SyncController {
@@ -69,11 +79,14 @@ export class Controller implements SyncController {
 	readonly #offs: Array<() => void> = [];
 	readonly #watchers = new Set<(s: SyncStatus) => void>();
 	#recount: ReturnType<typeof setTimeout> | null = null;
+	#autoSave: ReturnType<typeof setTimeout> | null = null;
+	readonly #autoSaveMs: number;
 	#lastFocus = -Infinity;
 	readonly started: Promise<void>;
 
 	constructor(o: ControllerOptions) {
 		this.location = o.location;
+		this.#autoSaveMs = o.folderAutoSaveMs ?? FOLDER_AUTOSAVE_MS;
 		this.core = new SyncCore(o);
 		this.core.onView((v) => {
 			this.#v = v;
@@ -156,6 +169,7 @@ export class Controller implements SyncController {
 		this.core.dispose();
 		for (const off of this.#offs.splice(0)) off();
 		if (this.#recount !== null) clearTimeout(this.#recount);
+		if (this.#autoSave !== null) clearTimeout(this.#autoSave);
 	}
 
 	#changed(): void {
@@ -164,6 +178,13 @@ export class Controller implements SyncController {
 			this.#recount = null;
 			if (!this.core.disposed) this.core.recount();
 		}, RECOUNT_MS);
+		// 18.6: a folder saves itself only when the person turned that on (off by default).
+		if (this.location.kind !== 'folder' || this.location.autoSave !== true) return;
+		if (this.#autoSave !== null) clearTimeout(this.#autoSave);
+		this.#autoSave = setTimeout(() => {
+			this.#autoSave = null;
+			if (!this.core.disposed && !this.core.conflict) void this.save();
+		}, this.#autoSaveMs);
 	}
 
 	#listen(page: Page): void {

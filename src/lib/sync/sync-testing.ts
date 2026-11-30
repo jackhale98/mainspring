@@ -128,6 +128,8 @@ export interface DeviceOptions {
 	readonly idb?: IDBFactory;
 	/** Where `online`, focus and visibility come from (default none). */
 	readonly page?: Page | null;
+	/** A folder with "Save to the folder automatically" on (18.6), after this many ms. */
+	readonly autoSaveMs?: number;
 }
 
 export interface SyncRig {
@@ -203,9 +205,12 @@ async function open(
 	});
 	const runner = new FakeRunner(ws);
 	if (o.judge) runner.judge = o.judge;
+	const location: ProviderLocation =
+		o.autoSaveMs !== undefined && loc.kind === 'folder' ? { ...loc, autoSave: true } : loc;
 	const c = new Controller({
 		id,
-		location: loc,
+		location,
+		...(o.autoSaveMs !== undefined ? { folderAutoSaveMs: o.autoSaveMs } : {}),
 		workspace: ws,
 		runner,
 		store,

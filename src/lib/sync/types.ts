@@ -46,7 +46,9 @@
  *      (per file, the change set from its text now to the merged text), origin 'intent', with the
  *      `historyLabel` annotation (history-steps.ts) "Merged changes from GitHub" or "Reloaded from
  *      disk" (strings-sync.ts): one undo step; both stacks are kept. A merge equal to the
- *      workspace applies nothing (no empty step).
+ *      workspace applies nothing (no empty step). Besides ADR-0019 #8's two labels, two more
+ *      are accepted (T7 review): "Took changes from GitHub" (remote text with no local text to
+ *      merge) and "Merged changes from disk" (a folder's three-way merge).
  *   4. The edit's `base` is the file versions the merge was computed from. 'stale' (the user typed
  *      meanwhile) computes the merge again on the text now; nothing is applied to text the merge
  *      did not see.

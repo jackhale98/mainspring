@@ -5,7 +5,7 @@
 // also when only content changed with the same stamps (the revision does not move); an external
 // change with no local text is reloaded as one undo step; an added file a failed write left empty
 // takes ours; files with invalid bytes ask first; nothing is ever deleted.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHistory } from '../workspace/history';
 import { PLAN } from './merge-testing';
 import { remoteTexts, syncRig, type Device } from './sync-testing';
@@ -76,6 +76,20 @@ describe('save to a folder (7.2, 18.9)', () => {
 		const o = await d.c.save();
 		expect(o).toMatchObject({ kind: 'confirm', lossy: ['notes.tji'], errors: [] });
 		expect(await d.c.save({ anyway: true })).toMatchObject({ kind: 'synced', pushed: 1 });
+	});
+});
+
+describe('"Save to the folder automatically" (18.6)', () => {
+	it('is off by default; on, a change is written a moment after the last one', async () => {
+		const { r, d } = await rig();
+		d.type('plan.tjp', 'effort 3d', 'effort 4d');
+		await new Promise((x) => setTimeout(x, 50));
+		expect(remoteTexts(r)['plan.tjp']).toBe(PLAN['plan.tjp']);
+		const on = await r.device({ autoSaveMs: 10 });
+		opened.push(on);
+		on.type('plan.tjp', 'effort 3d', 'effort 6d');
+		await vi.waitFor(() => expect(remoteTexts(r)['plan.tjp']).toContain('effort 6d'));
+		await vi.waitFor(() => expect(on.c.status.kind).toBe('saved'));
 	});
 });
 

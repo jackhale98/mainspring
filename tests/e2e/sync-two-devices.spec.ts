@@ -20,7 +20,9 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { bootNodeEngine } from '../../engine/golden/run-wasm.mjs';
 import type { ScheduleResult } from '../../src/engine/protocol';
+import { edited } from '../../src/lib/sync/merge-testing';
 import type { SyncHook } from '../../src/lib/sync/sync-hook';
+import type { EditIntent } from '../../src/lib/tjp/edit/types';
 import type { GitHubLocation } from '../../src/lib/storage/types';
 import { expect, test, type Device } from './lib/fixtures';
 
@@ -50,6 +52,15 @@ const FILES = {
 	'plan.tjp': PLAN,
 	'people/team.tji': TEAM,
 	'work/phase1/tasks.tji': TASKS,
+};
+const A_EFFORT: EditIntent = { type: 'setAttr', task: 'x', attr: 'effort', value: '5d' };
+const DOCS: EditIntent = {
+	type: 'addTask',
+	parent: 'phase1',
+	index: 1,
+	id: 'docs',
+	name: 'Docs',
+	attrs: [['duration', '1d']],
 };
 
 type W = { readonly __mainspringSync: SyncHook };
@@ -164,10 +175,14 @@ test.describe('two devices (16.1)', () => {
 		page: Page,
 		github: Parameters<typeof remote>[0],
 		name: string,
+		expected: Record<string, string>,
 		parents: number,
 		seenB: readonly string[],
 	) {
+		// The merge the edit API gives, made in this process from the two sides' edits (M4): the
+		// remote and both devices hold exactly its bytes, and the oracle schedules it.
 		const want = remote(github);
+		expect(want).toEqual(expected);
 		expect(await texts(page)).toEqual(want);
 		expect(await texts(b.page)).toEqual(want);
 		const checked = await call(b.page, 'checked');
@@ -193,9 +208,7 @@ test.describe('two devices (16.1)', () => {
 		await open(b.page, TOKEN_B);
 		await call(b.page, 'watch');
 		// A: effort of X, committed.
-		expect(await edit(page, { type: 'setAttr', task: 'x', attr: 'effort', value: '5d' })).toBe(
-			'applied',
-		);
+		expect(await edit(page, A_EFFORT)).toBe('applied');
 		expect(await call(page, 'save')).toMatchObject({ kind: 'synced', pushed: 1 });
 		const afterA = github.head(REPO);
 		// B, offline: a person on X and a task in the included file, committed into the queue.
@@ -203,16 +216,7 @@ test.describe('two devices (16.1)', () => {
 		expect(await edit(b.page, { type: 'addAllocation', task: 'x', resource: 'qa' })).toBe(
 			'applied',
 		);
-		expect(
-			await edit(b.page, {
-				type: 'addTask',
-				parent: 'phase1',
-				index: 1,
-				id: 'docs',
-				name: 'Docs',
-				attrs: [['duration', '1d']],
-			}),
-		).toBe('applied');
+		expect(await edit(b.page, DOCS)).toBe('applied');
 		expect(await call(b.page, 'save')).toMatchObject({ kind: 'queued', why: 'offline' });
 		expect(await status(b.page)).toMatchObject({ kind: 'queued', why: 'offline', writes: 1 });
 		// Online: the sync merges with A's commit and makes the merge commit itself.
@@ -228,7 +232,20 @@ test.describe('two devices (16.1)', () => {
 		expect(merged['work/phase1/tasks.tji']).toContain('task docs "Docs"');
 		// A pulls.
 		expect(await call(page, 'sync')).toMatchObject({ kind: 'synced', pulled: true });
-		await settle(page, github, 'clean', merge.parents.length, await call(b.page, 'statuses'));
+		const expected = edited(
+			FILES,
+			A_EFFORT,
+			{ type: 'addAllocation', task: 'x', resource: 'qa' },
+			DOCS,
+		);
+		await settle(
+			page,
+			github,
+			'clean',
+			expected,
+			merge.parents.length,
+			await call(b.page, 'statuses'),
+		);
 	});
 
 	test('conflict: one attribute conflict, Take theirs, the merge committed', async ({
@@ -237,9 +254,7 @@ test.describe('two devices (16.1)', () => {
 	}) => {
 		await open(page, TOKEN_A);
 		await open(b.page, TOKEN_B);
-		expect(await edit(page, { type: 'setAttr', task: 'x', attr: 'effort', value: '5d' })).toBe(
-			'applied',
-		);
+		expect(await edit(page, A_EFFORT)).toBe('applied');
 		expect(await call(page, 'save')).toMatchObject({ kind: 'synced' });
 		expect(await edit(b.page, { type: 'setAttr', task: 'x', attr: 'effort', value: '8d' })).toBe(
 			'applied',
@@ -264,7 +279,15 @@ test.describe('two devices (16.1)', () => {
 		expect(remote(github)['plan.tjp']).toContain('effort 5d');
 		// A pulls the merge commit; its text is A's own (theirs was taken), so nothing changes there.
 		expect(await call(page, 'sync')).toMatchObject({ kind: 'synced', pushed: 0 });
-		await settle(page, github, 'conflict', merge.parents.length, await call(b.page, 'statuses'));
+		// Theirs taken: A's text.
+		await settle(
+			page,
+			github,
+			'conflict',
+			edited(FILES, A_EFFORT),
+			merge.parents.length,
+			await call(b.page, 'statuses'),
+		);
 	});
 
 	test('blocked: a dependency on a deleted task blocks the commit until the text is fixed', async ({
@@ -296,7 +319,16 @@ test.describe('two devices (16.1)', () => {
 		expect(merge.parents).toHaveLength(2);
 		// B's text is A's again (the dependency removed), so A's pull changes nothing there.
 		expect(await call(page, 'sync')).toMatchObject({ kind: 'synced', pushed: 0 });
-		await settle(page, github, 'blocked', merge.parents.length, await call(b.page, 'statuses'));
+		// The dependency removed: A's text, T deleted.
+		const expected = edited(FILES, { type: 'deleteTask', task: 't' });
+		await settle(
+			page,
+			github,
+			'blocked',
+			expected,
+			merge.parents.length,
+			await call(b.page, 'statuses'),
+		);
 	});
 
 	// Per project in a file of its own (workers end apart), then all of them in one (16.1 evidence).
