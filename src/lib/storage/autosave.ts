@@ -107,7 +107,8 @@ export function createAutosave(o: AutosaveOptions): Autosave {
 		if (e.type === 'pagehide' || page?.doc.visibilityState === 'hidden') void flush();
 	};
 	const unsubscribe = ws.subscribe((_s, _origin, info) => {
-		for (const p of info.paths) noted.add(p);
+		// A file `addFile` added (New file…, a pull) is stored like a changed one (phase-4.md 21).
+		for (const p of [...info.paths, ...(info.added ?? [])]) noted.add(p);
 		clearTimeout(timer);
 		timer = setTimeout(idle, o.delay ?? AUTOSAVE_MS);
 	});

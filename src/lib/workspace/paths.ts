@@ -15,6 +15,16 @@
  * - any other name is relative to the directory of the including file (`dirname + '/' + name`);
  * - the operating system resolves '.' and '..'. Like it, a '..' must follow a directory that
  *   exists, and it may not climb above the workspace root (`outside-workspace`).
+ *
+ * `includeName` is the reverse: the name an `include` in one file writes for another file, which
+ * `resolveIncludePath` resolves back to it.
+ *
+ * New files (phase-4.md 21, 22; `Workspace.addFile`): `newFileProblem` says why a path cannot be
+ * added. Disks may ignore letter case (the default on macOS and Windows; T5), so a path is compared
+ * with the files and folders already there by its case-folded form (NFC, then lower case): a file
+ * that differs only in case `exists`, and a folder on the path that is spelled in another case than
+ * an existing one, or that names an existing file (or the path naming an existing folder), is a
+ * `clash`.
  */
 import type { WorkspacePath } from '../../engine/protocol';
 
@@ -105,4 +115,69 @@ export function resolveIncludePath(
 	const path = segments.join('/');
 	if (!isWorkspacePath(path) || !lookup.file(path)) return { ok: false, problem: 'not-found' };
 	return { ok: true, path };
+}
+
+/**
+ * The name an `include` in `from` writes for `target`: relative to `from`'s directory, with '..'
+ * for each folder to climb. `resolveIncludePath(from, includeName(from, target), lookup)` gives
+ * `target` back when it exists.
+ */
+export function includeName(from: WorkspacePath, target: WorkspacePath): string {
+	const dir = dirname(from);
+	const up = dir === '' ? [] : dir.split('/');
+	const down = target.split('/');
+	let common = 0;
+	while (common < up.length && common < down.length - 1 && up[common] === down[common]) common++;
+	return [...up.slice(common).map(() => '..'), ...down.slice(common)].join('/');
+}
+
+/** Why a path cannot be added as a new file (module comment). */
+export type NewFileProblem =
+	/** Not a workspace path. */
+	| 'invalid'
+	/** Not a `.tji` file (kind 'include'), or not a `.tjp` or `.tji` file (kind 'plan'). */
+	| 'bad-suffix'
+	/** A file with this path exists, in this or another letter case. */
+	| 'exists'
+	/** A folder on the path differs in case from an existing one, or a file and a folder clash. */
+	| 'clash';
+
+/** The case-folded form paths are compared by (module comment). */
+export const foldPath = (p: string): string => p.normalize('NFC').toLowerCase();
+
+/**
+ * Why `path` cannot be added beside `existing` (module comment), or null when it can. `kind`:
+ * 'include' allows `.tji` files only ("New file…"); 'plan' any `.tjp` or `.tji` file (a file a pull
+ * brings, T7).
+ */
+export function newFileProblem(
+	path: string,
+	existing: Iterable<WorkspacePath>,
+	kind: 'include' | 'plan',
+): NewFileProblem | null {
+	if (!isWorkspacePath(path)) return 'invalid';
+	if (!hasIncludeSuffix(path) && (kind === 'include' || !isProjectFile(path))) return 'bad-suffix';
+	const files = new Set<string>();
+	const dirs = new Map<string, Set<string>>();
+	for (const f of existing) {
+		files.add(foldPath(f));
+		for (let i = f.indexOf('/'); i >= 0; i = f.indexOf('/', i + 1)) {
+			const d = f.slice(0, i);
+			const k = foldPath(d);
+			const spellings = dirs.get(k) ?? new Set<string>();
+			spellings.add(d);
+			dirs.set(k, spellings);
+		}
+	}
+	const key = foldPath(path);
+	if (files.has(key)) return 'exists';
+	if (dirs.has(key)) return 'clash';
+	for (let i = path.indexOf('/'); i >= 0; i = path.indexOf('/', i + 1)) {
+		const d = path.slice(0, i);
+		const k = foldPath(d);
+		if (files.has(k)) return 'clash';
+		const spellings = dirs.get(k);
+		if (spellings && !spellings.has(d)) return 'clash';
+	}
+	return null;
 }

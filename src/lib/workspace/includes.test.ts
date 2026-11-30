@@ -5,6 +5,7 @@ import {
 	buildIncludeGraph,
 	compareParseOrder,
 	contextConflicts,
+	notIncluded,
 	parseOrderKey,
 	visitsOf,
 	type IncludeGraph,
@@ -346,5 +347,24 @@ describe('parse order', () => {
 		const sorted = [z, m, at('orphan.tji', 0), a].sort((p, q) => compareParseOrder(g, p, q));
 		expect(sorted).toEqual([a, m, z, at('orphan.tji', 0)]);
 		expect(compareParseOrder(g, at('orphan.tji', 1), at('orphan.tji', 0))).toBeGreaterThan(0);
+	});
+});
+
+describe('notIncluded (phase-4.md 21, "Not included")', () => {
+	it('lists the files the graph does not reach, in path order', () => {
+		const files = {
+			'plan.tjp': `${HEADER}\ninclude "a.tji"\n# include "z.tji"\n`,
+			'a.tji': 'include "lib/b.tji"\n',
+			'lib/b.tji': '',
+			'z.tji': '',
+			'lib/c.tji': '',
+			'old.tjp': HEADER,
+		};
+		const g = graphOf(files);
+		expect(notIncluded(g, Object.keys(files))).toEqual(['lib/c.tji', 'old.tjp', 'z.tji']);
+	});
+	it('counts a file read only from a prolog include as included (its error is its own)', () => {
+		const files = { 'plan.tjp': `include "m.tji"\n${HEADER}\n`, 'm.tji': '' };
+		expect(notIncluded(graphOf(files), Object.keys(files))).toEqual([]);
 	});
 });

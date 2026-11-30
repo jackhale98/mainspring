@@ -15,7 +15,7 @@
  * - `EditOp`: one change an intent asks for, built by layout.ts and checked by apply.ts.
  *
  * Phase 3 (phase-3.md 6.5) adds `clearLeave` and `gapToTask`. Polish item 15 adds `renameTask`'s
- * optional `id`.
+ * optional `id`. Phase 4 (phase-4.md 21, "New file") adds `addInclude`.
  */
 import type { ChangeSet } from '@codemirror/state';
 import type { WorkspaceEdit, WorkspaceSnapshot } from '../../workspace/workspace';
@@ -44,6 +44,11 @@ export type TaskAttr =
 export type ResourceAttr = 'efficiency' | 'rate' | 'email' | 'managers';
 export type ProjectAttr =
 	'timezone' | 'now' | 'timeformat' | 'currency' | 'dailyworkinghours' | 'weekstartsmonday';
+/**
+ * What an included file is for (phase-4.md 21): 'people' ("People and settings") or 'tasks'. It
+ * decides only where `addInclude` writes the `include` line (include-add.ts).
+ */
+export type IncludeKind = 'people' | 'tasks';
 /** Text as TaskJuggler writes it ('5d', '2026-03-02-09:00', 'alap'); booleans for flags; id lists. */
 export type AttrValue = string | boolean | readonly string[];
 export type Scope = { kind: 'project' } | { kind: 'resource'; resource: ResourceId };
@@ -134,6 +139,11 @@ export type EditIntent =
 	 */
 	| { type: 'gapToTask'; task: TaskId; target: TaskId; name: string; id?: string }
 	| { type: 'declareFlag'; flag: string }
+	/**
+	 * Writes `include "<file>"` in the entry `.tjp`, the name relative to the entry's directory, at
+	 * the place `kind` gives (include-add.ts; phase-4.md 21). `file` is a workspace `.tji` file.
+	 */
+	| { type: 'addInclude'; file: WorkspacePath; kind: IncludeKind }
 	/** Produced by formatFile only. */
 	| { type: 'format'; file: WorkspacePath };
 

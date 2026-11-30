@@ -73,7 +73,7 @@ export function generatedCase(seed: number, type: IntentType, aim?: Aim, pin?: n
 			name: `plan ${seed}.${attempt}`,
 			type,
 			entry: facts.entry,
-			files,
+			files: { ...files, ...drawn.files },
 			facts,
 			sem,
 			drawn,
@@ -82,7 +82,7 @@ export function generatedCase(seed: number, type: IntentType, aim?: Aim, pin?: n
 			attempt,
 			...(aim ? { aim } : {}),
 		};
-		if (!seek || drawn.mustRefuse || edits(facts.entry, files, drawn.intent)) return made;
+		if (!seek || drawn.mustRefuse || edits(facts.entry, made.files, drawn.intent)) return made;
 		fallback ??= made;
 	}
 	if (fallback) return fallback;
@@ -164,7 +164,7 @@ function corpusOf(p: CorpusPlan, seed: number, type: IntentType, drawn: Drawn): 
 		name: p.id,
 		type,
 		entry: p.entry,
-		files: p.files,
+		files: { ...p.files, ...drawn.files },
 		facts: p.facts,
 		sem: p.sem,
 		drawn,

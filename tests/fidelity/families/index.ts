@@ -11,6 +11,7 @@ import { depsFamily } from './deps';
 import { flagsFamily } from './flags';
 import { formatFamily } from './format';
 import { gapTaskFamily } from './gap-task';
+import { includeFamily } from './include';
 import { leaveClearFamily } from './leave-clear';
 import { projectFamily } from './project';
 import { renameFamily } from './rename';
@@ -31,6 +32,7 @@ export const FAMILIES: readonly Family[] = [
 	taskTreeFamily,
 	leaveClearFamily,
 	gapTaskFamily,
+	includeFamily,
 ];
 
 /** The 7.1 intents whose edit code has not merged: listed as skipped, not enforced. */

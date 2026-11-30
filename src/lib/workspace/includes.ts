@@ -345,3 +345,13 @@ export function visitsOf(graph: IncludeGraph, path: WorkspacePath): IncludeVisit
 export function contextConflicts(graph: IncludeGraph): IncludeVisit[] {
 	return graph.visits.filter((v) => graph.tops.get(v.file) !== v.top);
 }
+
+/**
+ * The files of `files` the include graph does not reach from the entry, in path order: what the
+ * file switcher marks "Not included" (phase-4.md 21). A file read only through an include the
+ * graph cannot see (written in a macro body, or produced by a macro call) is listed too; the
+ * engine's file list is the truth there (module comment).
+ */
+export function notIncluded(graph: IncludeGraph, files: Iterable<WorkspacePath>): WorkspacePath[] {
+	return [...files].filter((p) => !graph.tops.has(p)).sort();
+}
