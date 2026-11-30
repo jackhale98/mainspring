@@ -194,6 +194,52 @@ describe('a commit (7.3)', () => {
 			await client.provider.write(loc, { base, files: files({ 'odd.tji': 'y' }), message: 'm' }),
 		).toMatchObject({ status: 'failed', error: { kind: 'server' } });
 	});
+
+	it('refuses up front a path whose folder is a file at the base (review item 5)', async () => {
+		const { gh, client, loc } = await seeded();
+		gh.commit('octo/plans', { files: { 'plans/x/notes': 'a file, not a folder\n' } });
+		const base = gh.head('octo/plans') ?? '';
+		gh.clearRequests();
+		expect(
+			await client.provider.write(loc, {
+				base,
+				files: files({ 'plan.tjp': 'x\n', 'notes/deep/inner.tji': 'y\n' }),
+				message: 'm',
+			}),
+		).toEqual({
+			status: 'failed',
+			error: {
+				kind: 'server',
+				retryAfterMs: null,
+				detail: 'github: a folder of a written path is a file',
+			},
+		});
+		expect(gh.requestsOf('createBlob')).toHaveLength(0);
+		expect(gh.head('octo/plans')).toBe(base);
+	});
+
+	it('refuses up front a location whose folder is a file (review item 5)', async () => {
+		const { gh, client, loc, base } = await seeded();
+		const target: GitHubLocation = { ...loc, dir: 'plans/x/README.md' };
+		const out = await client.provider.write(target, {
+			base,
+			files: files({ 'plan.tjp': 'x\n' }),
+			message: 'm',
+		});
+		expect(out).toEqual({
+			status: 'failed',
+			error: { kind: 'not-found', retryAfterMs: null, detail: 'github: the folder is a file' },
+		});
+		expect(gh.requestsOf('createBlob')).toHaveLength(0);
+		await expect(client.provider.read(target)).rejects.toMatchObject({
+			error: { kind: 'not-found', detail: 'github: the folder is a file' },
+		});
+		await expect(
+			client.provider.read({ ...loc, dir: 'plans/x/README.md/deeper' }),
+		).rejects.toMatchObject({
+			error: { detail: 'github: the folder is a file' },
+		});
+	});
 });
 
 describe('someone else wrote first (8.1 #4)', () => {

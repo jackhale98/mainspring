@@ -95,7 +95,10 @@ export interface GitObjects {
 		recursive: boolean,
 		signal?: AbortSignal,
 	): Promise<TreeListing>;
-	/** `loc.dir`'s tree SHA under the root tree `root`, a level at a time; null when absent. */
+	/**
+	 * `loc.dir`'s tree SHA under the root tree `root`, a level at a time; null when absent. Rejects
+	 * with `not-found` ("the folder is a file") when a part of it is a file, a link or a submodule.
+	 */
 	dir(loc: GitHubLocation, root: string, signal?: AbortSignal): Promise<string | null>;
 	/** Every entry under a folder's tree (recursive); `too-large` when GitHub truncated it. */
 	files(loc: GitHubLocation, dir: string | null, signal?: AbortSignal): Promise<readonly Entry[]>;
@@ -195,11 +198,13 @@ export function createGitObjects(api: GitHubApi, cacheBytes = 16 * 1024 * 1024):
 			let cur = root;
 			for (const seg of loc.dir === '' ? [] : loc.dir.split('/')) {
 				const t = await tree(loc, cur, false, signal);
-				const e = t.entries.find((x) => x.path === seg && x.type === 'tree');
+				const e = t.entries.find((x) => x.path === seg);
 				if (!e) {
 					if (t.truncated) throw fail('too-large', 'github: tree truncated');
 					return null;
 				}
+				// Refused here, not left to GitHub: nothing is uploaded for a folder that cannot be.
+				if (e.type !== 'tree') throw fail('not-found', 'github: the folder is a file');
 				cur = e.sha;
 			}
 			return cur;

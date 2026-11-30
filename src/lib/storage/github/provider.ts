@@ -28,8 +28,10 @@
  *   commit GitHub no longer has (the branch was rewritten) is `moved` with no commit. Nothing is
  *   written without a message. A write whose files are all unchanged, without `parents`, makes no
  *   commit and is `written` at `base`. The plan as it would be after the write is checked against
- *   the limits first (`too-large`), and a written path that is not a regular file at `base` (a
- *   link, a submodule, a folder) is refused (`server`) rather than replaced.
+ *   the limits first (`too-large`). Refused before anything is uploaded, rather than left to GitHub:
+ *   a written path that is not a regular file at `base` (a link, a submodule, a folder) and one
+ *   with a folder that is a file there (`server`), and a `dir` that is a file (`not-found`, as
+ *   `read` answers).
  * - **access** answers from the stored credential (auth.ts `usable`) and from what this instance
  *   learned (a repository that refused it is `denied`); **requestAccess** refreshes the token and
  *   asks GitHub for the repository's branches (one item): 404 or 403 is `denied`, a final 401
@@ -81,6 +83,16 @@ const failed = (kind: StorageErrorKind, detail: string): WriteResult => ({
 });
 const repoPath = (dir: string, p: string): string => (dir === '' ? p : `${dir}/${p}`);
 const byPath = <T>([a]: [string, T], [b]: [string, T]): number => (a < b ? -1 : a > b ? 1 : 0);
+/** Whether a folder on the way to `path` is something else than a folder at the base. */
+function folderIsFile(path: string, base: ReadonlyMap<string, Entry>): boolean {
+	const parts = path.split('/');
+	for (let i = 1; i < parts.length; i++) {
+		const e = base.get(parts.slice(0, i).join('/'));
+		if (e && e.type !== 'tree') return true;
+	}
+	return false;
+}
+
 const planEntry = (e: Entry): boolean =>
 	isFileEntry(e) && isWorkspacePath(e.path) && isPlanFile(e.path);
 
@@ -179,7 +191,11 @@ export function createGitHubProvider(o: ProviderOptions): GitHubProvider {
 		const problem = planLimitProblem(sizes.values());
 		if (problem) return failed('too-large', `github: past the ${problem} limit`);
 
-		const todo = await uploads(req, new Map(entries.map((e) => [e.path, e])));
+		const byPath = new Map(entries.map((e) => [e.path, e]));
+		if ([...req.files.keys()].some((p) => folderIsFile(p, byPath))) {
+			return failed('server', 'github: a folder of a written path is a file');
+		}
+		const todo = await uploads(req, byPath);
 		if (!Array.isArray(todo)) return todo;
 		if (todo.length === 0 && req.parents === undefined) {
 			return { status: 'written', revision: req.base };
