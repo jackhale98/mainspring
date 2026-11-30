@@ -124,7 +124,7 @@ import type { AppStorageState } from './app-storage';
 import { Keeping } from './keeping.svelte';
 import type { Acquire, MadeAt, Opening, Unstored, Where } from './plan-keeper';
 import type { ChoosePlan, LossyAsk, PlanAsk, PlanFilesHost } from './plan-files';
-import type { FolderLocation, Location } from '../storage/types';
+import type { FolderLocation, GitHubLocation, Location } from '../storage/types';
 
 export type PhoneTab = 'plan' | 'gantt' | 'people' | 'text';
 export type Phase = 'loading' | 'ready' | 'failed';
@@ -211,8 +211,13 @@ export class AppState implements AppStorageState {
 	readOnly = $state(false);
 	/** Keeping plans in this browser (keeping.svelte.ts): the line, the plans, the notices. */
 	readonly keeping: Keeping;
-	/** The sync controller is T7's; until then no plan has one. */
-	readonly sync: SyncController | null = null;
+	/**
+	 * The open plan's sync controller (T7, sync/types.ts): a stored plan this tab owns gets one once
+	 * its lazy chunk is here (a folder's or GitHub's, or a browser-only one); null for a plan that is
+	 * not stored, or read-only here.
+	 */
+	sync = $state.raw<SyncController | null>(null);
+	#syncToken = 0;
 	/** The service worker's state is T11's. */
 	readonly pwa: PwaState = INITIAL_PWA_STATE;
 	#label = $state('');
@@ -251,9 +256,17 @@ export class AppState implements AppStorageState {
 	reveal = $state.raw<Reveal | null>(null);
 	/**
 	 * True while the open plan has changes that are only in this tab (the store refused them or
-	 * cannot be used), so switching plans or reloading asks first. Stored changes are not dirty.
+	 * cannot be used), so switching plans or reloading asks first. Stored changes are not unkept.
 	 */
-	dirty = $state(false);
+	unkept = $state(false);
+	/**
+	 * The open plan has changes the provider does not have (6.7, T7): changes only in this tab
+	 * (`unkept`), or what its sync controller has not sent (`SyncController.unsent`). Switching
+	 * plans and reloading ask only about `unkept`: the rest is stored.
+	 */
+	get dirty(): boolean {
+		return this.unkept || (this.sync?.unsent ?? false);
+	}
 	/** What the docs sheet shows: the documentation at the cursor when it was opened. */
 	docsContent = $state.raw<HoverContent | null>(null);
 	/** The editor view, set by the editor panel. Not reactive. */
@@ -381,9 +394,16 @@ export class AppState implements AppStorageState {
 					this.storedId = id;
 					this.#label = label;
 					writePref(this.#prefs, LAST_PLAN_KEY, key);
+					const c = this.#current;
+					const u = this.#opening?.unstored;
+					if (c) {
+						this.#attachSync(c.ws, c.runner, id, u?.at?.location ?? HERE.location, {
+							...(u?.at ? { sync: { base: u.at.base, queue: [], conflict: null } } : {}),
+						});
+					}
 				},
 				lost: () => this.#readOnlyNow(),
-				dirty: (on) => (this.dirty = on),
+				dirty: (on) => (this.unkept = on),
 			},
 			{ prefs: this.#prefs, store: opts.store, acquire: opts.acquire, load: opts.keeper },
 		);
@@ -429,7 +449,7 @@ export class AppState implements AppStorageState {
 	/** A reload the app starts (a retry that a failed chunk needs): stores first, asks if it would lose changes. */
 	async reloadPage(): Promise<boolean> {
 		await this.flush();
-		if (this.dirty && !this.#confirm(strings.update.confirmReload)) return false;
+		if (this.unkept && !this.#confirm(strings.update.confirmReload)) return false;
 		globalThis.location.reload();
 		return true;
 	}
@@ -485,8 +505,13 @@ export class AppState implements AppStorageState {
 		return this.#files((m, h) => m.openFiles(h, files, o.choose), false);
 	}
 
-	/** GitHub is T8's and T15's: nothing opens yet. */
-	readonly openGitHub = none;
+	/**
+	 * Opens a repository folder as a plan kept here with GitHub as its location (plan-files.ts; T7).
+	 * The sign-in and the repository pick are T15's views.
+	 */
+	openGitHub(loc: GitHubLocation, o: { readonly choose?: ChoosePlan } = {}): Promise<boolean> {
+		return this.#files((m, h) => m.openGitHub(h, loc, o.choose), false);
+	}
 
 	/** Save to… a folder (plan-files.ts); GitHub is T8's. */
 	saveTo(target: Location): Promise<SyncOutcome> {
@@ -625,7 +650,65 @@ export class AppState implements AppStorageState {
 		writePref(this.#prefs, LAST_PLAN_KEY, o.key);
 		this.keeping.opened(ws, o);
 		this.keeping.refresh();
+		const runner = this.#current?.runner;
+		if (runner && o.stored?.lock) {
+			this.#attachSync(ws, runner, o.stored.id, this.#where.location, o);
+		}
 		return true;
+	}
+
+	/**
+	 * Gives the open plan its sync controller (T7), from its lazy chunk: browser-only.svelte.ts for a
+	 * plan only in this browser, attach.ts (with the provider) for a folder or GitHub. A controller
+	 * that arrives after the plan closed or went read-only is disposed.
+	 */
+	#attachSync(
+		ws: Workspace,
+		runner: ScheduleRunner,
+		id: WorkspaceId,
+		location: Location,
+		o: Pick<Opening, 'sync'>,
+	): void {
+		this.#detachSync();
+		const token = ++this.#syncToken;
+		const live = () =>
+			token === this.#syncToken && this.#current?.ws === ws && !this.readOnly;
+		const take = (c: SyncController) => {
+			if (live()) this.sync = c;
+			else c.dispose();
+		};
+		if (location.kind === 'browser' || !o.sync) {
+			import('../sync/browser-only.svelte').then(
+				(m) => live() && take(new m.BrowserOnlyController(() => this.keeping.keep)),
+				() => undefined,
+			);
+			return;
+		}
+		const stored = o.sync;
+		void Promise.all([import('../sync/attach'), this.keeping.keeper()])
+			.then(([m, k]) =>
+				live()
+					? m.attachSync({
+							id,
+							location,
+							workspace: ws,
+							runner,
+							store: k.store,
+							flush: () => this.flush(),
+							stored,
+							lossy: this.#where.lossy,
+							zones: this.#zones,
+						})
+					: null,
+			)
+			.then((c) => c && take(c))
+			.catch((e: unknown) => console.error('sync controller failed to load', e));
+	}
+
+	#detachSync(): void {
+		this.#syncToken++;
+		this.sync?.dispose();
+		this.sync = null;
 	}
 
 	/**
@@ -640,7 +723,7 @@ export class AppState implements AppStorageState {
 	/** Before another plan opens: stores what autosave holds, then asks (`ask`) if changes would be lost. */
 	async #leave(ask: string = strings.topBar.confirmSwitch): Promise<boolean> {
 		await this.flush();
-		return !this.dirty || this.#confirm(ask);
+		return !this.unkept || this.#confirm(ask);
 	}
 
 	/** Nothing edits the plan in this tab any more (module comment). */
@@ -648,6 +731,7 @@ export class AppState implements AppStorageState {
 		if (this.readOnly) return;
 		this.keeping.stop();
 		this.readOnly = true;
+		this.#detachSync();
 		this.edits?.dispose();
 		this.edits = null;
 		this.history.attach(null);
@@ -754,7 +838,7 @@ export class AppState implements AppStorageState {
 				}
 			}),
 		];
-		this.dirty = false;
+		this.unkept = false;
 		this.collapsed = new Set();
 		this.ganttFilter.clear();
 		this.selection.clear();
@@ -776,6 +860,7 @@ export class AppState implements AppStorageState {
 		this.keeping.opened(ws, o);
 		if (stored) this.keeping.refresh();
 		if (stored && !stored.lock) this.#readOnlyNow();
+		else if (stored) this.#attachSync(ws, runner, stored.id, this.#where.location, o);
 		this.phase = 'ready';
 		return true;
 	}
@@ -831,6 +916,7 @@ export class AppState implements AppStorageState {
 
 	#teardown(): void {
 		// What autosave still holds is stored, then the lock is given up (plan-keeper.ts).
+		this.#detachSync();
 		this.keeping.end();
 		this.#current = null;
 		this.edits?.dispose();
@@ -1284,8 +1370,6 @@ function sampleOpening(sample: Sample): Opening {
 		unstored: { name: label, label, from: { sample: sample.id as SampleId } },
 	};
 }
-
-const none = (): Promise<boolean> => Promise.resolve(false);
 
 /** Opening files and folders, Save to… and Export: a lazy chunk (plan-files.ts, 12.1). */
 const plans = () => import('./plan-files');

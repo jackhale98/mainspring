@@ -37,7 +37,7 @@
 	const kind = $derived(
 		refused
 			? 'refused'
-			: k.keep.kind === 'failed' && app.dirty
+			: k.keep.kind === 'failed' && app.unkept
 				? 'failed'
 				: app.readOnly
 					? app.heldElsewhere !== null

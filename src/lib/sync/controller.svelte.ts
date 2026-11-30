@@ -1,0 +1,179 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/**
+ * The sync controller of a plan at a provider (phase-4.md 6.3; sync/types.ts is the contract):
+ * the reactive `SyncController` over `SyncCore` (core.ts). Lazy: the app loads it (attach.ts) when
+ * a stored plan at a folder or on GitHub opens; a browser-only plan gets browser-only.svelte.ts.
+ *
+ * - **Status** (`statusOf`): one state at a time, in the order of sync/types.ts (status-order.ts):
+ *   a store failure, working, conflict, blocked, review, a provider failure, queued, needs-access,
+ *   changes, saved.
+ * - **When it syncs** (6.3, 7.2, 7.3): on start; GitHub on `online` and on focus or the page shown
+ *   again, at most once a minute, and on a retry's backoff; a folder on focus and the page shown
+ *   again (never by polling, folder-changes.ts `onReturn`).
+ * - **What it watches**: the workspace (the changes are counted again a moment after typing
+ *   stops) and the runner (a merge waiting is blocked or reviewed by each new result).
+ */
+import { onReturn } from '../storage/folder-changes';
+import type { Location } from '../storage/types';
+import type { CommitDraft, ConflictState, MergeReview, Resolution, SaveOptions } from './types';
+import type { SyncController, SyncOutcome, SyncStatus } from './types';
+import { SyncCore, type CoreView, type SyncDeps } from './core';
+
+/** How long after a change the changes are counted again. */
+export const RECOUNT_MS = 150;
+/** GitHub is asked on focus at most this often (6.3). */
+export const FOCUS_SYNC_MS = 60_000;
+
+/** The status a view holds (module comment). */
+export function statusOf(v: CoreView, online: boolean): SyncStatus {
+	if (v.storeFailure) return { kind: 'failed', where: 'store', error: v.storeFailure };
+	if (v.working) return { kind: 'working', what: v.working };
+	if (v.conflict) return { kind: 'conflict', conflicts: v.conflict.merge.conflicts.length };
+	if (v.blocked !== null) return { kind: 'blocked', errors: v.blocked };
+	if (v.review && !v.review.blocks) return { kind: 'review', warnings: v.review.messages.length };
+	if (v.failure) return { kind: 'failed', where: 'provider', error: v.failure };
+	if (v.queue.length > 0) {
+		const why =
+			v.wait?.why ?? (v.access !== 'granted' ? 'needs-access' : online ? 'retrying' : 'offline');
+		return { kind: 'queued', writes: v.queue.length, why, retryAt: v.wait?.retryAt ?? null };
+	}
+	if (v.access !== 'granted') return { kind: 'needs-access', access: v.access };
+	if (v.changes > 0 || v.merging) return { kind: 'changes', files: Math.max(v.changes, 1) };
+	return { kind: 'saved', at: v.savedAt, revision: v.revision };
+}
+
+/** Where `online`, focus and visibility come from; null for none (tests). */
+export interface Page {
+	readonly win: EventTarget;
+	readonly doc: EventTarget & { readonly visibilityState: DocumentVisibilityState };
+}
+
+export interface ControllerOptions extends SyncDeps {
+	readonly page?: Page | null;
+	/** Sync once on start (default true). */
+	readonly syncAtStart?: boolean;
+}
+
+export class Controller implements SyncController {
+	readonly location: Location;
+	readonly core: SyncCore;
+	#v = $state.raw<CoreView>(null as unknown as CoreView);
+	readonly status = $derived(statusOf(this.#v, this.#online()));
+	readonly unsent = $derived(
+		this.#v.changes > 0 || this.#v.queue.length > 0 || this.#v.conflict !== null || this.#v.merging,
+	);
+	readonly #offs: Array<() => void> = [];
+	#recount: ReturnType<typeof setTimeout> | null = null;
+	#lastFocus = -Infinity;
+	readonly started: Promise<void>;
+
+	constructor(o: ControllerOptions) {
+		this.location = o.location;
+		this.core = new SyncCore(o);
+		this.core.onView((v) => (this.#v = v));
+		this.core.recount();
+		this.#offs.push(
+			o.workspace.subscribe(() => this.#changed()),
+			o.runner.subscribe((s) => this.core.ran(s.latest)),
+		);
+		const page = o.page === undefined ? defaultPage() : o.page;
+		if (page) this.#listen(page);
+		this.started = this.core
+			.run(async () => {
+				await this.core.merges.restore();
+				return { kind: 'cancelled' };
+			})
+			.then(() => undefined);
+		if (o.syncAtStart !== false) void this.sync();
+	}
+
+	#online(): boolean {
+		return this.core?.online() ?? true;
+	}
+
+	get queue() {
+		return this.#v.queue;
+	}
+
+	get conflict(): ConflictState | null {
+		return this.#v.conflict;
+	}
+
+	get review(): MergeReview | null {
+		return this.#v.review;
+	}
+
+	/** Remote paths that differ from a workspace file only by case (merge-flow.ts "Case"). */
+	get clashes() {
+		return this.#v.clashes;
+	}
+
+	save(o?: SaveOptions): Promise<SyncOutcome> {
+		return this.core.save(o);
+	}
+
+	sync(): Promise<SyncOutcome> {
+		return this.core.sync();
+	}
+
+	resolve(r: readonly Resolution[]): Promise<SyncOutcome> {
+		return this.core.merges.resolve(r);
+	}
+
+	discardQueued(writeId: string): Promise<void> {
+		return this.core.discardQueued(writeId);
+	}
+
+	draft(signal?: AbortSignal): Promise<CommitDraft | null> {
+		return this.core.draft(signal);
+	}
+
+	reconnect(): Promise<SyncOutcome> {
+		return this.core.reconnect();
+	}
+
+	dispose(): void {
+		this.core.dispose();
+		for (const off of this.#offs.splice(0)) off();
+		if (this.#recount !== null) clearTimeout(this.#recount);
+	}
+
+	#changed(): void {
+		if (this.#recount !== null) clearTimeout(this.#recount);
+		this.#recount = setTimeout(() => {
+			this.#recount = null;
+			if (!this.core.disposed) this.core.recount();
+		}, RECOUNT_MS);
+	}
+
+	#listen(page: Page): void {
+		if (this.location.kind === 'folder') {
+			this.#offs.push(onReturn(() => this.sync(), page));
+			return;
+		}
+		const online = () => void this.sync();
+		const focus = () => {
+			const now = Date.now();
+			if (now - this.#lastFocus < FOCUS_SYNC_MS) return;
+			this.#lastFocus = now;
+			void this.sync();
+		};
+		const shown = () => {
+			if (page.doc.visibilityState === 'visible') focus();
+		};
+		page.win.addEventListener('online', online);
+		page.win.addEventListener('focus', focus);
+		page.doc.addEventListener('visibilitychange', shown);
+		this.#offs.push(() => {
+			page.win.removeEventListener('online', online);
+			page.win.removeEventListener('focus', focus);
+			page.doc.removeEventListener('visibilitychange', shown);
+		});
+	}
+}
+
+function defaultPage(): Page | null {
+	return typeof window === 'undefined' || typeof document === 'undefined'
+		? null
+		: { win: window, doc: document };
+}

@@ -42,6 +42,7 @@ import {
 	isStorageFailure,
 	storageError,
 	type FolderLocation,
+	type GitHubLocation,
 	type Location,
 	type StorageError,
 	type WorkspaceId,
@@ -209,6 +210,55 @@ export async function openFolder(
 	const entry = await entryOf(plans, loc.name, choose);
 	if (entry === null || !(await h.leave())) return false;
 	const name = plans.length > 1 ? `${loc.name}: ${entry}` : loc.name;
+	return h.make(
+		{ name, label: name, from: { opened: true } },
+		{ entry, files: Object.fromEntries(base.files) },
+		{ location: loc, base: { ...base, kept: new Set(), summary: null } },
+	);
+}
+
+const sameRepoFolder = (a: Location, b: GitHubLocation): boolean =>
+	a.kind === 'github' &&
+	a.account === b.account &&
+	a.owner.toLowerCase() === b.owner.toLowerCase() &&
+	a.repo.toLowerCase() === b.repo.toLowerCase() &&
+	a.branch === b.branch &&
+	a.dir === b.dir;
+
+/**
+ * "Open from GitHub" (T7; T15's views call it with the location the person picked): a repository
+ * folder kept here already opens as it was kept; otherwise its plan files are read (the GitHub
+ * client loads then), several `.tjp` files ask which, and the plan is stored at once with the
+ * repository folder as its location and what was read as its sync base. Nothing is written.
+ */
+export async function openGitHub(
+	h: PlanFilesHost,
+	loc: GitHubLocation,
+	choose: ChoosePlan = asking(h),
+): Promise<boolean> {
+	const kept = await h
+		.keeper()
+		.then((k) => k.plans())
+		.catch((): readonly StoredPlan[] => []);
+	const known = kept.find((s) => sameRepoFolder(s.location, loc));
+	if (known) return h.openStored(known.id);
+	let base: ReturnType<typeof decodeSnapshot>;
+	try {
+		const { githubClient } = await import('../storage/github/shared');
+		base = decodeSnapshot(await githubClient().provider.read(loc));
+	} catch (e) {
+		h.say(sentence(errorOf(e)), true);
+		return false;
+	}
+	const plans = planEntries(base.files.keys());
+	if (plans.length === 0) {
+		h.say(S.noPlan, true);
+		return false;
+	}
+	const where = loc.dir === '' ? loc.repo : `${loc.repo}/${loc.dir}`;
+	const entry = await entryOf(plans, where, choose);
+	if (entry === null || !(await h.leave())) return false;
+	const name = plans.length > 1 ? `${where}: ${entry}` : where;
 	return h.make(
 		{ name, label: name, from: { opened: true } },
 		{ entry, files: Object.fromEntries(base.files) },

@@ -36,7 +36,7 @@
 
 	function reload(): void {
 		// What autosave holds is stored first; it asks only if changes would be lost (T4 review L1).
-		void app.flush().then(() => updates?.reloadAsking(app.dirty));
+		void app.flush().then(() => updates?.reloadAsking(app.unkept));
 	}
 
 	const s = $derived(app.status);

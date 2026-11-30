@@ -14,9 +14,19 @@
 import { encodePlanFile } from '../storage/codec';
 import type { PendingWrite, SyncBase } from '../storage/store-types';
 import type { StorageError, WorkspacePath } from '../storage/types';
-import type { ScheduleSummary } from './types';
+import type { WorkspaceSnapshot } from '../workspace/workspace';
+import type { ScheduleSummary, SyncOutcome } from './types';
 
 export type Texts = ReadonlyMap<WorkspacePath, string>;
+
+export const CANCELLED: SyncOutcome = { kind: 'cancelled' };
+
+/** The texts of a snapshot. */
+export function textsOf(s: WorkspaceSnapshot): Map<WorkspacePath, string> {
+	const out = new Map<WorkspacePath, string>();
+	for (const [p, f] of s.files) out.set(p, f.text.toString());
+	return out;
+}
 
 /** The paths of `files` whose text differs from `ref`'s (added ones too), sorted. */
 export function changedPaths(files: Texts, ref: Texts): WorkspacePath[] {

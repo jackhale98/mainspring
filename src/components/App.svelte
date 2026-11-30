@@ -245,7 +245,7 @@
 		app.readOnly ||
 			app.keeping.cleared ||
 			app.keeping.unopened !== null ||
-			(app.keeping.keep.kind === 'failed' && app.dirty),
+			(app.keeping.keep.kind === 'failed' && app.unkept),
 	);
 
 	let body: HTMLElement | undefined = $state();

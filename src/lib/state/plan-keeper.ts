@@ -28,7 +28,13 @@ import { strings } from '../strings';
 import { createAutosave, type Autosave, type AutosaveState } from '../storage/autosave';
 import { createLocalStore } from '../storage/local-store';
 import { acquire, type HeldLock } from '../storage/lock';
-import type { LocalStore, StoredPlan, SyncBase } from '../storage/store-types';
+import type {
+	LocalStore,
+	PendingWrite,
+	StoredConflict,
+	StoredPlan,
+	SyncBase,
+} from '../storage/store-types';
 import { isWorkspaceId, StorageFailure, storageError } from '../storage/types';
 import type { Location, WorkspaceId, WorkspacePath } from '../storage/types';
 import type { SampleWorkspace } from '../workspace/samples';
@@ -111,10 +117,22 @@ export interface Opening {
 	/** Where it lives (T5); default: only in this browser, from nothing known, nothing lossy. */
 	readonly where?: Where;
 	/**
+	 * A stored plan at a provider: its base, queue and waiting conflict as stored, for its sync
+	 * controller (T7). Absent for a plan only in this browser.
+	 */
+	readonly sync?: StoredSync;
+	/**
 	 * Its first save stores every file whole (Save to…, T5: the workspace stays open, and what was
 	 * typed while the plan moved is kept too).
 	 */
 	readonly all?: boolean;
+}
+
+/** What a stored plan's sync controller starts from (T7; store-types.ts `OpenedPlan`). */
+export interface StoredSync {
+	readonly base: SyncBase;
+	readonly queue: readonly PendingWrite[];
+	readonly conflict: StoredConflict | null;
 }
 
 /** What the keeper tells `AppState` about the plan it keeps (`k`). */
@@ -208,6 +226,9 @@ export class PlanKeeper {
 				restored: true,
 				keptAt: plan.updatedAt,
 				where: { location: plan.location, from: plan.from, lossy },
+				...(opened.base && plan.location.kind !== 'browser'
+					? { sync: { base: opened.base, queue: opened.queue, conflict: opened.conflict } }
+					: {}),
 			};
 		} catch (e) {
 			lock?.release();
@@ -236,7 +257,13 @@ export class PlanKeeper {
 			unstored: null,
 			fresh: 'newPlan' in p.from,
 			where: { location: at?.location ?? BROWSER, from: p.from, lossy },
+			...(at ? { sync: { base: at.base, queue: [], conflict: null } } : {}),
 		};
+	}
+
+	/** The local store (the sync controller writes the base, the queue and conflicts, T7). */
+	get store(): LocalStore {
+		return this.#store;
 	}
 
 	/** Deletes a stored plan and all its records (Save to… moved it elsewhere, T5). */
