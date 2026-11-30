@@ -57,7 +57,8 @@ export function applyTexts(
 	label: string,
 ): ApplyResult {
 	const now = ws.snapshot();
-	for (const [p, f] of from.files) if (now.files.get(p)?.version !== f.version) return { kind: 'stale' };
+	for (const [p, f] of from.files)
+		if (now.files.get(p)?.version !== f.version) return { kind: 'stale' };
 	if (now.files.size !== from.files.size) return { kind: 'stale' };
 	const add: WorkspacePath[] = [];
 	const lookup: WorkspacePath[] = [...now.files.keys()];

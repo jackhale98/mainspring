@@ -55,7 +55,9 @@ describe('save on GitHub (6.5, 18.9)', () => {
 		expect(o).toMatchObject({ kind: 'synced', pushed: 1 });
 		expect(r.head()).not.toBe(before);
 		expect(remoteTexts(r)['plan.tjp']).toBe(a.texts()['plan.tjp']);
-		expect(r.fake.repo('octo/plans').commit(r.head()!)?.message).toBe('Edit plan.tjp\n\nFiles: plan.tjp');
+		expect(r.fake.repo('octo/plans').commit(r.head()!)?.message).toBe(
+			'Edit plan.tjp\n\nFiles: plan.tjp',
+		);
 		// Only the changed file was uploaded.
 		expect(r.fake.requestsOf('createBlob')).toHaveLength(2);
 		expect(a.c.status.kind).toBe('saved');
@@ -160,7 +162,9 @@ describe('the offline queue (7.3, 8.1 #1)', () => {
 		expect(want['plan.tjp']).toContain('effort 6d');
 		expect(remoteTexts(r)).toEqual(want);
 		expect(a.c.queue).toHaveLength(0);
-		expect(r.fake.requestsOf('updateRef').every((x) => (x.body as { force?: unknown }).force === false)).toBe(true);
+		expect(
+			r.fake.requestsOf('updateRef').every((x) => (x.body as { force?: unknown }).force === false),
+		).toBe(true);
 	});
 });
 

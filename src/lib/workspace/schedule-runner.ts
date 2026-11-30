@@ -203,8 +203,7 @@ class Runner implements ScheduleRunner {
 				failure && this.#failureSnap
 					? { revision: failure.revision, snapshot: this.#failureSnap, error: failure.error }
 					: null,
-			gaveUp:
-				this.#engine === 'failed' ? { snapshot: this.#ws.snapshot(), error: GAVE_UP } : null,
+			gaveUp: this.#engine === 'failed' ? { snapshot: this.#ws.snapshot(), error: GAVE_UP } : null,
 		};
 	}
 

@@ -671,8 +671,7 @@ export class AppState implements AppStorageState {
 	): void {
 		this.#detachSync();
 		const token = ++this.#syncToken;
-		const live = () =>
-			token === this.#syncToken && this.#current?.ws === ws && !this.readOnly;
+		const live = () => token === this.#syncToken && this.#current?.ws === ws && !this.readOnly;
 		const take = (c: SyncController) => {
 			if (live()) this.sync = c;
 			else c.dispose();

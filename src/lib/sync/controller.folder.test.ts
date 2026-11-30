@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The sync controller on a folder (phase-4.md 7.2, 18.6, 18.9; sync/types.ts; types.ts contract
+// notes T5), over the in-memory File System Access fake: Save writes only the changed files, never
+// waiting for a check; a folder that changed on disk is read, merged by text and written again,
+// also when only content changed with the same stamps (the revision does not move); an external
+// change with no local text is reloaded as one undo step; an added file a failed write left empty
+// takes ours; files with invalid bytes ask first; nothing is ever deleted.
+import { afterEach, describe, expect, it } from 'vitest';
+import { createHistory } from '../workspace/history';
+import { PLAN } from './merge-testing';
+import { remoteTexts, syncRig, type Device } from './sync-testing';
+
+const opened: Device[] = [];
+afterEach(() => {
+	for (const d of opened.splice(0)) d.dispose();
+});
+
+async function rig(files: Readonly<Record<string, string>> = PLAN) {
+	const r = await syncRig(files, 'folder');
+	const fs = r.fs!;
+	const d = await r.device({ judge: () => ({ ok: false }) });
+	opened.push(d);
+	return { r, fs, d };
+}
+
+describe('save to a folder (7.2, 18.9)', () => {
+	it('writes only the changed files at once, though the plan does not schedule', async () => {
+		const { r, fs, d } = await rig();
+		const stamp = fs.stamp('people.tji');
+		fs.advance(5000);
+		d.type('plan.tjp', 'effort 3d', 'effort 4d');
+		const o = await d.c.save();
+		expect(o).toMatchObject({ kind: 'synced', pushed: 1 });
+		expect(d.runner.checks).toBe(0);
+		expect(remoteTexts(r)).toEqual(d.texts());
+		expect(fs.stamp('people.tji')).toEqual(stamp);
+		expect(d.c.status.kind).toBe('saved');
+		expect(await d.c.save()).toMatchObject({ kind: 'synced', pushed: 0 });
+	});
+
+	it('merges what changed on disk meanwhile and writes again (moved)', async () => {
+		const { r, fs, d } = await rig();
+		fs.advance(5000);
+		fs.put('more.tji', PLAN['more.tji'].replace('effort 1d', 'effort 6d'));
+		fs.advance(5000);
+		d.type('plan.tjp', 'effort 3d', 'effort 4d');
+		const history = createHistory(d.ws);
+		const o = await d.c.save();
+		expect(o).toMatchObject({ kind: 'synced', pulled: true, pushed: 1 });
+		expect(d.texts()['more.tji']).toContain('effort 6d');
+		expect(remoteTexts(r)).toEqual(d.texts());
+		expect(history.top()?.label).toBe('Merged changes from disk');
+		history.dispose();
+	});
+
+	it('merges by text when only content changed with the same stamps (the revision stays)', async () => {
+		const { r, fs, d } = await rig();
+		const before = fs.stamp('more.tji');
+		// Another program writes the same size within the clock's tick.
+		fs.put('more.tji', PLAN['more.tji'].replace('effort 1d', 'effort 7d'), before.lastModified);
+		expect(fs.stamp('more.tji')).toEqual(before);
+		d.type('more.tji', 'allocate qa', 'allocate dev');
+		const o = await d.c.save();
+		expect(o.kind).toBe('synced');
+		expect(d.texts()['more.tji']).toContain('effort 7d');
+		expect(d.texts()['more.tji']).toContain('allocate dev');
+		expect(remoteTexts(r)).toEqual(d.texts());
+	});
+
+	it('asks before writing a changed file that had bytes that are not UTF-8 (18.11)', async () => {
+		const r = await syncRig(PLAN, 'folder');
+		r.fs!.put('notes.tji', new Uint8Array([0x23, 0x20, 0xe9, 0x0a]));
+		const d = await r.device();
+		opened.push(d);
+		d.type('notes.tji', '\n', '\n# more\n');
+		const o = await d.c.save();
+		expect(o).toMatchObject({ kind: 'confirm', lossy: ['notes.tji'], errors: [] });
+		expect(await d.c.save({ anyway: true })).toMatchObject({ kind: 'synced', pushed: 1 });
+	});
+});
+
+describe('changes on disk (7.2)', () => {
+	it('are reloaded as one undo step when there is no local text; a file deleted on disk is kept', async () => {
+		const { fs, d } = await rig();
+		const history = createHistory(d.ws);
+		fs.advance(5000);
+		fs.put('plan.tjp', PLAN['plan.tjp'].replace('effort 3d', 'effort 9d'));
+		fs.remove('more.tji');
+		const o = await d.c.sync();
+		expect(o).toMatchObject({ kind: 'synced', pulled: true });
+		expect(d.texts()['plan.tjp']).toContain('effort 9d');
+		expect(d.texts()['more.tji']).toBe(PLAN['more.tji']);
+		expect([...d.c.core.base.kept]).toEqual(['more.tji']);
+		expect(history.top()?.label).toBe('Reloaded from disk');
+		// Saving another change does not write the kept file back.
+		d.type('people.tji', '"QA"', '"Quality"');
+		await d.c.save();
+		expect(fs.bytes('more.tji')).toBeNull();
+		history.dispose();
+	});
+
+	it('takes ours for an added file a failed write left empty on disk', async () => {
+		const { r, fs, d } = await rig();
+		d.ws.addFile('extra.tji', 'resource ops "Ops"\n');
+		// A save that created the file and failed before its content (types.ts notes T5).
+		fs.put('extra.tji', '');
+		fs.advance(5000);
+		const o = await d.c.sync();
+		expect(o.kind).toBe('synced');
+		expect(d.texts()['extra.tji']).toBe('resource ops "Ops"\n');
+		expect(d.c.conflict).toBeNull();
+		await d.c.save();
+		expect(remoteTexts(r)['extra.tji']).toBe('resource ops "Ops"\n');
+	});
+
+	it('only touched (the same text): the revision moves and nothing is asked', async () => {
+		const { fs, d } = await rig();
+		fs.advance(5000);
+		fs.touch('plan.tjp');
+		const before = d.c.core.base.revision;
+		expect(await d.c.sync()).toMatchObject({ kind: 'synced', pulled: false });
+		expect(d.c.core.base.revision).not.toBe(before);
+	});
+});

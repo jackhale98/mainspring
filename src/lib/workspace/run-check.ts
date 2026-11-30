@@ -46,7 +46,14 @@ export function checkOf(r: RunRecord, snapshot: WorkspaceSnapshot): ScheduleChec
 }
 
 function failedCheck(snapshot: WorkspaceSnapshot, error: EngineError): ScheduleCheck {
-	return { version: snapshot.version, snapshot, ok: false, errors: [], record: null, failure: error };
+	return {
+		version: snapshot.version,
+		snapshot,
+		ok: false,
+		errors: [],
+		record: null,
+		failure: error,
+	};
 }
 
 /** The answer `held` gives for `version`, or null while nothing covers it. */
@@ -71,7 +78,11 @@ export class Checks {
 	readonly #waiting = new Set<Waiter>();
 
 	/** A call of `checked`: answered at once by `now`, else when `settle` covers it. */
-	wait(version: number, now: ScheduleCheck | null, signal?: AbortSignal): Promise<ScheduleCheck | null> {
+	wait(
+		version: number,
+		now: ScheduleCheck | null,
+		signal?: AbortSignal,
+	): Promise<ScheduleCheck | null> {
 		if (signal?.aborted) return Promise.resolve(null);
 		if (now) return Promise.resolve(now);
 		return new Promise((resolve) => {

@@ -80,9 +80,14 @@ function formatter(zone: string | null, year: boolean): Intl.DateTimeFormat {
 
 /** "12 Mar -> 19 Mar 2027": the year only on the second date, or on both when they differ. */
 function span(zone: string | null, a: number, b: number): string {
+	return M.dates(...spanParts(zone, a, b));
+}
+
+/** The two dates of `span`, apart (the finish line words them itself). */
+function spanParts(zone: string | null, a: number, b: number): [string, string] {
 	const y = formatter(zone, true);
 	const differ = y.format(a).slice(-4) !== y.format(b).slice(-4);
-	return M.dates(formatter(zone, differ).format(a), y.format(b));
+	return [formatter(zone, differ).format(a), y.format(b)];
 }
 
 /** A calendar distance in words: days, else hours, else minutes. */
@@ -112,7 +117,8 @@ function clausesOf(before: ScheduleSummary, after: ScheduleSummary): Clause[] {
 	const added = new Set([...after.tasks.keys()].filter((id) => !before.tasks.has(id)));
 	const removed = new Set([...before.tasks.keys()].filter((id) => !after.tasks.has(id)));
 	for (const id of added) {
-		if (!underOne(after.tasks, id, added)) out.push({ text: M.add(after.tasks.get(id)!.name), detail: null });
+		if (!underOne(after.tasks, id, added))
+			out.push({ text: M.add(after.tasks.get(id)!.name), detail: null });
 	}
 	for (const id of removed) {
 		if (!underOne(before.tasks, id, removed)) {
@@ -171,7 +177,8 @@ export const commitMessage: CommitMessageFn = (before, after, files) => {
 	);
 	if (before) {
 		const [f0, f1] = [instant(before, before.finish), instant(after, after.finish)];
-		if (f0 !== null && f1 !== null && f0 !== f1) body.push(M.finish(...spanParts(after.zone, f0, f1)));
+		if (f0 !== null && f1 !== null && f0 !== f1)
+			body.push(M.finish(...spanParts(after.zone, f0, f1)));
 		const people = new Set([...before.booked.keys(), ...after.booked.keys()]);
 		const changed: string[] = [];
 		for (const p of [...people].sort()) {
@@ -185,13 +192,6 @@ export const commitMessage: CommitMessageFn = (before, after, files) => {
 	if (sorted.length > 0) body.push(M.files(sorted.join(', ')));
 	return { subject, body: body.join('\n') };
 };
-
-/** The two dates of `span`, apart (the finish line words them itself). */
-function spanParts(zone: string | null, a: number, b: number): [string, string] {
-	const y = formatter(zone, true);
-	const differ = y.format(a).slice(-4) !== y.format(b).slice(-4);
-	return [formatter(zone, differ).format(a), y.format(b)];
-}
 
 /** The message as one string: subject, a blank line, the body (types.ts `WriteRequest.message`). */
 export function messageText(m: { readonly subject: string; readonly body: string }): string {

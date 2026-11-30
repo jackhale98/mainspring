@@ -1,0 +1,211 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The summary and the generated commit message (phase-4.md 6.5, 13.1; sync/types.ts): tasks added,
+// removed and moved, people added and removed, the finish before and after, booked time, dates in
+// the plan's zone, no finish line without a base summary, deterministic.
+import { describe, expect, it } from 'vitest';
+import type { TaskResult } from '../../engine/protocol';
+import { buildIndex } from '../tjp/index';
+import { result } from '../workspace/testing/fake-engine-client';
+import { createWorkspace } from '../workspace/workspace';
+import { commitMessage, messageText, summarize } from './commit-message';
+import type { ScheduleSummary, TaskSummary } from './types';
+
+const DAY = 1440;
+const index = buildIndex(
+	createWorkspace({ entry: 'plan.tjp', files: { 'plan.tjp': '' } }).snapshot(),
+);
+
+function task(
+	id: string,
+	start: number,
+	end: number,
+	allocated: string[] = [],
+	parent: string | null = null,
+): TaskResult {
+	return {
+		id,
+		name: id.toUpperCase(),
+		parent,
+		source: null,
+		milestone: false,
+		scenarios: {
+			plan: {
+				scheduled: true,
+				start,
+				end,
+				allocated,
+				criticalness: 0,
+				pathCriticalness: 0,
+				direction: 'asap',
+				complete: null,
+				depends: [],
+				precedes: [],
+				allocate: [],
+			},
+		},
+	};
+}
+
+function summary(
+	tasks: Record<string, Partial<TaskSummary> & { start: number; end: number }>,
+	o: Partial<ScheduleSummary> = {},
+): ScheduleSummary {
+	const map = new Map<string, TaskSummary>();
+	for (const [id, t] of Object.entries(tasks)) {
+		map.set(id, {
+			name: t.name ?? id,
+			parent: t.parent ?? null,
+			allocated: t.allocated ?? [],
+			start: t.start,
+			end: t.end,
+		});
+	}
+	const ends = [...map.values()].map((t) => t.end ?? 0);
+	return {
+		finish: ends.length ? Math.max(...ends) : null,
+		start: '2027-03-01T00:00:00Z',
+		zone: null,
+		tasks: map,
+		booked: new Map(),
+		names: new Map([
+			['ana', 'Ana'],
+			['ben', 'Ben'],
+		]),
+		...o,
+	};
+}
+
+describe('summarize (6.5)', () => {
+	it('reads the first active scenario, the people booked, booked minutes and names', () => {
+		const r = result(1, {
+			tasks: [task('a', 0, 2 * DAY, ['ana']), task('a.b', DAY, 2 * DAY, ['ana'], 'a')],
+			resources: [
+				{ id: 'ana', name: 'Ana', parent: null, source: null, group: false, scenarios: {} },
+			],
+			bookings: [
+				{
+					scenario: 'plan',
+					resource: 'ana',
+					task: 'a.b',
+					intervals: [
+						[0, 480],
+						[1440, 1920],
+					],
+				},
+				{ scenario: 'other', resource: 'ana', task: 'a.b', intervals: [[0, 99]] },
+			],
+		});
+		const s = summarize(r, index);
+		expect(s.finish).toBe(2 * DAY);
+		expect(s.start).toBe('2026-01-05T00:00:00Z');
+		expect(s.tasks.get('a.b')).toEqual({
+			name: 'A.B',
+			parent: 'a',
+			start: DAY,
+			end: 2 * DAY,
+			allocated: ['ana'],
+		});
+		expect(s.booked.get('ana')).toBe(960);
+		expect(s.names.get('ana')).toBe('Ana');
+	});
+});
+
+describe('commitMessage (6.5)', () => {
+	it('says what moved, by how much, with the dates and the finish in the body', () => {
+		const before = summary({
+			build: { name: 'Build', start: 0, end: 2 * DAY },
+			test: { name: 'Test', start: 2 * DAY, end: 3 * DAY },
+		});
+		const after = summary({
+			build: { name: 'Build', start: 2 * DAY, end: 4 * DAY },
+			test: { name: 'Test', start: 4 * DAY, end: 5 * DAY, allocated: ['ana'] },
+		});
+		const m = commitMessage(before, after, ['plan.tjp']);
+		expect(m.subject).toBe(
+			"Move 'Build' 2 days later; move 'Test' 2 days later; add Ana to 'Test'",
+		);
+		expect(m.body).toBe(
+			[
+				"- Move 'Build' 2 days later (1 Mar -> 3 Mar 2027)",
+				"- Move 'Test' 2 days later (3 Mar -> 5 Mar 2027)",
+				"- Add Ana to 'Test'",
+				'Finish: 4 Mar -> 6 Mar 2027',
+				'Files: plan.tjp',
+			].join('\n'),
+		);
+	});
+
+	it('names added and removed tasks once per subtree, people removed, and more than three clauses', () => {
+		const before = summary({
+			a: { start: 0, end: DAY, allocated: ['ben'] },
+			old: { name: 'Old', start: 0, end: DAY },
+			'old.kid': { start: 0, end: DAY, parent: 'old' },
+		});
+		const after = summary({
+			a: { start: 0, end: DAY },
+			n: { name: 'New', start: 0, end: DAY },
+			'n.k': { name: 'Kid', start: 0, end: DAY, parent: 'n' },
+			m: { name: 'Other', start: 0, end: DAY },
+		});
+		const m = commitMessage(before, after, ['b.tji', 'a.tji']);
+		expect(m.subject).toBe("Add 'New'; add 'Other'; remove 'Old'; and 1 more change");
+		expect(m.body).toContain("- Remove Ben from 'a'");
+		expect(m.body).toContain('Files: a.tji, b.tji');
+	});
+
+	it('says an end that moved when the start did not; hours under a day', () => {
+		const before = summary({ t: { name: 'T', start: 0, end: 480 } });
+		const after = summary({ t: { name: 'T', start: 0, end: 600 } });
+		expect(commitMessage(before, after, ['plan.tjp']).subject).toBe("End 'T' 2 hours later");
+	});
+
+	it('compares instants when the project start moved', () => {
+		const before = summary({ t: { name: 'T', start: DAY, end: 2 * DAY } });
+		const after = summary(
+			{ t: { name: 'T', start: 0, end: DAY } },
+			{ start: '2027-03-02T00:00:00Z' },
+		);
+		expect(commitMessage(before, after, ['plan.tjp']).subject).toBe('Edit plan.tjp');
+	});
+
+	it('shows dates in the plan zone', () => {
+		const before = summary({ t: { name: 'T', start: 0, end: DAY } }, { zone: 'Pacific/Auckland' });
+		const after = summary(
+			{ t: { name: 'T', start: DAY, end: 2 * DAY } },
+			{ zone: 'Pacific/Auckland' },
+		);
+		// Midnight UTC is 13:00 the same day in Auckland (NZDT, UTC+13).
+		expect(commitMessage(before, after, []).body).toContain('(1 Mar -> 2 Mar 2027)');
+	});
+
+	it('lists booked time that changed', () => {
+		const before = summary(
+			{},
+			{
+				booked: new Map([
+					['ana', 960],
+					['ben', 480],
+				]),
+			},
+		);
+		const after = summary(
+			{},
+			{
+				booked: new Map([
+					['ana', 1440],
+					['ben', 480],
+				]),
+			},
+		);
+		expect(commitMessage(before, after, ['plan.tjp']).body).toContain('Booked time: Ana +8 h');
+	});
+
+	it('names the files, with no finish line, without a base summary; and is deterministic', () => {
+		const after = summary({ t: { start: 0, end: DAY } });
+		const m = commitMessage(null, after, ['b.tji', 'a.tji']);
+		expect(m).toEqual({ subject: 'Edit 2 files', body: 'Files: a.tji, b.tji' });
+		expect(commitMessage(null, after, ['b.tji', 'a.tji'])).toEqual(m);
+		expect(messageText(m)).toBe('Edit 2 files\n\nFiles: a.tji, b.tji');
+		expect(messageText({ subject: 'S', body: '' })).toBe('S');
+	});
+});

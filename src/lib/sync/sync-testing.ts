@@ -222,7 +222,11 @@ async function open(
 			const state = ws.state(file);
 			const at = state.doc.toString().indexOf(find);
 			if (at < 0) throw new Error(`no "${find}" in ${file}`);
-			ws.commit(file, state.update({ changes: { from: at, to: at + find.length, insert } }), 'typing');
+			ws.commit(
+				file,
+				state.update({ changes: { from: at, to: at + find.length, insert } }),
+				'typing',
+			);
 		},
 		async reload(r = {}) {
 			await saves.flush();

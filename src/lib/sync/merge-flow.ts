@@ -50,10 +50,7 @@ const stop = (outcome: SyncOutcome): Taken => ({ kind: 'stop', outcome });
 const SLICE_MS = 8;
 
 /** For one conflict id, the last choice wins; earlier ids keep their order. */
-export function withChoices(
-	old: readonly Resolution[],
-	add: readonly Resolution[],
-): Resolution[] {
+export function withChoices(old: readonly Resolution[], add: readonly Resolution[]): Resolution[] {
 	const by = new Map<string, Resolution>();
 	for (const r of [...old, ...add]) {
 		by.delete(r.conflict);
@@ -90,7 +87,8 @@ export class MergeFlow {
 			if (c.github) {
 				const head = await c.d.provider.head(c.d.location, c.abort.signal);
 				if (head === null) return stop(c.failedRead(gone()));
-				if (c.stored) return this.#again(head === c.stored.theirs.revision ? null : await this.readGitHub());
+				if (c.stored)
+					return this.#again(head === c.stored.theirs.revision ? null : await this.readGitHub());
 				if (head === c.base.revision) return { kind: 'clean', pulled: false };
 				return await this.take(await this.readGitHub(), 'github');
 			}
@@ -101,7 +99,8 @@ export class MergeFlow {
 				c.abort.signal,
 			);
 			if (fc.kind === 'gone') return stop(c.failedRead(gone()));
-			if (fc.kind === 'same') return c.stored ? this.#again(null) : { kind: 'clean', pulled: false };
+			if (fc.kind === 'same')
+				return c.stored ? this.#again(null) : { kind: 'clean', pulled: false };
 			if (fc.kind === 'touched') {
 				await c.setBase({ ...c.base, revision: fc.revision });
 				return c.stored ? this.#again(null) : { kind: 'clean', pulled: false };
@@ -218,7 +217,11 @@ export class MergeFlow {
 			const m = await this.#merge(from, remote);
 			if (c.d.workspace.snapshot().version !== from.version) continue;
 			if (m.conflicts.length > 0) {
-				const s: StoredConflict = { theirs: { ...theirs, files: remote }, foundAt: c.now(), choices: [] };
+				const s: StoredConflict = {
+					theirs: { ...theirs, files: remote },
+					foundAt: c.now(),
+					choices: [],
+				};
 				await c.setStored(s);
 				this.#show(s, m);
 				return stop({ kind: 'conflict', conflicts: m.conflicts.length });
@@ -243,6 +246,7 @@ export class MergeFlow {
 		const c = this.#c;
 		c.clashes = [];
 		c.failure = null;
+		c.access = 'granted';
 		c.savedAt = c.now();
 		c.recount();
 	}
@@ -302,7 +306,11 @@ export class MergeFlow {
 		const edits: ReviewEdit[] = [];
 		if (over.size > 0) {
 			for (const file of [...new Set([...base.keys(), ...ours.keys(), ...theirs.keys()])].sort()) {
-				const [b, o, t] = [base.get(file) ?? null, ours.get(file) ?? null, theirs.get(file) ?? null];
+				const [b, o, t] = [
+					base.get(file) ?? null,
+					ours.get(file) ?? null,
+					theirs.get(file) ?? null,
+				];
 				if (o !== b || t !== b) edits.push({ file, base: b, ours: o, theirs: t });
 			}
 		}

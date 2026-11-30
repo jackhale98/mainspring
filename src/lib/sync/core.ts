@@ -103,7 +103,10 @@ export interface CoreView {
 	readonly failure: StorageError | null;
 	readonly storeFailure: StorageError | null;
 	readonly queue: readonly PendingWrite[];
-	readonly wait: { readonly why: 'offline' | 'needs-access' | 'retrying'; readonly retryAt: number | null } | null;
+	readonly wait: {
+		readonly why: 'offline' | 'needs-access' | 'retrying';
+		readonly retryAt: number | null;
+	} | null;
 	readonly access: Access;
 	readonly changes: number;
 	readonly revision: string;
@@ -341,7 +344,13 @@ export class SyncCore {
 	}
 
 	/** Whether `anyway` confirms what the last `confirm` named (sync/types.ts contract notes). */
-	#confirmed(o: SaveOptions, version: number, errors: number, lossy: readonly string[], review: number): boolean {
+	#confirmed(
+		o: SaveOptions,
+		version: number,
+		errors: number,
+		lossy: readonly string[],
+		review: number,
+	): boolean {
 		const a = this.#asked;
 		return (
 			o.anyway === true &&
@@ -406,9 +415,7 @@ export class SyncCore {
 		const generated = summary
 			? commitMessage(before, summary, changed)
 			: { subject: M.edit(changed), body: '' };
-		const message = mergeCommit
-			? { subject: M.merge, body: messageText(generated) }
-			: generated;
+		const message = mergeCommit ? { subject: M.merge, body: messageText(generated) } : generated;
 		return { check, files, changed, summary, message, merge: this.merging(), mergeCommit };
 	}
 
@@ -552,6 +559,7 @@ export class SyncCore {
 	#settled(): void {
 		this.failure = null;
 		this.wait = null;
+		this.access = 'granted';
 		this.#attempts = 0;
 		this.savedAt = this.now();
 		this.#clearRetry();
@@ -560,10 +568,12 @@ export class SyncCore {
 	/** A failure while the queue waits (7.3): offline, access, or a retry with backoff. */
 	#waitFor(e: StorageError): SyncOutcome {
 		const why = waitOf(e);
+		this.#refused(e);
 		if (why === 'failed') return this.#failedProvider(e);
 		if (this.queue.length === 0) {
 			if (why === 'needs-access') return { kind: 'needs-access', access: this.access };
-			if (why === 'offline') return { kind: 'synced', revision: this.base.revision, pulled: false, pushed: 0 };
+			if (why === 'offline')
+				return { kind: 'synced', revision: this.base.revision, pulled: false, pushed: 0 };
 			return this.#failedProvider(e);
 		}
 		const delay = backoff(this.#attempts++, e);
@@ -581,14 +591,17 @@ export class SyncCore {
 		}
 		if (why !== 'failed' && this.queue.length > 0) return this.#waitFor(e);
 		if (why === 'needs-access') {
-			void this.d.provider.access(this.d.location).then((a) => {
-				this.access = a;
-				this.emit();
-			});
-			return { kind: 'needs-access', access: this.access === 'granted' ? 'signed-out' : this.access };
+			this.#refused(e);
+			return { kind: 'needs-access', access: this.access };
 		}
 		this.failure = e;
 		return failed(e);
+	}
+
+	/** An `auth` or `permission` refusal: the access it means (types.ts `StorageErrorKind`). */
+	#refused(e: StorageError): void {
+		if (e.kind === 'auth') this.access = 'signed-out';
+		else if (e.kind === 'permission') this.access = this.github ? 'denied' : 'prompt';
 	}
 
 	failedRead(e: unknown): SyncOutcome {
@@ -638,7 +651,8 @@ export class SyncCore {
 			await this.d.store.dequeue(this.d.id, writeId);
 			this.queue = this.queue.filter((w) => w.id !== writeId);
 			const m = this.base.merge;
-			if (this.queue.length === 0 && m?.chain) await this.setBase({ ...this.base, merge: { ...m, chain: null } });
+			if (this.queue.length === 0 && m?.chain)
+				await this.setBase({ ...this.base, merge: { ...m, chain: null } });
 			if (this.queue.length === 0) this.wait = null;
 			this.recount();
 			return CANCELLED;

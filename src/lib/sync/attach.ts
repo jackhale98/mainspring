@@ -6,7 +6,12 @@
  */
 import type { StoredSync } from '../state/plan-keeper';
 import type { LocalStore } from '../storage/store-types';
-import type { ProviderLocation, StorageProvider, WorkspaceId, WorkspacePath } from '../storage/types';
+import type {
+	ProviderLocation,
+	StorageProvider,
+	WorkspaceId,
+	WorkspacePath,
+} from '../storage/types';
 import type { ZoneOffsets } from '../tjp/values';
 import type { ScheduleRunner } from '../workspace/run-types';
 import type { Workspace } from '../workspace/workspace';
@@ -25,7 +30,9 @@ export interface AttachOptions {
 }
 
 /** The page's provider for `loc`'s kind. */
-export async function providerOf(loc: ProviderLocation): Promise<StorageProvider<ProviderLocation>> {
+export async function providerOf(
+	loc: ProviderLocation,
+): Promise<StorageProvider<ProviderLocation>> {
 	if (loc.kind === 'github') {
 		const m = await import('../storage/github/shared');
 		return m.githubClient().provider as StorageProvider<ProviderLocation>;
