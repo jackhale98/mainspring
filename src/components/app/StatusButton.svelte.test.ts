@@ -43,6 +43,7 @@ function setup(status: StatusView | null, update: 'available' | 'current' | 'unk
 		run: null,
 		engine: 'idle',
 		dirty: false,
+		reloadQuestion: null,
 		flush: vi.fn(async () => true),
 		goToNextProblem,
 		retry,
@@ -176,8 +177,9 @@ describe('the popover', () => {
 		const reload = pop?.querySelector<HTMLButtonElement>('[data-testid="update-reload"]');
 		expect(reload?.textContent?.replace(/\s+/g, ' ').trim()).toBe('New version · Reload');
 		reload?.click();
-		// The plan is stored first (T4 review L1), then the reload asks if anything would be lost.
-		await vi.waitFor(() => expect(reloadAsking).toHaveBeenCalledWith(false));
+		// The plan is stored first (T4 review L1), then the reload asks if anything would be lost or
+		// cut short (`reloadQuestion`, ADR-0012 amendment).
+		await vi.waitFor(() => expect(reloadAsking).toHaveBeenCalledWith(null));
 		expect(
 			setup(view(), 'current').target.querySelector('[data-testid="update-reload"]'),
 		).toBeNull();

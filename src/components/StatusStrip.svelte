@@ -35,8 +35,9 @@
 	let { app, updates, phone, quiet = false }: Props = $props();
 
 	function reload(): void {
-		// What autosave holds is stored first; it asks only if changes would be lost (T4 review L1).
-		void app.flush().then(() => updates?.reloadAsking(app.dirty));
+		// What autosave holds is stored first (T4 review L1); then it asks only if changes would be
+		// lost, a save runs or the conflict view is open (ADR-0012 amendment).
+		void app.flush().then(() => updates?.reloadAsking(app.reloadQuestion));
 	}
 
 	const s = $derived(app.status);

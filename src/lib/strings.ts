@@ -793,6 +793,14 @@ export const strings = {
 		current: 'Up to date',
 		unknown: 'Could not check',
 		confirmReload: 'Reloading discards your changes to this plan. Reload anyway?',
+		/** The update's Reload while a save or a commit runs (ADR-0012 amendment). */
+		confirmSaving: 'A save or a commit is still running, and reloading stops it. Reload anyway?',
+		/** The update's Reload while the conflict view is open (ADR-0012 amendment). */
+		confirmConflict: 'Reloading closes the conflict view. Reload anyway?',
+		/** The popover's offline line (phase-4.md 9.1): the service worker has the app and the engine. */
+		offline: 'Offline',
+		offlineReady: 'Ready to work offline',
+		offlinePreparing: 'Getting ready to work offline',
 	},
 	home: {
 		openApp: 'Open the app',
