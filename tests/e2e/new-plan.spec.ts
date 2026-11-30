@@ -60,7 +60,7 @@ test.describe('New plan', () => {
 		await openChooser(page);
 		// The buttons and group headings in the order they are listed.
 		const order = await chooserPanel(page).evaluate((el) =>
-			[...el.querySelectorAll('h3, button')].map((e) =>
+			[...el.querySelectorAll('[data-testid="plan-chooser-body"] :is(h3, button)')].map((e) =>
 				e.tagName === 'H3'
 					? `group:${e.textContent}`
 					: ((e.querySelector('.name') ?? e).textContent?.trim() ?? ''),

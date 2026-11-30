@@ -811,8 +811,11 @@ export const strings = {
 		'ui-multifile': 'Small plan: several files',
 	},
 	topBar: {
-		/** The plan chip's accessible name; it opens the chooser (the visible name is part of it). */
-		plan: (name: string) => `Plan: ${name}`,
+		/**
+		 * The plan chip's accessible name; it opens the chooser. The visible text (the name, and the
+		 * phone's finish line under it) is part of it (WCAG 2.5.3).
+		 */
+		plan: (name: string, finish = '') => `Plan: ${name}${finish === '' ? '' : ` ${finish}`}`,
 		loading: 'Loading the plan…',
 		loadFailed: (label: string) => `Could not load “${label}”.`,
 		confirmSwitch: 'Switching plans discards your changes to this one. Switch anyway?',

@@ -44,7 +44,7 @@
 	class="chip"
 	class:title
 	data-testid="plan-chip"
-	aria-label={strings.topBar.plan(app.planLabel)}
+	aria-label={strings.topBar.plan(app.planLabel, title ? subtitle : '')}
 	aria-haspopup="dialog"
 	aria-expanded={panel.open}
 	popovertarget={sheet ? undefined : popoverId}

@@ -63,7 +63,10 @@ test('opens from the chip with New plan… first, then Files and the samples, an
 	page,
 }) => {
 	await openApp(page, SAMPLE);
-	await expect(chip(page)).toHaveAccessibleName(strings.topBar.plan(strings.samples[SAMPLE]));
+	// The name is the visible text (the phone's finish line too) behind "Plan:".
+	await expect(chip(page)).toHaveAccessibleName(
+		new RegExp(`^${strings.topBar.plan(strings.samples[SAMPLE])}`),
+	);
 	await expect(chip(page)).toHaveAttribute('aria-expanded', 'false');
 	await openChooser(page);
 	await expect(chip(page)).toHaveAttribute('aria-expanded', 'true');
