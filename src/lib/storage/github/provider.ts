@@ -168,6 +168,8 @@ export function createGitHubProvider(o: ProviderOptions): GitHubProvider {
 			if (!isStorageFailure(e) || e.error.kind !== 'not-found') throw e;
 			const now = await git.head(loc, signal); // the base is gone: the branch was rewritten
 			if (now === null) return failed('not-found', 'github: no such branch');
+			// Still the head, yet not found: nothing a pull would change.
+			if (now === req.base) return { status: 'failed', error: e.error };
 			return { status: 'moved', head: now, commit: null };
 		}
 		const entries = await git.files(loc, await git.dir(loc, c.tree, signal), signal);

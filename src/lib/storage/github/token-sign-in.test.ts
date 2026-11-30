@@ -2,9 +2,9 @@
 // "Use a token instead" (token-sign-in.ts; phase-4.md 7.3 A, 10.1, 18.2) on the fake GitHub: a
 // token that can write is kept; one GitHub refuses, one with no repository, one that can only
 // read, one without the repository asked about are refused and not kept, each with a problem
-// strings-github.ts words; failures are failures; a session-only token stays off the device.
+// strings-github.ts words (strings-github.test.ts); failures are failures; a session-only token
+// stays off the device.
 import { describe, expect, it } from 'vitest';
-import { githubStrings } from '../../strings-github';
 import { githubRig, TOKEN } from '../testing/github-rig';
 import { blockingProblem, tokenExpiry } from './token-sign-in';
 
@@ -125,19 +125,5 @@ describe('signing in with a token', () => {
 		expect(tokenExpiry(h('2026-12-01 00:00:00 -0800'))).toBe(Date.UTC(2026, 11, 1, 8));
 		expect(tokenExpiry(h('soon'))).toBeNull();
 		expect(tokenExpiry(new Headers())).toBeNull();
-	});
-
-	it('every problem has a sentence that names what to change', () => {
-		expect(githubStrings.tokenProblem({ kind: 'invalid' })).toMatch(/did not accept/);
-		expect(githubStrings.tokenProblem({ kind: 'no-repositories' })).toMatch(/Repository access/);
-		expect(githubStrings.tokenProblem({ kind: 'read-only', repos: ['o/a'] })).toMatch(
-			/o\/a.*Read and write/,
-		);
-		expect(
-			githubStrings.tokenProblem({ kind: 'read-only', repos: ['a', 'b', 'c', 'd'] }),
-		).toContain('a, b and 2 more');
-		expect(githubStrings.tokenProblem({ kind: 'not-this-repository', repo: 'o/x' })).toContain(
-			'o/x',
-		);
 	});
 });
