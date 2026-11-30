@@ -12,7 +12,7 @@
 	details, and carries a pip when a new version is out); its tab bar replaces the mode switch.
 	A desktop and a tablet have the Health button (the finding count; phase-3.md 9.1) before the
 	engine pill: a phone's way to plan health is a row in the status button's card.
-	The plan chip opens the plan chooser (T15): a popover on a desktop and a tablet, a bottom sheet on a phone.
+	The plan chip opens the plan chooser (T15): a popover on a desktop, a bottom sheet on a tablet and a phone (user, 2026-11-30).
 	The sync status control (T14; components/sync/SyncStatus.svelte) sits after the plan chip on every
 	layout: icon and label where the bar is 1360 px or wider, the icon alone under that and on a phone;
 	its panel is a popover on a desktop and a bottom sheet on a tablet and a phone.
@@ -94,7 +94,7 @@
 			<span class="wordmark">{strings.appName}</span>
 		</h1>
 		<span class="rule" aria-hidden="true"></span>
-		<div class="plan"><PlanChip {app} /></div>
+		<div class="plan"><PlanChip {app} sheet={layout === 'tablet'} /></div>
 		<SyncStatus {app} sheet={layout === 'tablet'} />
 		<UndoRedo {app} />
 		<div class="centre"><ModeSwitch {mode} {onmode} /></div>

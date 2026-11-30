@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The plan chooser (phase-4.md 4, 11.1, 12.3, 13.4, 25; T15), on every project: the plan chip opens
-// it (a popover on a desktop and a tablet, a full-height sheet on a phone); it lists New plan…, the
+// it (a popover on a desktop, a full-height sheet on a tablet and a phone); it lists New plan…, the
 // plans kept here, the Files group and the samples, marks the open plan, and opens a plan by a tap;
 // the file buttons are the ones this browser can do (a capability, not a project), and each opens its
 // picker from its own tap (`filechooser` fires, and the folder picker's stand-in sees a user
@@ -77,9 +77,9 @@ test('opens from the chip with New plan… first, then Files and the samples, an
 	await expect(chip(page)).toHaveAttribute('aria-expanded', 'false');
 	await openChooser(page);
 	await expect(chip(page)).toHaveAttribute('aria-expanded', 'true');
-	// A popover beside the chip on a desktop and a tablet, a sheet on a phone.
-	const phone = (page.viewportSize()?.width ?? 1280) < 600;
-	await expect(chooserPanel(page)).toHaveJSProperty('tagName', phone ? 'DIALOG' : 'DIV');
+	// A popover beside the chip on a desktop, a sheet on a tablet and a phone (user, 2026-11-30).
+	const sheet = (page.viewportSize()?.width ?? 1280) < 1024;
+	await expect(chooserPanel(page)).toHaveJSProperty('tagName', sheet ? 'DIALOG' : 'DIV');
 	await expect(chooserPanel(page).getByRole('heading', { name: C.title, level: 2 })).toBeVisible();
 	// The chip says it opens a dialog: both forms are one, named by their heading.
 	await expect(chip(page)).toHaveAttribute('aria-haspopup', 'dialog');
@@ -248,14 +248,21 @@ test('its buttons are 44 px high on a phone', async ({ page }, info) => {
 	expect(b?.height ?? 0).toBeGreaterThanOrEqual(43.5);
 });
 
-test('on a tablet it is a popover beside the chip', async ({ page }, info) => {
+test('on a tablet it is a bottom sheet, as on a phone, and the Sync panel is too', async ({
+	page,
+}, info) => {
 	test.skip(info.project.name !== 'desktop', 'sets the viewport');
 	await page.setViewportSize({ width: 820, height: 1180 });
 	await openApp(page, SAMPLE);
 	await openChooser(page);
-	await expect(chooserPanel(page)).toHaveAttribute('popover', 'auto');
+	await panelSettled(chooserPanel(page));
+	await expect(chooserPanel(page)).toHaveJSProperty('tagName', 'DIALOG');
+	await expect(chooserPanel(page)).not.toHaveAttribute('popover', /.*/);
 	const box = await chooserPanel(page).boundingBox();
-	const chipBox = await chip(page).boundingBox();
-	expect(box && chipBox && box.y >= chipBox.y).toBe(true);
 	expect(box && box.x >= 0 && box.x + box.width <= 820).toBe(true);
+	// Its foot is the screen's foot.
+	expect(Math.round((box?.y ?? 0) + (box?.height ?? 0))).toBe(1180);
+	await closeChooser(page);
+	await page.getByTestId('sync-status').click();
+	await expect(page.getByTestId('sync-panel')).toHaveJSProperty('tagName', 'DIALOG');
 });

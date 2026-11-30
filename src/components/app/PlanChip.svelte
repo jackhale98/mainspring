@@ -2,8 +2,8 @@
 <!--
 	The plan chip (ADR-0009; phase-4.md 11.1; T15): the open plan's name on a pill with a file icon and
 	a chevron, a real button that opens the plan chooser. The chooser (PlanChooser.svelte) is a lazy
-	chunk, as the Sync panel is: a popover beside the chip on a desktop and a tablet, a full-height
-	bottom sheet on a phone (`sheet`). Until the chunk is loaded the button has no popover to toggle,
+	chunk, as the Sync panel is: a popover beside the chip on a desktop, a full-height
+	bottom sheet on a tablet and a phone (`sheet`; user, 2026-11-30). Until the chunk is loaded the button has no popover to toggle,
 	so the first press asks for it; once it is there, the declarative `popovertarget` toggles it (a
 	script that also opened it would close it again in the same press). The list, "New plan…", the
 	file buttons and the keyboard are the chooser's.
@@ -20,7 +20,7 @@
 		/** The phone's form: the name as a serif title, with a subtitle under it. */
 		title?: boolean;
 		subtitle?: string;
-		/** The chooser is a bottom sheet (a phone), not a popover. */
+		/** The chooser is a bottom sheet (a tablet or a phone), not a popover. */
 		sheet?: boolean;
 	}
 	let { app, title = false, subtitle = '', sheet = false }: Props = $props();

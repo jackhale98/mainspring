@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * The plan chooser, as the specs drive it (phase-4.md 11.1; T15): the plan chip opens the chooser (a
- * popover on a desktop and a tablet, a bottom sheet on a phone), whose rows are real buttons. Before
+ * popover on a desktop, a bottom sheet on a tablet and a phone), whose rows are real buttons. Before
  * T15 the chip was a native `<select>` (`getByLabel('Sample plan')`) and specs called `selectOption`
  * on it; these helpers keep that meaning, so a spec changes by one line:
  *

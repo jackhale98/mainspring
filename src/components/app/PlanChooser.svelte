@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
 	The plan chooser (phase-4.md 7.2, 11.1; T15), the lazy chunk behind the plan chip: a popover
-	beside the chip on a desktop and a tablet (the shared Popover, placed by the chip's
-	`popovertarget`), a full-height bottom Sheet on a phone. The list is PlanChooserList.svelte in both.
+	beside the chip on a desktop (the shared Popover, placed by the chip's
+	`popovertarget`), a full-height bottom Sheet on a tablet and a phone (user, 2026-11-30). The list is PlanChooserList.svelte in both.
 	`panel` is shared with the chip: `open` is the sheet's state or the popover's first opening, and
 	`ready` tells the chip that its declarative `popovertarget` has a popover to toggle now.
 
@@ -26,7 +26,7 @@
 
 	interface Props {
 		app: AppState;
-		/** A bottom sheet: the layout is a phone. */
+		/** A bottom sheet: the layout is a tablet or a phone. */
 		sheet: boolean;
 		/** The popover's id: the chip's `popovertarget`. */
 		id: string;

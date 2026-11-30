@@ -110,7 +110,13 @@ export const CHUNK_CAPS = [
 	{ name: 'files-questions', pattern: /^FilesQuestions\./, cap: 1_300, lazy: true },
 	// The chooser's copy and the questions' (strings-chooser.ts), the chunk the two above share
 	// (753 bytes on 2026-11-30). Optional: a build that folds it into one of them has it under that cap.
-	{ name: 'strings-chooser', pattern: /^strings-chooser\./, cap: 1_000, lazy: true, optional: true },
+	{
+		name: 'strings-chooser',
+		pattern: /^strings-chooser\./,
+		cap: 1_000,
+		lazy: true,
+		optional: true,
+	},
 	// Opening a folder or files, Save to… a folder (T5, phase-4.md 7.2, 12.1): the folder provider,
 	// the import and what they say, fetched by the app's open and Save to… (T15's controls) and by no
 	// first load. 5,148 bytes on 2026-11-24 in the Pages build, the folder provider in it (the content
