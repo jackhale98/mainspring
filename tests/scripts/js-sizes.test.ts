@@ -130,6 +130,8 @@ describe('checkBudgets', () => {
 				'plan-files.a.js',
 				'export-files.a.js',
 				'github-hook.a.js',
+				'PlanChooser.a.js',
+				'FilesQuestions.a.js',
 			]),
 		).toEqual([]);
 	});
