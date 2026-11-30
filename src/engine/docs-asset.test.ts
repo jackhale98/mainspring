@@ -221,4 +221,23 @@ describe('createEngineDocsLoader after a failure (T26 review)', () => {
 		expect(signals[0]?.aborted).toBe(true);
 		expect(vi.getTimerCount()).toBe(0);
 	});
+
+	it('fetches the asset past the caches after a failed load (a damaged cached copy, phase-4.md 9.1)', async () => {
+		const files = published(DOCS);
+		const name = docsPath(files);
+		const good = files.get(name)!;
+		files.set(name, good.slice(0, good.length - 4));
+		const s = server(files);
+		const loader = createEngineDocsLoader({
+			manifestUrl: MANIFEST_URL,
+			fetch: s.fetch,
+			retryAfterMs: 0,
+		});
+		expect(await loader.load()).toBeNull();
+		expect(s.calls[1]?.init?.cache).toBeUndefined();
+		files.set(name, good);
+		expect(await loader.load()).toEqual(DOCS);
+		expect(s.calls[3]?.path).toBe(`/base/engine/${name}`);
+		expect(s.calls[3]?.init?.cache).toBe('reload');
+	});
 });

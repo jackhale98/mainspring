@@ -22,7 +22,8 @@
  * later call tries again, but not before `retryAfterMs`: within that cooldown `load()` gives null
  * at once with no fetch, and the state says when the next try may start (`retryAt`). So hover and
  * completion, which ask on every look, make one attempt per cooldown, not one per look (T26
- * review). Once loaded, the docs stay.
+ * review). A try after a failed one fetches the asset with `cache: 'reload'`, so a damaged copy in
+ * the service worker's cache is replaced (phase-4.md 9.1). Once loaded, the docs stay.
  *
  * Only the editor bundle imports this module (lib/state/editor-bundle.ts), so it loads with the
  * editor chunk and a Visual-only session never fetches the docs.
@@ -73,12 +74,19 @@ export function createEngineDocsLoader(opts: EngineDocsLoaderOptions): EngineDoc
 		return response;
 	}
 
+	/** A load failed: the next one fetches the asset past the caches, where a damaged copy may sit. */
+	let again = false;
+
 	async function attempt(signal: AbortSignal): Promise<SyntaxDocs | null> {
 		try {
 			const manifest = await get(opts.manifestUrl, { cache: 'no-cache', signal });
 			const ref = docsRef(await manifest.json());
 			if (!ref) return null;
-			const fetched = await get(new URL(ref.path, opts.manifestUrl), { priority: 'low', signal });
+			const fetched = await get(new URL(ref.path, opts.manifestUrl), {
+				priority: 'low',
+				signal,
+				...(again ? { cache: 'reload' as const } : {}),
+			});
 			let raw: Uint8Array = new Uint8Array(await fetched.arrayBuffer());
 			if (isGzip(raw)) raw = await gunzip(raw);
 			if (raw.length !== ref.rawBytes) return null;
@@ -117,6 +125,7 @@ export function createEngineDocsLoader(opts: EngineDocsLoaderOptions): EngineDoc
 				state = { status: 'loading' };
 				running = bounded().then((docs) => {
 					running = null;
+					again = docs === null;
 					state = docs
 						? { status: 'loaded', docs }
 						: { status: 'unavailable', retryAt: Date.now() + retryAfterMs };

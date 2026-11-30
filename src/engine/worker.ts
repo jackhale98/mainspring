@@ -6,10 +6,13 @@
  * site's base path, "/" unless the build sets MAINSPRING_BASE (engine-url.ts, ADR-0006).
  *
  * manifest.json is revalidated on every boot; the hashed assets never change under their names,
- * so the HTTP cache may serve them.
+ * so the HTTP cache or the service worker (src/pwa/sw.ts) may serve them. A served copy that fails
+ * the check (manifest.ts) makes the boot fetch the files once more with `cache: 'reload'`, which the
+ * service worker answers from the network and stores again (phase-4.md 9.1).
  */
 import { startDispatcher } from './dispatch.ts';
 import { engineDirUrl } from './engine-url.ts';
+import { isAssetCheckFailure } from './manifest.ts';
 import type { FromWorker } from './protocol';
 import { bootEngine } from './runtime.ts';
 
@@ -23,19 +26,22 @@ interface WorkerScope {
 const scope = self as unknown as WorkerScope;
 const engineDir = engineDirUrl(import.meta.env.BASE_URL, scope.location.href);
 
-async function fetchAsset(path: string): Promise<Uint8Array> {
+async function fetchAsset(path: string, again = false): Promise<Uint8Array> {
 	const response = await fetch(new URL(path, engineDir), {
-		cache: path === 'manifest.json' ? 'no-cache' : 'default',
+		cache: again ? 'reload' : path === 'manifest.json' ? 'no-cache' : 'default',
 	});
 	if (!response.ok) throw new Error(`HTTP ${response.status} for ${response.url}`);
 	return new Uint8Array(await response.arrayBuffer());
 }
 
+const log = (stream: string, line: string): void => console.debug(`[engine ${stream}] ${line}`);
+
 const handle = startDispatcher(
 	() =>
-		bootEngine({
-			load: fetchAsset,
-			log: (stream, line) => console.debug(`[engine ${stream}] ${line}`),
+		bootEngine({ load: (p) => fetchAsset(p), log }).catch((error: unknown) => {
+			if (!isAssetCheckFailure(error)) throw error;
+			console.debug(`[engine] ${String(error)}: fetching the engine files again`);
+			return bootEngine({ load: (p) => fetchAsset(p, true), log });
 		}),
 	(message) => scope.postMessage(message),
 );
