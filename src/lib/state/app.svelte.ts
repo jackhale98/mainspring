@@ -118,12 +118,12 @@ import { MARKER_KEY } from '../storage/marker';
 import type { ListedStorage } from './storage';
 import { INITIAL_PWA_STATE, type PwaState } from '../../pwa/messages';
 import type { LocalStore } from '../storage/store-types';
-import type { WorkspaceId } from '../storage/types';
+import { storageError, type WorkspaceId } from '../storage/types';
 import type { SyncController, SyncOutcome } from '../sync/types';
 import type { AppStorageState } from './app-storage';
 import { Keeping } from './keeping.svelte';
 import type { Acquire, MadeAt, Opening, Unstored, Where } from './plan-keeper';
-import type { ChoosePlan, PlanAsk, PlanFilesHost } from './plan-files';
+import type { ChoosePlan, LossyAsk, PlanAsk, PlanFilesHost } from './plan-files';
 import type { FolderLocation, Location } from '../storage/types';
 
 export type PhoneTab = 'plan' | 'gantt' | 'people' | 'text';
@@ -185,6 +185,8 @@ export interface AppStateOptions {
 	prefs?: ListedStorage | null;
 	/** Loads the keeper chunk; default `import('./plan-keeper')` (tests hold it back or fail it). */
 	keeper?: () => Promise<typeof import('./plan-keeper')>;
+	/** Loads the plan-files chunk; default `import('./plan-files')` (tests hold it back or fail it). */
+	files?: () => Promise<typeof import('./plan-files')>;
 }
 
 /** How long a format message stays in the toolbar. */
@@ -338,13 +340,32 @@ export class AppState implements AppStorageState {
 	#opening: Opening | null = null;
 	#where = $state.raw<Where>(HERE);
 	/**
-	 * "Which plan?" while a folder or opened files hold several (18.22): the notice asks it until
-	 * T15's chooser does (`openFolder`'s `choose`). `answer(null)` cancels.
+	 * "Which plan?" while a folder or opened files hold several (18.22): the question dialog
+	 * (components/app/FilesQuestions.svelte, T15) asks it unless the caller passes `choose`.
+	 * `answer(null)` cancels.
 	 */
 	planQuestion = $state.raw<PlanAsk | null>(null);
+	/**
+	 * Save to… and Export write every file, so files that had bytes that are not UTF-8 are named
+	 * first (18.11): the same dialog asks, and `answer(false)` leaves nothing written.
+	 */
+	lossyQuestion = $state.raw<LossyAsk | null>(null);
+	/**
+	 * The chunks behind Open folder, Save to… and Export (`warmFiles`): `ready` once both are here,
+	 * `failed` when one could not load (the buttons then say so, and the next `warmFiles` tries again).
+	 * The chooser and the Sync panel enable those buttons only when it is `ready`, so a tap never
+	 * finds them cold.
+	 */
+	filesLoad = $state<'idle' | 'loading' | 'ready' | 'failed'>('idle');
+	/** The chunks, once loaded: a picker or the share sheet is then called in the tap (`#files`). */
+	#plansChunk: typeof import('./plan-files') | null = null;
+	#exportChunk: typeof import('../storage/export-files') | null = null;
+	readonly #loadFiles: () => Promise<typeof import('./plan-files')>;
+	#warming: Promise<void> | null = null;
 
 	constructor(opts: AppStateOptions = {}) {
 		this.client = opts.client ?? createEngineClient();
+		this.#loadFiles = opts.files ?? plans;
 		this.samples = opts.samples ?? SAMPLES;
 		this.#confirm = opts.confirm ?? ((m) => globalThis.confirm(m));
 		this.#docsOption = opts.docs ?? null;
@@ -456,12 +477,12 @@ export class AppState implements AppStorageState {
 	 * location (plan-files.ts). `choose` asks which plan when it holds several; default the notice.
 	 */
 	openFolder(o: { readonly choose?: ChoosePlan } = {}): Promise<boolean> {
-		return this.#files((m, h) => m.openFolder(h, o.choose));
+		return this.#files((m, h) => m.openFolder(h, o.choose), false);
 	}
 
 	/** Opens files or an imported folder as a browser-only plan (plan-files.ts). */
 	openFiles(files: readonly File[], o: { readonly choose?: ChoosePlan } = {}): Promise<boolean> {
-		return this.#files((m, h) => m.openFiles(h, files, o.choose));
+		return this.#files((m, h) => m.openFiles(h, files, o.choose), false);
 	}
 
 	/** GitHub is T8's and T15's: nothing opens yet. */
@@ -469,17 +490,54 @@ export class AppState implements AppStorageState {
 
 	/** Save to… a folder (plan-files.ts); GitHub is T8's. */
 	saveTo(target: Location): Promise<SyncOutcome> {
-		return this.#files((m, h) => m.saveTo(h, target));
+		return this.#files((m, h) => m.saveTo(h, target), {
+			kind: 'failed',
+			error: storageError('server', 'plan-files: chunk'),
+		});
 	}
 
 	/** The folder picker for Save to… (inside a user gesture); null when closed or refused. */
 	pickFolder(): Promise<FolderLocation | null> {
-		return this.#files((m, h) => m.pickFolder(h));
+		return this.#files((m, h) => m.pickFolder(h), null);
 	}
 
 	/** Exports the plan's files: one `.tjp` or a `.zip`, shared on a phone or downloaded. */
 	exportPlan(): Promise<void> {
-		return this.#files((m, h) => m.exportPlan(h));
+		return this.#files((m, h) => m.exportPlan(h), undefined);
+	}
+
+	/**
+	 * Save to… a folder, start to end (T15): the picker, inside the tap, then `saveTo`; what happened
+	 * is said in the toasts' line (plan-files.ts `saveToFolder`). Null when the picker was closed.
+	 */
+	saveToFolder(): Promise<SyncOutcome | null> {
+		return this.#files((m, h) => m.saveToFolder(h), null);
+	}
+
+	/**
+	 * Loads the chunks behind Open folder, Save to… and Export ahead of a tap: the chooser and the
+	 * Sync panel call it when they open and enable those buttons once `filesLoad` is `ready`. A call
+	 * then reaches the folder picker or the share sheet in the tap itself: both need a user gesture,
+	 * and an `await` of a chunk before them may lose it. Never rejects; a failure is `filesLoad ===
+	 * 'failed'`, and the next call tries again.
+	 */
+	warmFiles(): Promise<void> {
+		if (this.filesLoad === 'ready') return Promise.resolve();
+		if (this.#warming) return this.#warming;
+		this.filesLoad = 'loading';
+		this.#warming = Promise.all([this.#loadFiles(), import('../storage/export-files')]).then(
+			([files, exporter]) => {
+				this.#plansChunk = files;
+				this.#exportChunk = exporter;
+				this.filesLoad = 'ready';
+				this.#warming = null;
+			},
+			() => {
+				this.filesLoad = 'failed';
+				this.#warming = null;
+			},
+		);
+		return this.#warming;
 	}
 
 	/** Where the open plan lives (`Location`); T14's location line reads `sync.location` later. */
@@ -487,8 +545,23 @@ export class AppState implements AppStorageState {
 		return this.#where.location;
 	}
 
-	#files<T>(f: (m: typeof import('./plan-files'), h: PlanFilesHost) => Promise<T>): Promise<T> {
-		return plans().then((m) => f(m, this.#filesHost()));
+	/**
+	 * Runs `f` on the plan-files chunk. Loaded already (`warmFiles`): with no `await` before the picker,
+	 * so that it is in the user's tap. A chunk that cannot load is said (a reload helps) and the call
+	 * answers `fallback`, as a call that did nothing does.
+	 */
+	#files<T>(
+		f: (m: typeof import('./plan-files'), h: PlanFilesHost) => Promise<T>,
+		fallback: T,
+	): Promise<T> {
+		if (this.#plansChunk) return f(this.#plansChunk, this.#filesHost());
+		return this.#loadFiles().then(
+			(m) => f((this.#plansChunk = m), this.#filesHost()),
+			() => {
+				this.edits?.say(strings.keep.loadFailed, true);
+				return fallback;
+			},
+		);
 	}
 
 	#filesHost(): PlanFilesHost {
@@ -512,13 +585,29 @@ export class AppState implements AppStorageState {
 			},
 			adopt: (ws, o) => this.#adopt(ws, o),
 			flush: () => this.flush(),
-			confirm: (m) => this.#confirm(m),
+			lossy: (files, what) => this.#askLossy(files, what),
+			exporter: () => this.#exportChunk,
 			say: (m, sticky = false) => this.edits?.say(m, sticky),
 			ask: (q) => (this.planQuestion = q),
 			phone: coarsePointer,
 			prefs: () => this.#prefs,
 			key: () => this.planKey,
 		};
+	}
+
+	/** Asks about lossy files through `lossyQuestion`; a question still open is answered no. */
+	#askLossy(files: readonly string[], what: 'save' | 'export'): Promise<boolean> {
+		this.lossyQuestion?.answer(false);
+		return new Promise((resolve) => {
+			this.lossyQuestion = {
+				files,
+				what,
+				answer: (ok) => {
+					this.lossyQuestion = null;
+					resolve(ok);
+				},
+			};
+		});
 	}
 
 	/** `ws`, still open, is kept as `o` from now on (Save to…): no reload, the history stays. */

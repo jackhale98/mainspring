@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { storageError } from '../storage/types';
 import { strings } from '../strings';
-import { actionsOf, formatKept, keptOf, locationLine, sentenceOf } from './panel';
+import { actionsOf, fileActionsOf, formatKept, keptOf, locationLine, sentenceOf } from './panel';
 import type { Shown } from './shown';
 
 const ERR = storageError('server', 'x');
@@ -75,5 +75,19 @@ describe('the panel model', () => {
 
 	it('the control names its state, label included', () => {
 		expect(strings.sync.name('Saved')).toContain('Saved');
+	});
+});
+
+describe('the panel file buttons (T15)', () => {
+	const folder = { kind: 'folder', handle: 'h', name: 'acme' } as const;
+	it('Export for every plan, Save to… only for one in this browser where folders exist', () => {
+		expect(fileActionsOf({ kind: 'browser' }, false, { folder: true })).toEqual([
+			'save-to',
+			'export',
+		]);
+		expect(fileActionsOf({ kind: 'browser' }, false, { folder: false })).toEqual(['export']);
+		// Already in a folder, or read-only here: only Export.
+		expect(fileActionsOf(folder, false, { folder: true })).toEqual(['export']);
+		expect(fileActionsOf({ kind: 'browser' }, true, { folder: true })).toEqual(['export']);
 	});
 });

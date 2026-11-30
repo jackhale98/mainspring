@@ -18,9 +18,8 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { expect, type Locator, type Page } from '@playwright/test';
-import { strings } from '../../../src/lib/strings';
-import type { SyncOutcome } from '../../../src/lib/sync/types';
+import { expect, type Page } from '@playwright/test';
+import { pressFileButton } from './plan-chooser';
 import { READY_TIMEOUT_MS, strip } from './text-mode';
 
 const FIXTURES = path.join(process.cwd(), 'tests/fixtures/storage');
@@ -42,12 +41,9 @@ export function fixture(name: string): Record<string, Buffer> {
 /** A fixture's file paths on disk, for `setInputFiles`. */
 export const fixturePath = (...parts: string[]): string => path.join(FIXTURES, ...parts);
 
-export const chooser = (page: Page): Locator => page.getByLabel(strings.topBar.sample);
-
 /**
  * Opens the app on a sample with the files hook (`?hooks=files`, src/lib/state/files-hook.ts): the
- * app's open, Save to… and export, which have no controls until T15, and two file inputs
- * (`hook-open-files`, `hook-import-folder`) whose files go to `openFiles`.
+ * app's own open-folder, Save to… and export, for seeding, and the plan's location.
  */
 export async function openWithHooks(page: Page, sample = 'ui-basic'): Promise<void> {
 	await page.goto(`/app?sample=${sample}&mode=text&hooks=files`);
@@ -60,27 +56,33 @@ export async function openWithHooks(page: Page, sample = 'ui-basic'): Promise<vo
 
 type Hook = import('../../../src/lib/state/files-hook').FilesHook;
 
-/** "Open folder…" through the hook (the picker's stand-in answers). */
+/** "Open folder…" through the hook (the picker's stand-in answers), for seeding; no tap. */
 export const openFolder = (page: Page): Promise<boolean> =>
 	page.evaluate(() =>
 		(window as unknown as { __mainspringFiles: Hook }).__mainspringFiles.openFolder(),
 	);
 
-/** Save to… a folder through the hook: the outcome, or null when the picker was closed. */
-export const saveToFolder = (page: Page): Promise<SyncOutcome | null> =>
-	page.evaluate(() =>
-		(window as unknown as { __mainspringFiles: Hook }).__mainspringFiles.saveToFolder(),
-	);
+/** "Open files…": the real button; the file chooser it opens takes `files` (paths on disk). */
+export async function openFilesVia(page: Page, files: string[]): Promise<void> {
+	const [chooser] = await Promise.all([
+		page.waitForEvent('filechooser'),
+		pressFileButton(page, 'open-files'),
+	]);
+	expect(chooser.isMultiple()).toBe(true);
+	await chooser.setFiles(files);
+}
 
-/** Export through the hook. */
-export const exportPlan = (page: Page): Promise<void> =>
-	page.evaluate(() =>
-		(window as unknown as { __mainspringFiles: Hook }).__mainspringFiles.exportPlan(),
-	);
+/** "Import folder…": the real button, where this browser has it; the chooser takes the folder. */
+export async function importFolderVia(page: Page, folder: string): Promise<void> {
+	const [chooser] = await Promise.all([
+		page.waitForEvent('filechooser'),
+		pressFileButton(page, 'import-folder'),
+	]);
+	await chooser.setFiles(folder);
+}
 
-/** The hook's input for opened files, and the one for a folder import. */
-export const filesInput = (page: Page): Locator => page.getByTestId('hook-open-files');
-export const folderInput = (page: Page): Locator => page.getByTestId('hook-import-folder');
+/** Export: the real button in the chooser (a download, or the share sheet's stand-in on a phone). */
+export const pressExport = (page: Page): Promise<void> => pressFileButton(page, 'export');
 
 /** Installs the picker's stand-in and the permission stubs (module comment). Before `goto`. */
 export async function withPicker(page: Page): Promise<void> {

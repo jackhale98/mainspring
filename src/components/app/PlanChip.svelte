@@ -1,87 +1,67 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
-	The plan chip (ADR-0009): the open plan's name on a pill with a file icon and a chevron. It is a
-	real <select> underneath, so it opens the native picker (the best on a phone) and keeps its
-	accessible name "Sample plan". Replacing a plan whose changes are only in this tab asks first
-	(AppState). The list is "New plan…" first (it opens the New plan sheet, which App.svelte mounts
-	once, so that a layout change that remounts this chip does not lose what was typed), then the
-	"Your plans" group, the plans kept in this browser, most recently changed first (a plan made
-	here as "Name (new)", a sample's copy as "Name (copy)"; T4 review H2), then the "Samples" group
-	(ADR-0013 #2). A plan that is open but not kept (the store refused it) has its own entry. The
-	full chooser (rename, delete, locations) is T15's.
+	The plan chip (ADR-0009; phase-4.md 11.1; T15): the open plan's name on a pill with a file icon and
+	a chevron, a real button that opens the plan chooser. The chooser (PlanChooser.svelte) is a lazy
+	chunk, as the Sync panel is: a popover beside the chip on a desktop, a full-height
+	bottom sheet on a tablet and a phone (`sheet`; user, 2026-11-30). Until the chunk is loaded the button has no popover to toggle,
+	so the first press asks for it; once it is there, the declarative `popovertarget` toggles it (a
+	script that also opened it would close it again in the same press). The list, "New plan…", the
+	file buttons and the keyboard are the chooser's.
 	`title` style puts the name in the serif display face for the phone header.
 -->
 <script lang="ts">
 	import type { AppState } from '../../lib/state/app.svelte';
-	import { planKey } from '../../lib/state/app-storage';
 	import { strings } from '../../lib/strings';
 	import Icon from '../Icon.svelte';
-	import Select from '../ui/Select.svelte';
+	import LazyMount from './LazyMount.svelte';
 
 	interface Props {
 		app: AppState;
 		/** The phone's form: the name as a serif title, with a subtitle under it. */
 		title?: boolean;
 		subtitle?: string;
+		/** The chooser is a bottom sheet (a tablet or a phone), not a popover. */
+		sheet?: boolean;
 	}
-	let { app, title = false, subtitle = '' }: Props = $props();
+	let { app, title = false, subtitle = '', sheet = false }: Props = $props();
 
-	/** The "New plan…" entry's value: not a plan's key. */
-	const CREATE = '__new-plan__';
+	const id = $props.id();
+	const popoverId = `plan-chooser-${id}`;
+	/** Shared with the chooser: it opens on the first press and tells when it is mounted. */
+	const panel = $state({ open: false, ready: false });
+	let asked = $state(false);
 
-	async function pick(value: string, select: HTMLSelectElement): Promise<void> {
-		if (value === CREATE) {
-			select.value = app.planKey;
-			app.newPlanOpen = true;
-			return;
+	function press(): void {
+		if (sheet || !panel.ready) {
+			panel.open = true;
+			asked = true;
 		}
-		if (value === app.planKey) return;
-		const opened = value.startsWith('ws:')
-			? await app.openStored(value.slice(3))
-			: await app.openSample(value);
-		// A cancelled switch leaves the old plan open: show it in the picker again.
-		if (!opened) select.value = app.planKey;
 	}
-	const kept = $derived(
-		app.keeping.plans.map((p) => ({
-			key: planKey(p.id),
-			label: 'newPlan' in p.from ? strings.newPlan.listed(p.name) : p.name,
-		})),
-	);
-	/** The open plan when it is neither kept here nor a sample: it gets its own entry. */
-	const own = $derived(
-		app.planKey !== '' &&
-			!app.samples.some((s) => s.id === app.planKey) &&
-			!kept.some((p) => p.key === app.planKey),
-	);
 </script>
 
-<label class="chip" class:title>
+<button
+	type="button"
+	class="chip"
+	class:title
+	data-testid="plan-chip"
+	aria-label={strings.topBar.plan(app.planLabel, title ? subtitle : '')}
+	aria-haspopup="dialog"
+	aria-expanded={panel.open}
+	popovertarget={sheet ? undefined : popoverId}
+	onclick={press}
+>
 	{#if !title}<Icon name="file" size={15} />{/if}
 	<span class="text" aria-hidden="true">
 		<span class="name">{app.planLabel}</span>
 		{#if title && subtitle !== ''}<span class="sub">{subtitle}</span>{/if}
 	</span>
 	<Icon name="chevronDown" size={title ? 16 : 13} />
-	<Select variant="overlay" value={app.planKey} onchange={pick} aria-label={strings.topBar.sample}>
-		<option value={CREATE}>{strings.newPlan.chooser}</option>
-		{#if own}
-			<option value={app.planKey}>{app.planLabel}</option>
-		{/if}
-		{#if kept.length > 0}
-			<optgroup label={strings.newPlan.yourPlans}>
-				{#each kept as p (p.key)}
-					<option value={p.key}>{p.label}</option>
-				{/each}
-			</optgroup>
-		{/if}
-		<optgroup label={strings.newPlan.samplesGroup}>
-			{#each app.samples as sample (sample.id)}
-				<option value={sample.id}>{sample.label}</option>
-			{/each}
-		</optgroup>
-	</Select>
-</label>
+</button>
+<LazyMount
+	when={asked}
+	load={() => import('./PlanChooser.svelte')}
+	props={{ app, sheet, id: popoverId, panel }}
+/>
 
 <style>
 	.chip {
@@ -92,17 +72,21 @@
 		min-inline-size: 0;
 		max-inline-size: 100%;
 		min-block-size: var(--size-control);
+		padding-block: 0;
 		padding-inline: 12px;
 		border: 1px solid var(--color-border-strong);
 		border-radius: var(--radius-pill);
 		background: var(--color-surface);
 		box-shadow: var(--shadow-chip);
 		color: var(--color-text);
+		font: inherit;
 		font-size: var(--text-sm);
 		font-weight: 500;
+		text-align: start;
 		cursor: pointer;
 	}
 	.chip :global(.icon) {
+		flex: none;
 		color: var(--color-text-muted);
 	}
 	.text {
@@ -115,8 +99,7 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	/* The real control (the Select's overlay variant) covers the chip: a tap anywhere opens the picker. */
-	.chip:has(:global(select:focus-visible)) {
+	.chip:focus-visible {
 		outline: 3px solid var(--color-focus);
 		outline-offset: 2px;
 	}
@@ -147,5 +130,10 @@
 		white-space: nowrap;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+	@media (pointer: coarse) {
+		.chip {
+			min-block-size: var(--size-tap);
+		}
 	}
 </style>

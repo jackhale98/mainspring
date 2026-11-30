@@ -73,8 +73,9 @@
  *   new id, the views' preferences copied) and the browser copy is removed; the workspace and its
  *   history stay open. GitHub stays `failed` (`unsupported`) until T8.
  * - AppState's own members: `pickFolder` (the picker for T15's Save to… flow), `exportPlan`,
- *   `planLocation` and `planQuestion`. There are no controls for them until T15; end-to-end tests
- *   reach them through `?hooks=files` (files-hook.ts).
+ *   `planLocation` and `planQuestion`. T15 gave them their controls (the plan chooser and the Sync
+ *   panel; `lossyQuestion`, `saveToFolder` and `warmFiles` are its additions); end-to-end tests seed
+ *   state through `?hooks=files` (files-hook.ts).
  */
 import type { ChoosePlan } from './plan-files';
 import type { PwaState } from '../../pwa/messages';

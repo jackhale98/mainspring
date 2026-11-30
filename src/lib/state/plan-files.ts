@@ -20,15 +20,18 @@
  *   with its bytes, or empty, left by a Save to… that did not finish, are taken, so doing it again
  *   finishes it (M4). A plan whose paths differ only by case is refused. Then the plan lives there:
  *   it is stored anew at the folder, with what was written as its base, and the browser copy (made
- *   by the flush, M2) is removed. The workspace stays open, its history too; its first save stores
- *   every file, so what was typed while it moved is kept. `saveToSentence` words the outcome for
- *   T15's flow. GitHub is T8's.
+ *   by the flush, M2) is removed. The workspace stays open, its history too. `saveToFolder` is the
+ *   control's flow (picker, `saveTo`, `saveToSentence`). GitHub is T8's.
  * - **Opened files whose paths differ only by case** are refused, saying so (H1).
  * - **Export**: the plan's text now as one `.tjp` or a `.zip`, by the share sheet on a phone or a
  *   download (export-files.ts).
  * - **Invalid bytes** (18.11): Save to… and Export write every file, so files that had bytes that
- *   are not UTF-8 are named first, and nothing is written unless the person agrees.
+ *   are not UTF-8 are named first (`h.lossy`: a dialog, T15), and nothing is written unless the
+ *   person agrees.
  * - **What goes wrong** is said through `say` (strings-storage.ts `files`), never thrown.
+ *
+ * Over 400 lines because the flows share one host, one set of checks and one lazy chunk: a picker is
+ * called inside the tap only when the chunk is loaded already (`AppState.warmFiles`).
  */
 import { decodeSnapshot, encodeFiles } from '../storage/codec';
 import { caseClash, createFolderProvider, type FolderProvider } from '../storage/folder';
@@ -65,6 +68,14 @@ export interface PlanQuestion {
 	readonly where: string;
 	/** The `.tjp` files, the shallowest first. */
 	readonly plans: readonly WorkspacePath[];
+}
+
+/** What Save to… and Export ask when files had invalid bytes (`AppState.lossyQuestion`). */
+export interface LossyAsk {
+	/** The files that will be written with replacement characters. */
+	readonly files: readonly string[];
+	readonly what: 'save' | 'export';
+	readonly answer: (ok: boolean) => void;
 }
 
 /** Asks which plan to open; null when the person cancels. */
@@ -113,12 +124,15 @@ export interface PlanFilesHost {
 	 */
 	adopt(ws: Workspace, o: Opening): boolean;
 	flush(): Promise<boolean>;
-	confirm(message: string): boolean;
+	/** Asks before writing files that had bytes that are not UTF-8 (18.11); false to write nothing. */
+	lossy(files: readonly string[], what: 'save' | 'export'): Promise<boolean>;
 	say(message: string, sticky?: boolean): void;
 	/** Shows "which plan?" (`AppState.planQuestion`), or nothing (null). */
 	ask(q: PlanAsk | null): void;
 	/** A finger is the pointer: Export offers the share sheet. */
 	phone(): boolean;
+	/** The export chunk if it is loaded (`AppState.warmFiles`): the share sheet is then in the tap. */
+	exporter(): typeof import('../storage/export-files') | null;
 	/** Where the preferences are kept, and the open plan's preference key (Save to… copies them). */
 	prefs(): ListedStorage | null;
 	key(): string;
@@ -269,7 +283,7 @@ export async function saveTo(h: PlanFilesHost, target: Location): Promise<SyncOu
 		return { kind: 'cancelled' };
 	}
 	const lossy = lossyOf(asked, asked.ws.texts());
-	if (lossy.length > 0 && !h.confirm(S.lossy(lossy))) return { kind: 'cancelled' };
+	if (lossy.length > 0 && !(await h.lossy(lossy, 'save'))) return { kind: 'cancelled' };
 	await h.flush();
 	// After the flush: a sample's first change may just have stored its copy (M2).
 	const cur = h.open();
@@ -365,10 +379,35 @@ export function saveToSentence(o: SyncOutcome, folder: string): string | null {
 		case 'needs-access':
 			return S.permission;
 		case 'failed':
+			// "Not here" is not a save that failed halfway: nothing was written, so nothing is said.
+			if (o.error.kind === 'unsupported') return null;
 			return o.error.kind === 'not-owner' ? S.readOnly : S.saveFailed(folder);
 		default:
 			return null;
 	}
+}
+
+/**
+ * Save to… a folder from start to end (T15's control): the picker first, inside the tap, then
+ * `saveTo`, then the outcome in words. Null when the picker was closed or refused.
+ */
+export async function saveToFolder(h: PlanFilesHost): Promise<SyncOutcome | null> {
+	// Before the picker: a plan that is in a folder already, or read-only here, is not saved anew.
+	const cur = h.open();
+	if (!cur) return null;
+	if (cur.readOnly) {
+		h.say(S.readOnly, true);
+		return failed(storageError('not-owner', 'save-to: read-only'));
+	}
+	if (cur.where.location.kind !== 'browser') {
+		return failed(storageError('unsupported', 'save-to: already at a provider'));
+	}
+	const loc = await pickFolder(h);
+	if (!loc) return null;
+	const o = await saveTo(h, loc);
+	const said = saveToSentence(o, loc.name);
+	if (said !== null) h.say(said, o.kind !== 'synced');
+	return o;
 }
 
 /** Export (module comment). */
@@ -377,9 +416,10 @@ export async function exportPlan(h: PlanFilesHost): Promise<void> {
 	if (!cur) return;
 	const texts = cur.ws.texts();
 	const lossy = lossyOf(cur, texts);
-	if (lossy.length > 0 && !h.confirm(S.lossy(lossy))) return;
+	if (lossy.length > 0 && !(await h.lossy(lossy, 'export'))) return;
 	try {
-		const m = await import('../storage/export-files');
+		// Loaded already (`warmFiles`): no `await` before `navigator.share`, which needs the tap.
+		const m = h.exporter() ?? (await import('../storage/export-files'));
 		const files = new Map(Object.entries(texts));
 		const plan = { name: cur.label, entry: cur.ws.snapshot().entry, files };
 		const r = await m.exportPlanFiles(plan, { phone: h.phone() });

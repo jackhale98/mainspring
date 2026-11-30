@@ -20,6 +20,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import type { ScheduleResult } from '../../src/engine/protocol';
 import { READY_TIMEOUT_MS, Rig, isTouch } from './lib/gantt-rig';
 import { animationsDone, boxStable, ganttSettled } from './lib/settle';
+import { chooseSample } from './lib/plan-chooser';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -549,7 +550,7 @@ test.describe('the cleared state', () => {
 		await choosePerson(page, person.id, person.name);
 		await closePanel(page);
 		await expect(button(page)).toHaveAccessibleName(/Filter:/);
-		await page.getByRole('combobox', { name: 'Sample plan' }).selectOption('gantt-manipulation');
+		await chooseSample(page, 'gantt-manipulation');
 		await expect(rig.row('task:design')).toBeVisible({ timeout: READY_TIMEOUT_MS });
 		await expect(button(page)).not.toHaveAccessibleName(/Filter:/);
 		await expect(page.getByTestId('filter-clear')).toBeHidden();

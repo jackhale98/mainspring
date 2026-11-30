@@ -5,6 +5,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { animationsDone, frames, ganttSettled } from './lib/settle';
+import { chooseSample } from './lib/plan-chooser';
 
 const READY_TIMEOUT_MS = 120_000;
 const TUTORIAL = 'upstream-tutorial';
@@ -150,9 +151,7 @@ test.describe('gantt', () => {
 			.poll(offsets, { message: 'a plain wheel scrolled the chart' })
 			.toBeGreaterThan(before);
 		// A sample switch builds a new scroller: the wheel must still be bound to it.
-		await page
-			.getByRole('combobox', { name: 'Sample plan' })
-			.selectOption('syn-18-structure-include-macro');
+		await chooseSample(page, 'syn-18-structure-include-macro');
 		await expect(page.getByRole('group', { name: 'Plan status' })).toContainText('Scheduled', {
 			timeout: READY_TIMEOUT_MS,
 		});

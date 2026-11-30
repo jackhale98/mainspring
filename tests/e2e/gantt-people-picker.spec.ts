@@ -9,6 +9,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { READY_TIMEOUT_MS, Rig } from './lib/gantt-rig';
 import { boxStable, ganttSettled, quietAfter, resultAfter, resultRevision } from './lib/settle';
+import { chooseSample } from './lib/plan-chooser';
 
 const CONTAINER_MESSAGE =
 	'People are booked on subtasks. Drop them on a subtask, or assign them in the text.';
@@ -514,7 +515,7 @@ test.describe('the people picker', () => {
 		await rig.openPeople();
 		await rig.personOption('ana').click();
 		await expect(page.getByTestId('assign-mode')).toBeVisible();
-		await page.getByRole('combobox', { name: 'Sample plan' }).selectOption('ui-multifile');
+		await chooseSample(page, 'ui-multifile');
 		await expect(page.getByRole('group', { name: 'Plan status' })).toContainText('Scheduled', {
 			timeout: READY_TIMEOUT_MS,
 		});

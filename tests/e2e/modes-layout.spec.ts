@@ -3,6 +3,7 @@
 // the mode and the divider remembered per sample, the draggable and keyboard divider, the tablet's
 // stacked Split, the theme toggle, and the CodeMirror chunk that a Visual-first load never fetches.
 import { expect, test, type Page } from '@playwright/test';
+import { chooseSample } from './lib/plan-chooser';
 
 const READY_TIMEOUT_MS = 120_000;
 const A = 'upstream-tutorial';
@@ -43,12 +44,12 @@ test.describe('modes', () => {
 		await ready(page);
 		await expect(pressed(page, 'Text')).toBeVisible();
 		// ... and not for another sample, which starts from the layout's default.
-		await page.getByRole('combobox', { name: 'Sample plan' }).selectOption(B);
+		await chooseSample(page, B);
 		await expect(pressed(page, 'Split')).toBeVisible();
 		await page.keyboard.press('ControlOrMeta+3');
-		await page.getByRole('combobox', { name: 'Sample plan' }).selectOption(A);
+		await chooseSample(page, A);
 		await expect(pressed(page, 'Text')).toBeVisible();
-		await page.getByRole('combobox', { name: 'Sample plan' }).selectOption(B);
+		await chooseSample(page, B);
 		await expect(pressed(page, 'Visual')).toBeVisible();
 	});
 

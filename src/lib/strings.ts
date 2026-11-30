@@ -812,7 +812,11 @@ export const strings = {
 		'ui-multifile': 'Small plan: several files',
 	},
 	topBar: {
-		sample: 'Sample plan',
+		/**
+		 * The plan chip's accessible name; it opens the chooser. The visible text (the name, and the
+		 * phone's finish line under it) is part of it (WCAG 2.5.3).
+		 */
+		plan: (name: string, finish = '') => `Plan: ${name}${finish === '' ? '' : ` ${finish}`}`,
 		loading: 'Loading the plan…',
 		loadFailed: (label: string) => `Could not load “${label}”.`,
 		confirmSwitch: 'Switching plans discards your changes to this one. Switch anyway?',
@@ -858,12 +862,6 @@ export const strings = {
 	},
 	/** "New plan…" (ADR-0013): the chooser's entries and the sheet that makes the plan. */
 	newPlan: {
-		/** The chooser's first entry; the dots mean it opens a sheet. */
-		chooser: 'New plan…',
-		/** The chooser's group of built-in plans. */
-		samplesGroup: 'Samples',
-		/** The chooser's group of the plans kept in this browser (T4; T15's chooser replaces it). */
-		yourPlans: 'Your plans',
 		/** How the chooser and the phone's header list a plan made here. */
 		listed: (name: string) => `${name} (new)`,
 		title: 'New plan',
@@ -897,6 +895,9 @@ export const strings = {
 		/** "Open here instead" while this tab holds changes it could not keep (T4 re-check N1). */
 		confirmTake:
 			'Opening the plan here discards the changes this tab could not keep. Open it anyway?',
+		/** A lazy part (opening files, Export) could not load: nothing was done; a reload helps. */
+		loadFailed:
+			'Could not load this part of Mainspring. Check your connection, then reload the page.',
 		/** A sample's copy, as the chooser lists it (18.7). */
 		copy: (label: string) => `${label} (copy)`,
 	},

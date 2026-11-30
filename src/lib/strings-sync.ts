@@ -9,6 +9,12 @@ export const syncStrings = {
 	title: 'Sync',
 	where: 'Where it lives',
 	lastKept: 'Last kept',
+	/** The panel's file buttons (T15); the chooser has the same two. */
+	saveTo: 'Save to folder…',
+	exportPlan: 'Export plan files',
+	/** Those buttons wait for the lazy part behind them (a tap then opens its picker at once). */
+	preparing: 'Getting ready…',
+	prepareFailed: 'Could not load this part. Check your connection, then reload the page.',
 	/** Nothing has been kept yet. */
 	notYet: 'Not yet',
 	/** One plain sentence for each state (`lib/sync/panel.ts` picks it). */

@@ -9,6 +9,7 @@
  * SyncPanelBody.svelte marks the slots.
  */
 import type { Location } from '../storage/types';
+import { canSaveTo, type Capabilities } from '../state/plan-chooser';
 import { strings } from '../strings';
 import { syncStrings } from '../strings-sync';
 import type { Shown } from './shown';
@@ -90,5 +91,24 @@ export function actionsOf(s: Shown, readOnly: boolean): readonly PanelAction[] {
 	const out: PanelAction[] = [];
 	if (s.kind === 'failed' && s.where === 'store') out.push('copy-text');
 	if (readOnly) out.push('open-here');
+	return out;
+}
+
+/** The file buttons of the panel (T15): Export for every plan, Save to… for one only in this browser. */
+export type PanelFileAction = 'save-to' | 'export';
+
+/**
+ * Where the plan can go from here: "Save to folder…" where folders exist and the plan lives only in
+ * this browser (a sample's copy too), a tab that holds the plan; "Export plan files" always, even
+ * read-only (it only reads). Their pickers open from the button's own click (plan-chooser.ts).
+ */
+export function fileActionsOf(
+	loc: Location,
+	readOnly: boolean,
+	caps: Pick<Capabilities, 'folder'>,
+): readonly PanelFileAction[] {
+	const out: PanelFileAction[] = [];
+	if (canSaveTo(loc, readOnly, caps)) out.push('save-to');
+	out.push('export');
 	return out;
 }

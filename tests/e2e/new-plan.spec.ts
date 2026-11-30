@@ -6,12 +6,19 @@
 // sample asks first. The screenshots are new-plan-screenshots.spec.ts.
 import { expect, test, type Page } from '@playwright/test';
 import { READY_TIMEOUT_MS, isTouch } from './lib/gantt-rig';
+import {
+	chooseNewPlan,
+	choosePlan,
+	chooserPanel,
+	closeChooser,
+	currentPlan,
+	keptPlans,
+	openChooser,
+} from './lib/plan-chooser';
 
 test.describe('New plan', () => {
 	test.setTimeout(READY_TIMEOUT_MS * 2);
 
-	const chooser = (page: Page) => page.getByLabel('Sample plan');
-	const yourPlans = (page: Page) => chooser(page).locator('optgroup[label="Your plans"]');
 	const sheet = (page: Page) => page.getByRole('dialog', { name: 'New plan' });
 	const nameInput = (page: Page) => sheet(page).getByLabel('Name', { exact: true });
 	const text = (page: Page) =>
@@ -39,27 +46,39 @@ test.describe('New plan', () => {
 
 	/** Opens the chooser's "New plan…" entry and fills the sheet (not submitted). */
 	async function fill(page: Page, name: string, zone: string, start = '2026-11-16'): Promise<void> {
-		await chooser(page).selectOption({ label: 'New plan…' });
+		await chooseNewPlan(page);
 		await expect(sheet(page)).toBeVisible();
 		await nameInput(page).fill(name);
 		await sheet(page).getByLabel('Start').fill(start);
 		await sheet(page).getByLabel('Time zone').selectOption({ label: zone });
 	}
 
-	test('the chooser lists New plan… first, then the Samples group', async ({ page }) => {
+	test('the chooser lists New plan… first, then the Files group and the Samples', async ({
+		page,
+	}) => {
 		await open(page);
-		const options = await chooser(page).evaluate((s: HTMLSelectElement) =>
-			[...s.querySelectorAll('option, optgroup')].map((o) =>
-				o.tagName === 'OPTGROUP'
-					? `group:${(o as HTMLOptGroupElement).label}`
-					: (o.textContent ?? ''),
+		await openChooser(page);
+		// The buttons and group headings in the order they are listed.
+		const order = await chooserPanel(page).evaluate((el) =>
+			[...el.querySelectorAll('[data-testid="plan-chooser-body"] :is(h3, button)')].map((e) =>
+				e.tagName === 'H3'
+					? `group:${e.textContent}`
+					: ((e.querySelector('.name') ?? e).textContent?.trim() ?? ''),
 			),
 		);
-		expect(options.slice(0, 3)).toEqual(['New plan…', 'group:Samples', 'Proof-of-concept plan']);
-		// Choosing it opens the sheet and leaves the open plan in the chooser.
-		await chooser(page).selectOption({ label: 'New plan…' });
+		expect(order.slice(0, 2)).toEqual(['New plan…', 'group:Files']);
+		expect(order).toContain('group:Samples');
+		expect(order.indexOf('group:Samples')).toBeGreaterThan(order.indexOf('group:Files'));
+		expect(order.at(order.indexOf('group:Samples') + 1)).toBe('Proof-of-concept plan');
+		// The open plan is marked, and nothing is kept yet (no "Your plans" group).
+		await expect(chooserPanel(page).locator('[aria-current="true"]')).toHaveText(
+			/Proof-of-concept plan/,
+		);
+		await expect(chooserPanel(page).getByRole('heading', { name: 'Your plans' })).toHaveCount(0);
+		// Choosing New plan… opens the sheet and leaves the open plan as it was.
+		await chooseNewPlan(page);
 		await expect(sheet(page)).toBeVisible();
-		await expect(chooser(page).locator('option:checked')).toHaveText('Proof-of-concept plan');
+		await expect(currentPlan(page)).toHaveText('Proof-of-concept plan');
 	});
 
 	test('creates the header-only plan, listed as "Name (new)"; + adds the first task, which is named and scheduled', async ({
@@ -74,8 +93,10 @@ test.describe('New plan', () => {
 		const header =
 			'project website_relaunch "Website relaunch" 2026-11-16 +1y {\n  timezone "Europe/Berlin"\n}\n';
 		await expect.poll(() => text(page)).toBe(header);
-		await expect(chooser(page).locator('option:checked')).toHaveText('Website relaunch (new)');
-		await expect(chooser(page).locator('option').nth(1)).toHaveText('Website relaunch (new)');
+		await expect(currentPlan(page)).toHaveText('Website relaunch (new)');
+		await openChooser(page);
+		await expect(keptPlans(page).first()).toHaveText('Website relaunch (new)');
+		await closeChooser(page);
 		// The new plan is stored at once (phase-4.md 18.7): the sync control says so, on every layout.
 		await expect(page.getByTestId('sync-status')).toHaveAttribute('data-kind', 'browser-only');
 
@@ -217,7 +238,7 @@ test.describe('New plan', () => {
 		const touch = isTouch(info);
 		await open(page);
 		const before = await text(page);
-		await chooser(page).selectOption({ label: 'New plan…' });
+		await chooseNewPlan(page);
 		await expect(sheet(page)).toBeVisible();
 		await tap(touch, sheet(page).getByRole('button', { name: 'Create' }));
 		await expect(sheet(page)).toBeVisible();
@@ -234,7 +255,7 @@ test.describe('New plan', () => {
 		// Enter in the field creates.
 		await page.keyboard.press('Enter');
 		await expect(sheet(page)).toBeHidden();
-		await expect(chooser(page).locator('option:checked')).toHaveText('Ok (new)');
+		await expect(currentPlan(page)).toHaveText('Ok (new)');
 	});
 
 	test('a start after 2035 is refused (the engine would say time_error), and the field limits it', async ({
@@ -242,7 +263,7 @@ test.describe('New plan', () => {
 	}, info) => {
 		await open(page);
 		const before = await text(page);
-		await chooser(page).selectOption({ label: 'New plan…' });
+		await chooseNewPlan(page);
 		await nameInput(page).fill('Far future');
 		const start = sheet(page).getByLabel('Start');
 		await expect(start).toHaveAttribute('min', '1970-01-01');
@@ -268,7 +289,7 @@ test.describe('New plan', () => {
 		test.skip(isTouch(info), 'resizes the desktop window across the phone breakpoint');
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await open(page);
-		await chooser(page).selectOption({ label: 'New plan…' });
+		await chooseNewPlan(page);
 		await nameInput(page).fill('Kept answers');
 		await sheet(page).getByLabel('Start').fill('2027-03-01');
 		await sheet(page).getByLabel('Time zone').selectOption({ label: 'Europe/Berlin' });
@@ -283,11 +304,11 @@ test.describe('New plan', () => {
 	test('Escape and Cancel close the sheet without creating', async ({ page }, info) => {
 		await open(page);
 		const before = await text(page);
-		await chooser(page).selectOption({ label: 'New plan…' });
+		await chooseNewPlan(page);
 		await expect(sheet(page)).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(sheet(page)).toBeHidden();
-		await chooser(page).selectOption({ label: 'New plan…' });
+		await chooseNewPlan(page);
 		await tap(isTouch(info), sheet(page).getByRole('button', { name: 'Cancel' }));
 		await expect(sheet(page)).toBeHidden();
 		expect(await text(page)).toBe(before);
@@ -313,26 +334,28 @@ test.describe('New plan', () => {
 		// Unedited: a sample replaces it, and "Draft (new)" stays in the list, under "Your plans"
 		// (T4 review H2; T15's chooser does the rest).
 		await create('Draft');
-		await expect(chooser(page).locator('option:checked')).toHaveText('Draft (new)');
-		await chooser(page).selectOption({ label: 'TaskJuggler tutorial' });
-		await expect(chooser(page).locator('option:checked')).toHaveText('TaskJuggler tutorial');
-		await expect(yourPlans(page).locator('option')).toHaveText(['Draft (new)']);
+		await expect(currentPlan(page)).toHaveText('Draft (new)');
+		await choosePlan(page, 'TaskJuggler tutorial');
+		await expect(currentPlan(page)).toHaveText('TaskJuggler tutorial');
+		await openChooser(page);
+		await expect(keptPlans(page)).toHaveText(['Draft (new)']);
+		await closeChooser(page);
 
 		// Edited: no question either.
 		await create('Draft');
-		await expect(chooser(page).locator('option:checked')).toHaveText('Draft (new)');
+		await expect(currentPlan(page)).toHaveText('Draft (new)');
 		await tap(touch, page.getByTestId('add-task'));
 		await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toBeFocused({
 			timeout: READY_TIMEOUT_MS,
 		});
 		await page.keyboard.press('Enter');
 		await expect.poll(() => text(page)).toContain('task new_task');
-		await chooser(page).selectOption({ label: 'TaskJuggler tutorial' });
-		await expect(chooser(page).locator('option:checked')).toHaveText('TaskJuggler tutorial');
+		await choosePlan(page, 'TaskJuggler tutorial');
+		await expect(currentPlan(page)).toHaveText('TaskJuggler tutorial');
 
 		// Another new plan from an edited one does not ask.
 		await create('Second');
-		await expect(chooser(page).locator('option:checked')).toHaveText('Second (new)');
+		await expect(currentPlan(page)).toHaveText('Second (new)');
 		await tap(touch, page.getByTestId('add-task'));
 		await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toBeFocused({
 			timeout: READY_TIMEOUT_MS,
@@ -340,19 +363,21 @@ test.describe('New plan', () => {
 		await page.keyboard.press('Enter');
 		await expect.poll(() => text(page)).toContain('task new_task');
 		await create('Third');
-		await expect(chooser(page).locator('option:checked')).toHaveText('Third (new)');
+		await expect(currentPlan(page)).toHaveText('Third (new)');
 		await expect.poll(() => text(page)).toBe('project third "Third" 2026-11-16 +1y\n');
 		expect(asked).toBe(0);
 		// Every plan made here is kept and listed, most recently changed first.
-		await expect(yourPlans(page).locator('option')).toHaveText([
+		await openChooser(page);
+		await expect(keptPlans(page)).toHaveText([
 			'Third (new)',
 			'Second (new)',
 			'Draft (new)',
 			'Draft (new)',
 		]);
-		// The first Draft opens again, as it was left.
-		await chooser(page).selectOption({ index: 4 });
-		await expect(chooser(page).locator('option:checked')).toHaveText('Draft (new)');
+		// The first Draft opens again, as it was left (the last row of "Your plans").
+		await keptPlans(page).nth(3).click();
+		await expect(chooserPanel(page)).toBeHidden();
+		await expect(currentPlan(page)).toHaveText('Draft (new)');
 		await expect.poll(() => text(page)).toBe('project draft "Draft" 2026-11-16 +1y\n');
 	});
 });

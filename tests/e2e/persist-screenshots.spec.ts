@@ -2,7 +2,7 @@
 // Pictures of the plans kept in the browser (SCREENSHOTS=1; phase-4.md 7.1, 9.4, T4), light and
 // dark: the read-only notice of a second page with "Open here instead" (desktop, Pixel 7, iPhone 14), and the
 // notice that the browser cleared its plans (the phones, where no footer line is), the chooser with
-// the plans kept here ("Your plans", drawn as a list box: a native picker is not in a screenshot),
+// the plans kept here ("Your plans", the real chooser since T15),
 // the notice that the last plan could not be opened (T4 review H2), and the notice that changes
 // were not kept because another page took the plan first (desktop, Pixel 7, iPhone 14; T4
 // re-check N1):
@@ -15,6 +15,7 @@ import { strings } from '../../src/lib/strings';
 import { REPO } from '../golden/corpus';
 import { deviceName, isTouch } from './lib/gantt-rig';
 import { modKey } from './lib/keys';
+import { choosePlan, keptPlans, openChooser } from './lib/plan-chooser';
 import { pictureReady } from './lib/settle';
 import { READY_TIMEOUT_MS, editor } from './lib/text-mode';
 
@@ -89,31 +90,9 @@ for (const scheme of ['light', 'dark'] as const) {
 		test('the chooser with the plans kept here', async ({ page }, info) => {
 			await open(page, 'text');
 			await keepCopy(page);
-			await page
-				.getByLabel(strings.topBar.sample)
-				.selectOption({ label: strings.samples['ui-people'] });
-			await expect(page.getByLabel(strings.topBar.sample).locator('optgroup')).toHaveCount(2);
-			await page.getByLabel(strings.topBar.sample).evaluate((select: HTMLSelectElement) => {
-				const box = select.closest('label')?.getBoundingClientRect();
-				select.size = 12;
-				Object.assign(select.style, {
-					position: 'fixed',
-					inset: 'auto',
-					left: `${Math.max(8, Math.min(box?.left ?? 0, window.innerWidth - 312))}px`,
-					top: `${(box?.bottom ?? 0) + 6}px`,
-					width: '19rem',
-					height: 'auto',
-					opacity: '1',
-					zIndex: '100',
-					border: '1px solid var(--color-border-strong)',
-					borderRadius: '10px',
-					background: 'var(--color-surface)',
-					color: 'var(--color-text)',
-					fontSize: '15px',
-					padding: '4px',
-					boxShadow: 'var(--shadow-raised)',
-				});
-			});
+			await choosePlan(page, strings.samples['ui-people']);
+			await openChooser(page);
+			await expect(keptPlans(page)).toHaveCount(1);
 			await pictureReady(page);
 			await page.screenshot({ path: file('chooser', info, scheme) });
 		});

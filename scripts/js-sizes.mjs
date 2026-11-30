@@ -103,9 +103,26 @@ export const CHUNK_CAPS = [
 	{ name: 'plan-notice', pattern: /^PlanNotice\./, cap: 1_400, lazy: true },
 	// The Sync panel behind the status control (T14, phase-4.md 11.1): a popover or a bottom sheet with
 	// the state's sentence, the location and the actions that exist, and its copy (strings-sync.ts), fetched
-	// by the first press of the control and by no first load (2,445 bytes on 2026-11-24). T14 part two
+	// by the first press of the control and by no first load (2,445 bytes on 2026-11-24; 2,897 on
+	// 2026-11-30 with T15's Export and Save to folder… buttons and their waiting state). T14 part two
 	// adds the Commit, Sync and Save actions to it, and raises this cap with them.
-	{ name: 'sync-panel', pattern: /^SyncPanel\./, cap: 2_700, lazy: true },
+	{ name: 'sync-panel', pattern: /^SyncPanel\./, cap: 3_600, lazy: true },
+	// The plan chooser behind the plan chip (T15, phase-4.md 11.1): the popover or sheet, the list, the
+	// hidden file inputs; fetched by the first press of the chip, never by a first load (2,560 bytes
+	// on 2026-11-30).
+	{ name: 'plan-chooser', pattern: /^PlanChooser\./, cap: 3_200, lazy: true },
+	// "Which plan?" and the question about bytes that are not UTF-8 (T15): fetched when one is asked
+	// (976 bytes on 2026-11-30).
+	{ name: 'files-questions', pattern: /^FilesQuestions\./, cap: 1_300, lazy: true },
+	// The chooser's copy and the questions' (strings-chooser.ts), the chunk the two above share
+	// (753 bytes on 2026-11-30). Optional: a build that folds it into one of them has it under that cap.
+	{
+		name: 'strings-chooser',
+		pattern: /^strings-chooser\./,
+		cap: 1_000,
+		lazy: true,
+		optional: true,
+	},
 	// Opening a folder or files, Save to… a folder (T5, phase-4.md 7.2, 12.1): the folder provider,
 	// the import and what they say, fetched by the app's open and Save to… (T15's controls) and by no
 	// first load. 5,148 bytes on 2026-11-24 in the Pages build, the folder provider in it (the content

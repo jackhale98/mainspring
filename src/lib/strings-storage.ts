@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * The copy of the storage views that load lazily (phase-4.md 11.2): for now the notice under the
- * top bar (components/app/PlanNotice.svelte, T4). The chooser, Save to… and Settings (T15, T17) add
- * theirs here. What a first load shows is in strings.ts (`keep`).
+ * top bar (components/app/PlanNotice.svelte, T4) and what opening, saving and exporting say. The
+ * chooser's own copy is strings-chooser.ts (T15); Settings (T17) adds its own. What a first load shows is in strings.ts (`keep`).
  */
 export const storageStrings = {
 	notice: {
@@ -34,12 +34,6 @@ export const storageStrings = {
 		failed:
 			'Your latest changes could not be kept in this browser. They are only in this tab, and closing it loses them.',
 		dismiss: 'Dismiss',
-		/** A folder or the opened files hold several plans (18.22): which one opens. */
-		which: (where: string, n: number) =>
-			where === ''
-				? `These files hold ${n} plans. Which one do you want to open?`
-				: `“${where}” holds ${n} plans. Which one do you want to open?`,
-		cancel: 'Cancel',
 	},
 	/**
 	 * What opening files or a folder, Save to… and Export say (state/plan-files.ts, T5): the edit
@@ -54,11 +48,6 @@ export const storageStrings = {
 		gone: 'That folder is no longer there.',
 		unsupported: 'This browser cannot open a folder in place. Open the files instead.',
 		quota: 'This browser has no room left to keep the plan.',
-		/** Files that had bytes that are not UTF-8 are written with replacement characters (18.11). */
-		lossy: (names: readonly string[]) =>
-			names.length === 1
-				? `${names[0]} will be saved with replacement characters where it had bytes that are not UTF-8. Save it anyway?`
-				: `${names.join(', ')} will be saved with replacement characters where they had bytes that are not UTF-8. Save them anyway?`,
 		downloaded: (name: string) => `Downloaded ${name}`,
 		exportFailed: 'The plan could not be exported.',
 		/** Save to… needs a folder without plan files, and never overwrites one (7.3; T5 review M5). */

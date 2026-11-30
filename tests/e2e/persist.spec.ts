@@ -12,14 +12,12 @@ import { historyStrings, strings } from '../../src/lib/strings';
 import { storageStrings } from '../../src/lib/strings-storage';
 import { READY_TIMEOUT_MS, editor, openApp } from './lib/text-mode';
 import { modKey } from './lib/keys';
+import { choosePlan, closeChooser, currentPlan, keptPlans, openChooser } from './lib/plan-chooser';
 
 const SAMPLE = 'ui-basic';
 const LABEL = strings.samples[SAMPLE];
 const COPY = strings.keep.copy(LABEL);
-const chooser = (page: Page) => page.getByLabel(strings.topBar.sample);
 const notice = (page: Page) => page.getByTestId('plan-notice');
-const yourPlans = (page: Page) =>
-	chooser(page).locator(`optgroup[label="${strings.newPlan.yourPlans}"]`);
 
 test.setTimeout(READY_TIMEOUT_MS * 2 + 60_000);
 
@@ -33,7 +31,7 @@ async function typeAtStart(page: Page, line: string): Promise<void> {
 /** The plan is stored as its copy: the address no longer names the sample (App.svelte). */
 async function stored(page: Page): Promise<void> {
 	await expect(page).not.toHaveURL(/[?&]sample=/, { timeout: 10_000 });
-	await expect(chooser(page).locator('option:checked')).toHaveText(COPY);
+	await expect(currentPlan(page)).toHaveText(COPY);
 }
 
 /**
@@ -74,7 +72,7 @@ test("a sample's first change stores a copy, which a reload opens; the sample st
 	page,
 }) => {
 	await openApp(page, SAMPLE);
-	await expect(chooser(page).locator('option:checked')).toHaveText(LABEL);
+	await expect(currentPlan(page)).toHaveText(LABEL);
 	// The top bar's sync control says where the plan is, on every layout (T14).
 	const sync = page.getByTestId('sync-status');
 	await expect(sync).toHaveAttribute('data-kind', 'sample');
@@ -88,7 +86,7 @@ test("a sample's first change stores a copy, which a reload opens; the sample st
 
 	await page.reload();
 	await ready(page);
-	await expect(chooser(page).locator('option:checked')).toHaveText(COPY);
+	await expect(currentPlan(page)).toHaveText(COPY);
 	await expect(editor(page)).toContainText('# and this');
 	await expect(editor(page)).toContainText('# kept in this browser');
 	// The undo history starts empty, and the first undo says why (7.1).
@@ -98,18 +96,20 @@ test("a sample's first change stores a copy, which a reload opens; the sample st
 	await expect(editor(page)).toContainText('# and this');
 
 	// The sample itself never changed.
-	await chooser(page).selectOption({ label: LABEL });
-	await expect(chooser(page).locator('option:checked')).toHaveText(LABEL);
+	await choosePlan(page, LABEL);
+	await expect(currentPlan(page)).toHaveText(LABEL);
 	await expect(editor(page)).not.toContainText('# kept in this browser');
 	// The last plan is the sample now; the copy is still kept, and the chooser lists it.
 	await page.reload();
 	await ready(page);
-	await expect(chooser(page).locator('option:checked')).toHaveText(LABEL);
-	await expect(yourPlans(page).locator('option')).toHaveText([COPY]);
+	await expect(currentPlan(page)).toHaveText(LABEL);
+	await openChooser(page);
+	await expect(keptPlans(page)).toHaveText([COPY]);
+	await closeChooser(page);
 
 	// A `?sample=` link opens the sample, whatever the last plan was.
 	await openApp(page, 'ui-people');
-	await expect(chooser(page).locator('option:checked')).toHaveText(strings.samples['ui-people']);
+	await expect(currentPlan(page)).toHaveText(strings.samples['ui-people']);
 });
 
 test('a second page on the plan is read-only; "Open here instead" takes it, with the newest text', async ({
@@ -265,21 +265,23 @@ test('the chooser lists the plans kept here; one opens with its edit (T4 review 
 	await expect(page).not.toHaveURL(/[?&]sample=/, { timeout: 10_000 });
 	await kept(page, '# my tutorial');
 	// The editor still has the focus: the switch shows the other plan's text (no question first).
-	await chooser(page).selectOption({ label: LABEL });
-	await expect(chooser(page).locator('option:checked')).toHaveText(LABEL);
+	await choosePlan(page, LABEL);
+	await expect(currentPlan(page)).toHaveText(LABEL);
 	await expect(editor(page)).toContainText('ui-basic');
 	await expect(editor(page)).not.toContainText('# my tutorial');
 	await page.reload();
 	await ready(page);
 	const tutorialCopy = strings.keep.copy(strings.samples['upstream-tutorial']);
-	await expect(yourPlans(page).locator('option')).toHaveText([tutorialCopy]);
+	await openChooser(page);
+	await expect(keptPlans(page)).toHaveText([tutorialCopy]);
+	await closeChooser(page);
 	const axe = await new AxeBuilder({ page })
 		.include('header')
 		.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
 		.analyze();
 	expect(axe.violations).toEqual([]);
-	await chooser(page).selectOption({ label: tutorialCopy });
-	await expect(chooser(page).locator('option:checked')).toHaveText(tutorialCopy);
+	await choosePlan(page, tutorialCopy);
+	await expect(currentPlan(page)).toHaveText(tutorialCopy);
 	await expect(editor(page)).toContainText('# my tutorial');
 });
 
@@ -293,8 +295,8 @@ test('a switch right after typing, the editor still focused, shows the other pla
 	await openApp(page, SAMPLE);
 	await typeAtStart(page, '# kept\n');
 	await stored(page);
-	await chooser(page).selectOption({ label: strings.samples['ui-people'] });
-	await expect(chooser(page).locator('option:checked')).toHaveText(strings.samples['ui-people']);
+	await choosePlan(page, strings.samples['ui-people']);
+	await expect(currentPlan(page)).toHaveText(strings.samples['ui-people']);
 	await expect(editor(page)).toContainText('ui-people');
 	await expect(editor(page)).not.toContainText('# kept');
 	expect(errors).toEqual([]);
@@ -324,7 +326,7 @@ test('when the kept plan cannot be opened, a sample opens, the notice says so, a
 	await page.reload();
 	await ready(page);
 	await expect(notice(page)).toContainText(storageStrings.notice.unopened);
-	await expect(chooser(page).locator('option:checked')).toHaveText(strings.samples['poc-sample']);
+	await expect(currentPlan(page)).toHaveText(strings.samples['poc-sample']);
 	await expect(editor(page)).not.toContainText('# still here');
 	// The pointer to the plan is left alone: once the storage opens again, so does the plan.
 	await page.evaluate(() => {
@@ -334,7 +336,7 @@ test('when the kept plan cannot be opened, a sample opens, the notice says so, a
 	await notice(page).getByRole('button', { name: storageStrings.notice.retry }).click();
 	await expect(notice(page)).toBeHidden();
 	await expect(editor(page)).toContainText('# still here');
-	await expect(chooser(page).locator('option:checked')).toHaveText(COPY);
+	await expect(currentPlan(page)).toHaveText(COPY);
 	// A reload opens it again as the last plan.
 	await page.reload();
 	await ready(page);
@@ -360,6 +362,6 @@ test('says once that the browser cleared the plans it kept', async ({ page }) =>
 	await expect(notice(page)).toBeHidden();
 	// Said once: the next visit does not say it again.
 	await openApp(page, SAMPLE);
-	await expect(chooser(page).locator('option:checked')).toHaveText(LABEL);
+	await expect(currentPlan(page)).toHaveText(LABEL);
 	await expect(notice(page)).toBeHidden();
 });

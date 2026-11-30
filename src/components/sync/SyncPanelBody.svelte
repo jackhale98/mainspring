@@ -6,15 +6,25 @@
 	changes the store refused, "Open here instead" for a tab that does not hold the plan (both T4's,
 	lib/state/plan-actions.ts, the notice's own handlers).
 
-	T14 part two (after T7) fills the marked slots below, from the same `app.sync` controller that
-	`statusOf` already reads: Commit (GitHub: the Commit sheet) or Save (a folder), Sync, Reconnect and
-	Export, with the queue list under them. Nothing else here changes: the control's status and this
+	T15 added the file buttons: Save to folder… (a plan only in this browser, where folders exist) and
+	Export plan files. T14 part two (after T7) fills the marked slots below, from the same `app.sync`
+	controller that `statusOf` already reads: Commit (GitHub: the Commit sheet) or Save (a folder),
+	Sync and Reconnect, with the queue list under them. Nothing else here changes: the control's status and this
 	body's sentence and rows already cover every `SyncStatus`.
 -->
 <script lang="ts">
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { copyOpenText, openHere, type Copied } from '../../lib/state/plan-actions';
-	import { actionsOf, formatKept, keptOf, locationLine, sentenceOf } from '../../lib/sync/panel';
+	import { onMount } from 'svelte';
+	import { capabilities } from '../../lib/state/plan-chooser';
+	import {
+		actionsOf,
+		fileActionsOf,
+		formatKept,
+		keptOf,
+		locationLine,
+		sentenceOf,
+	} from '../../lib/sync/panel';
 	import { locationOf, statusOf } from '../../lib/sync/shown';
 	import { viewOf } from '../../lib/sync/status-view';
 	import { storageStrings } from '../../lib/strings-storage';
@@ -30,6 +40,11 @@
 	const v = $derived(viewOf(s));
 	const kept = $derived(keptOf(s));
 	const actions = $derived(actionsOf(s, app.readOnly));
+	const caps = capabilities();
+	/** Save to… and Export (T15): the same two as the chooser's, their pickers open from the click. */
+	const files = $derived(fileActionsOf(locationOf(app), app.readOnly, caps));
+	// The chunks behind them load now, so that a picker or the share sheet is reached in the tap.
+	onMount(() => app.warmFiles());
 	let copied = $state<Copied | null>(null);
 	let busy = $state(false);
 
@@ -73,12 +88,35 @@
 			{/if}
 		</div>
 	{/if}
+	<div class="actions" data-testid="sync-files">
+		{#each files as f (f)}
+			<!-- Straight from the click: the folder picker or the share sheet needs the tap (plan-chooser.ts). -->
+			<button
+				type="button"
+				data-action={f}
+				class:blocked={app.filesLoad !== 'ready'}
+				aria-disabled={app.filesLoad !== 'ready' ? 'true' : undefined}
+				aria-describedby={app.filesLoad !== 'ready' ? 'sync-files-note' : undefined}
+				onclick={() =>
+					void (app.filesLoad !== 'ready'
+						? app.warmFiles()
+						: f === 'save-to'
+							? app.saveToFolder()
+							: app.exportPlan())}>{f === 'save-to' ? S.saveTo : S.exportPlan}</button
+			>
+		{/each}
+	</div>
+	{#if app.filesLoad !== 'ready'}
+		<p class="note" id="sync-files-note">
+			{app.filesLoad === 'failed' ? S.prepareFailed : S.preparing}
+		</p>
+	{/if}
 	<!-- T14 part two, slots (after T7; see the module comment). Each is a button of `.actions`:
 	     [slot: save]      a folder's Save (Ctrl/Cmd+S), `app.sync.save()`;
 	     [slot: commit]    GitHub's Commit, which opens the Commit sheet (`app.sync.draft()`);
 	     [slot: sync]      `app.sync.sync()`, and Reconnect when the status is `needs-access`;
-	     [slot: queue]     `app.sync.queue`, with Discard (asks first) and Export;
-	     [slot: settings]  the Settings dialog (T17), Save to… for a browser-only plan (T15). -->
+	     [slot: queue]     `app.sync.queue`, with Discard (asks first);
+	     [slot: settings]  the Settings dialog (T17). Save to… and Export are the buttons above (T15). -->
 </div>
 
 <style>
@@ -129,6 +167,15 @@
 	}
 	button.primary:hover:not(:disabled) {
 		background: var(--color-accent-hover);
+	}
+	.note {
+		margin: 0;
+		color: var(--color-text-muted);
+		font-size: var(--text-xs);
+	}
+	button.blocked {
+		opacity: 0.65;
+		cursor: progress;
 	}
 	button:disabled {
 		opacity: 0.6;
