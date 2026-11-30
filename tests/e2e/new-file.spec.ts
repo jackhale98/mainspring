@@ -343,7 +343,7 @@ test.describe('New file…', () => {
 		expect((sheet?.y ?? 0) + (sheet?.height ?? 0)).toBeGreaterThan(1180 - 2);
 	});
 
-	test('a read-only tab has no +', async ({ page }, info) => {
+	test('a read-only tab has no +', async ({ page }) => {
 		await openPlan(page);
 		await typeInto(page, 'plan.tjp', '# first page\n');
 		await expect(page).not.toHaveURL(/[?&]sample=/, { timeout: 10_000 });

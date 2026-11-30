@@ -106,6 +106,10 @@
 			/>
 		</label>
 		{#if !app.readOnly}{@render add(true)}{/if}
+		<!-- The select's own text may be clipped on a narrow phone: the mark is said beside it too. -->
+		{#if app.unlinked.has(app.activeFile)}
+			<span class="flag" title={E.notIncludedHint}>{E.notIncluded}</span>
+		{/if}
 	</div>
 {:else}
 	<div class="switcher">
@@ -201,6 +205,7 @@
 	}
 	.phone {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-1);
 		min-inline-size: 0;

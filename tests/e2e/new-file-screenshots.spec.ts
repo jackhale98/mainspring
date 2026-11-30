@@ -69,7 +69,10 @@ for (const scheme of ['light', 'dark'] as const) {
 			await expect(dialog(page)).toBeHidden();
 			await page.getByTestId('undo').click();
 			await expect(fileEntry(page, info, 'team.tji')).toBeAttached();
-			await expect(page.getByText('Not included').first()).toBeAttached();
+			// The kept file is the open one, so that a phone's select shows its mark too.
+			if (info.project.name === 'desktop') await fileEntry(page, info, 'team.tji').click();
+			else await page.getByRole('combobox', { name: 'File' }).selectOption('team.tji');
+			await expect(page.getByText('Not included', { exact: true })).toBeVisible();
 			await pictureReady(page);
 			await page.screenshot({ path: file('switcher', info, scheme) });
 			if (info.project.name !== 'desktop') return;
