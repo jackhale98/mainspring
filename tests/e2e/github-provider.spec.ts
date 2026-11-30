@@ -81,8 +81,11 @@ test('signs in with a token, reads a seeded plan, commits an edit that lands on 
 	expect(github.repo('octo/plans').commit(github.head('octo/plans') ?? '')?.message).toBe(
 		'Plan: effort of T 2d -> 3d',
 	);
-	// Only the edited file was uploaded; the branch moved without force.
-	expect(github.requestsOf('createBlob')).toHaveLength(1);
+	// Sign-in probed write access with an empty blob (reachable from nothing); then only the edited
+	// file was uploaded, and the branch moved without force.
+	expect(
+		github.requestsOf('createBlob').map((r) => (r.body as { content: string }).content === ''),
+	).toEqual([true, false]);
 	expect(github.requestsOf('updateRef').map((r) => (r.body as { force: unknown }).force)).toEqual([
 		false,
 	]);
