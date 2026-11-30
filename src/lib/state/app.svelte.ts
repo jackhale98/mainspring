@@ -82,7 +82,7 @@ import {
 	type RunnerState,
 	type ScheduleRunner,
 } from '../workspace/schedule-runner';
-import type { Timers } from '../workspace/run-types';
+import type { ScheduleCheck, Timers } from '../workspace/run-types';
 import { afterAndroidKey } from '../tjp/cm/android-key';
 import { createHistory, type HistoryOutcome, type WorkspaceHistory } from '../workspace/history';
 import { createWorkspace, type Workspace } from '../workspace/workspace';
@@ -563,6 +563,15 @@ export class AppState implements AppStorageState {
 			},
 		);
 		return this.#warming;
+	}
+
+	/**
+	 * The runner's check of the text as it is now (run-types.ts `ScheduleChecker`, phase-4.md 6.5):
+	 * what a commit would write, with its result. Null while no plan is open.
+	 */
+	checkNow(): Promise<ScheduleCheck | null> {
+		const c = this.#current;
+		return c ? c.runner.checked(c.ws.snapshot().version) : Promise.resolve(null);
 	}
 
 	/** Where the open plan lives (`Location`); T14's location line reads `sync.location` later. */

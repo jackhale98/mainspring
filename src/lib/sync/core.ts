@@ -113,6 +113,8 @@ export interface CoreView {
 	readonly savedAt: number;
 	/** A merge applied and not yet written (`SyncBase.merge`, with something to write). */
 	readonly merging: boolean;
+	/** Queued commits wait under a merge commit that waits for `save()` (sync/types.ts "History"). */
+	readonly mergeWaits: boolean;
 	/** Paths the remote has that differ from a workspace file only by case (not applied). */
 	readonly clashes: readonly WorkspacePath[];
 }
@@ -202,6 +204,7 @@ export class SyncCore {
 			revision: this.base.revision,
 			savedAt: this.savedAt,
 			merging: this.merging(),
+			mergeWaits: this.#mergeWaits(),
 			clashes: this.clashes,
 		};
 	}
@@ -254,6 +257,11 @@ export class SyncCore {
 	async setStored(c: StoredConflict | null): Promise<void> {
 		await this.d.store.setConflict(this.d.id, c);
 		this.stored = c;
+	}
+
+	#mergeWaits(): boolean {
+		const { chain, rest } = splitChain(this.base, this.queue);
+		return chain.length > 0 && rest.length === 0;
 	}
 
 	/** A merge applied and not written, with something to write (sync/types.ts "History"). */

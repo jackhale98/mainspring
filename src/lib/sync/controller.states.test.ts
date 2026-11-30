@@ -168,6 +168,7 @@ describe('the order (22)', () => {
 		revision: 'r',
 		savedAt: 1,
 		merging: false,
+		mergeWaits: false,
 		clashes: [],
 		...o,
 	});
@@ -215,6 +216,19 @@ describe('the order (22)', () => {
 			v = { ...v, [k]: view({})[k] };
 		}
 		expect(statusOf(v, true).kind).toBe(order.at(-1));
+	});
+
+	it('a queue under a merge whose commit waits for save() is changes, not a retry', () => {
+		expect(statusOf(view({ queue: [write], mergeWaits: true }), true)).toEqual({
+			kind: 'changes',
+			files: 1,
+		});
+		expect(
+			statusOf(
+				view({ queue: [write], mergeWaits: true, wait: { why: 'offline', retryAt: 1 } }),
+				true,
+			),
+		).toMatchObject({ kind: 'queued', why: 'offline' });
 	});
 
 	it('a queue waits for the network offline, else retries', () => {

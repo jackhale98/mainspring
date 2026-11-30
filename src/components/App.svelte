@@ -95,7 +95,13 @@
 	const offGitHub = installHookLazily(params, 'github', () =>
 		import('../lib/storage/github/github-hook').then((m) => m.installGitHubHook()),
 	);
+	// End-to-end tests only, with ?hooks=sync: the open plan's sync controller, as T14's and T16's
+	// views will drive it (sync-hook.ts).
+	const offSync = installHookLazily(params, 'sync', () =>
+		import('../lib/sync/sync-hook').then((m) => m.installSyncHook(app)),
+	);
 	onDestroy(() => {
+		offSync();
 		updates.stop();
 		offHooks();
 		offFiles();

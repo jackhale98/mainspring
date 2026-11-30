@@ -32,6 +32,10 @@ export function statusOf(v: CoreView, online: boolean): SyncStatus {
 	if (v.blocked !== null) return { kind: 'blocked', errors: v.blocked };
 	if (v.review && !v.review.blocks) return { kind: 'review', warnings: v.review.messages.length };
 	if (v.failure) return { kind: 'failed', where: 'provider', error: v.failure };
+	// The queue is in a merge whose commit waits for the person (`merged`, "Commit merge").
+	if (v.queue.length > 0 && v.mergeWaits && !v.wait) {
+		return { kind: 'changes', files: Math.max(v.changes, 1) };
+	}
 	if (v.queue.length > 0) {
 		const why =
 			v.wait?.why ?? (v.access !== 'granted' ? 'needs-access' : online ? 'retrying' : 'offline');
