@@ -954,3 +954,8 @@ caps stay as tripwires against creep: Visual-first at most **350,000** bytes gzi
 **455,000** (`scripts/js-sizes.mjs`). Views and rarely used features still load lazily, and the named lazy
 chunks keep their caps. Phase 6 measures real start-up time on phones and trims if the shell budget (under
 1.5 s) is at risk.
+
+## 28. Tablets use bottom sheets (user, 2026-11-30)
+
+On a tablet both the plan chooser and the Sync panel are bottom sheets, as on phones; desktop keeps
+popovers. This amends 11.1, where the chooser was "as desktop" on a tablet and the Sync panel a sheet.
