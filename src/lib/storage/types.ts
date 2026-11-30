@@ -85,6 +85,10 @@
  *   `write`; only the repository listing walks subtrees (github/listing.ts).
  * - **A base GitHub no longer has** (the branch was rewritten) is `moved` with `commit: null`;
  *   one it lacks while the branch still points at it is `not-found`.
+ * - **A write that landed already is `written`** (T7 review H2): when the branch update is refused
+ *   and the head is a commit with this write's tree on this write's parents (`parents ?? [base]`),
+ *   an earlier attempt whose answer was lost made it; the write answers `written` at the head, so
+ *   the caller never sends it again under a merge.
  */
 import type { WorkspacePath } from '../workspace/paths';
 import { hasIncludeSuffix, isProjectFile } from '../workspace/paths';

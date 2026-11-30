@@ -23,11 +23,12 @@
  *   parents (queue.ts). Never forced.
  * - **resolve** (8.3): the merge computed again from the text now, the choices kept by id; once
  *   every conflict has a choice, the result applied as one undo step and checked.
- * Merging and taking remote text are merge-flow.ts.
+ * Merging and taking remote text are merge-flow.ts, pushing and waiting push-flow.ts.
  *
- * Over 400 lines: one class holds the state every flow reads and changes (the base, the queue, the
- * conflict, the waits, the review) and the order the flows run in; the pure rules are in queue.ts,
- * check.ts and commit-message.ts, and the merge flow in merge-flow.ts.
+ * **A plan that closed writes nothing more** (T7 review C1). `dispose` aborts what is open, and
+ * every flow calls `live()` after each await and right before it applies text or writes a store
+ * record: once disposed it throws `Cancelled`, which `run` answers as `cancelled`. So a merge
+ * that was running when the plan closed never reaches the detached workspace or the stored base.
  */
 import { buildIndex } from '../tjp/index';
 import type { SymbolIndex } from '../tjp/index';
@@ -42,15 +43,14 @@ import {
 	type StorageError,
 	type StorageProvider,
 	type WorkspacePath,
-	type WriteRequest,
 } from '../storage/types';
 import type { ScheduleCheck, ScheduleRunner } from '../workspace/run-types';
-import type { Workspace } from '../workspace/workspace';
+import type { Workspace, WorkspaceSnapshot } from '../workspace/workspace';
+import { applyTexts, type ApplyResult } from './apply';
 import { countsOf, isErrorKey, messagesOf, stillOver } from './check';
 import { commitMessage, messageText, summarize } from './commit-message';
 import { syncStrings } from '../strings-sync';
 import {
-	backoff,
 	baseAfter,
 	bytesOf,
 	CANCELLED,
@@ -58,9 +58,9 @@ import {
 	newWriteId,
 	splitChain,
 	textsOf,
-	waitOf,
 	type Texts,
 } from './queue';
+import { PushFlow } from './push-flow';
 import type {
 	CommitDraft,
 	ConflictState,
@@ -79,9 +79,12 @@ export interface SyncDeps {
 	readonly workspace: Workspace;
 	readonly runner: Pick<ScheduleRunner, 'checked' | 'scheduleOther' | 'subscribe'> &
 		Partial<Pick<ScheduleRunner, 'ensureIndex'>>;
-	readonly store: Pick<LocalStore, 'setBase' | 'enqueue' | 'dequeue' | 'setConflict'>;
+	readonly store: Pick<LocalStore, 'setBase' | 'enqueue' | 'dequeue' | 'setConflict' | 'written'>;
 	readonly provider: StorageProvider<ProviderLocation>;
-	/** Stores what autosave holds; true when the workspace's text is in the store (8.1 #1). */
+	/**
+	 * Stores what autosave holds; true when the workspace's text is in the store (8.1 #1). Bound to
+	 * this plan: false once the plan closed (T7 review C1).
+	 */
 	flush(): Promise<boolean>;
 	readonly base: SyncBase;
 	readonly queue: readonly PendingWrite[];
@@ -125,6 +128,23 @@ export interface CoreView {
 }
 
 const failed = (error: StorageError): SyncOutcome => ({ kind: 'failed', error });
+
+/** Thrown by `live()` once the controller is disposed; `run` answers `cancelled`. */
+export class Cancelled extends Error {
+	constructor() {
+		super('sync: the plan closed');
+		this.name = 'Cancelled';
+	}
+}
+
+/** A write to the local store failed: the text or the base is not kept (a store failure). */
+class StoreFailed extends Error {
+	readonly error: StorageError;
+	constructor(error: StorageError) {
+		super(error.detail);
+		this.error = error;
+	}
+}
 const M = syncStrings.message;
 
 /** What a write of a checked version would hold, and the message it would carry. */
@@ -158,10 +178,15 @@ export class SyncCore {
 	disposed = false;
 	readonly abort = new AbortController();
 	readonly merges: MergeFlow;
+	readonly pushes: PushFlow;
+	/**
+	 * The workspace version a merge applied when the workspace held nothing beyond the queue's last
+	 * write: `sync()` may make the merge commit of exactly that text (T7 review H1). Any change
+	 * of the text clears it.
+	 */
+	auto: number | null = null;
 	#onView: (v: CoreView) => void = () => undefined;
 	#chain: Promise<unknown> = Promise.resolve();
-	#retry: unknown = null;
-	#attempts = 0;
 	/** What the last `confirm` named: `save({ anyway })` confirms it for that version. */
 	#asked: { version: number; errors: number; lossy: ReadonlySet<string>; review: number } | null =
 		null;
@@ -174,6 +199,17 @@ export class SyncCore {
 		this.stored = d.conflict;
 		this.savedAt = this.now();
 		this.merges = new MergeFlow(this);
+		this.pushes = new PushFlow(this);
+	}
+
+	/** Throws `Cancelled` once disposed (module comment). */
+	live(): void {
+		if (this.disposed) throw new Cancelled();
+	}
+
+	/** The workspace changed: a merge commit `sync()` would have made waits for Commit now (H1). */
+	touched(): void {
+		if (this.auto !== null && this.d.workspace.snapshot().version !== this.auto) this.auto = null;
 	}
 
 	get github(): boolean {
@@ -228,8 +264,12 @@ export class SyncCore {
 				const o = await f();
 				return this.disposed ? CANCELLED : o;
 			} catch (e) {
-				if (this.disposed) return CANCELLED;
-				if (isStorageFailure(e)) return this.#failedProvider(e.error);
+				if (this.disposed || e instanceof Cancelled) return CANCELLED;
+				if (e instanceof StoreFailed) {
+					this.storeFailure = e.error;
+					return failed(e.error);
+				}
+				if (isStorageFailure(e)) return this.pushes.failedProvider(e.error);
 				report(e);
 				return failed(storageError('server', 'sync: unexpected'));
 			} finally {
@@ -248,20 +288,53 @@ export class SyncCore {
 
 	/** The workspace's text in the store first (8.1 #1); a refusal is a store failure. */
 	async flushed(): Promise<boolean> {
+		this.live();
 		const ok = await this.d.flush();
+		this.live();
 		this.storeFailure = ok ? null : storageError('quota', 'sync: not kept');
 		return ok;
 	}
 
+	/** A store write: only while live, and a failure is a store failure (8.1 #8). */
+	async #keep(f: () => Promise<void>): Promise<void> {
+		this.live();
+		try {
+			await f();
+		} catch (e) {
+			if (isStorageFailure(e)) throw new StoreFailed(e.error);
+			throw e;
+		}
+		this.live();
+	}
+
 	async setBase(b: SyncBase): Promise<void> {
-		await this.d.store.setBase(this.d.id, b);
+		await this.#keep(() => this.d.store.setBase(this.d.id, b));
 		this.base = b;
 		this.recount();
 	}
 
+	/** A write landed: the new base, and the queued writes it sent leave the queue, at once (H2). */
+	async written(b: SyncBase, ids: readonly string[]): Promise<void> {
+		await this.#keep(() => this.d.store.written(this.d.id, b, ids));
+		this.base = b;
+		const gone = new Set(ids);
+		this.queue = this.queue.filter((w) => !gone.has(w.id));
+		this.recount();
+	}
+
 	async setStored(c: StoredConflict | null): Promise<void> {
-		await this.d.store.setConflict(this.d.id, c);
+		await this.#keep(() => this.d.store.setConflict(this.d.id, c));
 		this.stored = c;
+	}
+
+	/** Applies text to the workspace (apply.ts), only while live (C1). */
+	apply(
+		from: WorkspaceSnapshot,
+		target: ReadonlyMap<WorkspacePath, string>,
+		label: string,
+	): ApplyResult {
+		this.live();
+		return applyTexts(this.d.workspace, from, target, label);
 	}
 
 	#mergeWaits(): boolean {
@@ -328,15 +401,24 @@ export class SyncCore {
 		};
 	}
 
-	/** The runner's check of `version`, the status `checking` meanwhile. */
-	async checked(version: number): Promise<ScheduleCheck | null> {
+	/**
+	 * The runner's check of `version`, the status `checking` meanwhile. Throws `Cancelled` when the
+	 * plan closed or the runner went (it answers null only then).
+	 */
+	async checked(version: number): Promise<ScheduleCheck> {
+		this.live();
 		const prev = this.working;
 		this.setWorking('checking');
+		let c: ScheduleCheck | null;
 		try {
-			return await this.d.runner.checked(version, this.abort.signal);
+			c = await this.d.runner.checked(version, this.abort.signal);
 		} finally {
-			this.setWorking(prev);
+			if (!this.disposed) this.setWorking(prev);
 		}
+		this.live();
+		if (!c) throw new Cancelled();
+		this.ran(c.record);
+		return c;
 	}
 
 	/** The index of exactly `check`'s snapshot (ADR-0018): the runner's when it is of that text. */
@@ -401,6 +483,7 @@ export class SyncCore {
 				return { kind: 'confirm', version: snap.version, errors: [], lossy };
 			}
 			const access = await this.d.provider.access(this.d.location);
+			this.live();
 			this.access = access;
 			if (access !== 'granted') return { kind: 'needs-access', access };
 			this.setWorking('saving');
@@ -409,16 +492,19 @@ export class SyncCore {
 				{ base: this.base.revision, files: bytesOf(files, changed), message: null },
 				this.abort.signal,
 			);
+			this.live();
 			if (r.status === 'written') {
 				await this.setBase(baseAfter(this.base, r.revision, files, changed, null));
 				this.failure = null;
 				this.savedAt = this.now();
 				return { kind: 'synced', revision: r.revision, pulled: attempt > 0, pushed: 1 };
 			}
-			if (r.status === 'failed') return this.#failedProvider(r.error);
+			if (r.status === 'failed') return this.pushes.failedProvider(r.error);
 			// Moved: read the folder and merge by text (types.ts contract notes T5), then again.
 			this.setWorking('pulling');
-			const taken = await this.merges.take(await this.merges.readFolder(), 'folder');
+			const theirs = await this.merges.readFolder();
+			this.live();
+			const taken = await this.merges.take(theirs, 'folder');
 			if (taken.kind !== 'clean') return taken.outcome;
 		}
 		return failed(storageError('server', 'folder: moved again and again'));
@@ -446,7 +532,6 @@ export class SyncCore {
 		this.setWorking('committing');
 		if (!(await this.flushed())) return failed(this.storeFailure!);
 		const check = await this.checked(this.d.workspace.snapshot().version);
-		if (!check) return CANCELLED;
 		const p = this.prepare(check);
 		const m = this.base.merge;
 		let reviewed = 0;
@@ -510,148 +595,19 @@ export class SyncCore {
 			summary: p.summary,
 			checkedVersion: p.check.version,
 		};
-		await this.d.store.enqueue(this.d.id, w);
+		await this.#keep(() => this.d.store.enqueue(this.d.id, w));
 		this.queue = [...this.queue, w];
 		this.recount();
 	}
 
-	// Pushing -----------------------------------------------------------------------------------
+	// Pushing (push-flow.ts) --------------------------------------------------------------------
 
-	/** The queue to GitHub (module comment; queue.ts "The chain"). */
-	async push(pulled: boolean): Promise<SyncOutcome> {
-		let pushed = 0;
-		for (let round = 0; round < 4; round++) {
-			if (this.queue.length === 0) {
-				this.#settled();
-				return { kind: 'synced', revision: this.base.revision, pulled, pushed };
-			}
-			if (!this.online()) return this.#waitFor(storageError('offline', 'sync: offline'));
-			const access = await this.d.provider.access(this.d.location);
-			this.access = access;
-			if (access !== 'granted') return this.#waitFor(storageError('auth', `access: ${access}`));
-			const { chain, rest } = splitChain(this.base, this.queue);
-			if (chain.length > 0 && rest.length === 0) {
-				const auto = await this.merges.mergeWrite();
-				if (auto) return auto;
-				continue;
-			}
-			this.setWorking('committing');
-			let parent: string | null = this.base.merge?.chain ?? null;
-			for (const w of chain) {
-				const r = await this.#write({
-					base: parent ?? this.base.revision,
-					files: bytesOf(w.files, w.changed),
-					message: w.message ?? M.edit([...w.changed]),
-				});
-				if (r.status === 'failed') return this.#waitFor(r.error);
-				// A chain's start GitHub no longer has: the merge commit goes out alone.
-				parent = r.status === 'written' ? r.revision : r.commit;
-				if (parent === null) break;
-			}
-			let moved = false;
-			for (const [i, w] of rest.entries()) {
-				const merge = i === 0 && chain.length > 0 && parent !== null;
-				const req: WriteRequest = {
-					base: this.base.revision,
-					files: bytesOf(w.files, w.changed),
-					message: w.message ?? M.edit([...w.changed]),
-					...(merge ? { parents: [parent!, this.base.revision] } : {}),
-				};
-				const r = await this.#write(req);
-				if (r.status === 'failed') return this.#waitFor(r.error);
-				if (r.status === 'moved') {
-					moved = true;
-					break;
-				}
-				await this.setBase(baseAfter(this.base, r.revision, w.files, w.changed, w.summary));
-				for (const x of i === 0 ? [...chain, w] : [w]) {
-					await this.d.store.dequeue(this.d.id, x.id);
-					this.queue = this.queue.filter((q) => q.id !== x.id);
-				}
-				pushed++;
-				this.recount();
-			}
-			if (!moved) continue;
-			// The remote moved (18.10): pull and merge, then the queue goes out under a merge commit.
-			this.setWorking('pulling');
-			const taken = await this.merges.take(await this.merges.readGitHub(), 'github');
-			if (taken.kind !== 'clean') return taken.outcome;
-			pulled = true;
-		}
-		return this.#waitFor(storageError('server', 'sync: the branch keeps moving'));
-	}
-
-	async #write(req: WriteRequest) {
-		return this.d.provider.write(this.d.location, req, this.abort.signal);
-	}
-
-	/** Nothing left to send: the failure and the wait are over. */
-	#settled(): void {
-		this.failure = null;
-		this.wait = null;
-		this.access = 'granted';
-		this.#attempts = 0;
-		this.savedAt = this.now();
-		this.#clearRetry();
-	}
-
-	/** A failure while the queue waits (7.3): offline, access, or a retry with backoff. */
-	#waitFor(e: StorageError): SyncOutcome {
-		const why = waitOf(e);
-		this.#refused(e);
-		if (why === 'failed') return this.#failedProvider(e);
-		if (this.queue.length === 0) {
-			if (why === 'needs-access') return { kind: 'needs-access', access: this.access };
-			if (why === 'offline')
-				return { kind: 'synced', revision: this.base.revision, pulled: false, pushed: 0 };
-			return this.#failedProvider(e);
-		}
-		const delay = backoff(this.#attempts++, e);
-		const retryAt = why === 'needs-access' ? null : this.now() + delay;
-		this.wait = { why, retryAt };
-		if (retryAt !== null) this.#schedule(delay);
-		return { kind: 'queued', writes: this.queue.length, why };
-	}
-
-	/** A read or write failed for good (or with nothing queued): `failed` at the provider. */
-	#failedProvider(e: StorageError): SyncOutcome {
-		const why = waitOf(e);
-		if (why === 'offline' && this.queue.length === 0) {
-			return { kind: 'synced', revision: this.base.revision, pulled: false, pushed: 0 };
-		}
-		if (why !== 'failed' && this.queue.length > 0) return this.#waitFor(e);
-		if (why === 'needs-access') {
-			this.#refused(e);
-			return { kind: 'needs-access', access: this.access };
-		}
-		this.failure = e;
-		return failed(e);
-	}
-
-	/** An `auth` or `permission` refusal: the access it means (types.ts `StorageErrorKind`). */
-	#refused(e: StorageError): void {
-		if (e.kind === 'auth') this.access = 'signed-out';
-		else if (e.kind === 'permission') this.access = this.github ? 'denied' : 'prompt';
+	push(pulled: boolean): Promise<SyncOutcome> {
+		return this.pushes.push(pulled);
 	}
 
 	failedRead(e: unknown): SyncOutcome {
-		if (isStorageFailure(e)) return this.#failedProvider(e.error);
-		throw e;
-	}
-
-	#schedule(ms: number): void {
-		this.#clearRetry();
-		const set = this.d.setTimeout ?? ((f, t) => globalThis.setTimeout(f, t));
-		this.#retry = set(() => {
-			this.#retry = null;
-			void this.sync();
-		}, ms);
-	}
-
-	#clearRetry(): void {
-		if (this.#retry === null) return;
-		(this.d.clearTimeout ?? ((h) => globalThis.clearTimeout(h as number)))(this.#retry);
-		this.#retry = null;
+		return this.pushes.failedRead(e);
 	}
 
 	// Sync --------------------------------------------------------------------------------------
@@ -660,7 +616,7 @@ export class SyncCore {
 		return this.run(async () => {
 			if (this.github && !this.online()) {
 				return this.queue.length > 0
-					? this.#waitFor(storageError('offline', 'sync: offline'))
+					? this.pushes.waitFor(storageError('offline', 'sync: offline'))
 					: { kind: 'synced', revision: this.base.revision, pulled: false, pushed: 0 };
 			}
 			this.setWorking('pulling');
@@ -670,7 +626,8 @@ export class SyncCore {
 				this.failure = null;
 				return { kind: 'synced', revision: this.base.revision, pulled: pulled.pulled, pushed: 0 };
 			}
-			const waiting = this.merges.waiting();
+			await this.merges.summarizeBase();
+			const waiting = await this.merges.waiting();
 			if (waiting) return waiting;
 			return this.push(pulled.pulled);
 		});
@@ -678,7 +635,7 @@ export class SyncCore {
 
 	discardQueued(writeId: string): Promise<void> {
 		return this.run(async () => {
-			await this.d.store.dequeue(this.d.id, writeId);
+			await this.#keep(() => this.d.store.dequeue(this.d.id, writeId));
 			this.queue = this.queue.filter((w) => w.id !== writeId);
 			const m = this.base.merge;
 			if (this.queue.length === 0 && m?.chain)
@@ -719,6 +676,6 @@ export class SyncCore {
 	dispose(): void {
 		this.disposed = true;
 		this.abort.abort();
-		this.#clearRetry();
+		this.pushes.clear();
 	}
 }

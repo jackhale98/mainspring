@@ -24,7 +24,9 @@
  *   other file kept; a file keeps its mode, a new one is `100644`; no entry is ever removed), one
  *   commit with `parents` (default `[base]`), then `updateRef` with `force: false`. A 422 there is
  *   `moved` when the branch is now elsewhere than `base`, with the commit made (a later write may
- *   name it in `parents`: queued commits chain through it, 18.10); otherwise `server`. A base
+ *   name it in `parents`: queued commits chain through it, 18.10), unless the head is that same
+ *   write landed already (its tree on the same parents: an earlier attempt whose answer was lost,
+ *   T7), which is `written` at the head; otherwise `server`. A base
  *   commit GitHub no longer has (the branch was rewritten) is `moved` with no commit. Nothing is
  *   written without a message. A write whose files are all unchanged, without `parents`, makes no
  *   commit and is `written` at `base`. The plan as it would be after the write is checked against
@@ -251,7 +253,22 @@ export function createGitHubProvider(o: ProviderOptions): GitHubProvider {
 		const now = await git.head(loc, signal);
 		if (now === null) return failed('not-found', 'github: no such branch');
 		if (now === commit) return { status: 'written', revision: commit };
-		if (now !== req.base) return { status: 'moved', head: now, commit };
+		if (now !== req.base) {
+			// The same write landed already (T7, H2): an earlier attempt whose answer was lost made
+			// the head, with this tree on these parents. It is written there, not moved.
+			const h = await git.commit(loc, now, signal).catch(() => null);
+			const parents = req.parents ?? [req.base];
+			const same =
+				h !== null &&
+				h.tree === tree &&
+				h.parents.length === parents.length &&
+				h.parents.every((p, i) => p === parents[i]);
+			if (same) {
+				git.moved(loc, now);
+				return { status: 'written', revision: now };
+			}
+			return { status: 'moved', head: now, commit };
+		}
 		return failed('server', 'github: updateRef 422');
 	}
 

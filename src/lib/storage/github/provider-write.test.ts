@@ -390,3 +390,26 @@ function createSecondDevice(gh: FakeGitHub) {
 		},
 	};
 }
+
+describe('a write that landed already (T7 review H2)', () => {
+	it('is written at the head when the head is this tree on these parents, never a second commit', async () => {
+		const { gh, client, loc, base } = await seeded();
+		const next = `${PLAN['plans/x/plan.tjp']}task more "More"\n`;
+		// An earlier attempt landed, and its answer was lost: the branch holds this tree on the base.
+		const landed = gh.commit('octo/plans', { files: { 'plans/x/plan.tjp': next }, author: 'octo' });
+		const r = await client.provider.write(loc, {
+			base,
+			files: files({ 'plan.tjp': next }),
+			message: 'again',
+		});
+		expect(r).toEqual({ status: 'written', revision: landed });
+		expect(gh.head('octo/plans')).toBe(landed);
+		// Another change there is still moved.
+		const other = await client.provider.write(loc, {
+			base,
+			files: files({ 'plan.tjp': `${next}task two "Two"\n` }),
+			message: 'other',
+		});
+		expect(other).toMatchObject({ status: 'moved', head: landed });
+	});
+});

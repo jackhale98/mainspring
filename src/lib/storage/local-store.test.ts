@@ -211,6 +211,26 @@ describe('local store', () => {
 		expect(o?.queue.map((w) => w.id)).toEqual(['w1', 'w3']);
 	});
 
+	it('sets the base and drops the writes that went out in one transaction (written, T7 H2)', async () => {
+		const { s } = store();
+		const id = await s.create(PLAN, files({ 'plan.tjp': 'x' }), null);
+		await s.enqueue(id, write('w1', { 'plan.tjp': 'y' }));
+		await s.enqueue(id, write('w2', { 'plan.tjp': 'z' }));
+		const base: SyncBase = {
+			revision: 'r9',
+			files: files({ 'plan.tjp': 'y' }),
+			lossy: new Set(),
+			kept: new Set(),
+			summary: null,
+		};
+		await s.written(id, base, ['w1']);
+		const o = await s.open(id);
+		expect(o?.base).toEqual(base);
+		expect(o?.queue.map((w) => w.id)).toEqual(['w2']);
+		const other = store().s;
+		expect(await kind(other.written(id, base, ['w2']))).toBe('not-found');
+	});
+
 	it('lists plans most recently updated first', async () => {
 		const { s } = store();
 		const a = await s.create({ ...PLAN, name: 'A' }, files({ 'plan.tjp': 'a' }), null);

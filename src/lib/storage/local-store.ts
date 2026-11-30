@@ -229,6 +229,10 @@ export function createLocalStore(o: LocalStoreOptions = {}): LocalStore {
 		dequeue: (id, writeId) =>
 			editSync(id, (s) => ({ ...s, queue: s.queue.filter((w) => w.id !== writeId) })),
 		setConflict: (id, conflict) => editSync(id, (s) => ({ ...s, conflict })),
+		written: (id, base, writeIds) => {
+			const gone = new Set(writeIds);
+			return editSync(id, (s) => ({ ...s, base, queue: s.queue.filter((w) => !gone.has(w.id)) }));
+		},
 
 		remove: (id) =>
 			run(STORES, 'readwrite', (t) => {

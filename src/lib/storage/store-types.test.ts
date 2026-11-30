@@ -55,13 +55,14 @@ describe('added files (21, "New file")', () => {
 		};
 		expect([...write.files.keys()]).toEqual(['plan.tjp', added, notIncluded]);
 		expect(structuredClone(write)).toEqual(write);
-		// The store's members: only `remove` removes anything, and it takes a whole plan.
+		// The store's members: only `remove` removes a plan; `dequeue` and `written` drop queued writes.
 		expectTypeOf<keyof LocalStore>().toEqualTypeOf<
 			| 'plans'
 			| 'open'
 			| 'create'
 			| 'saveFiles'
 			| 'setBase'
+			| 'written'
 			| 'enqueue'
 			| 'dequeue'
 			| 'setConflict'

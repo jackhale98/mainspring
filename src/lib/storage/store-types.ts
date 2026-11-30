@@ -78,6 +78,10 @@
  *   would write replacement characters unasked (18.11) without it. Set once, when the plan is made.
  * - A folder's `SyncBase` is the decoded `RemoteSnapshot` of its read or of Save to…'s write, with
  *   `kept` empty and `summary` null (no schedule of it yet).
+ * - (T7 review) `LocalStore.written` sets the base and drops the writes that went out in one
+ *   transaction; `StoredMerge.pending` marks a merge about to be applied (its remote revision and
+ *   ours' message counts), so a tab that dies between applying it and moving the base still counts
+ *   what is new against ours as it was.
  * - (T7) `SyncBase.merge` keeps a merge taken in and not yet written: the revision its queue's
  *   commits follow (the merge commit's first parent is the tip of the chain made on it) and what
  *   "needs review" counts (sync/types.ts, phase-4.md 26). It is optional: a base without one has
@@ -167,6 +171,12 @@ export interface StoredMerge {
 	readonly accepted: boolean;
 	/** Both sides' edits, for the review (empty when nothing is over). */
 	readonly edits: readonly ReviewEdit[];
+	/**
+	 * A merge with the remote `revision` about to be applied (T7 review C1): ours' engine message
+	 * counts before it (`level:id`), kept until the base moves to `revision`, so the next merge of
+	 * that revision counts against them. Absent otherwise.
+	 */
+	readonly pending?: { readonly revision: string; readonly ours: ReadonlyMap<string, number> };
 }
 
 /** One write waiting in the sync queue (6.2, 7.3). The queue is oldest first. */
@@ -270,6 +280,11 @@ export interface LocalStore {
 	/** Removes one queued write (written, or discarded after the user confirmed, 8.1 #6). */
 	dequeue(id: WorkspaceId, writeId: string): Promise<void>;
 	setConflict(id: WorkspaceId, c: StoredConflict | null): Promise<void>;
+	/**
+	 * A write landed (T7 review H2): the new base and the queued writes it sent leave the queue in
+	 * one transaction, so a tab that dies in between never sends them again.
+	 */
+	written(id: WorkspaceId, b: SyncBase, writeIds: readonly string[]): Promise<void>;
 	/** Deletes the plan and all its records. The UI asks first and offers Export (8.1 #6). */
 	remove(id: WorkspaceId): Promise<void>;
 	/** `navigator.storage.estimate()` and `persisted()`; zeros and false where they are missing. */

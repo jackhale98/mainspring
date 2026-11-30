@@ -15,6 +15,8 @@ import { entryOf, type Entry } from './listing';
 
 export interface CommitInfo {
 	readonly tree: string;
+	/** The parents' SHAs, in order (T7: a write that landed already is told by them). */
+	readonly parents: readonly string[];
 	readonly author: string | null;
 	/** The author date, ms since the epoch. */
 	readonly at: number | null;
@@ -187,6 +189,7 @@ export function createGitObjects(api: GitHubApi, cacheBytes = 16 * 1024 * 1024):
 			const at = Date.parse(r.data.author?.date ?? '');
 			const info: CommitInfo = {
 				tree: r.data.tree.sha,
+				parents: r.data.parents.map((p) => p.sha),
 				author: typeof name === 'string' ? name : null,
 				at: Number.isNaN(at) ? null : at,
 			};

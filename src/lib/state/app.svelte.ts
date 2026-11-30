@@ -702,7 +702,9 @@ export class AppState implements AppStorageState {
 							workspace: ws,
 							runner,
 							store: k.store,
-							flush: () => this.flush(),
+							// Bound to this plan: once it closed nothing of it is left to store (C1).
+							flush: () =>
+								this.#current?.ws === ws ? this.flush() : Promise.resolve(false),
 							stored,
 							lossy: this.#where.lossy,
 							zones: this.#zones,

@@ -83,7 +83,10 @@ export class Controller implements SyncController {
 		});
 		this.core.recount();
 		this.#offs.push(
-			o.workspace.subscribe(() => this.#changed()),
+			o.workspace.subscribe(() => {
+				this.core.touched();
+				this.#changed();
+			}),
 			o.runner.subscribe((s) => this.core.ran(s.latest)),
 		);
 		const page = o.page === undefined ? defaultPage() : o.page;
