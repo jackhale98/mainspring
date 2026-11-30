@@ -90,10 +90,16 @@
 	const offFiles = installHookLazily(params, 'files', () =>
 		import('../lib/state/files-hook').then((m) => m.installFilesHook(app)),
 	);
+	// End-to-end tests only, with ?hooks=github: the GitHub provider and its sign-in, as T15's views
+	// and T7's sync will drive them (github-hook.ts).
+	const offGitHub = installHookLazily(params, 'github', () =>
+		import('../lib/storage/github/github-hook').then((m) => m.installGitHubHook()),
+	);
 	onDestroy(() => {
 		updates.stop();
 		offHooks();
 		offFiles();
+		offGitHub();
 		layout.dispose();
 		theme.dispose();
 		app.dispose();
