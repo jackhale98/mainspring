@@ -23,6 +23,12 @@ import { DIST, readyOffline, timings, withTimings, type Site, type Timings } fro
 import { editor, READY_TIMEOUT_MS, strip } from './text-mode';
 
 const OUT = path.join(process.cwd(), 'test-results', 'offline.json');
+const SHOTS = path.join(process.cwd(), 'docs', 'phases', 'screenshots', 'phase-4');
+const SHOT_NAMES: Record<string, string> = {
+	desktop: 'desktop',
+	'pixel-7': 'pixel7',
+	'iphone-14': 'iphone14',
+};
 const SAMPLE = 'ui-basic';
 
 /** Adds `text` at the end of the open file. */
@@ -60,6 +66,10 @@ export async function offlineScenario(
 ): Promise<Page> {
 	const { context, site } = o;
 	let page = o.page;
+	// The gate's pictures (16.2), light, from the run at the root base only.
+	const device = site.base === '/' ? SHOT_NAMES[info.project.name] : undefined;
+	const shot = (name: string) =>
+		device ? path.join(SHOTS, `offline-${name}-${device}.png`) : undefined;
 	await withTimings(context);
 	let online: Timings | null = null;
 
@@ -73,7 +83,7 @@ export async function offlineScenario(
 		});
 		// The copy is stored: the address drops the sample (App.svelte), so `app/` opens it.
 		await expect(page).not.toHaveURL(/[?&]sample=/, { timeout: 10_000 });
-		await readyOffline(page);
+		await readyOffline(page, shot('ready'));
 	});
 
 	const before = site.hits.length;
@@ -85,6 +95,8 @@ export async function offlineScenario(
 		await page.goto('app/');
 		await scheduled(page);
 		fromCache = await timings(page);
+		const opened = shot('open');
+		if (opened) await page.screenshot({ path: opened });
 		await expect(finishAttr(page)).toHaveAttribute('datetime', /^2026-06-0[34]/);
 	});
 

@@ -123,7 +123,8 @@ async function install(): Promise<void> {
 	});
 	await pool(P.engine, 2, async (e) => {
 		if (await engine.match(e.url)) return;
-		const r = await verifiedEngine(e, 'default');
+		// The engine worker's download is usually in the HTTP cache; a damaged copy there is passed by.
+		const r = (await verifiedEngine(e, 'default')) ?? (await verifiedEngine(e, 'reload'));
 		if (!r) throw new Error(`engine asset failed its check: ${e.url}`);
 		await engine.put(e.url, r);
 	});

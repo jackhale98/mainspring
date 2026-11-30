@@ -176,12 +176,16 @@ async function closeAppDetails(page: Page): Promise<void> {
 	await expect(page.getByTestId('engine-info-details')).toBeHidden();
 }
 
-/** Waits until the popover says "Ready to work offline", and that the page is controlled. */
-export async function readyOffline(page: Page): Promise<void> {
+/**
+ * Waits until the popover says "Ready to work offline", and that the page is controlled. With
+ * `shot`, a screenshot of the open popover is saved there first.
+ */
+export async function readyOffline(page: Page, shot?: string): Promise<void> {
 	await openAppDetails(page);
 	await expect(page.getByTestId('offline-state')).toHaveText('Ready to work offline', {
 		timeout: READY_TIMEOUT_MS,
 	});
+	if (shot) await page.screenshot({ path: shot });
 	await closeAppDetails(page);
 	await expect
 		.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
