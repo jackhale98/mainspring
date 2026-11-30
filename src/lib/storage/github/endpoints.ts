@@ -48,6 +48,33 @@
  *   worker; if its routes differ, this table is the one place to change.
  * - Pagination: list endpoints take `per_page` (at most 100) and `page`; the provider asks for the
  *   next page while a page is full.
+ *
+ * Contract notes (T8, the provider; github/errors.ts and net.ts, T8 review):
+ * - Statuses the table above leaves open:
+ *   - 409 ("Git Repository is empty") is `not-found`: `head` answers null and the listing has no
+ *     plan folder, since these endpoints cannot make a repository's first commit.
+ *   - 410 is `not-found`, as 404 is.
+ *   - A 3xx (a renamed or moved repository) is `not-found`: redirects are not followed
+ *     (`redirect: 'manual'`), so a token never follows one.
+ *   - A 429 without `retry-after` or `x-ratelimit-remaining: 0`, and a 403 whose message names a
+ *     secondary rate limit, are `rate-limited` (60 s, as GitHub's documentation asks).
+ *   - A request that still times out after its retries is `offline`.
+ *   - Secondary-limit waits are at most 60 s per call in all, then `rate-limited`. A token refresh
+ *     and a device-code exchange are sent once (`retries: 0`): GitHub may have carried one out
+ *     before its answer was lost, and the same call again could only be refused.
+ * - **Headers a page may not read** (verify on the real site, T10 and the device smoke 18.15):
+ *   `github-authentication-token-expiration` (a pasted token's expiry) and
+ *   `x-accepted-github-permissions` (what a 403 needed) are probably not in GitHub's
+ *   `Access-Control-Expose-Headers`. The code works without them: the expiry is null, and a 403
+ *   is `permission` without the permission named, so the UI words it generically.
+ * - **`permissions.push` is a hint** (verify against the real GitHub at T10 and the device
+ *   smoke). In `GET /user/repos` it is likely the user's role, not a fine-grained token's
+ *   "Contents" permission; sign-in decides write access with a probe, `createBlob` of an empty
+ *   blob (201 can write, 403 on the repository asked about read only; a 422 or a 403 elsewhere
+ *   leaves the hint), which makes nothing reachable (token-sign-in.ts). Check the empty blob on
+ *   the real site at T10.
+ * - `tree` is also asked with a commit SHA for `tree_sha` (a branch head's whole tree), which
+ *   GitHub takes.
  */
 
 export const GITHUB_API_ORIGIN = 'https://api.github.com';

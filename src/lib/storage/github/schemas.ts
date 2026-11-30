@@ -9,6 +9,10 @@
  * written (8.1 #4); `createTree` entries are blobs only and never delete (8.1 #5); blob content
  * is base64 both ways (endpoints.ts, bytes). `GitHubIo` has one entry per endpoint of
  * `GITHUB_ENDPOINTS` (schemas.test.ts checks the keys).
+ *
+ * Contract notes (T8): an installation's `account` is a user or an organization with a `login`,
+ * but an enterprise installation's has only a `slug` (and a `name`); the type is widened to say
+ * so, and the listing names it by the first it has (github/listing.ts).
  */
 
 export interface GitHubUser {
@@ -17,7 +21,12 @@ export interface GitHubUser {
 }
 export interface GitHubInstallation {
 	readonly id: number;
-	readonly account: { readonly login: string } | null;
+	/** `login` for a user or an organization; an enterprise has `slug` and `name` (T8 notes). */
+	readonly account: {
+		readonly login?: string;
+		readonly slug?: string;
+		readonly name?: string;
+	} | null;
 	readonly repository_selection: 'all' | 'selected';
 	readonly permissions: Readonly<Record<string, string>>;
 }
