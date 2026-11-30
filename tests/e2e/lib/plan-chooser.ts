@@ -38,15 +38,19 @@ export const sampleRows = (page: Page): Locator =>
 export const fileButton = (page: Page, action: string): Locator =>
 	chooserPanel(page).locator(`[data-action="${action}"]`);
 
-/** Opens the chooser (a no-op when it is open). */
+/**
+ * Opens the chooser (a no-op when it is open). Whether it is open is the chip's `aria-expanded`, not
+ * the panel's visibility: a sheet that was just closed is still on screen while it slides away.
+ */
 export async function openChooser(page: Page): Promise<void> {
-	if (!(await chooserPanel(page).isVisible())) await chip(page).click();
+	if ((await chip(page).getAttribute('aria-expanded')) !== 'true') await chip(page).click();
 	await expect(chooserPanel(page)).toBeVisible();
 }
 
 /** Closes the chooser with Escape (a no-op when it is closed). */
 export async function closeChooser(page: Page): Promise<void> {
-	if (await chooserPanel(page).isVisible()) await page.keyboard.press('Escape');
+	if ((await chip(page).getAttribute('aria-expanded')) === 'true')
+		await page.keyboard.press('Escape');
 	await expect(chooserPanel(page)).toBeHidden();
 }
 
@@ -78,6 +82,8 @@ export async function chooseNewPlan(page: Page): Promise<void> {
 export async function pressFileButton(page: Page, action: string): Promise<void> {
 	await openChooser(page);
 	await fileButton(page, action).click();
+	// The tap closes the chooser; what it started (a picker, a question) goes on without it.
+	await expect(chooserPanel(page)).toBeHidden();
 }
 
 /** The label a file button shows. */
