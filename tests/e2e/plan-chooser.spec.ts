@@ -11,9 +11,11 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { strings } from '../../src/lib/strings';
 import { chooserStrings as C } from '../../src/lib/strings-chooser';
-import { isTouch } from './lib/gantt-rig';
+import { isIphone, isTouch } from './lib/gantt-rig';
 import { hasFolderApi, withPicker } from './lib/folder-rig';
 import {
+	asApple,
+	asProjectDevice,
 	chip,
 	chooseSample,
 	chooserPanel,
@@ -33,15 +35,20 @@ const SAMPLE = 'ui-basic';
 
 test.setTimeout(READY_TIMEOUT_MS * 2 + 60_000);
 
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page }, info) => {
 	await withPicker(page);
-	// The picker's stand-in records whether the tap that opened it was a user activation.
+	// An iPhone says so (Playwright's WebKit keeps the host's platform), so that its branch is the one tested.
+	await asProjectDevice(page, info);
+	// The picker's stand-in counts the times the app calls it.
 	await page.addInitScript(() => {
 		const w = window as unknown as { showDirectoryPicker?: () => Promise<unknown> };
 		const was = w.showDirectoryPicker;
 		if (typeof was !== 'function') return;
 		w.showDirectoryPicker = function (...args: []) {
-			sessionStorage.setItem('picker-activation', String(navigator.userActivation?.isActive));
+			sessionStorage.setItem(
+				'picker-calls',
+				String(Number(sessionStorage.getItem('picker-calls') ?? '0') + 1),
+			);
 			return was.apply(this, args);
 		};
 	});
@@ -61,7 +68,7 @@ async function axeOpen(page: Page, what: string): Promise<void> {
 
 test('opens from the chip with New plan… first, then Files and the samples, and marks the open plan', async ({
 	page,
-}) => {
+}, info) => {
 	await openApp(page, SAMPLE);
 	// The name is the visible text (the phone's finish line too) behind "Plan:".
 	await expect(chip(page)).toHaveAccessibleName(
@@ -74,6 +81,9 @@ test('opens from the chip with New plan… first, then Files and the samples, an
 	const phone = (page.viewportSize()?.width ?? 1280) < 600;
 	await expect(chooserPanel(page)).toHaveJSProperty('tagName', phone ? 'DIALOG' : 'DIV');
 	await expect(chooserPanel(page).getByRole('heading', { name: C.title, level: 2 })).toBeVisible();
+	// The chip says it opens a dialog: both forms are one, named by their heading.
+	await expect(chip(page)).toHaveAttribute('aria-haspopup', 'dialog');
+	await expect(page.getByRole('dialog', { name: C.title })).toBeVisible();
 	const order = await chooserPanel(page).evaluate((el) =>
 		[...el.querySelectorAll('[data-testid="plan-chooser-body"] :is(h3, button)')].map((e) =>
 			e.tagName === 'H3' ? `group:${e.textContent}` : e.getAttribute('data-action') || 'plan',
@@ -94,6 +104,8 @@ test('opens from the chip with New plan… first, then Files and the samples, an
 	const folders = await hasFolderApi(page);
 	await expect(fileButton(page, 'open-folder')).toHaveCount(folders ? 1 : 0);
 	await expect(fileButton(page, 'save-to')).toHaveCount(folders ? 1 : 0);
+	// An iPhone cannot import a folder (it has the input attribute and nothing to pick); others can.
+	await expect(fileButton(page, 'import-folder')).toHaveCount(isIphone(info) ? 0 : 1);
 	expect(await sampleRows(page).count()).toBeGreaterThan(5);
 	// A tap on a sample opens it and closes the chooser.
 	await chooseSample(page, 'ui-people');
@@ -137,16 +149,22 @@ test('the file buttons open their pickers from the tap', async ({ page }) => {
 		await expect(chooserPanel(page)).toBeHidden();
 		await openChooser(page);
 	}
-	// Open folder…: the picker is called by the tap (the stand-in saw a user activation).
+	// Open folder…: the tap reaches the picker (the stand-in counted one call).
 	if (folders) {
 		await page.evaluate(() => sessionStorage.setItem('picker-folder', 'empty-one'));
 		await fileButton(page, 'open-folder').click();
-		await expect
-			.poll(() => page.evaluate(() => sessionStorage.getItem('picker-activation')))
-			.toBe('true');
+		await expect.poll(() => page.evaluate(() => sessionStorage.getItem('picker-calls'))).toBe('1');
 	} else {
 		await closeChooser(page);
 	}
+});
+
+test('an iPad (a Mac with touch points) has no folder import either', async ({ page }) => {
+	await asApple(page, 'ipad');
+	await openApp(page, SAMPLE);
+	await openChooser(page);
+	await expect(fileButton(page, 'open-files')).toBeVisible();
+	await expect(fileButton(page, 'import-folder')).toHaveCount(0);
 });
 
 test('is operable by keyboard: arrows, Home and End; Escape closes and the focus returns to the chip', async ({

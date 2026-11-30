@@ -23,7 +23,7 @@ import { strings } from '../../src/lib/strings';
 import { chooserStrings as C } from '../../src/lib/strings-chooser';
 import { storageStrings } from '../../src/lib/strings-storage';
 import { READY_TIMEOUT_MS, editor, strip } from './lib/text-mode';
-import { isTouch } from './lib/gantt-rig';
+import { isIphone, isTouch } from './lib/gantt-rig';
 import {
 	bytesOf,
 	fixture,
@@ -42,6 +42,7 @@ import {
 	withoutFolderApi,
 } from './lib/folder-rig';
 import {
+	asProjectDevice,
 	choosePlan,
 	closeChooser,
 	currentPlan,
@@ -84,6 +85,8 @@ test.describe('without the File System Access API', () => {
 	}, info) => {
 		// The iPhone's browser has no picker; on Chromium it is taken away, so the same branch runs.
 		await withoutFolderApi(page);
+		// The iPhone project is an iPhone for the capability check (WebKit keeps the host's platform).
+		await asProjectDevice(page, info);
 		if (isTouch(info)) await withShareStub(page);
 		await openWithHooks(page);
 		expect(await hasFolderApi(page)).toBe(false);
@@ -93,9 +96,8 @@ test.describe('without the File System Access API', () => {
 		await expect(fileButton(page, 'save-to')).toHaveCount(0);
 		await expect(fileButton(page, 'open-files')).toBeVisible();
 		await expect(fileButton(page, 'export')).toBeVisible();
-		// A phone from Apple has no folder import either (no capability for it, not a skipped test).
-		const apple = await page.evaluate(() => /iPhone|iPad/.test(navigator.platform));
-		await expect(fileButton(page, 'import-folder')).toHaveCount(apple ? 0 : 1);
+		// An iPhone has no folder import either (nothing to pick), the others do.
+		await expect(fileButton(page, 'import-folder')).toHaveCount(isIphone(info) ? 0 : 1);
 		await closeChooser(page);
 		// The app itself still answers if something calls it (the hook): it says so.
 		expect(await openFolder(page)).toBe(false);

@@ -13,7 +13,7 @@ import { REPO } from '../golden/corpus';
 import { fixturePath, openFilesVia, pressExport } from './lib/folder-rig';
 import { deviceName } from './lib/gantt-rig';
 import { modKey } from './lib/keys';
-import { chip, chooserPanel, closeChooser, openChooser } from './lib/plan-chooser';
+import { asProjectDevice, chip, chooserPanel, closeChooser, openChooser } from './lib/plan-chooser';
 import { pictureReady } from './lib/settle';
 import { READY_TIMEOUT_MS, editor, openApp, strip } from './lib/text-mode';
 
@@ -37,6 +37,8 @@ for (const scheme of ['light', 'dark'] as const) {
 		test.beforeEach(async ({ page }, info) => {
 			fs.mkdirSync(DIR, { recursive: true });
 			await page.emulateMedia({ colorScheme: scheme });
+			// The iPhone picture is an iPhone's chooser (no folder import).
+			await asProjectDevice(page, info);
 			if (info.project.name === 'desktop') await page.setViewportSize({ width: 1440, height: 900 });
 		});
 

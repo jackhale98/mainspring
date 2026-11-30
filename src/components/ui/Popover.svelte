@@ -29,6 +29,11 @@
 		id: string;
 		/** A heading drawn in the card; without it, `label` names the card. */
 		title?: string | undefined;
+		/**
+		 * The card is a dialog named by its heading (`title`): for a button that says `aria-haspopup="dialog"`.
+		 * Without it a card with a heading has no role of its own.
+		 */
+		dialog?: boolean;
 		/** The card's accessible name when it has no heading (it is then a group). */
 		label?: string | undefined;
 		testid?: string | undefined;
@@ -46,6 +51,7 @@
 	let {
 		id,
 		title,
+		dialog = false,
 		label,
 		testid,
 		placement = 'center',
@@ -129,8 +135,9 @@
 	data-placement={placement}
 	data-foot={foot ? '' : undefined}
 	data-placed={placed ? '' : undefined}
-	role={label !== undefined ? 'group' : undefined}
+	role={label !== undefined ? 'group' : dialog && title ? 'dialog' : undefined}
 	aria-label={label}
+	aria-labelledby={dialog && title && label === undefined ? `${id}-title` : undefined}
 	style:--popover-width={width}
 	bind:this={popover}
 	{onbeforetoggle}
@@ -139,7 +146,7 @@
 		if (e.key === 'Escape') e.stopPropagation();
 	}}
 >
-	{#if title}<h2>{title}</h2>{/if}
+	{#if title}<h2 id="{id}-title">{title}</h2>{/if}
 	{@render children()}
 </div>
 

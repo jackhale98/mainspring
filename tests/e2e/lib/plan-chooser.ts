@@ -14,8 +14,9 @@
  * The file buttons are pressed through `pressFileButton` or the `fileButton` locators, with the
  * chooser open: their pickers are real (a file chooser event on the hidden input).
  */
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { chooserStrings as C } from '../../../src/lib/strings-chooser';
+import { isIphone } from './gantt-rig';
 
 /** The plan chip in the top bar (the phone's title too). */
 export const chip = (page: Page): Locator => page.getByTestId('plan-chip');
@@ -88,3 +89,27 @@ export async function pressFileButton(page: Page, action: string): Promise<void>
 
 /** The label a file button shows. */
 export const fileLabel = (action: keyof typeof C.actions): string => C.actions[action].label;
+
+/**
+ * Makes the page an Apple touch device where the chooser's capability check reads it
+ * (`navigator.platform`, `maxTouchPoints`; lib/state/plan-chooser.ts). Playwright's WebKit keeps the
+ * host's platform ("Linux x86_64"), so without this the iPhone project would run the non-Apple
+ * branch and "Import folder…" would show. An iPhone says 'iPhone'; an iPad says it is a Mac with
+ * touch points. Local to the specs that check it; before `goto`.
+ */
+export async function asApple(page: Page, device: 'iphone' | 'ipad'): Promise<void> {
+	await page.addInitScript((d) => {
+		const proto = Navigator.prototype;
+		Object.defineProperty(proto, 'platform', {
+			configurable: true,
+			get: () => (d === 'iphone' ? 'iPhone' : 'MacIntel'),
+		});
+		if (d === 'ipad')
+			Object.defineProperty(proto, 'maxTouchPoints', { configurable: true, get: () => 5 });
+	}, device);
+}
+
+/** The iPhone project is an iPhone: the page says so (`asApple`). Other projects are left alone. */
+export async function asProjectDevice(page: Page, info: TestInfo): Promise<void> {
+	if (isIphone(info)) await asApple(page, 'iphone');
+}

@@ -28,7 +28,13 @@ import {
 	sharedFile,
 	withShareStub,
 } from './lib/folder-rig';
-import { closeChooser, currentPlan, fileButton, openChooser } from './lib/plan-chooser';
+import {
+	asProjectDevice,
+	closeChooser,
+	currentPlan,
+	fileButton,
+	openChooser,
+} from './lib/plan-chooser';
 
 const S = storageStrings.files;
 
@@ -67,6 +73,7 @@ async function exported(
 const lossy = (page: Page) => page.getByTestId('lossy-question');
 
 test.beforeEach(async ({ page }, info) => {
+	await asProjectDevice(page, info);
 	if (isTouch(info)) await withShareStub(page);
 });
 

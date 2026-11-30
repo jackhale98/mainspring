@@ -114,6 +114,7 @@
 	<Popover
 		{id}
 		title={C.title}
+		dialog
 		placement="anchor"
 		align="start"
 		width="24rem"
