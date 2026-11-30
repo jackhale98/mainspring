@@ -5,11 +5,25 @@
  *
  * - `GET /user` names the account; a 401 there is `invalid` (mistyped, expired or revoked).
  * - `GET /user/repos` lists exactly the repositories a fine-grained token was given, each with
- *   `permissions.push`. The token is **refused**, and nothing is kept, when it reaches no
- *   repository, can only read every one it reaches, or (with `repo`) was not given that
- *   repository or can only read it. A token that can write some repositories and only read others
- *   is kept, and those are named (a `read-only` problem that does not block).
- * - Its expiry is GitHub's `github-authentication-token-expiration` header, when sent.
+ *   `permissions.push`. That flag is only a **hint**: on GitHub it is likely the user's role in
+ *   the repository, not the token's "Contents" permission (T8 review; verify against the real
+ *   GitHub at T10 and the device smoke, 18.15).
+ * - **The write probe** decides: `POST .../git/blobs` of an empty blob in one repository (the
+ *   one asked about, else the first the hint does not call read-only). 201 means the token may
+ *   write there; 403 means it may only read. An empty blob is reachable from no commit or ref, so
+ *   the probe changes nothing anyone sees (GitHub collects such objects). A fine-grained token's
+ *   permissions are the same for every repository it was given, so one probe speaks for all of
+ *   them; a classic token's write access follows the user's role, which the hint is. A probe that
+ *   cannot answer (an empty repository, 409; a 404) leaves the hint to decide.
+ * - The token is **refused**, and nothing is kept, when it reaches no repository, can only read
+ *   every one it reaches (by the probe, or the hint when the probe cannot answer), or (with
+ *   `repo`) was not given that repository or can only read it. A token that can write and only
+ *   reads some repositories by the hint is kept, and those are named (a `read-only` problem that
+ *   does not block).
+ * - Its `permissions` are kept as null: GitHub reports none for a token.
+ * - Its expiry is GitHub's `github-authentication-token-expiration` header when the browser lets
+ *   the page read it; it is probably not in GitHub's `Access-Control-Expose-Headers`, so it is
+ *   usually null (verify on the real site, T10).
  * - The problems are data (`TokenProblem`); strings-github.ts words them, naming the setting to
  *   change on GitHub ("Repository access", "Contents: Read and write").
  */
@@ -59,7 +73,29 @@ export function tokenExpiry(h: Headers): number | null {
 	return Number.isNaN(at) ? null : at;
 }
 
-/** The blocking problem of a token that reaches `repos`, if any (module comment). */
+/**
+ * The write probe (module comment): true when the token may write `repo`, false when GitHub
+ * refuses (403), null when the probe cannot tell (an empty repository, a 404).
+ */
+export async function probeWrite(
+	api: GitHubApi,
+	token: string,
+	repo: string,
+	signal?: AbortSignal,
+): Promise<boolean | null> {
+	const [owner = '', name = ''] = repo.split('/');
+	const r = await api.call('createBlob', {
+		who: { token },
+		params: { owner, repo: name },
+		body: { content: '', encoding: 'base64' },
+		allow: [403, 404, 409],
+		...(signal ? { signal } : {}),
+	});
+	if (r.ok) return true;
+	return r.status === 403 ? false : null;
+}
+
+/** The blocking problem of a token that reaches `repos` by the hint, if any (module comment). */
 export function blockingProblem(
 	repos: readonly RepoChoice[],
 	asked: string | undefined,
@@ -96,8 +132,18 @@ export async function signInWithToken(
 				d.map(repoChoice),
 			)
 		).filter((r): r is RepoChoice => r !== null);
-		const blocking = blockingProblem(repos, o.repo);
-		if (blocking) return { status: 'refused', problems: [blocking] };
+		const hint = blockingProblem(repos, o.repo);
+		if (hint && hint.kind !== 'read-only') return { status: 'refused', problems: [hint] };
+		const asked = o.repo?.toLowerCase();
+		const target = repos.find((r) => r.fullName.toLowerCase() === asked);
+		const probed = target?.fullName ?? repos.find((r) => r.canWrite !== false)?.fullName;
+		const canWrite = probed === undefined ? null : await probeWrite(api, token, probed, o.signal);
+		if (canWrite === false) {
+			const all = repos.map((r) => r.fullName).sort();
+			const problem: TokenProblem = { kind: 'read-only', repos: target ? [target.fullName] : all };
+			return { status: 'refused', problems: [problem] };
+		}
+		if (hint && canWrite !== true) return { status: 'refused', problems: [hint] };
 		const readOnly = repos
 			.filter((r) => r.canWrite === false)
 			.map((r) => r.fullName)
@@ -110,7 +156,7 @@ export async function signInWithToken(
 			refreshToken: null,
 			expiresAt: tokenExpiry(user.headers),
 			refreshExpiresAt: null,
-			permissions: { contents: 'write', metadata: 'read' },
+			permissions: null,
 		};
 		await store.put(c, o.keep);
 		return {

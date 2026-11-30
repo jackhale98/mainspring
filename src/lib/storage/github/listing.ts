@@ -7,7 +7,9 @@
  *
  * - **Repositories.** With the GitHub App: every installation (one per account that installed
  *   it), then each one's repositories. With a token: `GET /user/repos`, which lists only what the
- *   token was given. `canWrite` is GitHub's `permissions.push` when it says, else null.
+ *   token was given. `canWrite` is GitHub's `permissions.push` when it says, else null: a hint
+ *   only, likely the user's role rather than a fine-grained token's Contents permission (sign-in
+ *   decides with a probe, token-sign-in.ts; verify on the real GitHub at T10).
  * - **An installation's account** is its `login`, or its `slug` where GitHub sends no login (an
  *   enterprise installation; schemas.ts types only `login`, T8 contract notes).
  * - **Plan folders.** The branch head's whole tree (`recursive=1`); a listing GitHub truncated is
@@ -31,7 +33,10 @@ export interface RepoChoice {
 	readonly fullName: string;
 	readonly defaultBranch: string;
 	readonly private: boolean;
-	/** Whether the account may push (GitHub's `permissions.push`); null when GitHub did not say. */
+	/**
+	 * GitHub's `permissions.push`, a hint (module comment): false means the account cannot write;
+	 * true may still be a token that can only read. Null when GitHub did not say.
+	 */
 	readonly canWrite: boolean | null;
 }
 

@@ -5,6 +5,7 @@
 // strings-github.ts words (strings-github.test.ts); failures are failures; a session-only token
 // stays off the device.
 import { describe, expect, it } from 'vitest';
+import type { Fetch } from '../net';
 import { githubRig, TOKEN } from '../testing/github-rig';
 import { blockingProblem, tokenExpiry } from './token-sign-in';
 
@@ -31,6 +32,61 @@ describe('signing in with a token', () => {
 		expect(c).toMatchObject({ token: TOKEN, kind: 'token', refreshToken: null, login: 'octo' });
 		expect(c?.account).toBe(String(r.gh.userId('octo')));
 		expect(JSON.stringify(await r.client.auth.accounts())).not.toContain(TOKEN);
+	});
+
+	it('keeps no made-up permissions for a token (review item 2)', async () => {
+		const r = seeded();
+		r.gh.addToken(TOKEN, { login: 'octo' });
+		const s = await r.client.auth.signInWithToken(TOKEN, { keep: 'device' });
+		if (s.status !== 'signed-in') throw new Error(JSON.stringify(s));
+		expect((await r.client.store.get(s.account.account))?.permissions).toBeNull();
+	});
+
+	it('decides write access by a probe, not by permissions.push (review item 2)', async () => {
+		// On GitHub `permissions.push` in /user/repos is the user's role; a fine-grained token with
+		// "Contents: Read-only" still lists push: true. The fake is made to answer that way here.
+		const pushTrue =
+			(f: Fetch): Fetch =>
+			async (i, init) => {
+				const res = await f(i, init);
+				if (!new URL(String(i)).pathname.startsWith('/user/repos')) return res;
+				const repos = (await res.json()) as { permissions: { push: boolean } }[];
+				for (const x of repos) x.permissions.push = true;
+				return new Response(JSON.stringify(repos), { status: res.status, headers: res.headers });
+			};
+		const r = githubRig({ fetch: pushTrue });
+		r.gh.seedRepo({ owner: 'octo', name: 'plans', files: { 'a.tjp': 'x\n' } });
+		r.gh.seedRepo({ owner: 'octo', name: 'notes', files: { 'n.tjp': 'x\n' } });
+		r.gh.addToken(TOKEN, { login: 'octo', contents: 'read' });
+		expect(await r.client.auth.signInWithToken(TOKEN, { keep: 'device' })).toEqual({
+			status: 'refused',
+			problems: [{ kind: 'read-only', repos: ['octo/notes', 'octo/plans'] }],
+		});
+		expect(
+			await r.client.auth.signInWithToken(TOKEN, { keep: 'device', repo: 'octo/notes' }),
+		).toEqual({ status: 'refused', problems: [{ kind: 'read-only', repos: ['octo/notes'] }] });
+		expect(await r.client.auth.accounts()).toEqual([]);
+		// The probe is an empty blob: nothing reachable is made, no branch moves.
+		const probes = r.gh.requestsOf('createBlob');
+		expect(probes.map((p) => p.body)).toEqual([
+			{ content: '', encoding: 'base64' },
+			{ content: '', encoding: 'base64' },
+		]);
+		expect(r.gh.requestsOf('createTree')).toHaveLength(0);
+		r.gh.addToken(TOKEN, { login: 'octo', contents: 'write' });
+		expect((await r.client.auth.signInWithToken(TOKEN, { keep: 'device' })).status).toBe(
+			'signed-in',
+		);
+	});
+
+	it('an empty repository cannot be probed: the hint decides', async () => {
+		const r = githubRig();
+		r.gh.seedRepo({ owner: 'octo', name: 'fresh', empty: true });
+		r.gh.addToken(TOKEN, { login: 'octo' });
+		expect((await r.client.auth.signInWithToken(TOKEN, { keep: 'device' })).status).toBe(
+			'signed-in',
+		);
+		expect(r.gh.requestsOf('createBlob').map((p) => p.status)).toEqual([409]);
 	});
 
 	it('refuses a token GitHub does not take, and keeps nothing', async () => {
