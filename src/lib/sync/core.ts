@@ -414,6 +414,7 @@ export class SyncCore {
 
 	async #saveGitHub(o: SaveOptions): Promise<SyncOutcome> {
 		if (this.conflict) return { kind: 'conflict', conflicts: this.conflict.merge.conflicts.length };
+		this.setWorking('committing');
 		if (!(await this.flushed())) return failed(this.storeFailure!);
 		const check = await this.checked(this.d.workspace.snapshot().version);
 		if (!check) return CANCELLED;

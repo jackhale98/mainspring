@@ -63,6 +63,7 @@ export class Controller implements SyncController {
 		this.#v.changes > 0 || this.#v.queue.length > 0 || this.#v.conflict !== null || this.#v.merging,
 	);
 	readonly #offs: Array<() => void> = [];
+	readonly #watchers = new Set<(s: SyncStatus) => void>();
 	#recount: ReturnType<typeof setTimeout> | null = null;
 	#lastFocus = -Infinity;
 	readonly started: Promise<void>;
@@ -70,7 +71,12 @@ export class Controller implements SyncController {
 	constructor(o: ControllerOptions) {
 		this.location = o.location;
 		this.core = new SyncCore(o);
-		this.core.onView((v) => (this.#v = v));
+		this.core.onView((v) => {
+			this.#v = v;
+			if (this.#watchers.size === 0) return;
+			const s = statusOf(v, this.#online());
+			for (const f of this.#watchers) f(s);
+		});
 		this.core.recount();
 		this.#offs.push(
 			o.workspace.subscribe(() => this.#changed()),
@@ -106,6 +112,13 @@ export class Controller implements SyncController {
 	/** Remote paths that differ from a workspace file only by case (merge-flow.ts "Case"). */
 	get clashes() {
 		return this.#v.clashes;
+	}
+
+	/** Calls `f` with the status at every change of the state, unbatched (tests, the e2e hook). */
+	onStatus(f: (s: SyncStatus) => void): () => void {
+		this.#watchers.add(f);
+		f(this.status);
+		return () => void this.#watchers.delete(f);
 	}
 
 	save(o?: SaveOptions): Promise<SyncOutcome> {
