@@ -53,6 +53,19 @@ describe('the device flow (7.3 B)', () => {
 		expect((await f2.wait({ keep: 'device' })).status).toBe('signed-in');
 	});
 
+	it('never polls sooner after slow_down, whatever interval GitHub names (review item 7)', async () => {
+		const r = githubRig();
+		const flow = await r.client.auth.startDeviceFlow();
+		r.gh.failNext({
+			endpoint: 'accessToken',
+			status: 200,
+			body: { error: 'slow_down', interval: 3 },
+		});
+		r.gh.device.approve();
+		expect((await flow.wait({ keep: 'device' })).status).toBe('signed-in');
+		expect(r.slept).toEqual([5000, 10_000]);
+	});
+
 	it('is expired when GitHub says so, or when the code’s time runs out', async () => {
 		const r = githubRig();
 		const flow = await r.client.auth.startDeviceFlow();

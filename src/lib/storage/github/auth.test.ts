@@ -92,6 +92,19 @@ describe('app tokens (18.2)', () => {
 		expect(await r.client.provider.requestAccess(loc)).toBe('signed-out');
 	});
 
+	it('a pasted token whose known expiry has passed is not usable (review item 8)', async () => {
+		const r = githubRig();
+		r.gh.seedRepo({ owner: 'octo', name: 'plans', files: { 'a.tjp': 'x\n' } });
+		const account = await r.signIn();
+		const c = await r.client.store.get(account);
+		if (!c) throw new Error('no credential');
+		await r.client.store.put({ ...c, expiresAt: r.gh.clock.now() + 1000 }, 'device');
+		expect(await r.client.auth.usable(account)).toBe(true);
+		r.gh.clock.advance(2000);
+		expect(await r.client.auth.usable(account)).toBe(false);
+		expect(await r.client.provider.access(r.loc(account))).toBe('signed-out');
+	});
+
 	it('one refresh at a time, whoever asks', async () => {
 		const r = githubRig();
 		const account = await appSignIn(r);

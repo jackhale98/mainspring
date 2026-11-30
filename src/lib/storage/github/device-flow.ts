@@ -5,7 +5,7 @@
  * poll until GitHub says yes, no, or the code has expired.
  *
  * - **Polling.** Every `interval` seconds (GitHub's; at least 1). `authorization_pending` goes on.
- *   `slow_down` takes the interval GitHub gives, else 5 s more. `expired_token`, or the code's
+ *   `slow_down` adds 5 s, or takes the interval GitHub gives when that is longer. `expired_token`, or the code's
  *   time running out, is `expired`; `access_denied` is `denied`. A network failure, a 5xx or a rate
  *   limit while polling waits for the next poll (a phone may be in another app, approving); any
  *   other answer is `failed`.
@@ -124,7 +124,7 @@ export async function startDeviceFlow(d: DeviceDeps, signal?: AbortSignal): Prom
 					w.onState?.('pending');
 					break;
 				case 'slow_down':
-					interval = reply.interval ?? interval + 5;
+					interval = Math.max(interval + 5, reply.interval ?? 0);
 					w.onState?.('slow-down');
 					break;
 				case 'expired_token':
