@@ -131,6 +131,8 @@ export interface PlanFilesHost {
 	ask(q: PlanAsk | null): void;
 	/** A finger is the pointer: Export offers the share sheet. */
 	phone(): boolean;
+	/** The export chunk if it is loaded (`AppState.warmFiles`): the share sheet is then in the tap. */
+	exporter(): typeof import('../storage/export-files') | null;
 	/** Where the preferences are kept, and the open plan's preference key (Save to… copies them). */
 	prefs(): ListedStorage | null;
 	key(): string;
@@ -416,7 +418,8 @@ export async function exportPlan(h: PlanFilesHost): Promise<void> {
 	const lossy = lossyOf(cur, texts);
 	if (lossy.length > 0 && !(await h.lossy(lossy, 'export'))) return;
 	try {
-		const m = await import('../storage/export-files');
+		// Loaded already (`warmFiles`): no `await` before `navigator.share`, which needs the tap.
+		const m = h.exporter() ?? (await import('../storage/export-files'));
 		const files = new Map(Object.entries(texts));
 		const plan = { name: cur.label, entry: cur.ws.snapshot().entry, files };
 		const r = await m.exportPlanFiles(plan, { phone: h.phone() });

@@ -32,6 +32,10 @@
 		onfile: (action: FileAction) => void;
 	}
 	let { app, caps, share = false, onplan, onnew, onfile }: Props = $props();
+	/** Open folder, Save to… and Export need a lazy part loaded, so that their tap reaches the picker. */
+	const needsFiles = (a: FileAction): boolean =>
+		a === 'open-folder' || a === 'save-to' || a === 'export';
+	const waiting = $derived(app.filesLoad !== 'ready');
 	const actions = $derived(
 		fileActions(caps, { location: locationOf(app), readOnly: app.readOnly }),
 	);
@@ -116,11 +120,27 @@
 		<h3 id="chooser-files">{C.files}</h3>
 		<ul>
 			{#each actions as a (a)}
+				{@const blocked = waiting && needsFiles(a)}
 				<li>
-					<button type="button" class="row" data-action={a} onclick={() => onfile(a)}>
+					<button
+						type="button"
+						class="row"
+						class:blocked
+						data-action={a}
+						aria-disabled={blocked ? 'true' : undefined}
+						onclick={() => (blocked ? void app.warmFiles() : onfile(a))}
+					>
 						<span class="text">
 							<span class="name">{C.actions[a].label}</span>
-							<span class="sub">{a === 'export' && share ? C.exportShare : C.actions[a].hint}</span>
+							<span class="sub"
+								>{blocked
+									? app.filesLoad === 'failed'
+										? C.prepareFailed
+										: C.preparing
+									: a === 'export' && share
+										? C.exportShare
+										: C.actions[a].hint}</span
+							>
 						</span>
 					</button>
 				</li>
@@ -188,6 +208,11 @@
 	.row:focus-visible {
 		outline: 3px solid var(--color-focus);
 		outline-offset: -2px;
+	}
+	/* Waiting for the part behind it: reachable (the hint says why), not pressable yet. */
+	.row.blocked {
+		opacity: 0.65;
+		cursor: progress;
 	}
 	.row[aria-current='true'] {
 		font-weight: 600;

@@ -47,7 +47,10 @@ export const chooserStrings = {
 		},
 	},
 	/** "Export plan files" where the share sheet takes over (a phone). */
-	exportShare: 'Share or save to Files.',
+	exportShare: 'Share the plan files, or save them to your device.',
+	/** The buttons that need a lazy part wait for it (a tap then opens the picker at once). */
+	preparing: 'Getting ready…',
+	prepareFailed: 'Could not load this part. Check your connection, then reload the page.',
 	/** A folder or the opened files hold several plans (18.22): which one opens. */
 	which: {
 		title: 'Which plan?',

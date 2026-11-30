@@ -78,9 +78,13 @@ describe('Save to folder…', () => {
 		expect(canSaveTo(HERE.location, true, caps)).toBe(false);
 		expect(canSaveTo({ kind: 'folder', handle: 'h', name: 'acme' }, false, caps)).toBe(false);
 		expect(
-			canSaveTo({ kind: 'github', owner: 'o', repo: 'r', branch: 'main', dir: '' }, false, caps),
+			canSaveTo(
+				{ kind: 'github', account: 'a', owner: 'o', repo: 'r', branch: 'main', dir: '' },
+				false,
+				caps,
+			),
 		).toBe(false);
-		expect(canSaveTo(HERE.location, false, { folder: false, importFolder: true })).toBe(false);
+		expect(canSaveTo(HERE.location, false, { folder: false })).toBe(false);
 	});
 
 	it('leaves the chooser’s list when the plan is in a folder or read-only', () => {

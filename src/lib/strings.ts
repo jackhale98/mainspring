@@ -895,6 +895,9 @@ export const strings = {
 		/** "Open here instead" while this tab holds changes it could not keep (T4 re-check N1). */
 		confirmTake:
 			'Opening the plan here discards the changes this tab could not keep. Open it anyway?',
+		/** A lazy part (opening files, Export) could not load: nothing was done; a reload helps. */
+		loadFailed:
+			'Could not load this part of Mainspring. Check your connection, then reload the page.',
 		/** A sample's copy, as the chooser lists it (18.7). */
 		copy: (label: string) => `${label} (copy)`,
 	},

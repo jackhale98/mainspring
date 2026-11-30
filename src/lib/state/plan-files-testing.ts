@@ -63,7 +63,14 @@ export function memory(): ListedStorage & { data: Map<string, string> } {
  * One browser with a folder on disk, as the picker gives it. `store` replaces the tabs' local store
  * (one that refuses, say).
  */
-export function browser(fs = new FakeFs('acme'), o: { readonly store?: () => LocalStore } = {}) {
+export function browser(
+	fs = new FakeFs('acme'),
+	o: {
+		readonly store?: () => LocalStore;
+		/** Loads the plan-files chunk (a test holds it back or fails it). */
+		readonly files?: () => Promise<typeof import('./plan-files')>;
+	} = {},
+) {
 	const factory = new IDBFactory();
 	const prefs = memory();
 	const locks = fakeLocks();
@@ -80,6 +87,7 @@ export function browser(fs = new FakeFs('acme'), o: { readonly store?: () => Loc
 			keyTarget: null,
 			prefs,
 			store: o.store?.() ?? createLocalStore({ indexedDB: factory, marker: null }),
+			...(o.files ? { files: o.files } : {}),
 			acquire: createAcquire({ locks, handoverMs: 200 }),
 		});
 	return { fs, store, prefs, handles, confirm, tab, pickNext: (f: FakeFs) => (picked = f) };

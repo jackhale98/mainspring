@@ -94,11 +94,23 @@
 			<button
 				type="button"
 				data-action={f}
-				onclick={() => void (f === 'save-to' ? app.saveToFolder() : app.exportPlan())}
-				>{f === 'save-to' ? S.saveTo : S.exportPlan}</button
+				class:blocked={app.filesLoad !== 'ready'}
+				aria-disabled={app.filesLoad !== 'ready' ? 'true' : undefined}
+				aria-describedby={app.filesLoad !== 'ready' ? 'sync-files-note' : undefined}
+				onclick={() =>
+					void (app.filesLoad !== 'ready'
+						? app.warmFiles()
+						: f === 'save-to'
+							? app.saveToFolder()
+							: app.exportPlan())}>{f === 'save-to' ? S.saveTo : S.exportPlan}</button
 			>
 		{/each}
 	</div>
+	{#if app.filesLoad !== 'ready'}
+		<p class="note" id="sync-files-note">
+			{app.filesLoad === 'failed' ? S.prepareFailed : S.preparing}
+		</p>
+	{/if}
 	<!-- T14 part two, slots (after T7; see the module comment). Each is a button of `.actions`:
 	     [slot: save]      a folder's Save (Ctrl/Cmd+S), `app.sync.save()`;
 	     [slot: commit]    GitHub's Commit, which opens the Commit sheet (`app.sync.draft()`);
@@ -155,6 +167,15 @@
 	}
 	button.primary:hover:not(:disabled) {
 		background: var(--color-accent-hover);
+	}
+	.note {
+		margin: 0;
+		color: var(--color-text-muted);
+		font-size: var(--text-xs);
+	}
+	button.blocked {
+		opacity: 0.65;
+		cursor: progress;
 	}
 	button:disabled {
 		opacity: 0.6;

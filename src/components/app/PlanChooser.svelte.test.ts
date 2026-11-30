@@ -36,7 +36,14 @@ afterEach(() => {
 	vi.restoreAllMocks();
 });
 
-function setup(o: { folderPicker?: boolean } = {}) {
+function setup(
+	o: {
+		folderPicker?: boolean;
+		filesLoad?: string;
+		planLocation?: object;
+		readOnly?: boolean;
+	} = {},
+) {
 	if (o.folderPicker) vi.stubGlobal('showDirectoryPicker', () => undefined);
 	const app = {
 		planKey: 'one',
@@ -57,6 +64,9 @@ function setup(o: { folderPicker?: boolean } = {}) {
 			],
 			refresh: vi.fn(),
 		},
+		filesLoad: o.filesLoad ?? 'ready',
+		readOnly: o.readOnly ?? false,
+		planLocation: o.planLocation ?? { kind: 'browser' },
 		warmFiles: vi.fn(async () => undefined),
 		openStored: vi.fn(async () => true),
 		openSample: vi.fn(async () => true),
@@ -167,5 +177,37 @@ describe('the plan chooser', () => {
 		const { app, button } = setup();
 		button('new-plan').click();
 		expect(app.newPlanOpen).toBe(true);
+	});
+
+	it('does not offer Save to folder for a plan in a folder or read-only, but still Open folder', () => {
+		setup({ folderPicker: true, planLocation: { kind: 'folder', handle: 'h', name: 'acme' } });
+		expect(document.querySelector('[data-action="save-to"]')).toBeNull();
+		expect(document.querySelector('[data-action="open-folder"]')).not.toBeNull();
+		for (const m of mounted.splice(0)) void unmount(m);
+		document.body.innerHTML = '';
+		setup({ folderPicker: true, readOnly: true });
+		expect(document.querySelector('[data-action="save-to"]')).toBeNull();
+	});
+
+	it('holds the buttons that need a lazy part until it is loaded, and says why', () => {
+		const { app, button } = setup({ folderPicker: true, filesLoad: 'loading' });
+		for (const a of ['open-folder', 'save-to', 'export']) {
+			expect(button(a).getAttribute('aria-disabled')).toBe('true');
+			expect(button(a).textContent).toContain(C.preparing);
+			button(a).click();
+		}
+		// A tap on a waiting button starts no picker; it asks for the part again.
+		expect(app.openFolder).not.toHaveBeenCalled();
+		expect(app.saveToFolder).not.toHaveBeenCalled();
+		expect(app.exportPlan).not.toHaveBeenCalled();
+		expect(app.warmFiles).toHaveBeenCalled();
+		// The two inputs need nothing: the picker is the input's own.
+		expect(button('open-files').getAttribute('aria-disabled')).toBeNull();
+		expect(button('import-folder').getAttribute('aria-disabled')).toBeNull();
+	});
+
+	it('says when the lazy part could not load', () => {
+		const { button } = setup({ folderPicker: true, filesLoad: 'failed' });
+		expect(button('export').textContent).toContain(C.prepareFailed);
 	});
 });

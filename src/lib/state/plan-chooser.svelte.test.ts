@@ -5,6 +5,7 @@
 // `await`; and Save to… from the control says what happened. On the in-memory File System Access fake.
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { strings } from '../strings';
 import { createFolderProvider } from '../storage/folder';
 import { FakeFs, memoryHandles } from '../storage/testing/fake-fsa';
 import { folderProvider } from './plan-files';
@@ -83,5 +84,51 @@ describe('the pickers open in the tap', () => {
 		expect(pick).not.toHaveBeenCalled();
 		await opening;
 		expect(pick).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('the chunks behind the buttons', () => {
+	it('are ready once warmed, and not before', async () => {
+		const b = browser(new FakeFs('acme'));
+		spied(b.fs);
+		const a = await ready(b.tab());
+		expect(a.filesLoad).toBe('idle');
+		const warming = a.warmFiles();
+		expect(a.filesLoad).toBe('loading');
+		await warming;
+		expect(a.filesLoad).toBe('ready');
+	});
+
+	it('Export reaches the share sheet before it returns, once warm (the tap, on an iPhone)', async () => {
+		const share = vi.fn(async () => undefined);
+		vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => undefined }));
+		Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+		Object.defineProperty(navigator, 'canShare', { value: () => true, configurable: true });
+		try {
+			const b = browser(new FakeFs('acme'));
+			const a = await ready(b.tab());
+			await a.warmFiles();
+			const exporting = a.exportPlan();
+			expect(share).toHaveBeenCalledTimes(1);
+			await exporting;
+		} finally {
+			Reflect.deleteProperty(navigator, 'share');
+			Reflect.deleteProperty(navigator, 'canShare');
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it('say so, once, when they cannot be loaded; the call resolves and the buttons wait', async () => {
+		const b = browser(new FakeFs('acme'), { files: () => Promise.reject(new Error('offline')) });
+		const a = await ready(b.tab());
+		const say = vi.spyOn(a.edits!, 'say');
+		await a.warmFiles();
+		expect(a.filesLoad).toBe('failed');
+		// A call that needs them says it, and answers as a call that did nothing does.
+		expect(await a.openFolder()).toBe(false);
+		expect(await a.saveToFolder()).toBeNull();
+		await a.exportPlan();
+		expect(say).toHaveBeenCalledWith(strings.keep.loadFailed, true);
+		expect(say).toHaveBeenCalledTimes(3);
 	});
 });
