@@ -442,7 +442,15 @@ export class SyncCore {
 			}
 			if (v && !m.accepted) {
 				reviewed = v.messages.length;
-				if (!this.#confirmed(o, check.version, 0, [], reviewed)) {
+				// One tap (26): `anyway` accepts the review shown (from `sync()` or a reload) or the
+				// one this call answered, for the same version and no more warnings.
+				const shown = this.review;
+				const seen =
+					o.anyway === true &&
+					shown !== null &&
+					shown.version === check.version &&
+					reviewed <= shown.messages.length;
+				if (!seen && !this.#confirmed(o, check.version, 0, [], reviewed)) {
 					this.#asked = { version: check.version, errors: 0, lossy: new Set(), review: reviewed };
 					this.review = v;
 					return { kind: 'review', review: v };
