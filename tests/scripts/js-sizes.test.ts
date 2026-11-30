@@ -129,6 +129,7 @@ describe('checkBudgets', () => {
 				'SyncPanel.a.js',
 				'plan-files.a.js',
 				'export-files.a.js',
+				'github-hook.a.js',
 			]),
 		).toEqual([]);
 	});

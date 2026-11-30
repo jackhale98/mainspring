@@ -115,6 +115,15 @@ describe('hosts and tokens (10.1)', () => {
 		expect(gh.requests[0]!.headers['authorization']).toBeUndefined();
 	});
 
+	it('refuses a token a header cannot carry, without quoting it', async () => {
+		const { gh, net } = setup();
+		const odd = `${TOKEN}\nX-Injected: 1`;
+		const e = await rejection(net.send({ url: USER, method: 'GET', token: odd }));
+		expect(e).toBeInstanceOf(NetRefused);
+		clean(e);
+		expect(gh.requests).toHaveLength(0);
+	});
+
 	it('sends no sign-in call when no relay is configured, and takes only an https origin as one', async () => {
 		const { gh, net } = setup({ relayOrigin: null });
 		const e = await rejection(

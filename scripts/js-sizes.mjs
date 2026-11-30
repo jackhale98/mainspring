@@ -110,6 +110,12 @@ export const CHUNK_CAPS = [
 	{ name: 'folder', pattern: /^folder\./, cap: 3_200, lazy: true, optional: true },
 	// Export of the plan's files (T5): the zip writer (fflate) and the delivery, fetched by Export.
 	{ name: 'export-files', pattern: /^export-files\./, cap: 5_200, lazy: true },
+	// The GitHub provider (T8, phase-4.md 7.3, 12.1): net.ts, sign-in (token, device flow, refresh),
+	// the credential store, the listing and the provider (github-client), fetched by Open from
+	// GitHub, sync of a GitHub plan and the e2e hook (github-hook), never by a first load. Until T15
+	// imports github-client, the hook is its only importer and the whole provider is one chunk
+	// named after it; then the two chunks together keep this cap. 10,399 bytes on 2026-11-30.
+	{ name: 'github', pattern: /^github-(client|hook)\./, cap: 11_500, lazy: true },
 ];
 
 /** The caps whose pattern matches no built file: the split moved, and the cap guards nothing. */

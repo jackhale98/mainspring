@@ -43,11 +43,16 @@ async function writeError(r: Rig): Promise<StorageError> {
 
 const fails =
 	(endpoint: FakeEndpoint, status: number, more: Partial<FailSpec> = {}) =>
-	(r: GitHubRig) =>
+	(r: Pick<GitHubRig, 'gh'>) =>
 		r.gh.failNext({ endpoint, status, times: 9, ...more });
 
 /** [what, arrange, read's kind, write's kind (null: a write makes no such call, and is written)]. */
-const TABLE: [string, (r: GitHubRig) => void, StorageErrorKind, StorageErrorKind | null][] = [
+const TABLE: [
+	string,
+	(r: Pick<GitHubRig, 'gh'>) => void,
+	StorageErrorKind,
+	StorageErrorKind | null,
+][] = [
 	['offline', (r) => r.gh.setOffline(true), 'offline', 'offline'],
 	['ref 403 (no rate-limit headers)', fails('ref', 403), 'permission', null],
 	['commit 404', fails('commit', 404), 'not-found', 'not-found'],

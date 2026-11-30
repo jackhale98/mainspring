@@ -98,6 +98,8 @@ export class NetRefused extends Error {
 }
 
 export const NET_TIMEOUT_MS = 30_000;
+/** What a token may be made of: printable ASCII, no space (GitHub's tokens are). */
+const TOKEN_SHAPE = /^[\x21-\x7e]{1,1024}$/;
 const BACKOFF_MS = 1000;
 const SECONDARY_DEFAULT_MS = 60_000;
 
@@ -238,6 +240,8 @@ export function createNet(o: NetOptions = {}): Net {
 		if (toApi) {
 			if (!h.has('accept')) h.set('accept', GITHUB_ACCEPT);
 			h.set('x-github-api-version', GITHUB_API_VERSION);
+			// A header with a bad value throws an error that quotes the value: check it first.
+			if (req.token && !TOKEN_SHAPE.test(req.token)) throw new NetRefused('token shape');
 			if (req.token) h.set('authorization', `Bearer ${req.token}`);
 		} else if (!h.has('accept')) h.set('accept', 'application/json');
 		if (req.body !== undefined) h.set('content-type', 'application/json');
