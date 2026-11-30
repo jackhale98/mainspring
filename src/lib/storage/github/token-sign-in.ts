@@ -9,12 +9,17 @@
  *   the repository, not the token's "Contents" permission (T8 review; verify against the real
  *   GitHub at T10 and the device smoke, 18.15).
  * - **The write probe** decides: `POST .../git/blobs` of an empty blob in one repository (the
- *   one asked about, else the first the hint does not call read-only). 201 means the token may
- *   write there; 403 means it may only read. An empty blob is reachable from no commit or ref, so
- *   the probe changes nothing anyone sees (GitHub collects such objects). A fine-grained token's
- *   permissions are the same for every repository it was given, so one probe speaks for all of
- *   them; a classic token's write access follows the user's role, which the hint is. A probe that
- *   cannot answer (an empty repository, 409; a 404) leaves the hint to decide.
+ *   one asked about, else the first that is not archived and that the hint does not call
+ *   read-only). 201 means the token may write there; a 403 on the repository asked about means it
+ *   may only read. An empty blob is reachable from no commit or ref, so the probe changes nothing
+ *   anyone sees (GitHub collects such objects); it is still a write to the repository's object
+ *   store, which the sign-in copy says (strings-github.ts). A fine-grained token's permissions are
+ *   the same for every repository it was given, so one probe speaks for all of them; a classic
+ *   token's write access follows the user's role, which the hint is. A probe that cannot answer
+ *   leaves the hint to decide: an empty repository (409), a 404, a 422, and a 403 on a repository
+ *   not asked about (an organisation enforcing SAML refuses a token it has not authorised, so the
+ *   403 may not be the token's permission; a write there later fails as `permission`). Check on
+ *   the real GitHub at T10 that an empty blob is accepted (201), and what a read-only token gets.
  * - The token is **refused**, and nothing is kept, when it reaches no repository, can only read
  *   every one it reaches (by the probe, or the hint when the probe cannot answer), or (with
  *   `repo`) was not given that repository or can only read it. A token that can write and only
@@ -74,13 +79,17 @@ export function tokenExpiry(h: Headers): number | null {
 }
 
 /**
- * The write probe (module comment): true when the token may write `repo`, false when GitHub
- * refuses (403), null when the probe cannot tell (an empty repository, a 404).
+ * The write probe (module comment): true when the token may write `repo`; false when GitHub
+ * refuses it (403) and `asked` (the user named this repository); null when the probe cannot tell:
+ * an empty repository (409), a 404, a 422 (should GitHub refuse an empty blob's content), or a 403
+ * on a repository not asked about (an organisation enforcing SAML answers 403 to a token it has
+ * not authorised, whatever the token's permissions).
  */
 export async function probeWrite(
 	api: GitHubApi,
 	token: string,
 	repo: string,
+	asked: boolean,
 	signal?: AbortSignal,
 ): Promise<boolean | null> {
 	const [owner = '', name = ''] = repo.split('/');
@@ -88,11 +97,11 @@ export async function probeWrite(
 		who: { token },
 		params: { owner, repo: name },
 		body: { content: '', encoding: 'base64' },
-		allow: [403, 404, 409],
+		allow: [403, 404, 409, 422],
 		...(signal ? { signal } : {}),
 	});
 	if (r.ok) return true;
-	return r.status === 403 ? false : null;
+	return r.status === 403 && asked ? false : null;
 }
 
 /** The blocking problem of a token that reaches `repos` by the hint, if any (module comment). */
@@ -136,8 +145,13 @@ export async function signInWithToken(
 		if (hint && hint.kind !== 'read-only') return { status: 'refused', problems: [hint] };
 		const asked = o.repo?.toLowerCase();
 		const target = repos.find((r) => r.fullName.toLowerCase() === asked);
-		const probed = target?.fullName ?? repos.find((r) => r.canWrite !== false)?.fullName;
-		const canWrite = probed === undefined ? null : await probeWrite(api, token, probed, o.signal);
+		// An archived repository is read-only for everyone: it says nothing about the token.
+		const probed =
+			target?.fullName ?? repos.find((r) => r.canWrite !== false && !r.archived)?.fullName;
+		const canWrite =
+			probed === undefined
+				? null
+				: await probeWrite(api, token, probed, target !== undefined, o.signal);
 		if (canWrite === false) {
 			const all = repos.map((r) => r.fullName).sort();
 			const problem: TokenProblem = { kind: 'read-only', repos: target ? [target.fullName] : all };

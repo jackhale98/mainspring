@@ -95,6 +95,7 @@ describe('repositories (7.3)', () => {
 			defaultBranch: 'trunk',
 			private: false,
 			canWrite: null,
+			archived: false,
 		});
 	});
 });

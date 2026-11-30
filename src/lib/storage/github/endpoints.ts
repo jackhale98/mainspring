@@ -70,7 +70,9 @@
  * - **`permissions.push` is a hint** (verify against the real GitHub at T10 and the device
  *   smoke). In `GET /user/repos` it is likely the user's role, not a fine-grained token's
  *   "Contents" permission; sign-in decides write access with a probe, `createBlob` of an empty
- *   blob (201 can write, 403 read only), which makes nothing reachable (token-sign-in.ts).
+ *   blob (201 can write, 403 on the repository asked about read only; a 422 or a 403 elsewhere
+ *   leaves the hint), which makes nothing reachable (token-sign-in.ts). Check the empty blob on
+ *   the real site at T10.
  * - `tree` is also asked with a commit SHA for `tree_sha` (a branch head's whole tree), which
  *   GitHub takes.
  */

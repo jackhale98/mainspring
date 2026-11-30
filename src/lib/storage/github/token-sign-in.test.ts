@@ -58,19 +58,20 @@ describe('signing in with a token', () => {
 		r.gh.seedRepo({ owner: 'octo', name: 'plans', files: { 'a.tjp': 'x\n' } });
 		r.gh.seedRepo({ owner: 'octo', name: 'notes', files: { 'n.tjp': 'x\n' } });
 		r.gh.addToken(TOKEN, { login: 'octo', contents: 'read' });
-		expect(await r.client.auth.signInWithToken(TOKEN, { keep: 'device' })).toEqual({
-			status: 'refused',
-			problems: [{ kind: 'read-only', repos: ['octo/notes', 'octo/plans'] }],
-		});
 		expect(
 			await r.client.auth.signInWithToken(TOKEN, { keep: 'device', repo: 'octo/notes' }),
 		).toEqual({ status: 'refused', problems: [{ kind: 'read-only', repos: ['octo/notes'] }] });
 		expect(await r.client.auth.accounts()).toEqual([]);
+		// Without a repository asked about, a 403 may be an organisation's SAML rule rather than
+		// the token's permission (re-check C): the hint decides, and a write later says so.
+		expect((await r.client.auth.signInWithToken(TOKEN, { keep: 'device' })).status).toBe(
+			'signed-in',
+		);
 		// The probe is an empty blob: nothing reachable is made, no branch moves.
 		const probes = r.gh.requestsOf('createBlob');
-		expect(probes.map((p) => p.body)).toEqual([
-			{ content: '', encoding: 'base64' },
-			{ content: '', encoding: 'base64' },
+		expect(probes.map((p) => [p.body, p.status])).toEqual([
+			[{ content: '', encoding: 'base64' }, 403],
+			[{ content: '', encoding: 'base64' }, 403],
 		]);
 		expect(r.gh.requestsOf('createTree')).toHaveLength(0);
 		r.gh.addToken(TOKEN, { login: 'octo', contents: 'write' });
@@ -115,6 +116,51 @@ describe('signing in with a token', () => {
 			status: 'failed',
 			error: { kind: 'permission', retryAfterMs: null, detail: 'github: createBlob 403' },
 		});
+	});
+
+	it('a probe GitHub refuses as unprocessable (422) leaves the hint to decide (re-check B)', async () => {
+		const r = seeded();
+		r.gh.addToken(TOKEN, { login: 'octo' });
+		r.gh.failNext({ endpoint: 'createBlob', status: 422 });
+		expect((await r.client.auth.signInWithToken(TOKEN, { keep: 'device' })).status).toBe(
+			'signed-in',
+		);
+		expect(r.gh.requestsOf('createBlob').map((p) => p.status)).toEqual([422]);
+	});
+
+	it('probes a repository that is not archived, and takes a 403 elsewhere than asked as unknown (re-check C)', async () => {
+		const archiveFirst =
+			(f: Fetch): Fetch =>
+			async (i, init) => {
+				const res = await f(i, init);
+				if (!new URL(String(i)).pathname.startsWith('/user/repos')) return res;
+				const repos = (await res.json()) as { name: string; archived: boolean }[];
+				for (const x of repos) x.archived = x.name === 'attic';
+				return new Response(JSON.stringify(repos), { status: res.status, headers: res.headers });
+			};
+		const r = githubRig({ fetch: archiveFirst });
+		r.gh.seedRepo({ owner: 'octo', name: 'attic', files: { 'a.tjp': 'x\n' } });
+		r.gh.seedRepo({ owner: 'octo', name: 'plans', files: { 'p.tjp': 'x\n' } });
+		r.gh.addToken(TOKEN, { login: 'octo' });
+		const s = await r.client.auth.signInWithToken(TOKEN, { keep: 'device' });
+		expect(s.status).toBe('signed-in');
+		expect(r.gh.requestsOf('createBlob').map((p) => p.params['repo'])).toEqual(['plans']);
+		if (s.status === 'signed-in') {
+			expect(s.repos.map((x) => [x.fullName, x.archived])).toEqual([
+				['octo/attic', true],
+				['octo/plans', false],
+			]);
+		}
+		// An organisation enforcing SAML answers 403 to a token not yet authorised for it.
+		const saml = { message: 'Resource protected by organization SAML enforcement.' };
+		r.gh.failNext({ endpoint: 'createBlob', status: 403, body: saml });
+		expect((await r.client.auth.signInWithToken(TOKEN, { keep: 'device' })).status).toBe(
+			'signed-in',
+		);
+		r.gh.failNext({ endpoint: 'createBlob', status: 403, body: saml });
+		expect(
+			await r.client.auth.signInWithToken(TOKEN, { keep: 'device', repo: 'octo/plans' }),
+		).toEqual({ status: 'refused', problems: [{ kind: 'read-only', repos: ['octo/plans'] }] });
 	});
 
 	it('an empty repository cannot be probed: the hint decides', async () => {
@@ -175,6 +221,7 @@ describe('signing in with a token', () => {
 				defaultBranch: 'main',
 				private: true,
 				canWrite: true,
+				archived: false,
 			},
 			{
 				owner: 'o',
@@ -183,6 +230,7 @@ describe('signing in with a token', () => {
 				defaultBranch: 'main',
 				private: true,
 				canWrite: false,
+				archived: false,
 			},
 		];
 		expect(blockingProblem(repos, undefined)).toBeNull();

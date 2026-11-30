@@ -38,6 +38,8 @@ export interface RepoChoice {
 	 * true may still be a token that can only read. Null when GitHub did not say.
 	 */
 	readonly canWrite: boolean | null;
+	/** Archived: read-only for everyone, whatever `canWrite` says. */
+	readonly archived: boolean;
 }
 
 export interface InstallationChoice {
@@ -103,6 +105,7 @@ export function repoChoice(v: unknown): RepoChoice | null {
 		defaultBranch: branch,
 		private: r?.['private'] === true,
 		canWrite: typeof push === 'boolean' ? push : null,
+		archived: r?.['archived'] === true,
 	};
 }
 

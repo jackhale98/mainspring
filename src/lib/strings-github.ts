@@ -10,6 +10,9 @@
  *   only): say so where it is chosen, e.g. "You will sign in again after a reload".
  * - Choosing session-only for an account that is kept on this device removes the kept sign-in of
  *   that account (credentials.ts), so say that too.
+ * - Signing in with a token writes an empty object, reachable from nothing, to one repository to
+ *   check that the token may write (token-sign-in.ts): the help page (T25) and the token form say
+ *   so in a line.
  * - GitHub may not let the page read which permission a refusal needed, nor a pasted token's
  *   expiry (endpoints.ts, contract notes T8): the words for a `permission` failure are generic
  *   ("This account cannot change this repository"), and an expiry is shown only when known.
