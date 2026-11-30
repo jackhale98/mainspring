@@ -215,6 +215,8 @@ export class SyncCore {
 		const p = this.#chain.then(async (): Promise<SyncOutcome> => {
 			if (this.disposed) return CANCELLED;
 			try {
+				// The changes as they are now (the wrapper counts them a moment after typing).
+				this.recount();
 				const o = await f();
 				return this.disposed ? CANCELLED : o;
 			} catch (e) {
@@ -224,7 +226,7 @@ export class SyncCore {
 				return failed(storageError('server', 'sync: unexpected'));
 			} finally {
 				this.working = null;
-				this.emit();
+				if (!this.disposed) this.recount();
 			}
 		});
 		this.#chain = p;
