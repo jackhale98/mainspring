@@ -301,6 +301,7 @@ export const historyStrings = {
 		clearLeave: 'clear leave',
 		gapToTask: 'convert gap to task',
 		declareFlag: 'declare flag',
+		addInclude: 'include file',
 		format: 'format',
 	} satisfies Record<Exclude<IntentType, AttrIntent>, string>,
 } as const;

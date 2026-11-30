@@ -5,11 +5,14 @@ import {
 	buildIncludeGraph,
 	compareParseOrder,
 	contextConflicts,
+	hiddenIncludes,
+	notIncluded,
 	parseOrderKey,
 	visitsOf,
 	type IncludeGraph,
 } from './includes';
 import { pathLookup } from './paths';
+import { createWorkspace } from './workspace';
 
 /** Builds the graph over in-memory files, recording which top each file was parsed with. */
 function graphOf(
@@ -346,5 +349,40 @@ describe('parse order', () => {
 		const sorted = [z, m, at('orphan.tji', 0), a].sort((p, q) => compareParseOrder(g, p, q));
 		expect(sorted).toEqual([a, m, z, at('orphan.tji', 0)]);
 		expect(compareParseOrder(g, at('orphan.tji', 1), at('orphan.tji', 0))).toBeGreaterThan(0);
+	});
+});
+
+describe('notIncluded (phase-4.md 21, "Not included")', () => {
+	const ws = (files: Record<string, string>) =>
+		createWorkspace({ entry: 'plan.tjp', files }).snapshot();
+	it('lists the files the graph does not reach, in path order', () => {
+		const files = {
+			'plan.tjp': `${HEADER}\ninclude "a.tji"\n# include "z.tji"\n`,
+			'a.tji': 'include "lib/b.tji"\n',
+			'lib/b.tji': '',
+			'z.tji': '',
+			'lib/c.tji': '',
+			'old.tjp': HEADER,
+		};
+		expect(notIncluded(ws(files))).toEqual({
+			files: ['lib/c.tji', 'old.tjp', 'z.tji'],
+			uncertain: false,
+		});
+	});
+	it('counts a file read only from a prolog include as included (its error is its own)', () => {
+		const files = { 'plan.tjp': `include "m.tji"\n${HEADER}\n`, 'm.tji': '' };
+		expect(notIncluded(ws(files)).files).toEqual([]);
+	});
+	it('is uncertain where the graph may miss an include (hiddenIncludes)', () => {
+		const snap = ws({
+			'plan.tjp': `macro m [\n include "x.tji"\n]\nmacro n [note]\n${HEADER}\ninclude "\${f}"\ninclude\n`,
+			'x.tji': '',
+		});
+		expect(hiddenIncludes(snap).map((h) => h.reason)).toEqual([
+			'macro-path',
+			'no-name',
+			'macro-body',
+		]);
+		expect(notIncluded(snap)).toEqual({ files: ['x.tji'], uncertain: true });
 	});
 });

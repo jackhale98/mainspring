@@ -236,6 +236,7 @@ export function subjectsOf(i: EditIntent): Subjects {
 				| 'setProjectAttr'
 				| 'removeProjectAttr'
 				| 'declareFlag'
+				| 'addInclude'
 				| 'format'
 			>;
 			return [[], []];

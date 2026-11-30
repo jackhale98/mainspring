@@ -77,6 +77,15 @@ describe('autosave', () => {
 		expect(a.pending).toBe(false);
 	});
 
+	it('stores a file `addFile` added like a changed one (phase-4.md 21)', async () => {
+		vi.useFakeTimers();
+		const { ws, a, saved } = rig();
+		expect(ws.addFile('parts/people.tji', '')).toBe('added');
+		await vi.advanceTimersByTimeAsync(AUTOSAVE_MS);
+		await a.flush();
+		expect(saved).toEqual([{ files: { 'parts/people.tji': '' }, version: ws.snapshot().version }]);
+	});
+
 	it('saves at once when the page is hidden or goes away', async () => {
 		const { ws, a, saved, doc, win } = rig();
 		type(ws, 'plan.tjp', '# hidden\n');

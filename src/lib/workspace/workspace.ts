@@ -2,12 +2,18 @@
 /**
  * The in-memory workspace (phase-1.md 6.2): every file of a plan as a CodeMirror `EditorState`
  * (no DOM) and a `TjpFile` (text and tree), the include graph, and the full text for the engine.
- * Storage arrives in Phase 4; edits never create or delete files.
+ * Edits never create or delete files; nothing deletes one.
  *
  * - Each change, typed or applied, reparses its file incrementally, then the include graph is
  *   walked again from the entry; a file whose parse context changed is parsed again from scratch.
- * - The workspace version bumps once per `commit` or `apply` that changes text; a file's version
- *   bumps whenever its text or tree changes. `TjpEdit.base` holds file versions.
+ * - The workspace version bumps once per `commit` or `apply` that changes text, and once per
+ *   `addFile`; a file's version bumps whenever its text or tree changes. `TjpEdit.base` holds file
+ *   versions.
+ * - `addFile` (phase-4.md 21, 22) adds a file with its text: "New file…" (an empty `.tji`) and a
+ *   pull (T7: any plan file, with its text). It is not an edit and not an undo step: listeners get
+ *   origin 'file', no `paths` or transactions (no file's text changed) and the new path in
+ *   `ChangeInfo.added`; `changesSince` has no entry for it (its text is where its changes start).
+ *   The include graph is walked again, since an existing `include` may name the new path.
  * - Text is held exactly as decoded (ADR-0002 #13): UTF-8 with invalid sequences replaced, a BOM
  *   kept as U+FEFF for the bridge to strip. `decodeWorkspaceFile` decodes bytes that way.
  *
@@ -53,15 +59,25 @@ import {
 	type TopContext,
 } from '../tjp/document';
 import { buildIncludeGraph, type IncludeGraph } from './includes';
-import { assertWorkspacePath, pathLookup, type PathLookup, type WorkspacePath } from './paths';
+import {
+	assertWorkspacePath,
+	newFileProblem,
+	pathLookup,
+	type NewFileProblem,
+	type PathLookup,
+	type WorkspacePath,
+} from './paths';
 
 export type { IncludeEdge, IncludeGraph, IncludeProblem, IncludeVisit } from './includes';
 
 /** Annotates every transaction of one TjpEdit with its id (one undo step in Phase 2). */
 export const tjpEditId: AnnotationType<string> = Annotation.define<string>();
 
-/** 'history' is an undo or redo (history.ts); the runner treats it like 'intent'. */
-export type ChangeOrigin = 'typing' | 'format' | 'intent' | 'history';
+/**
+ * 'history' is an undo or redo (history.ts); the runner treats it like 'intent'. 'file' is
+ * `addFile`: a file was added, no text changed (module comment).
+ */
+export type ChangeOrigin = 'typing' | 'format' | 'intent' | 'history' | 'file';
 
 export interface WorkspaceSnapshot {
 	readonly entry: WorkspacePath;
@@ -88,6 +104,8 @@ export interface ChangeInfo {
 	readonly reconfigured: readonly WorkspacePath[];
 	/** The edit `apply` dispatched (absent for `commit`); `transactions[i]` changed `paths[i]`. */
 	readonly edit?: WorkspaceEdit;
+	/** The file `addFile` added (origin 'file'); `paths` and `transactions` are then empty. */
+	readonly added?: readonly WorkspacePath[];
 }
 
 /** How `apply` dispatches an edit (phase-2.md 6.11); every field is optional. */
@@ -119,6 +137,12 @@ export interface Workspace {
 	 * nothing. 'stale' if a base moved.
 	 */
 	apply(edit: WorkspaceEdit, opts?: ApplyOptions): 'applied' | 'stale';
+	/**
+	 * Adds a file with its text, as decoded (module comment): 'added', or why not
+	 * (`newFileProblem` with kind 'plan': an invalid path, not a plan file, or a path that exists or
+	 * clashes in any letter case), and then nothing changes. Not an undo step.
+	 */
+	addFile(path: string, text: string): 'added' | NewFileProblem;
 	/** Full workspace text for ScheduleRequest.files. */
 	texts(): Record<WorkspacePath, string>;
 	/** Per-file composition of the changes made since a workspace version (changed files only). */
@@ -171,7 +195,7 @@ interface LogEntry {
 
 class MemoryWorkspace implements Workspace {
 	private readonly entry: WorkspacePath;
-	private readonly lookup: PathLookup;
+	private lookup: PathLookup;
 	private readonly seedTexts = new Map<WorkspacePath, string>();
 	private readonly files = new Map<WorkspacePath, TjpFile>();
 	private readonly states = new Map<WorkspacePath, EditorState>();
@@ -295,6 +319,18 @@ class MemoryWorkspace implements Workspace {
 		return 'applied';
 	}
 
+	addFile(path: string, text: string): 'added' | NewFileProblem {
+		const problem = newFileProblem(path, this.files.keys(), 'plan');
+		if (problem) return problem;
+		const file = createFile(path, text, 'global');
+		this.files.set(path, file);
+		this.states.set(path, this.newState(path, file));
+		this.lookup = pathLookup(this.files.keys());
+		this.version++;
+		this.afterChange('file', [], [], undefined, [path]);
+		return 'added';
+	}
+
 	texts(): Record<WorkspacePath, string> {
 		const out: Record<WorkspacePath, string> = {};
 		for (const [path, file] of this.files) out[path] = file.text.toString();
@@ -364,6 +400,7 @@ class MemoryWorkspace implements Workspace {
 		paths: readonly WorkspacePath[],
 		transactions: readonly Transaction[],
 		edit?: WorkspaceEdit,
+		added?: readonly WorkspacePath[],
 	): void {
 		const before = new Map([...this.files].map(([p, f]) => [p, f.top]));
 		this.graph = this.walk();
@@ -380,9 +417,13 @@ class MemoryWorkspace implements Workspace {
 		}
 		this.snap = null;
 		const snap = this.snapshot();
-		const info: ChangeInfo = edit
-			? { paths, transactions, reconfigured, edit }
-			: { paths, transactions, reconfigured };
+		const info: ChangeInfo = {
+			paths,
+			transactions,
+			reconfigured,
+			...(edit ? { edit } : {}),
+			...(added ? { added } : {}),
+		};
 		for (const l of [...this.listeners]) l(snap, origin, info);
 	}
 
