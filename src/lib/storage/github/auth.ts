@@ -34,7 +34,7 @@ export type { TokenProblem, TokenSignIn, TokenSignInOptions } from './token-sign
 /** Refresh an app token this long before it expires. */
 export const REFRESH_MARGIN_MS = 5 * 60_000;
 /** Where a user reviews and revokes the app's access (10.1). */
-export const GITHUB_APP_SETTINGS_URL = 'https://github.com/settings/applications';
+export const GITHUB_APP_SETTINGS_URL = 'https://github.com/settings/apps/authorizations';
 
 export interface GitHubAuth extends TokenSource {
 	/** Whether the device flow can start (a relay is configured, config.ts). */
