@@ -825,8 +825,10 @@ repository that already had one.
     refused with a sentence when it is invalid or already exists.
   - **What it is for**: "People and settings" or "Tasks". This only decides where the `include` line
     goes in the entry file, because TaskJuggler reads in order and a task's `allocate` needs its person
-    declared first: people and settings go after the project header and any includes already there;
-    tasks go at the end of the file.
+    declared first: people and settings go after the project header and any includes already there,
+    but before the first of those includes whose file (or anything it includes) declares or
+    supplements a task, or might (a file-level macro call, a name written as a macro) — amended
+    2026-11-30 from T27a and its review; tasks go at the end of the file.
   The app then creates the file, inserts `include "<name>"` in the entry `.tjp`, and opens the new file in
   the editor.
 - **Rules.**
