@@ -43,11 +43,20 @@ export interface GitHubClientOptions extends Omit<NetOptions, 'relayOrigin' | 'f
 	readonly indexedDB?: IDBFactory | undefined;
 	/** Default `navigator.locks`: refreshes take a lock per account across tabs (auth.ts). */
 	readonly locks?: LockManager | null;
+	/** How long a refresh waits for another tab's lock (auth.ts); default 15 s. */
+	readonly lockTimeoutMs?: number;
 }
 
 export function createGitHubClient(o: GitHubClientOptions = {}): GitHubClient {
 	const app = o.app === undefined ? githubAppConfig() : o.app;
-	const { app: _app, store: _store, indexedDB, locks: _locks, ...netOptions } = o;
+	const {
+		app: _app,
+		store: _store,
+		indexedDB,
+		locks: _locks,
+		lockTimeoutMs: _lockTimeoutMs,
+		...netOptions
+	} = o;
 	const net = createNet({ ...netOptions, relayOrigin: app?.relayOrigin ?? null });
 	const store = o.store ?? createCredentialStore('indexedDB' in o ? { indexedDB } : {});
 	const auth = createGitHubAuth({
@@ -55,6 +64,7 @@ export function createGitHubClient(o: GitHubClientOptions = {}): GitHubClient {
 		store,
 		app,
 		...(o.locks === undefined ? {} : { locks: o.locks }),
+		...(o.lockTimeoutMs === undefined ? {} : { lockTimeoutMs: o.lockTimeoutMs }),
 		...(o.now ? { now: o.now } : {}),
 		...(o.sleep ? { sleep: o.sleep } : {}),
 	});

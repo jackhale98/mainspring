@@ -22,11 +22,21 @@
  *   access token expires, `usable` false) until the stored refresh token changes, so a record
  *   another tab stored meanwhile is never lost. Offline, a token that has not expired yet is still
  *   used; an expired one is `offline`. A pasted token is never refreshed: a 401 is `auth`.
+ * - **A refresh stores only what it read** (T8 re-check A). It keeps the record where it was
+ *   (device or session, read with it at the start, never defaulting to the device), and after
+ *   GitHub answers it reads the record again: gone (signed out), or with another refresh token
+ *   (signed in again), and nothing is stored.
+ * - **A frozen tab** (a suspended phone tab) may hold the lock: a refresh or a sign-out waits at
+ *   most `REFRESH_LOCK_TIMEOUT_MS` for it. A refresh then takes a token that tab stored meanwhile,
+ *   else fails as `offline` (try again later); a sign-out removes the record anyway.
  * - **`usable`** answers from what is stored, without the network: a token that has not expired
  *   (a pasted token without a known expiry too), or an app token that can still be refreshed (a
  *   refresh token that has not expired and was not refused, and a relay to refresh through).
- * - **Sign out** deletes the record (memory and IndexedDB); revoking the app is the user's, on
- *   GitHub (`GITHUB_APP_SETTINGS_URL`, 10.1).
+ * - **Sign out** deletes the record (memory and IndexedDB) under the same lock, so a refresh in
+ *   flight in any tab finishes first and cannot store the account back; without Web Locks the
+ *   page marks the account first, and its own refresh then stores nothing (or removes what it
+ *   stored at the same moment). Revoking the app is the user's, on GitHub
+ *   (`GITHUB_APP_SETTINGS_URL`, 10.1).
  */
 import { sleeper, type Net } from '../net';
 import type { AccountInfo, CredentialStore, GitHubCredential } from '../store-types';
@@ -42,6 +52,8 @@ export type { TokenProblem, TokenSignIn, TokenSignInOptions } from './token-sign
 
 /** The Web Lock a refresh of one account holds, in every tab (`<name><account>`). */
 export const REFRESH_LOCK = 'mainspring-github-refresh:';
+/** The longest a refresh or a sign-out waits for another tab's lock (a frozen tab may hold it). */
+export const REFRESH_LOCK_TIMEOUT_MS = 15_000;
 /** Refresh an app token this long before it expires. */
 export const REFRESH_MARGIN_MS = 5 * 60_000;
 /** Where a user reviews and revokes the app's access (10.1). */
@@ -67,6 +79,8 @@ export interface AuthOptions {
 	readonly sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
 	/** Default `navigator.locks`; null for a browser without Web Locks (module comment). */
 	readonly locks?: LockManager | null;
+	/** How long a refresh or a sign-out waits for another tab's lock; default 15 s. */
+	readonly lockTimeoutMs?: number;
 }
 
 /** `p`, but rejecting with `signal.reason` once `signal` aborts (`p` itself goes on). */
@@ -89,13 +103,52 @@ export function createGitHubAuth(o: AuthOptions): GitHubAuth {
 	/** Accounts whose stored refresh token GitHub refused, without Web Locks: account -> it. */
 	const spent = new Map<string, string>();
 
-	const keepOf = async (account: string): Promise<'device' | 'session'> =>
-		(await store.accounts().catch(() => [])).find((a) => a.account === account)?.keep ?? 'device';
+	const lockTimeoutMs = o.lockTimeoutMs ?? REFRESH_LOCK_TIMEOUT_MS;
+	/** How many times each account was signed out in this page (module comment, "Sign out"). */
+	const signOuts = new Map<string, number>();
+	const outs = (account: string): number => signOuts.get(account) ?? 0;
+
+	/**
+	 * `f` under the account's lock (every tab), waiting at most `lockTimeoutMs` for it; `timedOut`
+	 * when another tab held it all that time. Without Web Locks `f` runs at once.
+	 */
+	async function underLock<T>(
+		account: string,
+		f: () => Promise<T>,
+	): Promise<{ readonly value: T } | 'timedOut'> {
+		if (!locks) return { value: await f() };
+		const wait = new AbortController();
+		const t = setTimeout(
+			() => wait.abort(new DOMException('timeout', 'TimeoutError')),
+			lockTimeoutMs,
+		);
+		let granted = false;
+		try {
+			const value = (await locks.request(
+				`${REFRESH_LOCK}${account}`,
+				{ signal: wait.signal },
+				() => {
+					granted = true;
+					clearTimeout(t);
+					return f();
+				},
+			)) as T;
+			return { value };
+		} catch (e) {
+			if (!granted && wait.signal.aborted) return 'timedOut';
+			throw e;
+		} finally {
+			clearTimeout(t);
+		}
+	}
 
 	/** The refresh itself, under the account's lock where there is one (module comment). */
 	async function refreshLocked(account: string, from: GitHubCredential): Promise<string | null> {
+		const signedOutBefore = outs(account);
+		// Where the record is kept now: a refresh never moves it (session stays in memory).
+		const keep = (await store.accounts()).find((a) => a.account === account)?.keep;
 		const cur = await store.get(account);
-		if (!cur) return null;
+		if (!cur || keep === undefined) return null;
 		if (cur.token !== from.token) return cur.token; // another tab refreshed meanwhile
 		if (cur.kind !== 'app' || cur.refreshToken === null || !app) return null;
 		if (spent.get(account) === cur.refreshToken) return null;
@@ -132,7 +185,15 @@ export function createGitHubAuth(o: AuthOptions): GitHubAuth {
 			expiresAt: e.expiresAt,
 			refreshExpiresAt: e.refreshExpiresAt ?? cur.refreshExpiresAt,
 		};
-		await store.put(next, await keepOf(account));
+		// Signed out, or signed in again, while GitHub answered: store nothing.
+		const after = await store.get(account);
+		const gone = (): boolean => outs(account) !== signedOutBefore;
+		if (!after || after.refreshToken !== cur.refreshToken || gone()) return null;
+		await store.put(next, keep);
+		if (gone()) {
+			await store.remove(account); // a sign-out that came while it was being stored
+			return null;
+		}
 		return next.token;
 	}
 
@@ -143,11 +204,15 @@ export function createGitHubAuth(o: AuthOptions): GitHubAuth {
 	function refresh(account: string, from: GitHubCredential): Promise<string | null> {
 		let p = refreshing.get(account);
 		if (!p) {
-			const run = (): Promise<string | null> => refreshLocked(account, from);
-			const locked: Promise<string | null> = locks
-				? (locks.request(`${REFRESH_LOCK}${account}`, run) as Promise<string | null>)
-				: run();
-			p = locked.finally(() => refreshing.delete(account));
+			const run = async (): Promise<string | null> => {
+				const r = await underLock(account, () => refreshLocked(account, from));
+				if (r !== 'timedOut') return r.value;
+				// Another tab held the lock all along (frozen): take what it stored, else try later.
+				const cur = await store.get(account);
+				if (cur && cur.token !== from.token) return cur.token;
+				throw failure('offline', 'github: refresh lock timed out');
+			};
+			p = run().finally(() => refreshing.delete(account));
 			refreshing.set(account, p);
 		}
 		return p;
@@ -201,7 +266,13 @@ export function createGitHubAuth(o: AuthOptions): GitHubAuth {
 			const refreshable = c.refreshToken !== null && app !== null;
 			return refreshable && (c.refreshExpiresAt === null || c.refreshExpiresAt > now());
 		},
-		signOut: (account) => store.remove(account),
+		async signOut(account) {
+			// Marked first: a refresh of this page that answers later stores nothing (no Web Locks).
+			signOuts.set(account, outs(account) + 1);
+			spent.delete(account);
+			const r = await underLock(account, () => store.remove(account));
+			if (r === 'timedOut') await store.remove(account); // a frozen tab keeps nobody signed in
+		},
 		accounts: () => store.accounts(),
 	};
 }

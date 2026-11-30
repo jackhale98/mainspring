@@ -54,6 +54,8 @@ export interface RigOptions {
 	readonly locks?: LockManager | null;
 	/** Wraps the credential store (to watch or hold its writes). */
 	readonly store?: (s: CredentialStore) => CredentialStore;
+	/** How long a refresh waits for another tab's lock (real ms; default auth.ts's). */
+	readonly lockTimeoutMs?: number;
 }
 
 export function githubRig(o: RigOptions = {}): GitHubRig {
@@ -76,6 +78,7 @@ export function githubRig(o: RigOptions = {}): GitHubRig {
 			? { store: o.store(createCredentialStore({ indexedDB: idb })) }
 			: { indexedDB: idb }),
 		locks: o.locks === undefined ? fakeLocks() : o.locks,
+		...(o.lockTimeoutMs === undefined ? {} : { lockTimeoutMs: o.lockTimeoutMs }),
 		now: () => gh.clock.now(),
 		sleep,
 		random: () => 0,

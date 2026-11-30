@@ -9,14 +9,15 @@ import { describe, expect, it } from 'vitest';
 import type { CredentialStore } from '../store-types';
 import { fakeLocks } from '../testing/fake-locks';
 import { githubRig, type GitHubRig } from '../testing/github-rig';
+import { REFRESH_LOCK } from './auth';
 import type { Fetch } from '../net';
 
 const EIGHT_HOURS = 8 * 3_600_000;
 
-async function appSignIn(r: GitHubRig): Promise<string> {
+async function appSignIn(r: GitHubRig, keep: 'device' | 'session' = 'device'): Promise<string> {
 	const flow = await r.client.auth.startDeviceFlow();
 	r.gh.device.approve({ login: 'octo' });
-	const out = await flow.wait({ keep: 'device' });
+	const out = await flow.wait({ keep });
 	if (out.status !== 'signed-in') throw new Error(JSON.stringify(out));
 	r.gh.clearRequests();
 	return out.account.account;
@@ -40,11 +41,12 @@ function gate(): { promise: Promise<void>; open: () => void } {
 }
 
 /** Tab A: its refresh reaches GitHub (which rotates the token), then its answer waits for `held`. */
-function tabA(locks: LockManager | null) {
+function tabA(locks: LockManager | null, lockTimeoutMs?: number) {
 	const rotated = gate();
 	const held = gate();
 	const r = githubRig({
 		locks,
+		...(lockTimeoutMs === undefined ? {} : { lockTimeoutMs }),
 		fetch:
 			(f: Fetch): Fetch =>
 			async (i, init) => {
@@ -164,5 +166,84 @@ describe('two tabs refreshing one sign-in (review item 1)', () => {
 		expect(r.gh.requestsOf('accessToken')).toHaveLength(1);
 		// The record is untouched; the next call refreshes.
 		expect(await r.client.auth.token(account)).not.toBeNull();
+	});
+});
+
+describe('signing out while a refresh is on its way (re-check item A)', () => {
+	it('another tab signs out: the refresh that answers later does not bring the account back', async () => {
+		const locks = fakeLocks();
+		const a = tabA(locks);
+		const account = await appSignIn(a.r);
+		const b = githubRig({ gh: a.r.gh, idb: a.r.idb, locks });
+		a.r.gh.clock.advance(EIGHT_HOURS);
+		const pa = a.r.client.auth.token(account);
+		await a.rotated.promise;
+		const out = b.client.auth.signOut(account);
+		await tick();
+		a.held.open();
+		await Promise.all([pa, out]);
+		expect(await b.client.auth.accounts()).toEqual([]);
+		expect(await a.r.client.auth.accounts()).toEqual([]);
+		expect(await a.r.client.store.get(account)).toBeNull();
+	});
+
+	it('the same tab signs out of a session-only sign-in: nothing reaches the device', async () => {
+		for (const locks of [fakeLocks(), null]) {
+			const a = tabA(locks);
+			const account = await appSignIn(a.r, 'session');
+			a.r.gh.clock.advance(EIGHT_HOURS);
+			const pa = a.r.client.auth.token(account);
+			await a.rotated.promise;
+			const out = a.r.client.auth.signOut(account);
+			await tick();
+			a.held.open();
+			await Promise.all([pa.catch(() => null), out]);
+			expect(await a.r.client.auth.accounts(), String(locks)).toEqual([]);
+			// What a reload finds in IndexedDB: nothing.
+			const reload = githubRig({ gh: a.r.gh, idb: a.r.idb, locks: null });
+			expect(await reload.client.store.get(account), String(locks)).toBeNull();
+			expect(await reload.client.auth.accounts(), String(locks)).toEqual([]);
+		}
+	});
+
+	it('a refresh keeps the sign-in where it was read: never moved to the device', async () => {
+		const locks = fakeLocks();
+		const a = tabA(locks);
+		const account = await appSignIn(a.r, 'session');
+		a.r.gh.clock.advance(EIGHT_HOURS);
+		const pa = a.r.client.auth.token(account);
+		await a.rotated.promise;
+		a.held.open();
+		expect(await pa).not.toBeNull();
+		expect((await a.r.client.auth.accounts()).map((x) => x.keep)).toEqual(['session']);
+		const reload = githubRig({ gh: a.r.gh, idb: a.r.idb, locks: null });
+		expect(await reload.client.store.get(account)).toBeNull();
+	});
+});
+
+describe('a tab frozen while it holds the refresh lock (re-check item D)', () => {
+	it('the others wait a bounded time, then fail as offline, or take a token stored meanwhile', async () => {
+		const locks = fakeLocks();
+		const r = githubRig({ locks, lockTimeoutMs: 50 });
+		const account = await appSignIn(r);
+		r.gh.clock.advance(EIGHT_HOURS);
+		// Another tab took the lock and froze (a suspended phone tab).
+		void locks.request(`${REFRESH_LOCK}${account}`, () => new Promise(() => undefined));
+		await expect(r.client.auth.token(account)).rejects.toMatchObject({
+			error: { kind: 'offline', detail: 'github: refresh lock timed out' },
+		});
+		expect(r.gh.requestsOf('accessToken')).toHaveLength(0);
+		// A record another tab stored meanwhile is taken.
+		const c = await r.client.store.get(account);
+		if (!c) throw new Error('no credential');
+		const pending = r.client.auth.token(account);
+		await r.client.store.put(
+			{ ...c, token: 'stored-by-another-tab', expiresAt: r.gh.clock.now() + EIGHT_HOURS },
+			'device',
+		);
+		expect(await pending).toBe('stored-by-another-tab');
+		// Signing out does not hang either.
+		await r.client.auth.signOut(account);
+		expect(await r.client.store.get(account)).toBeNull();
 	});
 });
