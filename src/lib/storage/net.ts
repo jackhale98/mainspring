@@ -182,6 +182,19 @@ async function bodyOf(res: Response): Promise<unknown> {
 	}
 }
 
+/**
+ * `p`, or `signal.reason` once `signal` aborts: a fetch that does not watch its signal (a stand-in
+ * in a test, a stalled body) still ends at the timeout or the caller's abort.
+ */
+function raced<T>(p: Promise<T>, signal: AbortSignal): Promise<T> {
+	return new Promise<T>((resolve, reject) => {
+		if (signal.aborted) return reject(signal.reason);
+		const stop = (): void => reject(signal.reason);
+		signal.addEventListener('abort', stop, { once: true });
+		p.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
+	});
+}
+
 /** One signal that aborts when `outer` does or `ms` pass; `timedOut` tells which. */
 function attemptSignal(outer: AbortSignal | undefined, ms: number) {
 	const c = new AbortController();
@@ -254,7 +267,7 @@ export function createNet(o: NetOptions = {}): Net {
 			let res: Response;
 			let json: unknown;
 			try {
-				res = await doFetch(u.href, {
+				const sent = doFetch(u.href, {
 					method: req.method,
 					headers,
 					...(body === undefined ? {} : { body }),
@@ -264,7 +277,8 @@ export function createNet(o: NetOptions = {}): Net {
 					redirect: 'manual',
 					referrerPolicy: 'no-referrer',
 				});
-				json = await bodyOf(res);
+				res = await raced(sent, a.signal);
+				json = await raced(bodyOf(res), a.signal);
 			} catch (e) {
 				if (signal?.aborted) throw signal.reason;
 				const timedOut = a.timedOut();

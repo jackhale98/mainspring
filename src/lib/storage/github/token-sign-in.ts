@@ -70,7 +70,10 @@ export function blockingProblem(
 		return target.canWrite === false ? { kind: 'read-only', repos: [target.fullName] } : null;
 	}
 	if (repos.length === 0) return { kind: 'no-repositories' };
-	const readOnly = repos.filter((r) => r.canWrite === false).map((r) => r.fullName);
+	const readOnly = repos
+		.filter((r) => r.canWrite === false)
+		.map((r) => r.fullName)
+		.sort();
 	return readOnly.length === repos.length ? { kind: 'read-only', repos: readOnly } : null;
 }
 
@@ -95,7 +98,10 @@ export async function signInWithToken(
 		).filter((r): r is RepoChoice => r !== null);
 		const blocking = blockingProblem(repos, o.repo);
 		if (blocking) return { status: 'refused', problems: [blocking] };
-		const readOnly = repos.filter((r) => r.canWrite === false).map((r) => r.fullName);
+		const readOnly = repos
+			.filter((r) => r.canWrite === false)
+			.map((r) => r.fullName)
+			.sort();
 		const c: GitHubCredential = {
 			account: String(user.data.id),
 			login: user.data.login,
