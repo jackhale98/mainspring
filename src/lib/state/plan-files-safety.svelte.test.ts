@@ -139,10 +139,14 @@ describe('Save to… never writes over a file that is there', () => {
 			S.planThere(['a.tjp']),
 		);
 		expect(saveToSentence({ kind: 'needs-access', access: 'prompt' }, 'dest')).toBe(S.permission);
+		// "Not here" (already at a provider, GitHub before T8) wrote nothing: no "could not finish" line.
 		for (const detail of ['save-to: already at a provider', 'anything'])
 			expect(
 				saveToSentence({ kind: 'failed', error: storageError('unsupported', detail) }, 'dest'),
-			).toBe(S.saveFailed('dest'));
+			).toBeNull();
+		expect(saveToSentence({ kind: 'failed', error: storageError('server', 'x') }, 'dest')).toBe(
+			S.saveFailed('dest'),
+		);
 		expect(saveToSentence({ kind: 'failed', error: storageError('not-owner', 'x') }, 'dest')).toBe(
 			S.readOnly,
 		);

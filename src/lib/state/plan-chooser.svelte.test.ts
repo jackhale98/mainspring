@@ -57,6 +57,24 @@ describe('the pickers open in the tap', () => {
 		expect(a.planLocation).toEqual({ kind: 'browser' });
 	});
 
+	it('Save to folder does not open the picker for a plan that is already in a folder', async () => {
+		const fs = new FakeFs('acme');
+		fs.put('plan.tjp', 'project p "P" 2026-01-05 +1m\n');
+		const b = browser(fs);
+		const pick = spied(b.fs);
+		const a = await ready(b.tab());
+		await a.warmFiles();
+		expect(await a.openFolder()).toBe(true);
+		expect(a.planLocation.kind).toBe('folder');
+		pick.mockClear();
+		const say = vi.spyOn(a.edits!, 'say');
+		const outcome = await a.saveToFolder();
+		expect(pick).not.toHaveBeenCalled();
+		expect(outcome).toMatchObject({ kind: 'failed', error: { kind: 'unsupported' } });
+		// Nothing is said that it could finish: it is not a save that failed halfway.
+		expect(say).not.toHaveBeenCalled();
+	});
+
 	it('still works cold: the chunk loads first, then the picker', async () => {
 		const b = browser(new FakeFs('acme'));
 		const pick = spied(b.fs);

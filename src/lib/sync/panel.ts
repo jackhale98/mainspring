@@ -9,7 +9,7 @@
  * SyncPanelBody.svelte marks the slots.
  */
 import type { Location } from '../storage/types';
-import type { Capabilities } from '../state/plan-chooser';
+import { canSaveTo, type Capabilities } from '../state/plan-chooser';
 import { strings } from '../strings';
 import { syncStrings } from '../strings-sync';
 import type { Shown } from './shown';
@@ -108,7 +108,7 @@ export function fileActionsOf(
 	caps: Pick<Capabilities, 'folder'>,
 ): readonly PanelFileAction[] {
 	const out: PanelFileAction[] = [];
-	if (caps.folder && loc.kind === 'browser' && !readOnly) out.push('save-to');
+	if (canSaveTo(loc, readOnly, caps)) out.push('save-to');
 	out.push('export');
 	return out;
 }

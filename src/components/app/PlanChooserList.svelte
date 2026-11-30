@@ -14,23 +14,27 @@
 <script lang="ts">
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { planKey } from '../../lib/state/app-storage';
-	import type { FileAction } from '../../lib/state/plan-chooser';
+	import { fileActions, type Capabilities, type FileAction } from '../../lib/state/plan-chooser';
 	import { strings } from '../../lib/strings';
 	import { chooserStrings as C } from '../../lib/strings-chooser';
 	import type { Location } from '../../lib/storage/types';
+	import { locationOf } from '../../lib/sync/shown';
 	import Icon from '../Icon.svelte';
 
 	interface Props {
 		app: AppState;
-		/** The file buttons this browser can do, in order. */
-		actions: readonly FileAction[];
+		/** What this browser can do; the open plan decides which of the file buttons are listed. */
+		caps: Capabilities;
 		/** Whether Export reaches the share sheet (a finger is the pointer). */
 		share?: boolean;
 		onplan: (key: string) => void;
 		onnew: () => void;
 		onfile: (action: FileAction) => void;
 	}
-	let { app, actions, share = false, onplan, onnew, onfile }: Props = $props();
+	let { app, caps, share = false, onplan, onnew, onfile }: Props = $props();
+	const actions = $derived(
+		fileActions(caps, { location: locationOf(app), readOnly: app.readOnly }),
+	);
 
 	const where = (l: Location): string =>
 		l.kind === 'folder'
@@ -45,9 +49,9 @@
 			where: where(p.location),
 		})),
 	);
-	/** The open plan when it is neither kept here nor a sample: it gets its own row. */
 	/** The open plan's row takes the focus when the chooser opens (the native `autofocus`). */
 	const focusKey = $derived(app.planKey);
+	/** The open plan when it is neither kept here nor a sample: it gets its own row. */
 	const own = $derived(
 		app.planKey !== '' &&
 			!app.samples.some((s) => s.id === app.planKey) &&

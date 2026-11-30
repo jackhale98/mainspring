@@ -377,6 +377,8 @@ export function saveToSentence(o: SyncOutcome, folder: string): string | null {
 		case 'needs-access':
 			return S.permission;
 		case 'failed':
+			// "Not here" is not a save that failed halfway: nothing was written, so nothing is said.
+			if (o.error.kind === 'unsupported') return null;
 			return o.error.kind === 'not-owner' ? S.readOnly : S.saveFailed(folder);
 		default:
 			return null;
@@ -388,6 +390,16 @@ export function saveToSentence(o: SyncOutcome, folder: string): string | null {
  * `saveTo`, then the outcome in words. Null when the picker was closed or refused.
  */
 export async function saveToFolder(h: PlanFilesHost): Promise<SyncOutcome | null> {
+	// Before the picker: a plan that is in a folder already, or read-only here, is not saved anew.
+	const cur = h.open();
+	if (!cur) return null;
+	if (cur.readOnly) {
+		h.say(S.readOnly, true);
+		return failed(storageError('not-owner', 'save-to: read-only'));
+	}
+	if (cur.where.location.kind !== 'browser') {
+		return failed(storageError('unsupported', 'save-to: already at a provider'));
+	}
 	const loc = await pickFolder(h);
 	if (!loc) return null;
 	const o = await saveTo(h, loc);

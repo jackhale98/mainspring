@@ -4,6 +4,7 @@
 // is started by the click handler itself.
 import { describe, expect, it, vi } from 'vitest';
 import {
+	canSaveTo,
 	capabilities,
 	fileActions,
 	pageEnv,
@@ -46,9 +47,11 @@ describe('capabilities', () => {
 	});
 });
 
+const HERE = { location: { kind: 'browser' }, readOnly: false } as const;
+
 describe('the file buttons', () => {
 	it('list the chooser’s order, those this browser can do', () => {
-		expect(fileActions({ folder: true, importFolder: true })).toEqual([
+		expect(fileActions({ folder: true, importFolder: true }, HERE)).toEqual([
 			'open-folder',
 			'open-files',
 			'import-folder',
@@ -56,12 +59,37 @@ describe('the file buttons', () => {
 			'export',
 		]);
 		// An iPhone: files and export only.
-		expect(fileActions({ folder: false, importFolder: false })).toEqual(['open-files', 'export']);
-		expect(fileActions({ folder: false, importFolder: true })).toEqual([
+		expect(fileActions({ folder: false, importFolder: false }, HERE)).toEqual([
+			'open-files',
+			'export',
+		]);
+		expect(fileActions({ folder: false, importFolder: true }, HERE)).toEqual([
 			'open-files',
 			'import-folder',
 			'export',
 		]);
+	});
+});
+
+describe('Save to folder…', () => {
+	const caps = { folder: true, importFolder: true };
+	it('is offered only for a plan that lives in this browser, in a tab that holds it', () => {
+		expect(canSaveTo(HERE.location, false, caps)).toBe(true);
+		expect(canSaveTo(HERE.location, true, caps)).toBe(false);
+		expect(canSaveTo({ kind: 'folder', handle: 'h', name: 'acme' }, false, caps)).toBe(false);
+		expect(
+			canSaveTo({ kind: 'github', owner: 'o', repo: 'r', branch: 'main', dir: '' }, false, caps),
+		).toBe(false);
+		expect(canSaveTo(HERE.location, false, { folder: false, importFolder: true })).toBe(false);
+	});
+
+	it('leaves the chooser’s list when the plan is in a folder or read-only', () => {
+		const folder = { kind: 'folder', handle: 'h', name: 'acme' } as const;
+		expect(fileActions(caps, { location: folder, readOnly: false })).not.toContain('save-to');
+		expect(fileActions(caps, { location: HERE.location, readOnly: true })).not.toContain('save-to');
+		expect(fileActions(caps, HERE)).toContain('save-to');
+		// Open folder stays: it opens another plan, whatever this one is.
+		expect(fileActions(caps, { location: folder, readOnly: true })).toContain('open-folder');
 	});
 });
 

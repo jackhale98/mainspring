@@ -18,12 +18,7 @@
 	import { onMount } from 'svelte';
 	import type { Detent } from '../../lib/inspector/detent';
 	import type { AppState } from '../../lib/state/app.svelte';
-	import {
-		capabilities,
-		fileActions,
-		runFileAction,
-		type FileAction,
-	} from '../../lib/state/plan-chooser';
+	import { capabilities, runFileAction, type FileAction } from '../../lib/state/plan-chooser';
 	import { chooserStrings as C } from '../../lib/strings-chooser';
 	import Sheet from '../Sheet.svelte';
 	import Popover from '../ui/Popover.svelte';
@@ -39,7 +34,7 @@
 	}
 	let { app, sheet, id, panel }: Props = $props();
 
-	const actions = fileActions(capabilities());
+	const caps = capabilities();
 	let detent = $state<Detent | undefined>('full');
 	let files: HTMLInputElement | undefined = $state();
 	let folder: HTMLInputElement | undefined = $state();
@@ -113,7 +108,7 @@
 		ondetent={(d) => (detent = d)}
 		onclose={() => (panel.open = false)}
 	>
-		<PlanChooserList {app} {actions} {share} {onplan} {onnew} {onfile} />
+		<PlanChooserList {app} {caps} {share} {onplan} {onnew} {onfile} />
 	</Sheet>
 {:else}
 	<Popover
@@ -125,6 +120,6 @@
 		testid="plan-chooser"
 		bind:open={panel.open}
 	>
-		<PlanChooserList {app} {actions} {share} {onplan} {onnew} {onfile} />
+		<PlanChooserList {app} {caps} {share} {onplan} {onnew} {onfile} />
 	</Popover>
 {/if}

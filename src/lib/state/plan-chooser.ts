@@ -14,6 +14,7 @@
  *   change. `AppState.warmFiles` has loaded the chunk behind `openFolder` and the other calls by
  *   then, so they too reach the picker without an `await` (`AppState.#files`).
  */
+import type { Location } from '../storage/types';
 import type { AppState } from './app.svelte';
 
 /** The buttons that open, save and export files. */
@@ -55,13 +56,33 @@ export function capabilities(env: CapabilityEnv = pageEnv()): Capabilities {
 	};
 }
 
-/** The file buttons in the order the chooser lists them, those this browser can do. */
-export function fileActions(caps: Capabilities): readonly FileAction[] {
+/**
+ * Whether "Save to folder…" makes sense: where folders exist, for a plan that lives only in this
+ * browser (a sample's copy too), in a tab that holds it. A plan already in a folder or on GitHub,
+ * or open read-only, is not saved to a new place (`saveTo` refuses it). The Sync panel and the
+ * chooser share this rule.
+ */
+export function canSaveTo(
+	location: Location,
+	readOnly: boolean,
+	caps: Pick<Capabilities, 'folder'>,
+): boolean {
+	return caps.folder && location.kind === 'browser' && !readOnly;
+}
+
+/** What the open plan decides about the file buttons. */
+export interface PlanState {
+	readonly location: Location;
+	readonly readOnly: boolean;
+}
+
+/** The file buttons in the order the chooser lists them, those this browser can do for this plan. */
+export function fileActions(caps: Capabilities, plan: PlanState): readonly FileAction[] {
 	const out: FileAction[] = [];
 	if (caps.folder) out.push('open-folder');
 	out.push('open-files');
 	if (caps.importFolder) out.push('import-folder');
-	if (caps.folder) out.push('save-to');
+	if (canSaveTo(plan.location, plan.readOnly, caps)) out.push('save-to');
 	out.push('export');
 	return out;
 }
