@@ -30,7 +30,7 @@ import { checkOf } from '../workspace/run-check';
 import type { RunnerState, RunRecord, ScheduleCheck } from '../workspace/run-types';
 import { result } from '../workspace/testing/fake-engine-client';
 import { createWorkspace, type Workspace } from '../workspace/workspace';
-import { Controller } from './controller.svelte';
+import { Controller, type Page } from './controller.svelte';
 import { textsOf } from './queue';
 
 /** What the fake engine says of a text. */
@@ -122,13 +122,21 @@ export interface Device {
 	dispose(): void;
 }
 
+export interface DeviceOptions {
+	readonly online?: () => boolean;
+	readonly judge?: Judge;
+	readonly idb?: IDBFactory;
+	/** Where `online`, focus and visibility come from (default none). */
+	readonly page?: Page | null;
+}
+
 export interface SyncRig {
 	readonly provider: StorageProvider<ProviderLocation>;
 	readonly loc: ProviderLocation;
 	readonly gh: GitHubRig | null;
 	readonly fs: FakeFs | null;
 	/** A device that opened the plan from the provider now (stored in its own browser). */
-	device(o?: { online?: () => boolean; judge?: Judge; idb?: IDBFactory }): Promise<Device>;
+	device(o?: DeviceOptions): Promise<Device>;
 }
 
 /** The plan seeded on GitHub (under `DIR`) or in a folder, and a way to open devices on it. */
@@ -158,7 +166,7 @@ export async function syncRig(
 		loc = (await fp.pick()) as FolderLocation;
 		provider = fp as StorageProvider<ProviderLocation>;
 	}
-	const device = async (o: { online?: () => boolean; judge?: Judge; idb?: IDBFactory } = {}) => {
+	const device = async (o: DeviceOptions = {}) => {
 		const idb = o.idb ?? new IDBFactory();
 		const snap = await provider.read(loc);
 		const base: SyncBase = { ...decodeSnapshot(snap), kept: new Set(), summary: null };
@@ -179,7 +187,7 @@ async function open(
 	id: string,
 	provider: StorageProvider<ProviderLocation>,
 	loc: ProviderLocation,
-	o: { online?: () => boolean; judge?: Judge },
+	o: DeviceOptions,
 ): Promise<Device> {
 	const store = createLocalStore({ indexedDB: idb, marker: null });
 	const opened = await store.open(id, { own: true });
@@ -206,7 +214,7 @@ async function open(
 		base: opened.base,
 		queue: opened.queue,
 		conflict: opened.conflict,
-		page: null,
+		page: o.page ?? null,
 		syncAtStart: false,
 		pause: () => Promise.resolve(),
 		...(o.online ? { online: o.online } : {}),

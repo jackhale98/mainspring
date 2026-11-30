@@ -73,7 +73,8 @@ export interface SyncDeps {
 	readonly id: string;
 	readonly location: ProviderLocation;
 	readonly workspace: Workspace;
-	readonly runner: Pick<ScheduleRunner, 'checked' | 'scheduleOther' | 'subscribe'>;
+	readonly runner: Pick<ScheduleRunner, 'checked' | 'scheduleOther' | 'subscribe'> &
+		Partial<Pick<ScheduleRunner, 'ensureIndex'>>;
 	readonly store: Pick<LocalStore, 'setBase' | 'enqueue' | 'dequeue' | 'setConflict'>;
 	readonly provider: StorageProvider<ProviderLocation>;
 	/** Stores what autosave holds; true when the workspace's text is in the store (8.1 #1). */
@@ -334,7 +335,14 @@ export class SyncCore {
 		}
 	}
 
+	/** The index of exactly `check`'s snapshot (ADR-0018): the runner's when it is of that text. */
 	indexOf(check: ScheduleCheck): SymbolIndex {
+		try {
+			const idx = this.d.runner.ensureIndex?.();
+			if (idx?.isFor(check.snapshot)) return idx;
+		} catch {
+			// The runner could not build one: build it here.
+		}
 		return buildIndex(
 			check.snapshot,
 			check.record?.hints,
