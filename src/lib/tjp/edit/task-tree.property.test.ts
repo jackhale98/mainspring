@@ -26,7 +26,9 @@ import {
 } from './testing-plans';
 import type { EditIntent, EditResult } from './types';
 
-const RUNS = Number(process.env['TASK_TREE_RUNS'] ?? 150);
+// 300: moves succeed in about 7% of generated cases (7 to 14 in 150 over ten seeds, 4 once on CI),
+// so 150 left the floor of 5 below to chance; 300 runs in about 2 s.
+const RUNS = Number(process.env['TASK_TREE_RUNS'] ?? 300);
 /** A fixed fast-check seed (FC_SEED), else a random one. */
 const SEED = process.env['FC_SEED'] === undefined ? {} : { seed: Number(process.env['FC_SEED']) };
 
