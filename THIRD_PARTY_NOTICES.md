@@ -149,3 +149,8 @@ under ADR-0006, which covers the preview only; the point stays open for the real
 
 Packages in `devDependencies` (Astro check, Playwright, Prettier, Vitest and others) and the
 native recording gems in `engine/golden/Gemfile.lock` are not part of the built site.
+
+`tests/fakes/github/openapi-subset.json` is a subset of GitHub's REST API description
+(github/rest-api-description, MIT), taken from the npm package `@octokit/openapi` (MIT, Octokit
+contributors) by `scripts/dev/refresh-github-openapi.mjs`. It is read only by the drift unit test
+(`tests/fakes/github/openapi-drift.test.ts`), is not imported by `src/`, and is not in `dist/`.
