@@ -17,7 +17,16 @@ import { FakeFs, memoryHandles } from '../storage/testing/fake-fsa';
 import type { FolderLocation } from '../storage/types';
 import type { AppState } from './app.svelte';
 import { folderProvider } from './plan-files';
-import { LATIN1, browser, disposeOpened, enc, picked, ready, texts } from './plan-files-testing';
+import {
+	LATIN1,
+	answerLossy,
+	browser,
+	disposeOpened,
+	enc,
+	picked,
+	ready,
+	texts,
+} from './plan-files-testing';
 
 const S = storageStrings.files;
 
@@ -46,9 +55,12 @@ describe('open files (7.2)', () => {
 		a.dispose();
 		const again = await ready(b.tab());
 		expect(again.storedId).toBe(id);
-		b.confirm.mockReturnValueOnce(false);
-		await again.exportPlan();
-		expect(b.confirm).toHaveBeenLastCalledWith(S.lossy(['people/team.tji']));
+		const done = again.exportPlan();
+		expect(await answerLossy(again, false)).toEqual({
+			files: ['people/team.tji'],
+			what: 'export',
+		});
+		await done;
 	});
 
 	it('asks which plan when there are several, and opens nothing when cancelled', async () => {
@@ -231,14 +243,18 @@ describe('Save to… a folder', () => {
 			]),
 		).toBe(true);
 		const loc = await target(a);
-		b.confirm.mockReturnValueOnce(false);
-		expect(await a.saveTo(loc)).toEqual({ kind: 'cancelled' });
-		expect(b.confirm).toHaveBeenLastCalledWith(S.lossy(['team.tji']));
+		const refused = a.saveTo(loc);
+		expect(await answerLossy(a, false)).toEqual({ files: ['team.tji'], what: 'save' });
+		expect(await refused).toEqual({ kind: 'cancelled' });
 		expect(b.fs.closes).toBe(0);
 		b.fs.permission = 'prompt';
-		expect(await a.saveTo(loc)).toEqual({ kind: 'needs-access', access: 'prompt' });
+		const waiting = a.saveTo(loc);
+		await answerLossy(a, true);
+		expect(await waiting).toEqual({ kind: 'needs-access', access: 'prompt' });
 		b.fs.permission = 'granted';
-		expect((await a.saveTo(loc)).kind).toBe('synced');
+		const written = a.saveTo(loc);
+		await answerLossy(a, true);
+		expect((await written).kind).toBe('synced');
 		// Written with replacement characters, as asked; the new base has no lossy file.
 		expect([...(b.fs.bytes('team.tji') ?? [])]).toEqual([
 			...enc.encode('# caf\uFFFD\nresource r "R"\n'),

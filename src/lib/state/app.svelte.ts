@@ -123,7 +123,7 @@ import type { SyncController, SyncOutcome } from '../sync/types';
 import type { AppStorageState } from './app-storage';
 import { Keeping } from './keeping.svelte';
 import type { Acquire, MadeAt, Opening, Unstored, Where } from './plan-keeper';
-import type { ChoosePlan, PlanAsk, PlanFilesHost } from './plan-files';
+import type { ChoosePlan, LossyAsk, PlanAsk, PlanFilesHost } from './plan-files';
 import type { FolderLocation, Location } from '../storage/types';
 
 export type PhoneTab = 'plan' | 'gantt' | 'people' | 'text';
@@ -338,10 +338,18 @@ export class AppState implements AppStorageState {
 	#opening: Opening | null = null;
 	#where = $state.raw<Where>(HERE);
 	/**
-	 * "Which plan?" while a folder or opened files hold several (18.22): the notice asks it until
-	 * T15's chooser does (`openFolder`'s `choose`). `answer(null)` cancels.
+	 * "Which plan?" while a folder or opened files hold several (18.22): the question dialog
+	 * (components/app/FilesQuestions.svelte, T15) asks it unless the caller passes `choose`.
+	 * `answer(null)` cancels.
 	 */
 	planQuestion = $state.raw<PlanAsk | null>(null);
+	/**
+	 * Save to… and Export write every file, so files that had bytes that are not UTF-8 are named
+	 * first (18.11): the same dialog asks, and `answer(false)` leaves nothing written.
+	 */
+	lossyQuestion = $state.raw<LossyAsk | null>(null);
+	/** The plan-files chunk, once loaded: a picker is then called in the tap that asked (`#files`). */
+	#plansChunk: typeof import('./plan-files') | null = null;
 
 	constructor(opts: AppStateOptions = {}) {
 		this.client = opts.client ?? createEngineClient();
@@ -482,13 +490,37 @@ export class AppState implements AppStorageState {
 		return this.#files((m, h) => m.exportPlan(h));
 	}
 
+	/**
+	 * Save to… a folder, start to end (T15): the picker, inside the tap, then `saveTo`; what happened
+	 * is said in the toasts' line (plan-files.ts `saveToFolder`). Null when the picker was closed.
+	 */
+	saveToFolder(): Promise<SyncOutcome | null> {
+		return this.#files((m, h) => m.saveToFolder(h));
+	}
+
+	/**
+	 * Loads the plan-files chunk ahead of a tap: the chooser calls it when it opens, so that
+	 * `openFolder`, `pickFolder` and `saveToFolder` reach the picker in the tap itself (a gesture
+	 * is needed, and an `await` of a chunk before it may lose it).
+	 */
+	warmFiles(): Promise<void> {
+		// Export shares a file on a phone, which needs the tap too: its chunk is ready beforehand.
+		void import('../storage/export-files').catch(() => undefined);
+		return plans().then(
+			(m) => void (this.#plansChunk = m),
+			() => undefined,
+		);
+	}
+
 	/** Where the open plan lives (`Location`); T14's location line reads `sync.location` later. */
 	get planLocation(): Location {
 		return this.#where.location;
 	}
 
 	#files<T>(f: (m: typeof import('./plan-files'), h: PlanFilesHost) => Promise<T>): Promise<T> {
-		return plans().then((m) => f(m, this.#filesHost()));
+		// Loaded already (`warmFiles`): no `await` before the picker, so that it is in the user's tap.
+		if (this.#plansChunk) return f(this.#plansChunk, this.#filesHost());
+		return plans().then((m) => f((this.#plansChunk = m), this.#filesHost()));
 	}
 
 	#filesHost(): PlanFilesHost {
@@ -512,13 +544,28 @@ export class AppState implements AppStorageState {
 			},
 			adopt: (ws, o) => this.#adopt(ws, o),
 			flush: () => this.flush(),
-			confirm: (m) => this.#confirm(m),
+			lossy: (files, what) => this.#askLossy(files, what),
 			say: (m, sticky = false) => this.edits?.say(m, sticky),
 			ask: (q) => (this.planQuestion = q),
 			phone: coarsePointer,
 			prefs: () => this.#prefs,
 			key: () => this.planKey,
 		};
+	}
+
+	/** Asks about lossy files through `lossyQuestion`; a question still open is answered no. */
+	#askLossy(files: readonly string[], what: 'save' | 'export'): Promise<boolean> {
+		this.lossyQuestion?.answer(false);
+		return new Promise((resolve) => {
+			this.lossyQuestion = {
+				files,
+				what,
+				answer: (ok) => {
+					this.lossyQuestion = null;
+					resolve(ok);
+				},
+			};
+		});
 	}
 
 	/** `ws`, still open, is kept as `o` from now on (Save to…): no reload, the history stays. */

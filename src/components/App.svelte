@@ -85,8 +85,8 @@
 	const offHooks = installHookLazily(params, 'edits', () =>
 		editHooks!.then((m) => m.installEditHooks(app, params, undefined, m.indexGate)),
 	);
-	// End-to-end tests only, with ?hooks=files: the app's open, Save to… and export (T15's controls
-	// come later; files-hook.ts).
+	// End-to-end tests only, with ?hooks=files: the app's open-folder, Save to… and export, for seeding
+	// (the real controls are the chooser's and the Sync panel's; files-hook.ts).
 	const offFiles = installHookLazily(params, 'files', () =>
 		import('../lib/state/files-hook').then((m) => m.installFilesHook(app)),
 	);
@@ -236,8 +236,7 @@
 	 * control (T14), on every layout; the notice says in words what the control's icon cannot.
 	 */
 	const planNotice = $derived(
-		app.planQuestion !== null ||
-			app.readOnly ||
+		app.readOnly ||
 			app.keeping.cleared ||
 			app.keeping.unopened !== null ||
 			(app.keeping.keep.kind === 'failed' && app.dirty),
@@ -605,6 +604,16 @@
 		when={app.newPlanOpen}
 		load={() => import('./app/NewPlanSheet.svelte')}
 		props={{ app }}
+	/>
+	<!-- "Which plan?" and "save anyway?" (T15): asked by a folder or file open, Save to… and Export. -->
+	<LazyMount
+		when={app.planQuestion !== null || app.lossyQuestion !== null}
+		load={() => import('./app/FilesQuestions.svelte')}
+		props={{ app }}
+		onfail={() => {
+			app.planQuestion?.answer(null);
+			app.lossyQuestion?.answer(false);
+		}}
 	/>
 </div>
 

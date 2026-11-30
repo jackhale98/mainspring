@@ -19,7 +19,16 @@ import { FakeFs } from '../storage/testing/fake-fsa';
 import { storageError, type FolderLocation } from '../storage/types';
 import type { AppState } from './app.svelte';
 import { saveToSentence } from './plan-files';
-import { LATIN1, browser, disposeOpened, enc, picked, ready, texts } from './plan-files-testing';
+import {
+	LATIN1,
+	answerLossy,
+	browser,
+	disposeOpened,
+	enc,
+	picked,
+	ready,
+	texts,
+} from './plan-files-testing';
 
 const S = storageStrings.files;
 const str = (b: Uint8Array | null): string | null =>
@@ -183,16 +192,16 @@ describe('opening files', () => {
 			]),
 		).toBe(true);
 		expect(a.storedId).toBeNull();
-		b.confirm.mockReturnValueOnce(false);
-		await a.exportPlan();
-		expect(b.confirm).toHaveBeenLastCalledWith(S.lossy(['n.tji']));
+		const first = a.exportPlan();
+		expect((await answerLossy(a, false)).files).toEqual(['n.tji']);
+		await first;
 
 		expect(await a.openFolder()).toBe(true);
 		expect(a.storedId).toBeNull();
 		expect(a.planLocation).toMatchObject({ kind: 'folder', name: 'acme' });
-		b.confirm.mockReturnValueOnce(false);
-		await a.exportPlan();
-		expect(b.confirm).toHaveBeenLastCalledWith(S.lossy(['team.tji']));
+		const second = a.exportPlan();
+		expect((await answerLossy(a, false)).files).toEqual(['team.tji']);
+		await second;
 		expect(enc).toBeDefined();
 	});
 });

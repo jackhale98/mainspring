@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/**
+ * What the plan chooser (components/app/PlanChooser.svelte, T15) and the Sync panel offer for files,
+ * and how each button reaches its picker (phase-4.md 4, 7.2, 11.1, 25).
+ *
+ * - **Capabilities, not browsers** (13.4). Folders in place need `showDirectoryPicker` (Chromium).
+ *   "Import folder…" needs a directory input (`webkitdirectory`) and a device that can use it:
+ *   Safari on an iPhone or iPad has the attribute and no folder to pick, so touch-first Apple
+ *   devices are told apart (`appleTouch`; a platform check only because the property lies).
+ *   "Open files…" and "Export plan files" are in every browser.
+ * - **Pickers open in the tap.** A picker needs a user gesture, and iOS Safari counts one only while
+ *   the tap's own task is running. `runFileAction` therefore calls the picker or clicks the hidden
+ *   `<input type=file>` synchronously, with nothing awaited before it, and never from a `<select>`
+ *   change. `AppState.warmFiles` has loaded the chunk behind `openFolder` and the other calls by
+ *   then, so they too reach the picker without an `await` (`AppState.#files`).
+ */
+import type { AppState } from './app.svelte';
+
+/** The buttons that open, save and export files. */
+export type FileAction = 'open-folder' | 'open-files' | 'import-folder' | 'save-to' | 'export';
+
+export interface Capabilities {
+	/** `showDirectoryPicker`: open a folder and save into it in place. */
+	readonly folder: boolean;
+	/** A directory input that works: import a whole folder as a copy. */
+	readonly importFolder: boolean;
+}
+
+/** What `capabilities` reads, so that a test gives its own. */
+export interface CapabilityEnv {
+	readonly showDirectoryPicker?: unknown;
+	/** Whether `<input>` has `webkitdirectory`. */
+	readonly directoryInput: boolean;
+	/** An iPhone or iPad (a touch-first Apple device), where the directory input does nothing. */
+	readonly appleTouch: boolean;
+}
+
+/** The page's own environment. */
+export function pageEnv(w: Window & typeof globalThis = window): CapabilityEnv {
+	const nav = w.navigator;
+	const apple =
+		/iPhone|iPad|iPod/.test(nav.platform) ||
+		(nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
+	return {
+		showDirectoryPicker: (w as { showDirectoryPicker?: unknown }).showDirectoryPicker,
+		directoryInput: 'webkitdirectory' in w.document.createElement('input'),
+		appleTouch: apple,
+	};
+}
+
+export function capabilities(env: CapabilityEnv = pageEnv()): Capabilities {
+	return {
+		folder: typeof env.showDirectoryPicker === 'function',
+		importFolder: env.directoryInput && !env.appleTouch,
+	};
+}
+
+/** The file buttons in the order the chooser lists them, those this browser can do. */
+export function fileActions(caps: Capabilities): readonly FileAction[] {
+	const out: FileAction[] = [];
+	if (caps.folder) out.push('open-folder');
+	out.push('open-files');
+	if (caps.importFolder) out.push('import-folder');
+	if (caps.folder) out.push('save-to');
+	out.push('export');
+	return out;
+}
+
+/** The hidden inputs the chooser keeps for "Open files…" and "Import folder…". */
+export interface Pickers {
+	readonly files: Pick<HTMLInputElement, 'click'>;
+	readonly folder: Pick<HTMLInputElement, 'click'>;
+}
+
+export type FilesApp = Pick<AppState, 'openFolder' | 'saveToFolder' | 'exportPlan'>;
+
+/**
+ * Does `action`, starting its picker now: call it from the button's click handler and nothing else
+ * first. Open folder, Save to… and Export go through the app (their pickers are called in the same
+ * turn once the chunk is warm); the two input pickers are clicked here.
+ */
+export function runFileAction(app: FilesApp, action: FileAction, pickers: Pickers): void {
+	switch (action) {
+		case 'open-folder':
+			void app.openFolder();
+			return;
+		case 'open-files':
+			pickers.files.click();
+			return;
+		case 'import-folder':
+			pickers.folder.click();
+			return;
+		case 'save-to':
+			void app.saveToFolder();
+			return;
+		case 'export':
+			void app.exportPlan();
+			return;
+	}
+}

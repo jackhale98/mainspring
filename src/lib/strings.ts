@@ -811,7 +811,8 @@ export const strings = {
 		'ui-multifile': 'Small plan: several files',
 	},
 	topBar: {
-		sample: 'Sample plan',
+		/** The plan chip's accessible name; it opens the chooser (the visible name is part of it). */
+		plan: (name: string) => `Plan: ${name}`,
 		loading: 'Loading the plan…',
 		loadFailed: (label: string) => `Could not load “${label}”.`,
 		confirmSwitch: 'Switching plans discards your changes to this one. Switch anyway?',
@@ -857,12 +858,6 @@ export const strings = {
 	},
 	/** "New plan…" (ADR-0013): the chooser's entries and the sheet that makes the plan. */
 	newPlan: {
-		/** The chooser's first entry; the dots mean it opens a sheet. */
-		chooser: 'New plan…',
-		/** The chooser's group of built-in plans. */
-		samplesGroup: 'Samples',
-		/** The chooser's group of the plans kept in this browser (T4; T15's chooser replaces it). */
-		yourPlans: 'Your plans',
 		/** How the chooser and the phone's header list a plan made here. */
 		listed: (name: string) => `${name} (new)`,
 		title: 'New plan',

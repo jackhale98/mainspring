@@ -111,3 +111,18 @@ export function picked(path: string, bytes: Uint8Array | string, folder = 'acme'
 }
 
 export const texts = (a: AppState): Record<string, string> => a.workspace?.texts() ?? {};
+
+/**
+ * Answers the lossy question the open call is waiting on (18.11; `AppState.lossyQuestion`): waits
+ * for it, answers, and returns the files it named and what asked.
+ */
+export async function answerLossy(
+	a: AppState,
+	ok: boolean,
+): Promise<{ files: readonly string[]; what: 'save' | 'export' }> {
+	await vi.waitFor(() => expect(a.lossyQuestion).not.toBeNull());
+	const q = a.lossyQuestion;
+	if (!q) throw new Error('no lossy question');
+	q.answer(ok);
+	return { files: q.files, what: q.what };
+}
