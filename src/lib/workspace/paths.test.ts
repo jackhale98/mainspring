@@ -164,6 +164,22 @@ describe('newFileProblem (phase-4.md 21; disks that ignore case)', () => {
 		expect(newFileProblem('plan.tjp/a.tji', files, 'include')).toBe('clash');
 		expect(newFileProblem('lib/deep.tji', ['lib/deep.tji/a.tji'], 'include')).toBe('clash');
 	});
+	it('refuses, for an include, a name addInclude could never write: macros, control characters', () => {
+		for (const name of [
+			'a${x}.tji',
+			'a$(HOME).tji',
+			'a\nb.tji',
+			'a\rb.tji',
+			'a\tb.tji',
+			'a\u007fb.tji',
+		]) {
+			expect([name, newFileProblem(name, files, 'include')]).toEqual([name, 'unsafe']);
+		}
+		// A pulled file keeps the name it has (T7).
+		expect(newFileProblem('a${x}.tji', files, 'plan')).toBeNull();
+		expect(newFileProblem('$5 budget.tji', files, 'include')).toBeNull();
+	});
+
 	it('compares composed and decomposed accents as one name', () => {
 		expect(newFileProblem('caf\u0065\u0301.tji', ['caf\u00e9.tji'], 'include')).toBe('exists');
 	});

@@ -141,9 +141,12 @@ export type EditIntent =
 	| { type: 'declareFlag'; flag: string }
 	/**
 	 * Writes `include "<file>"` in the entry `.tjp`, the name relative to the entry's directory, at
-	 * the place `kind` gives (include-add.ts; phase-4.md 21). `file` is a workspace `.tji` file.
+	 * the place `kind` gives (include-add.ts; phase-4.md 21). `file` is a workspace `.tji` file; with
+	 * `adding`, a file about to be added (`Workspace.addFile`) that need not exist yet, planned as
+	 * if it were there (`canInclude`, include-check.ts). Without `adding`, a file that is not in the
+	 * workspace is `unknown-target`.
 	 */
-	| { type: 'addInclude'; file: WorkspacePath; kind: IncludeKind }
+	| { type: 'addInclude'; file: WorkspacePath; kind: IncludeKind; adding?: boolean }
 	/** Produced by formatFile only. */
 	| { type: 'format'; file: WorkspacePath };
 

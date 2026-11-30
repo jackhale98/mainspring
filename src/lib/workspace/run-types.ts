@@ -15,7 +15,8 @@
  *   `state` catches up in the runner's own idle tasks and reuses that index while the text is
  *   unchanged. Call it right before `applyIntent`. It throws when the index cannot be built (an
  *   error in the index code, never the text's fault); the dispatcher then refuses the intent.
- * - Origins 'intent', 'format' and 'history' (an undo or redo) post the schedule request in the
+ * - Origins 'intent', 'format', 'history' (an undo or redo) and 'file' (`Workspace.addFile`: one
+ *   extra run, the request now holding the new file) post the schedule request in the
  *   change's own task and publish `pending: true` at once; the index and checks follow in idle
  *   tasks. 'typing' waits for `debounceMs` of quiet before it posts.
  * - A result is shown by one published state that holds its `latest` record and its engine

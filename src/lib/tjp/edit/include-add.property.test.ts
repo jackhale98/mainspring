@@ -19,7 +19,7 @@ import type { IncludeKind } from './types';
 
 const CORPUS = linkCorpora();
 const RUNS = Number(process.env['INCLUDE_RUNS'] ?? 120);
-const SEED = Number(process.env['INCLUDE_SEED'] ?? 2111);
+const SEED = Number(process.env['INCLUDE_SEED'] ?? process.env['FC_SEED'] ?? 2111);
 
 describe('addInclude on the corpora', () => {
 	it('one insertion, invertible, still parses, reaches the file', () => {
@@ -71,7 +71,7 @@ describe('addInclude on the corpora', () => {
 					expect(applyEdit(ws, r.edit)).not.toBe('stale');
 					const after = ws.snapshot();
 					expect(errors(after), `${c.name} ${kind} ${file}`).toBeLessThanOrEqual(errors(snap));
-					expect(notIncluded(after.includes, after.files.keys())).not.toContain(file);
+					expect(notIncluded(after).files).not.toContain(file);
 					const again = applyIntent(after, buildIndex(after, undefined, { cache: null }), {
 						type: 'addInclude',
 						file,

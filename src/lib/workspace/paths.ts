@@ -24,7 +24,7 @@
  * with the files and folders already there by its case-folded form (NFC, then lower case): a file
  * that differs only in case `exists`, and a folder on the path that is spelled in another case than
  * an existing one, or that names an existing file (or the path naming an existing folder), is a
- * `clash`.
+ * `clash`. For an include ("New file…"), a name `addInclude` could never write is `unsafe`.
  */
 import type { WorkspacePath } from '../../engine/protocol';
 
@@ -137,10 +137,18 @@ export type NewFileProblem =
 	| 'invalid'
 	/** Not a `.tji` file (kind 'include'), or not a `.tjp` or `.tji` file (kind 'plan'). */
 	| 'bad-suffix'
+	/**
+	 * Kind 'include' only: a name `addInclude` can never write in an `include` string, because
+	 * TaskJuggler would expand it (`${`, `$(`) or it holds a control character (a line break, a tab).
+	 */
+	| 'unsafe'
 	/** A file with this path exists, in this or another letter case. */
 	| 'exists'
 	/** A folder on the path differs in case from an existing one, or a file and a folder clash. */
 	| 'clash';
+
+/** What an `include` string cannot hold (`NewFileProblem` 'unsafe'). */
+const UNSAFE_NAME = /\$\{|\$\(|[\u0000-\u001f\u007f]/;
 
 /** The case-folded form paths are compared by (module comment). */
 export const foldPath = (p: string): string => p.normalize('NFC').toLowerCase();
@@ -157,6 +165,7 @@ export function newFileProblem(
 ): NewFileProblem | null {
 	if (!isWorkspacePath(path)) return 'invalid';
 	if (!hasIncludeSuffix(path) && (kind === 'include' || !isProjectFile(path))) return 'bad-suffix';
+	if (kind === 'include' && UNSAFE_NAME.test(path)) return 'unsafe';
 	const files = new Set<string>();
 	const dirs = new Map<string, Set<string>>();
 	for (const f of existing) {

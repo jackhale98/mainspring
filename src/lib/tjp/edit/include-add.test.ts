@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { notIncluded } from '../../workspace/includes';
 import { createWorkspace } from '../../workspace/workspace';
 import { applyEdit, applyIntent, undoEdit } from './apply';
+import { canInclude } from './include-check';
 import { setupWorkspace, textsAfter } from './testing';
 import type { EditResult, IncludeKind } from './types';
 
@@ -206,9 +207,7 @@ describe('addInclude: through the workspace', () => {
 		const plan = `${HEADER}task t "T" { effort 1d }\n`;
 		const ws = createWorkspace({ entry: 'plan.tjp', files: { 'plan.tjp': plan } });
 		expect(ws.addFile('parts/people.tji', '')).toBe('added');
-		expect(notIncluded(ws.snapshot().includes, ws.snapshot().files.keys())).toEqual([
-			'parts/people.tji',
-		]);
+		expect(notIncluded(ws.snapshot()).files).toEqual(['parts/people.tji']);
 		const s = setupWorkspace(ws);
 		const r = applyIntent(s.snap, s.index, {
 			type: 'addInclude',
@@ -225,12 +224,110 @@ describe('addInclude: through the workspace', () => {
 		expect(n).toBe(1);
 		const applied = applyEdit(ws, r.edit);
 		if (applied === 'stale') throw new Error('stale');
-		expect(notIncluded(ws.snapshot().includes, ws.snapshot().files.keys())).toEqual([]);
+		expect(notIncluded(ws.snapshot()).files).toEqual([]);
 		const undo = undoEdit(applied, ws.snapshot());
 		expect(undo && ws.apply(undo)).toBe('applied');
 		expect(ws.texts()).toEqual({ 'plan.tjp': plan, 'parts/people.tji': '' });
-		expect(notIncluded(ws.snapshot().includes, ws.snapshot().files.keys())).toEqual([
-			'parts/people.tji',
-		]);
+		expect(notIncluded(ws.snapshot()).files).toEqual(['parts/people.tji']);
+	});
+});
+
+describe('addInclude before the file exists (review M1)', () => {
+	const REPRO = 'project p "P" 2026-01-05 +1m\nresource dev "D"\ntask t "T" { effort }\n';
+
+	it('canInclude gives the refusal before anything is created', () => {
+		const ws = createWorkspace({ entry: 'plan.tjp', files: { 'plan.tjp': REPRO } });
+		const s = setupWorkspace(ws);
+		expect(canInclude(s.snap, s.index, 'more.tji', 'tasks')).toMatchObject({
+			status: 'refused',
+			reason: 'syntax-error',
+		});
+		expect(canInclude(s.snap, s.index, 'more.tji', 'people')).toBeNull();
+		expect(ws.texts()).toEqual({ 'plan.tjp': REPRO });
+	});
+
+	it('plans an intent marked `adding` as the intent on the added file plans it', () => {
+		const plan = `${HEADER}task t "T" { effort 1d }\n`;
+		const ws = createWorkspace({ entry: 'plan.tjp', files: { 'plan.tjp': plan } });
+		const s = setupWorkspace(ws);
+		const early = applyIntent(s.snap, s.index, {
+			type: 'addInclude',
+			file: 'parts/more.tji',
+			kind: 'tasks',
+			adding: true,
+		});
+		expect(ws.addFile('parts/more.tji', '')).toBe('added');
+		const s2 = setupWorkspace(ws);
+		const late = applyIntent(s2.snap, s2.index, {
+			type: 'addInclude',
+			file: 'parts/more.tji',
+			kind: 'tasks',
+		});
+		expect(textsAfter(s.snap, early)['plan.tjp']).toBe(textsAfter(s2.snap, late)['plan.tjp']);
+	});
+
+	it('without `adding`, a file not in the workspace is unknown-target', () => {
+		const s = setupWorkspace(createWorkspace({ entry: 'plan.tjp', files: { 'plan.tjp': HEADER } }));
+		expect(
+			applyIntent(s.snap, s.index, { type: 'addInclude', file: 'x.tji', kind: 'tasks' }),
+		).toMatchObject({ reason: 'unknown-target' });
+	});
+
+	it('already-set for a new file an include already names (not found until now)', () => {
+		const plan = `${HEADER}include "parts/people.tji"\n`;
+		const s = setupWorkspace(createWorkspace({ entry: 'plan.tjp', files: { 'plan.tjp': plan } }));
+		expect(canInclude(s.snap, s.index, 'parts/people.tji', 'people')).toEqual({
+			status: 'noop',
+			reason: 'already-set',
+		});
+	});
+
+	it('refuses a name it cannot write, or a plan without a header, before the file exists', () => {
+		const s = setupWorkspace(createWorkspace({ entry: 'plan.tjp', files: { 'plan.tjp': HEADER } }));
+		expect(canInclude(s.snap, s.index, 'a${x}.tji', 'tasks')).toMatchObject({
+			reason: 'unsafe-text',
+		});
+		const bare = setupWorkspace(
+			createWorkspace({ entry: 'plan.tjp', files: { 'plan.tjp': 'task t "T"\n' } }),
+		);
+		expect(canInclude(bare.snap, bare.index, 'x.tji', 'tasks')).toMatchObject({
+			reason: 'unsupported-form',
+		});
+	});
+});
+
+describe('includes the graph cannot see (review L1)', () => {
+	it('refuses text-only when an include name is a macro, and "Not included" is uncertain', () => {
+		const plan = `macro f [tasks.tji]\n${HEADER}include "\${f}"\n`;
+		const ws = createWorkspace({
+			entry: 'plan.tjp',
+			files: { 'plan.tjp': plan, 'tasks.tji': 'task t "T"\n' },
+		});
+		const s = setupWorkspace(ws);
+		expect(notIncluded(s.snap)).toEqual({ files: ['tasks.tji'], uncertain: true });
+		expect(
+			applyIntent(s.snap, s.index, { type: 'addInclude', file: 'tasks.tji', kind: 'tasks' }),
+		).toMatchObject({ status: 'refused', reason: 'text-only' });
+	});
+
+	it('refuses text-only when a macro body holds an include', () => {
+		const plan = `macro inc [\ninclude "tasks.tji"\n]\n${HEADER}\${inc}\ntask a "A"\n`;
+		const ws = createWorkspace({
+			entry: 'plan.tjp',
+			files: { 'plan.tjp': plan, 'tasks.tji': 'task t "T"\n' },
+		});
+		const s = setupWorkspace(ws);
+		expect(notIncluded(s.snap).uncertain).toBe(true);
+		expect(
+			applyIntent(s.snap, s.index, { type: 'addInclude', file: 'tasks.tji', kind: 'tasks' }),
+		).toMatchObject({ status: 'refused', reason: 'text-only' });
+	});
+
+	it('is certain on a plan whose includes are all plain', () => {
+		const ws = createWorkspace({
+			entry: 'plan.tjp',
+			files: { 'plan.tjp': `${HEADER}include "a.tji"\n`, 'a.tji': '', 'b.tji': '' },
+		});
+		expect(notIncluded(ws.snapshot())).toEqual({ files: ['b.tji'], uncertain: false });
 	});
 });

@@ -14,7 +14,10 @@
  *   this form takes the `{ taskprefix … resourceprefix … }` body.
  * TaskJuggler accepts `include` nowhere else (PFP 485), so includes in task or resource bodies are
  * not include statements in our tree. Includes in macro bodies, or produced by a statement-level
- * macro call (`${inc}`), are invisible here (5.4 X1); the engine's file list is the truth.
+ * macro call (`${inc}`), are invisible here (5.4 X1), and so is an include whose name is a macro
+ * call ('macro-path'). The engine's result does not list the files it read either, so
+ * `hiddenIncludes` names where the graph may miss one, and callers treat the graph as uncertain
+ * there.
  *
  * Visits. TaskJuggler reads a file once per include site: a template included under two task
  * prefixes declares its tasks twice. Each file is parsed once (in the context of its first visit),
@@ -346,12 +349,59 @@ export function contextConflicts(graph: IncludeGraph): IncludeVisit[] {
 	return graph.visits.filter((v) => graph.tops.get(v.file) !== v.top);
 }
 
+/** Where the graph may miss an include (module comment). */
+export interface HiddenInclude {
+	/**
+	 * 'macro-path': an include whose name is a macro call or templated string; 'no-name': one whose
+	 * name does not parse; 'macro-body': a macro body that mentions `include` (its expansion may be
+	 * an include statement).
+	 */
+	readonly reason: 'macro-path' | 'no-name' | 'macro-body';
+	readonly at: SourceRange;
+}
+
+/** What `hiddenIncludes` and `notIncluded` read of a workspace (a `WorkspaceSnapshot` is one). */
+export interface IncludeView {
+	readonly includes: IncludeGraph;
+	readonly files: ReadonlyMap<
+		WorkspacePath,
+		{ readonly tree: Tree; readonly text: { sliceString(from: number, to: number): string } }
+	>;
+}
+
+const INCLUDE_WORD = /\binclude\b/;
+
+/** The places the graph may miss an include, in file and position order (module comment). */
+export function hiddenIncludes(ws: IncludeView): HiddenInclude[] {
+	const out: HiddenInclude[] = [];
+	for (const e of ws.includes.edges) {
+		if (e.problem === 'macro-path' || e.problem === 'no-name') {
+			out.push({ reason: e.problem, at: e.site });
+		}
+	}
+	for (const [path, f] of ws.files) {
+		f.tree.iterate({
+			enter(n) {
+				if (n.name !== 'MacroBody') return;
+				if (INCLUDE_WORD.test(f.text.sliceString(n.from, n.to))) {
+					out.push({ reason: 'macro-body', at: { file: path, from: n.from, to: n.to } });
+				}
+				return false;
+			},
+		});
+	}
+	return out;
+}
+
 /**
- * The files of `files` the include graph does not reach from the entry, in path order: what the
- * file switcher marks "Not included" (phase-4.md 21). A file read only through an include the
- * graph cannot see (written in a macro body, or produced by a macro call) is listed too; the
- * engine's file list is the truth there (module comment).
+ * The files the include graph does not reach from the entry, in path order: what the file
+ * switcher marks "Not included" (phase-4.md 21). `uncertain` when the graph may miss an include
+ * (`hiddenIncludes`): a listed file may then be read after all, so the switcher shows no mark.
  */
-export function notIncluded(graph: IncludeGraph, files: Iterable<WorkspacePath>): WorkspacePath[] {
-	return [...files].filter((p) => !graph.tops.has(p)).sort();
+export function notIncluded(ws: IncludeView): {
+	readonly files: WorkspacePath[];
+	readonly uncertain: boolean;
+} {
+	const files = [...ws.files.keys()].filter((p) => !ws.includes.tops.has(p)).sort();
+	return { files, uncertain: hiddenIncludes(ws).length > 0 };
 }

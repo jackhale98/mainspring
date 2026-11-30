@@ -124,6 +124,37 @@ describe.skipIf(!REQUIRED && !fs.existsSync(ENGINE))('addInclude on the engine',
 		expect(edits).toBeGreaterThan(0);
 	}, 900_000);
 
+	it('refuses a file a macro-named include already reads (review L1)', async () => {
+		const e = await engine();
+		const req: ScheduleRequest = {
+			files: {
+				'plan.tjp': 'macro f [tasks.tji]\nproject p "P" 2026-01-05 +1m\ninclude "${f}"\n',
+				'tasks.tji': 'task t "T" { duration 1d }\n',
+			},
+			entry: 'plan.tjp',
+			revision: 0,
+			options: { now: '2026-01-05T00:00:00Z' },
+		};
+		// The engine reads tasks.tji through the macro, which the include graph cannot see.
+		const r = schedule(e, req);
+		expect(r.ok).toBe(true);
+		expect(r.tasks.map((t) => t.id)).toEqual(['t']);
+		const ws = createWorkspace({ entry: req.entry, files: req.files });
+		const snap = ws.snapshot();
+		const index = buildIndex(snap, undefined, { cache: null, zones: ZONES });
+		const answer = applyIntent(snap, index, {
+			type: 'addInclude',
+			file: 'tasks.tji',
+			kind: 'tasks',
+		});
+		expect(answer).toMatchObject({ status: 'refused', reason: 'text-only' });
+		// Written by hand, the second include declares the task twice.
+		const twice = { ...req.files, 'plan.tjp': `${req.files['plan.tjp']}include "tasks.tji"\n` };
+		const dup = schedule(e, { ...req, files: twice });
+		expect(dup.ok).toBe(false);
+		expect(dup.messages.map((m) => m.id)).toContain('task_exists');
+	}, 120_000);
+
 	describe('why the place matters: a people file read after the tasks that allocate', () => {
 		const plan =
 			'project p "P" 2026-01-05 +1m\n\ntask build "Build" {\n  effort 2d\n  allocate dev\n}\n';

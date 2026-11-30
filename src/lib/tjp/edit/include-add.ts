@@ -24,12 +24,24 @@
  * line separates the new line from it; otherwise none. When other text follows the anchor on its
  * line, the statement goes after it on that line.
  *
+ * A file about to be added (review M1): with `adding`, `file` need not be in the workspace yet; it
+ * is planned as if it were there, resolved against the workspace's paths plus its own, so the
+ * caller can ask first (`canInclude`, include-check.ts) and create the file only when the include
+ * will be written. The edit changes only the entry, so it applies after `Workspace.addFile` as
+ * well (addFile never changes the entry's version). Without `adding`, a path that is not a
+ * workspace file is `unknown-target`: a dispatched intent never names a file that is not there.
+ *
  * Answers:
  * - noop `already-set` when an include anywhere in the graph already resolves to the file, by any
- *   spelling (`./a.tji`, `x/../a.tji`), or names it from a prolog;
- * - `unknown-target` when `file` is not a workspace file; `invalid-value` when it is not a `.tji`
- *   file (TaskJuggler's bad_include_suffix); `unsafe-text` when its name holds `${`, `$(` or a
- *   line break; `unsupported-form` when the entry has no `project` header of its own;
+ *   spelling (`./a.tji`, `x/../a.tji`), or names it from a prolog; for a file about to be added,
+ *   also an include that does not find it yet but will;
+ * - `unknown-target` when `file` is not a workspace file (and not `adding`); `invalid-value` when
+ *   it is not a `.tji` file (TaskJuggler's bad_include_suffix); `unsafe-text` when its name holds
+ *   `${`, `$(` or a line break; `unsupported-form` when the entry has no `project` header of its
+ *   own;
+ * - `text-only` when the graph may miss an include (includes.ts `hiddenIncludes`: an include whose
+ *   name is a macro call, or a macro body that mentions `include`): the file may be read already,
+ *   and including it again would declare its contents twice (review L1);
  * - `text-only` when the place touches a macro: the anchor is a statement-level macro call that is
  *   not a safe keyword-led one (the index never counts a file-level call as safe, so in practice
  *   any), the next significant text is a macro call or expanded text, or the place is inside a
@@ -41,8 +53,13 @@
  * read), which edits-plan.ts `ID_CHANGES` records.
  */
 import type { SyntaxNode } from '@lezer/common';
-import { includeName, resolveIncludePath, pathLookup } from '../../workspace/paths';
-import type { IncludeEdge } from '../../workspace/includes';
+import { hiddenIncludes, type IncludeEdge } from '../../workspace/includes';
+import {
+	includeName,
+	isWorkspacePath,
+	pathLookup,
+	resolveIncludePath,
+} from '../../workspace/paths';
 import { statementsIn, syntaxIssues } from '../tree';
 import { printString } from '../values';
 import type { IntentHandler } from './apply';
@@ -124,11 +141,31 @@ function anchorOf(
 export function planAddInclude(ctx: EditContext, intent: IntentOf<'addInclude'>): IntentPlan {
 	const entry = ctx.ws.entry;
 	const file = ctx.ws.files.get(entry);
-	if (!file || !ctx.ws.files.has(intent.file)) return refused('unknown-target');
+	const exists = ctx.ws.files.has(intent.file);
+	if (!file || (!exists && !intent.adding) || !isWorkspacePath(intent.file)) {
+		return refused('unknown-target');
+	}
 	if (!intent.file.endsWith('.tji')) return refused('invalid-value');
-	if (ctx.ws.includes.edges.some((e) => e.target === intent.file)) return noop('already-set');
+	const lookup = pathLookup(exists ? ctx.ws.files.keys() : [...ctx.ws.files.keys(), intent.file]);
+	// An include that names the file already: one that reaches it, or, for a file about to be
+	// added, one that does not find it yet.
+	const names = (e: IncludeEdge): boolean => {
+		if (e.target === intent.file) return true;
+		if (exists || e.problem !== 'not-found') return false;
+		const r = resolveIncludePath(e.from, e.literal, lookup);
+		return r.ok && r.path === intent.file;
+	};
+	if (ctx.ws.includes.edges.some(names)) return noop('already-set');
+	const hidden = hiddenIncludes(ctx.ws).filter((h) => h.reason !== 'no-name');
+	if (hidden.length > 0) {
+		const textOnly = hidden[0]?.reason === 'macro-body' ? 'macro-body' : 'macro-call';
+		return refused(
+			'text-only',
+			hidden.map((h) => h.at),
+			{ textOnly },
+		);
+	}
 	const name = includeName(entry, intent.file);
-	const lookup = pathLookup(ctx.ws.files.keys());
 	const back = resolveIncludePath(entry, name, lookup);
 	if (!back.ok || back.path !== intent.file)
 		throw new Error(`include name ${name} does not resolve`);

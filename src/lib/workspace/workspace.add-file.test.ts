@@ -36,7 +36,7 @@ describe('Workspace.addFile', () => {
 		expect(ws.texts()['parts/people.tji']).toBe('resource r "R"\r\n');
 		expect(ws.state('parts/people.tji').doc.toString()).toBe('resource r "R"\r\n');
 		expect(snap.files.get('parts/people.tji')?.top).toBe('global');
-		expect(notIncluded(snap.includes, snap.files.keys())).toEqual(['parts/people.tji']);
+		expect(notIncluded(snap).files).toEqual(['parts/people.tji']);
 		// Files already there keep their objects and versions; nothing is in the change log.
 		expect(snap.files.get('lib/a.tji')).toBe(before.files.get('lib/a.tji'));
 		expect(ws.changesSince(before.version).size).toBe(0);
@@ -69,7 +69,7 @@ describe('Workspace.addFile', () => {
 		expect(snap.includes.edges[0]?.target).toBe('set.tji');
 		expect(snap.files.get('set.tji')?.top).toBe('project');
 		expect(reconfigured).toEqual(['set.tji']);
-		expect(notIncluded(snap.includes, snap.files.keys())).toEqual([]);
+		expect(notIncluded(snap).files).toEqual([]);
 	});
 
 	it('is not an undo step: undo removes the include line and the file stays, not included', () => {
@@ -97,7 +97,7 @@ describe('Workspace.addFile', () => {
 			'people.tji': '',
 		});
 		const after = ws.snapshot();
-		expect(notIncluded(after.includes, after.files.keys())).toEqual(['people.tji']);
+		expect(notIncluded(after).files).toEqual(['people.tji']);
 		expect(h.redo()).toMatchObject({ status: 'done' });
 		expect(ws.texts()['plan.tjp']).toContain('include "people.tji"');
 	});
