@@ -31,9 +31,14 @@
  *   file (TaskJuggler's bad_include_suffix); `unsafe-text` when its name holds `${`, `$(` or a
  *   line break; `unsupported-form` when the entry has no `project` header of its own;
  * - `text-only` when the place touches a macro: the anchor is a statement-level macro call that is
- *   not a safe keyword-led one, the next significant text is a macro call or expanded text, or the
- *   place is inside a text-only range (refuse.ts, refuse-macro.ts); `syntax-error` when the anchor
- *   holds an error node, or, for 'tasks', an error node follows it.
+ *   not a safe keyword-led one (the index never counts a file-level call as safe, so in practice
+ *   any), the next significant text is a macro call or expanded text, or the place is inside a
+ *   text-only range (refuse.ts, refuse-macro.ts); `syntax-error` when the anchor holds an error
+ *   node, or, for 'tasks', an error node follows it.
+ *
+ * The intent names no task or resource, so the dispatcher's checks of ADR-0018 have nothing to
+ * map: it is planned on the fresh index. It can change ids (the included file's declarations are
+ * read), which edits-plan.ts `ID_CHANGES` records.
  */
 import type { SyntaxNode } from '@lezer/common';
 import { includeName, resolveIncludePath, pathLookup } from '../../workspace/paths';
@@ -95,7 +100,7 @@ function mayDeclareTasks(ctx: EditContext, edge: IncludeEdge): boolean {
 	return false;
 }
 
-/** The statement the new line goes after (module comment), or a refusal. */
+/** The statement the new line goes after (module comment). */
 function anchorOf(
 	ctx: EditContext,
 	intent: IntentOf<'addInclude'>,
