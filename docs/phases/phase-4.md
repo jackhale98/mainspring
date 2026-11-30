@@ -928,3 +928,17 @@ cuts in the first loads.
   whatever the letter case of its name.
 - **No temporary controls.** T5's provider ships without controls in the production UI; T15 adds the real
   buttons for Open folder, Open files, Save to… and Export, so every picker opens from a real tap.
+
+## 26. Decisions on resuming (user, 2026-11-30)
+
+- **A merged plan with something new is "needs review" (amends 18.9).** When a merge is clean as text but
+  the merged plan's schedule has an error or warning beyond what ours and theirs had (by level and id:
+  count(merged) > count(ours) + count(theirs) − count(base)), sync stops before committing and shows the
+  new messages with both sides' edits. A new error blocks the commit until the text is fixed; new warnings
+  can be accepted with one tap. This is the caller's half of the merge contract (types.ts G3), built in T7
+  and shown by T14 part two and T16.
+- **The merge budget is per step (amends 12 and section 23).** No single step of a merge over 50 ms at 4x
+  CPU (12.5 ms on desktop); there is no whole-merge figure. A merge runs on sync, not on a keystroke.
+- **The nightly "merged plans schedule" property** fails only on what the merge guarantees (types.ts G1
+  and G2: a value said twice in one block, a declaration twice, two orders of typed edits scheduling
+  differently); other new engine messages are G3's, counted and reported, not failed.
