@@ -1,49 +1,58 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Folder plans (phase-4.md 4, 7.2, 13.2, 13.4, 18.22; T5), on small plans from
-// tests/fixtures/storage, through the app's own open, Save to… and export (`?hooks=files`: the
-// controls are T15's). Where the browser has the File System Access API (Chromium: desktop and
-// Pixel 7), `showDirectoryPicker` is replaced by a stand-in that returns a folder of the
-// origin-private file system, a real handle (lib/folder-rig.ts): a folder opens as a plan kept here
-// with the folder as its location, nothing is written to it, and a reload opens it again; a folder of
-// several plans asks which, and opening it again opens the one chosen; Save to… writes every file
-// once, byte for byte, and refuses a folder that holds plan files; and on /dev/folder the provider
-// itself, on a real handle, writes only what it is given, keeps a BOM, CRLF and invalid bytes,
-// refuses to write over a change on disk (`moved`), tells a touch from a change (19.14), keeps its
-// handles across a reload, and asks for the permission again ("Reconnect").
-// Without the API (the iPhone's browser, and Chromium with the picker taken away) opening a folder
-// says that the browser cannot, and the fallback works: open files, export (13.4). That test runs
-// on every project; the others need the API, which is a capability, not a project.
+// Folder plans (phase-4.md 4, 7.2, 13.2, 13.4, 18.22; T5, T15), on small plans from
+// tests/fixtures/storage, through the real controls of the plan chooser (T15): "Open folder…" and
+// "Save to folder…" are pressed, and the hook (`?hooks=files`) only seeds. Where the browser has the
+// File System Access API (Chromium: desktop and Pixel 7), `showDirectoryPicker` is replaced by a
+// stand-in that returns a folder of the origin-private file system, a real handle (lib/folder-rig.ts):
+// a folder opens as a plan kept here with the folder as its location, nothing is written to it, and a
+// reload opens it again; a folder of several plans asks which (a dialog), and opening it again opens
+// the one chosen; Save to… writes every file once, byte for byte, and refuses a folder that holds plan
+// files; with a file that had bytes that are not UTF-8 it asks first (a dialog naming it) and writes
+// nothing on Cancel; and on /dev/folder the provider itself, on a real handle, writes only what it
+// is given, keeps a BOM, CRLF and invalid bytes, refuses to write over a change on disk (`moved`),
+// tells a touch from a change (19.14), keeps its handles across a reload, and asks for the
+// permission again ("Reconnect").
+// Without the API (the iPhone's browser, and Chromium with the picker taken away) the chooser has no
+// "Open folder…" or "Save to folder…", opening a folder through the hook says that the browser cannot,
+// and the fallback works: open files, export, and the location line says "Only in this browser"
+// (13.4). That test runs on every project; the others need the API, which is a capability, not a
+// project.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { strings } from '../../src/lib/strings';
+import { chooserStrings as C } from '../../src/lib/strings-chooser';
 import { storageStrings } from '../../src/lib/strings-storage';
 import { READY_TIMEOUT_MS, editor, strip } from './lib/text-mode';
 import { isTouch } from './lib/gantt-rig';
 import {
 	bytesOf,
-	chooser,
-	exportPlan,
-	filesInput,
 	fixture,
 	fixturePath,
 	hasFolderApi,
+	openFilesVia,
 	openFolder,
 	openWithHooks,
 	pickNext,
+	pressExport,
 	readFolder,
-	saveToFolder,
 	seedFolder,
 	sharedFile,
 	withPicker,
 	withShareStub,
 	withoutFolderApi,
 } from './lib/folder-rig';
+import {
+	choosePlan,
+	closeChooser,
+	currentPlan,
+	fileButton,
+	openChooser,
+	pressFileButton,
+} from './lib/plan-chooser';
 
 const S = storageStrings.files;
 
 test.setTimeout(READY_TIMEOUT_MS * 2 + 60_000);
-
-const checked = (page: Page) => chooser(page).locator('option:checked');
 
 /** The plan's files as the file switcher lists them (tabs, or a select on a narrow layout). */
 async function fileList(page: Page): Promise<string[]> {
@@ -59,16 +68,18 @@ async function scheduled(page: Page): Promise<void> {
 /** Exports the open plan: the file's name and bytes, from the share sheet or the download. */
 async function exported(page: Page, info: TestInfo): Promise<{ name: string; bytes: number[] }> {
 	if (isTouch(info)) {
-		await exportPlan(page);
+		await pressExport(page);
 		return sharedFile(page);
 	}
-	const [download] = await Promise.all([page.waitForEvent('download'), exportPlan(page)]);
+	const [download] = await Promise.all([page.waitForEvent('download'), pressExport(page)]);
 	const fs = await import('node:fs');
 	return { name: download.suggestedFilename(), bytes: [...fs.readFileSync(await download.path())] };
 }
 
+const lossy = (page: Page) => page.getByTestId('lossy-question');
+
 test.describe('without the File System Access API', () => {
-	test('says a folder cannot be opened here; open files and export work', async ({
+	test('has no folder buttons, says a folder cannot be opened here; open files and export work', async ({
 		page,
 	}, info) => {
 		// The iPhone's browser has no picker; on Chromium it is taken away, so the same branch runs.
@@ -76,11 +87,26 @@ test.describe('without the File System Access API', () => {
 		if (isTouch(info)) await withShareStub(page);
 		await openWithHooks(page);
 		expect(await hasFolderApi(page)).toBe(false);
+		// The chooser offers what this browser can do: files and export, no folder in place.
+		await openChooser(page);
+		await expect(fileButton(page, 'open-folder')).toHaveCount(0);
+		await expect(fileButton(page, 'save-to')).toHaveCount(0);
+		await expect(fileButton(page, 'open-files')).toBeVisible();
+		await expect(fileButton(page, 'export')).toBeVisible();
+		// A phone from Apple has no folder import either (no capability for it, not a skipped test).
+		const apple = await page.evaluate(() => /iPhone|iPad/.test(navigator.platform));
+		await expect(fileButton(page, 'import-folder')).toHaveCount(apple ? 0 : 1);
+		await closeChooser(page);
+		// The app itself still answers if something calls it (the hook): it says so.
 		expect(await openFolder(page)).toBe(false);
 		await expect(page.getByText(S.unsupported).first()).toBeVisible();
-		await filesInput(page).setInputFiles([fixturePath('bom-crlf', 'plan.tjp')]);
-		await expect(checked(page)).toHaveText('plan');
+		await openFilesVia(page, [fixturePath('bom-crlf', 'plan.tjp')]);
+		await expect(currentPlan(page)).toHaveText('plan');
 		await scheduled(page);
+		// The location line says what is true: only in this browser.
+		await page.getByTestId('sync-status').click();
+		await expect(page.getByTestId('sync-location')).toHaveText(strings.sync.location.browser);
+		await page.keyboard.press('Escape');
 		const out = await exported(page, info);
 		expect(out.name).toBe('plan.tjp');
 		expect(out.bytes).toEqual([...fixture('bom-crlf')['plan.tjp']!]);
@@ -104,8 +130,8 @@ test.describe('with the File System Access API', () => {
 		await seedFolder(page, 'nested', fixture('nested'));
 		const before = await readFolder(page, 'nested');
 		await pickNext(page, 'nested');
-		expect(await openFolder(page)).toBe(true);
-		await expect(checked(page)).toHaveText('nested');
+		await pressFileButton(page, 'open-folder');
+		await expect(currentPlan(page)).toHaveText('nested');
 		await scheduled(page);
 		expect((await fileList(page)).sort()).toEqual([
 			'people/team.tji',
@@ -113,6 +139,12 @@ test.describe('with the File System Access API', () => {
 			'work/phase1/tasks.tji',
 		]);
 		await expect(editor(page)).toContainText('project nest "Nested plan"');
+		// Where it lives is said: a folder on this computer.
+		await page.getByTestId('sync-status').click();
+		await expect(page.getByTestId('sync-location')).toHaveText(
+			strings.sync.location.folder('nested'),
+		);
+		await page.keyboard.press('Escape');
 		// Nothing was written: the same bytes and times on disk.
 		expect(await readFolder(page, 'nested')).toEqual(before);
 
@@ -120,10 +152,15 @@ test.describe('with the File System Access API', () => {
 		await expect(page.getByTestId('engine-status')).toHaveText('Engine: Ready', {
 			timeout: READY_TIMEOUT_MS,
 		});
-		await expect(checked(page)).toHaveText('nested');
+		await expect(currentPlan(page)).toHaveText('nested');
 		await scheduled(page);
 		await expect(editor(page)).toContainText('project nest "Nested plan"');
 		expect(await readFolder(page, 'nested')).toEqual(before);
+		// The chooser lists it under "Your plans" with the folder it lives in.
+		await openChooser(page);
+		await expect(
+			page.getByTestId('plan-chooser').locator('[data-plan^="ws:"]').filter({ hasText: 'nested' }),
+		).toContainText(C.where.folder('nested'));
 	});
 
 	test('asks which plan in a folder of several, and opens the same folder as it was kept', async ({
@@ -132,9 +169,9 @@ test.describe('with the File System Access API', () => {
 		await openWithHooks(page);
 		await seedFolder(page, 'several', fixture('several'));
 		await pickNext(page, 'several');
-		const opening = openFolder(page);
+		await pressFileButton(page, 'open-folder');
 		const ask = page.getByTestId('plan-question');
-		await expect(ask).toContainText(storageStrings.notice.which('several', 2));
+		await expect(ask).toContainText(C.which.text('several', 2));
 		await expect(ask.getByRole('button')).toHaveText(['alpha.tjp', 'beta.tjp', 'Cancel']);
 		await expect(ask.getByRole('button', { name: 'alpha.tjp' })).toBeFocused();
 		const axe = await new AxeBuilder({ page })
@@ -143,17 +180,37 @@ test.describe('with the File System Access API', () => {
 			.analyze();
 		expect(axe.violations).toEqual([]);
 		await ask.getByRole('button', { name: 'beta.tjp' }).click();
-		expect(await opening).toBe(true);
-		await expect(checked(page)).toHaveText('several: beta.tjp');
+		await expect(currentPlan(page)).toHaveText('several: beta.tjp');
 		await expect(editor(page)).toContainText('project beta');
 
-		// Another plan, then the same folder again: the plan chosen there opens, with no question.
-		await chooser(page).selectOption({ label: strings.samples['ui-people'] });
-		await expect(checked(page)).toHaveText(strings.samples['ui-people']);
-		expect(await openFolder(page)).toBe(true);
-		await expect(checked(page)).toHaveText('several: beta.tjp');
+		await choosePlan(page, strings.samples['ui-people']);
+		await expect(currentPlan(page)).toHaveText(strings.samples['ui-people']);
+
+		// The same folder again: the plan chosen there opens, with no question.
+		await pressFileButton(page, 'open-folder');
+		await expect(currentPlan(page)).toHaveText('several: beta.tjp');
 		await expect(ask).toHaveCount(0);
 		await expect(editor(page)).toContainText('project beta');
+	});
+
+	test('Cancel on the which-plan question opens nothing, and Escape is Cancel', async ({
+		page,
+	}) => {
+		await openWithHooks(page);
+		await seedFolder(page, 'several', fixture('several'));
+		await pickNext(page, 'several');
+		const was = await currentPlan(page).innerText();
+		await pressFileButton(page, 'open-folder');
+		const ask = page.getByTestId('plan-question');
+		await expect(ask).toBeVisible();
+		await ask.getByRole('button', { name: C.which.cancel }).click();
+		await expect(ask).toBeHidden();
+		await expect(currentPlan(page)).toHaveText(was);
+		await pressFileButton(page, 'open-folder');
+		await expect(ask).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(ask).toBeHidden();
+		await expect(currentPlan(page)).toHaveText(was);
 	});
 
 	test('Save to… writes every file once, byte for byte, and refuses a folder holding plan files', async ({
@@ -163,22 +220,63 @@ test.describe('with the File System Access API', () => {
 		const sample = fixture('../ui/basic');
 		await seedFolder(page, 'dest', {});
 		await pickNext(page, 'dest');
-		expect(await saveToFolder(page)).toMatchObject({ kind: 'synced' });
-		await expect(checked(page)).toHaveText('dest');
+		await pressFileButton(page, 'save-to');
+		await expect(page.getByText(S.savedTo('dest')).first()).toBeVisible();
+		await expect(currentPlan(page)).toHaveText('dest');
 		expect(bytesOf(await readFolder(page, 'dest'))).toEqual(
 			Object.fromEntries(Object.entries(sample).map(([p, b]) => [p, [...b]])),
 		);
 		const written = await readFolder(page, 'dest');
 
 		// Another plan to the same folder: it holds plan files now, so nothing is written there.
-		await chooser(page).selectOption({ label: strings.samples['ui-people'] });
-		await expect(checked(page)).toHaveText(strings.samples['ui-people']);
-		expect(await saveToFolder(page)).toEqual({
-			kind: 'exists',
-			files: ['lib/build.tji', 'lib/people.tji', 'plan.tjp'],
-		});
+		await choosePlan(page, strings.samples['ui-people']);
+		await expect(currentPlan(page)).toHaveText(strings.samples['ui-people']);
+		await pressFileButton(page, 'save-to');
+		await expect(
+			page.getByText(S.planThere(['lib/build.tji', 'lib/people.tji', 'plan.tjp'])).first(),
+		).toBeVisible();
 		expect(await readFolder(page, 'dest')).toEqual(written);
-		await expect(checked(page)).toHaveText(strings.samples['ui-people']);
+		await expect(currentPlan(page)).toHaveText(strings.samples['ui-people']);
+	});
+
+	test('Save to… asks before writing a file that had bytes that are not UTF-8; Cancel writes nothing', async ({
+		page,
+	}) => {
+		await openWithHooks(page);
+		await openFilesVia(page, [
+			fixturePath('invalid-utf8', 'plan.tjp'),
+			fixturePath('invalid-utf8', 'notes.tji'),
+		]);
+		await expect(currentPlan(page)).toHaveText('plan');
+		await scheduled(page);
+		await seedFolder(page, 'dest', {});
+		await pickNext(page, 'dest');
+		await pressFileButton(page, 'save-to');
+		await expect(lossy(page)).toContainText(C.lossy.text(['notes.tji'], 'save'));
+		await expect(lossy(page).getByRole('button', { name: C.lossy.cancel })).toBeFocused();
+		await lossy(page).getByRole('button', { name: C.lossy.cancel }).click();
+		await expect(lossy(page)).toBeHidden();
+		expect(await readFolder(page, 'dest')).toEqual({});
+		await expect(currentPlan(page)).toHaveText('plan');
+
+		await pressFileButton(page, 'save-to');
+		await lossy(page).getByRole('button', { name: C.lossy.save }).click();
+		await expect(page.getByText(S.savedTo('dest')).first()).toBeVisible();
+		await expect(currentPlan(page)).toHaveText('dest');
+		const disk = fixture('invalid-utf8');
+		const out = await readFolder(page, 'dest');
+		expect(Object.keys(out).sort()).toEqual(['notes.tji', 'plan.tjp']);
+		expect(out['plan.tjp']!.bytes).toEqual([...disk['plan.tjp']!]);
+		// The byte that was not UTF-8 is a replacement character now, as the question said.
+		const notes = disk['notes.tji']!;
+		const at = notes.indexOf(0xe9);
+		expect(out['notes.tji']!.bytes).toEqual([
+			...notes.subarray(0, at),
+			0xef,
+			0xbf,
+			0xbd,
+			...notes.subarray(at + 1),
+		]);
 	});
 });
 

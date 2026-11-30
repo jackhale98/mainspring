@@ -87,4 +87,12 @@ describe('locationOf', () => {
 		const loc = { kind: 'folder', handle: 'h', name: 'Plans' } as const;
 		expect(locationOf({ sync: { status: SAVED, location: loc } })).toBe(loc);
 	});
+
+	it('is the location the app opened or saved the plan at while there is no controller (T15)', () => {
+		const loc = { kind: 'folder', handle: 'h', name: 'Plans' } as const;
+		expect(locationOf({ sync: null, planLocation: loc })).toBe(loc);
+		expect(locationOf({ sync: null, planLocation: { kind: 'browser' } })).toEqual({
+			kind: 'browser',
+		});
+	});
 });

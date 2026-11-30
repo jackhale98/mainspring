@@ -23,14 +23,23 @@
 	let { app }: Props = $props();
 
 	type Shown = { kind: 'which'; q: PlanAsk } | { kind: 'lossy'; q: LossyAsk };
-	/** What the sheet shows; kept while it slides away. */
-	let shown = $state.raw<Shown | null>(null);
+	/** The question asked now, as the sheet shows it. */
+	const asked = $derived<Shown | null>(
+		app.planQuestion
+			? { kind: 'which', q: app.planQuestion }
+			: app.lossyQuestion
+				? { kind: 'lossy', q: app.lossyQuestion }
+				: null,
+	);
+	/**
+	 * What the sheet shows: the question asked now, in the same update that opens the sheet (so that its
+	 * `autofocus` button is in the dialog when it opens), and the last one while the sheet slides away.
+	 */
+	let last = $state.raw<Shown | null>(null);
 	$effect(() => {
-		const which = app.planQuestion;
-		const lossy = app.lossyQuestion;
-		if (which) shown = { kind: 'which', q: which };
-		else if (lossy) shown = { kind: 'lossy', q: lossy };
+		if (asked) last = asked;
 	});
+	const shown = $derived(asked ?? last);
 	const open = $derived(app.planQuestion !== null || app.lossyQuestion !== null);
 
 	/** The person closed the sheet without an answer: that is Cancel (once, if still asked). */

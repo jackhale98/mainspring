@@ -15,6 +15,7 @@ import { READY_TIMEOUT_MS, isTouch } from './lib/gantt-rig';
 import { openSmallHealthPanel } from './lib/select-states';
 import { openHeatmap, oracle, resultOf, shape } from './lib/workload-rig';
 import { ready } from './lib/sheet-rig';
+import { chooseNewPlan } from './lib/plan-chooser';
 
 test.setTimeout(READY_TIMEOUT_MS * 3);
 
@@ -98,7 +99,7 @@ for (const scheme of ['dark', 'light'] as const) {
 		test('the new-plan sheet (time zone)', async ({ page }) => {
 			await page.goto('/app?sample=gantt-manipulation&mode=visual');
 			await ready(page);
-			await page.getByLabel('Sample plan').selectOption({ label: 'New plan…' });
+			await chooseNewPlan(page);
 			await expect(page.getByRole('dialog', { name: /New plan/ })).toBeVisible();
 			await panelSettled(page.getByRole('dialog', { name: /New plan/ }));
 			await expectArrows(page, 'new plan');

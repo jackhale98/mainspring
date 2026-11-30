@@ -8,6 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { REPO } from '../golden/corpus';
 import { READY_TIMEOUT_MS, deviceName, isTouch } from './lib/gantt-rig';
 import { pictureReady } from './lib/settle';
+import { chooseNewPlan } from './lib/plan-chooser';
 
 const DIR = path.join(REPO, 'docs', 'phases', 'screenshots', 'phase-3');
 
@@ -37,7 +38,7 @@ test.describe('people shell screenshots', () => {
 
 	async function newPlan(page: Page, touch: boolean): Promise<void> {
 		const sheet = page.getByRole('dialog', { name: 'New plan' });
-		await page.getByLabel('Sample plan').selectOption({ label: 'New plan…' });
+		await chooseNewPlan(page);
 		await sheet.getByLabel('Name', { exact: true }).fill('Website relaunch');
 		const create = sheet.getByRole('button', { name: 'Create' });
 		if (touch) await create.tap();

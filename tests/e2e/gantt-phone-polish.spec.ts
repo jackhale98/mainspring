@@ -4,6 +4,7 @@
 // floating task pill leaves the last row a place to scroll to.
 import { expect, test, type Page } from '@playwright/test';
 import { isTouch } from './lib/gantt-rig';
+import { chooseSample } from './lib/plan-chooser';
 
 const READY_TIMEOUT_MS = 120_000;
 
@@ -75,7 +76,7 @@ test.describe('phone polish', () => {
 		await scroller.evaluate((el) => (el.scrollTop = 900));
 		await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(900);
 		await page.getByRole('tab', { name: 'Gantt', exact: true }).click();
-		await page.getByRole('combobox', { name: 'Sample plan' }).selectOption('upstream-tutorial');
+		await chooseSample(page, 'upstream-tutorial');
 		await expect(page.getByRole('group', { name: 'Plan status' })).toContainText('Scheduled', {
 			timeout: READY_TIMEOUT_MS,
 		});

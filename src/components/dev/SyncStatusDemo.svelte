@@ -89,6 +89,9 @@
 			workspace: { texts: () => ({ 'plan.tjp': 'project p "P" 2026-01-05 +1m\n' }) },
 			sync: r.status ? { status: r.status, location: r.location ?? GITHUB } : null,
 			openStored: () => Promise.resolve(true),
+			warmFiles: () => Promise.resolve(),
+			saveToFolder: () => Promise.resolve(null),
+			exportPlan: () => Promise.resolve(),
 		});
 		return app as unknown as AppState;
 	}

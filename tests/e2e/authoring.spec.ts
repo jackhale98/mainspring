@@ -16,6 +16,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { READY_TIMEOUT_MS, Rig, isTouch } from './lib/gantt-rig';
 import { animationsDone, panelSettled } from './lib/settle';
 import { smallTargets } from './lib/targets';
+import { chooseNewPlan } from './lib/plan-chooser';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
@@ -24,7 +25,6 @@ test.use({ actionTimeout: 20_000 });
 
 const add = (page: Page) => page.getByTestId('add-task');
 const nameField = (page: Page) => page.getByRole('textbox', { name: 'Name', exact: true });
-const chooser = (page: Page) => page.getByLabel('Sample plan');
 const sheet = (page: Page) => page.getByRole('dialog', { name: 'New plan' });
 
 const textOf = (page: Page): Promise<string> =>
@@ -53,7 +53,7 @@ async function openSample(page: Page, sample: string, mode = 'visual'): Promise<
 
 /** A new, empty plan made with the sheet (the poc-sample is open first, unedited). */
 async function newEmptyPlan(page: Page, touch: boolean, name = 'Authoring'): Promise<string> {
-	await chooser(page).selectOption({ label: 'New plan…' });
+	await chooseNewPlan(page);
 	await expect(sheet(page)).toBeVisible();
 	await sheet(page).getByLabel('Name', { exact: true }).fill(name);
 	await sheet(page).getByLabel('Start').fill('2026-11-16');
@@ -184,7 +184,7 @@ test('keyboard: the New plan sheet is filled, Enter creates, Escape cancels', as
 	test.skip(isTouch(info), 'a keyboard');
 	await openSample(page, 'poc-sample');
 	const original = await textOf(page);
-	await chooser(page).selectOption({ label: 'New plan…' });
+	await chooseNewPlan(page);
 	await expect(sheet(page)).toBeVisible();
 	// The focus is in the sheet (the name first); Escape closes it and nothing was made.
 	await expect(sheet(page).getByLabel('Name', { exact: true })).toBeFocused();
@@ -192,7 +192,7 @@ test('keyboard: the New plan sheet is filled, Enter creates, Escape cancels', as
 	await expect(sheet(page)).toBeHidden();
 	expect(await textOf(page)).toBe(original);
 
-	await chooser(page).selectOption({ label: 'New plan…' });
+	await chooseNewPlan(page);
 	await expect(sheet(page).getByLabel('Name', { exact: true })).toBeFocused();
 	await page.keyboard.type('From keys');
 	await page.keyboard.press('Enter');
@@ -222,7 +222,7 @@ for (const scheme of ['light', 'dark'] as const) {
 				.toEqual([]);
 		};
 		await openSample(page, 'poc-sample');
-		await chooser(page).selectOption({ label: 'New plan…' });
+		await chooseNewPlan(page);
 		await expect(sheet(page)).toBeVisible();
 		await panelSettled(sheet(page));
 		await scan('the New plan sheet');

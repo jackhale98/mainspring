@@ -18,6 +18,7 @@ import { openCalendar, openDetails as openDayDetails } from './lib/calendar-rig'
 import { READY_TIMEOUT_MS, isTouch } from './lib/gantt-rig';
 import { WIKI_TASK, openHealthRow } from './lib/select-states';
 import { ready } from './lib/sheet-rig';
+import { chooseNewPlan } from './lib/plan-chooser';
 
 test.setTimeout(READY_TIMEOUT_MS * 3);
 test.beforeEach(({ browserName: _b }, info) => {
@@ -158,7 +159,7 @@ test('every field is 16 px or more on a finger (the day sheet, the new-plan shee
 	await expectBig(page, 'the day details');
 	await page.goto('/app?sample=gantt-manipulation&mode=visual');
 	await ready(page);
-	await page.getByLabel('Sample plan').selectOption({ label: 'New plan…' });
+	await chooseNewPlan(page);
 	await expect(page.getByRole('dialog', { name: /New plan/ })).toBeVisible();
 	await panelSettled(page.getByRole('dialog', { name: /New plan/ }));
 	await expectBig(page, 'the new-plan sheet');

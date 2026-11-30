@@ -19,6 +19,7 @@ import { dragCell, openCell, taskIn } from './lib/rebalance-rig';
 import { openResources, selectRow } from './lib/resources-rig';
 import { pictureReady } from './lib/settle';
 import { openHeatmap } from './lib/workload-rig';
+import { chooseNewPlan } from './lib/plan-chooser';
 
 const DIR = path.join(REPO, 'docs', 'phases', 'screenshots', 'phase-3');
 
@@ -104,7 +105,7 @@ test.describe('phase 3 pictures (T21)', () => {
 
 		test('the New plan sheet, the empty state and No people', async ({ page }, info) => {
 			await Rig.open(page, info, undefined, 'visual', 'poc-sample');
-			await page.getByLabel('Sample plan').selectOption({ label: 'New plan…' });
+			await chooseNewPlan(page);
 			const sheet = page.getByRole('dialog', { name: 'New plan' });
 			await expect(sheet).toBeVisible();
 			await sheet.getByLabel('Name', { exact: true }).fill('Tablet plan');

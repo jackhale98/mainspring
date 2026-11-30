@@ -4,6 +4,7 @@
 // scripts/serve-pages.mjs, which answers only under the base, redirects directories to their
 // trailing slash and sends the engine's .gz files as plain application/gzip.
 import { expect, test, type Response } from '@playwright/test';
+import { chooseSample } from '../e2e/lib/plan-chooser';
 
 // A cold engine boot is several seconds; CI is slower still.
 const READY_TIMEOUT_MS = 120_000;
@@ -62,7 +63,7 @@ test('the app boots, schedules a sample and requests nothing outside the base pa
 	await expect(engine).toHaveText('Engine: Ready');
 
 	// Pick another sample: its text loads as a lazy chunk from <base>_astro/.
-	await page.getByRole('combobox', { name: 'Sample plan' }).selectOption('upstream-tutorial');
+	await chooseSample(page, 'upstream-tutorial');
 	const strip = page.getByRole('group', { name: 'Plan status' });
 	await expect(strip).toContainText('Scheduled', { timeout: READY_TIMEOUT_MS });
 	await expect(strip.locator('time')).toContainText('2002', { timeout: READY_TIMEOUT_MS });

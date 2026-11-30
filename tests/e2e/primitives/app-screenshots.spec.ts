@@ -13,6 +13,7 @@ import { openHealthPanel } from '../lib/select-states';
 import { ready } from '../lib/sheet-rig';
 import { openHeatmap, oracle, resultOf, shape } from '../lib/workload-rig';
 import { pictureReady } from '../lib/settle';
+import { chooseNewPlan } from '../lib/plan-chooser';
 
 const DIR = path.join(REPO, 'docs', 'phases', 'screenshots', 'phase-3');
 test.setTimeout(READY_TIMEOUT_MS * 3);
@@ -136,7 +137,7 @@ for (const scheme of ['light', 'dark'] as const) {
 		test('the new-plan time zone', async ({ page }, info) => {
 			await page.goto('/app?sample=gantt-manipulation&mode=visual');
 			await ready(page);
-			await page.getByLabel('Sample plan').selectOption({ label: 'New plan…' });
+			await chooseNewPlan(page);
 			await expect(page.getByRole('dialog', { name: /New plan/ })).toBeVisible();
 			await pictureReady(page);
 			await page.screenshot({ path: file('new-plan-zone', info, scheme) });

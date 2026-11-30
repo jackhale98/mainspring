@@ -49,7 +49,13 @@ export function statusOf(app: StatusSource): Shown {
 	return { kind: 'browser-only', savedAt: keep.at };
 }
 
-/** Where the open plan lives: the controller's location, else this browser's store. */
-export function locationOf(app: Pick<StatusSource, 'sync'>): Location {
-	return app.sync?.location ?? BROWSER;
+/**
+ * Where the open plan lives: the controller's location, else the location the app opened or saved it
+ * at (a folder: `AppState.planLocation`, T15; nothing writes there until T7's controller), else this
+ * browser's store.
+ */
+export function locationOf(
+	app: Pick<StatusSource, 'sync'> & { readonly planLocation?: Location },
+): Location {
+	return app.sync?.location ?? app.planLocation ?? BROWSER;
 }

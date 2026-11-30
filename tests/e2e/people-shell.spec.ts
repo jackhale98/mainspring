@@ -19,6 +19,7 @@ import { reloadFromFailure, trackFailedChunks } from './lib/chunk-failure';
 import { isWebKit } from './lib/finger';
 import { animationsDone, appSettled, idleTurns } from './lib/settle';
 import { smallTargets } from './lib/targets';
+import { chooseNewPlan, currentPlan } from './lib/plan-chooser';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const CHUNK = /PeopleView[^/]*\.js(\?|$)/;
@@ -97,14 +98,12 @@ async function tap(touch: boolean, target: ReturnType<Page['locator']>): Promise
 /** Opens a plan made with "New plan…", which declares no resource. */
 async function newPlan(page: Page, touch: boolean): Promise<void> {
 	const sheet = page.getByRole('dialog', { name: 'New plan' });
-	await page.getByLabel('Sample plan').selectOption({ label: 'New plan…' });
+	await chooseNewPlan(page);
 	await expect(sheet).toBeVisible();
 	await sheet.getByLabel('Name', { exact: true }).fill('People plan');
 	await tap(touch, sheet.getByRole('button', { name: 'Create' }));
 	await expect(sheet).toBeHidden();
-	await expect(page.getByLabel('Sample plan').locator('option:checked')).toHaveText(
-		'People plan (new)',
-	);
+	await expect(currentPlan(page)).toHaveText('People plan (new)');
 }
 
 async function axe(page: Page, state: string): Promise<void> {
