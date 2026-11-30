@@ -13,8 +13,13 @@
 //   is what would have caught N1 to N4 of review round 3. The same for statements typed into the
 //   block kinds of round 4 (blocks-testing.ts: a declaration given a body by both sides, a shift
 //   assigned to a resource or an account body, the top level, a task and its supplement).
-// Errors that depend on the computed schedule (two timing edits can together push a chain past
-// the project end) are counted, not failed, as in schedule.property.test.ts. MERGE_FIDELITY_RUNS
+// What fails is what the merge guarantees (types.ts G1, G2): a message that says a value or a
+// declaration was said twice in one block (`GUARANTEED` below) appearing more often than the two
+// edits bring together, and typed edits whose two orders schedule differently. Every other new
+// message is an interaction across blocks, files or keywords that the merge does not see by design
+// (G3: one side's `end` and the other's `depends` on one task, a priority inversion, a runaway):
+// it is counted and reported, not failed, because the sync controller (T7) turns it into "needs
+// review" before any commit (phase-4.md 26). MERGE_FIDELITY_RUNS
 // clean merges (default 100 on push; the nightly job sets 2,000, split over its shards by
 // FIDELITY_SHARD), seeded by FIDELITY_SEED.
 import fs from 'node:fs';
@@ -41,32 +46,21 @@ import { CONFIG } from './config';
 type Engine = Awaited<ReturnType<typeof bootNodeEngine>>;
 
 const RUNS = Number(process.env['MERGE_FIDELITY_RUNS'] ?? 100);
-/** Errors that depend on the computed schedule (schedule.property.test.ts, 15.19). */
-const SCHEDULE_DEPENDENT = new Set([
-	'task_pred_before',
-	'task_succ_after',
-	'impossible_start_dep',
-	'impossible_end_dep',
-	'sched_runaway',
-	'task_start_range',
-	'task_end_range',
-	'task_start_in_parent',
-	'task_end_in_parent',
-	'start_after_end',
-	'not_scheduled',
-	'effort_no_allocations',
-	'booking_no_duty',
-	'booking_on_vacation',
-	// Whether an allocated resource gets any slot (two sides' working hours of one resource on
-	// different days, merged cleanly, can leave it none for a task).
-	'allocate_no_assigned',
-	// The warnings that go with `sched_runaway` (two sides' working hours on different days, merged
-	// cleanly, can leave too little time to schedule in the project).
-	'runaway',
-	'unscheduled_tasks',
-	'unscheduled_task',
+/**
+ * The messages that mean the merge broke its own guarantee (types.ts G1): one block said a value
+ * twice (`attr_overwrite`, one sizing criterion over another, a dependency on one target twice) or
+ * declared one thing twice (a macro, a task, a resource, an account). A clean merge that brings one
+ * more of these than the two edits did is a wrong merge, whatever else the engine says.
+ */
+const GUARANTEED = new Set([
+	'attr_overwrite',
+	'multiple_durations',
+	'task_depend_multi',
+	'marco_redefinition',
+	'task_exists',
+	'resource_exists',
+	'account_exists',
 ]);
-
 let engine: Engine;
 let revision = 0;
 const schedule = (
@@ -134,7 +128,8 @@ describe('merged plans schedule (13.1)', () => {
 			seed: CONFIG.seed + 4242,
 		});
 		const failures: string[] = [];
-		const tolerated: Record<string, number> = {};
+		const reviewed: Record<string, number> = {};
+		let needsReview = 0;
 		let merged = 0;
 		let skipped = 0;
 		const typed = { clean: 0, conflicted: 0, dependent: 0 };
@@ -170,7 +165,7 @@ describe('merged plans schedule (13.1)', () => {
 				Map<string, number>,
 			];
 			const bad: string[] = [];
-			let scheduleDependent = false;
+			let review = false;
 			for (const [k, n2] of cm) {
 				const allowed = Math.max(
 					ca.get(k) ?? 0,
@@ -178,12 +173,16 @@ describe('merged plans schedule (13.1)', () => {
 					(ca.get(k) ?? 0) + (ct.get(k) ?? 0) - (cb.get(k) ?? 0),
 				);
 				if (n2 <= allowed) continue;
-				if (SCHEDULE_DEPENDENT.has(k.split(':')[1] ?? '')) {
-					tolerated[k] = (tolerated[k] ?? 0) + 1;
-					scheduleDependent = true;
-				} else bad.push(`${k} ${n2} > ${allowed}`);
+				if (GUARANTEED.has(k.split(':')[1] ?? '')) bad.push(`${k} ${n2} > ${allowed}`);
+				else {
+					// G3: an interaction the merge does not see; sync says "needs review".
+					reviewed[k] = (reviewed[k] ?? 0) + 1;
+					review = true;
+				}
 			}
-			if (ra.ok && rt.ok && !rm.ok && !scheduleDependent) bad.push('ok went false');
+			// A plan that stops scheduling with nothing new to say why would be a wrong merge.
+			if (ra.ok && rt.ok && !rm.ok && !review && bad.length === 0) bad.push('ok went false');
+			if (review) needsReview++;
 			if (orders) {
 				typed.clean++;
 				const [x, y] = orders.map((o) => meaning(schedule(o, p.entry, p.c.now)));
@@ -199,7 +198,7 @@ describe('merged plans schedule (13.1)', () => {
 			}
 		});
 		console.info(
-			`merged plans schedule: ${merged} clean merges scheduled, ${skipped} skipped (no case, or a conflict); tolerated ${JSON.stringify(tolerated)}; typed into one block: ${JSON.stringify(typed)}`,
+			`merged plans schedule: ${merged} clean merges scheduled, ${skipped} skipped (no case, or a conflict); needs review (G3, counted) ${needsReview}: ${JSON.stringify(reviewed)}; typed into one block: ${JSON.stringify(typed)}`,
 		);
 		expect(failures).toEqual([]);
 		expect(merged).toBe(share);

@@ -942,3 +942,13 @@ cuts in the first loads.
 - **The nightly "merged plans schedule" property** fails only on what the merge guarantees (types.ts G1
   and G2: a value said twice in one block, a declaration twice, two orders of typed edits scheduling
   differently); other new engine messages are G3's, counted and reported, not failed.
+
+## 27. First-load bytes are governed by caps, not an allowance (user, 2026-11-30)
+
+The per-phase allowance of 12.1 and section 24 is dropped. A few kilobytes of first-load JavaScript cost
+tens of milliseconds at most (about 50 ms per 10 KB on a slow 4G link, a few ms to parse on a mid-range
+phone), against an app shell measured at 0.3 to 0.4 s and an engine of 7 to 9 MB that loads after it. The
+caps stay as tripwires against creep: Visual-first at most **350,000** bytes gzip, Text-first at most
+**455,000** (`scripts/js-sizes.mjs`). Views and rarely used features still load lazily, and the named lazy
+chunks keep their caps. Phase 6 measures real start-up time on phones and trims if the shell budget (under
+1.5 s) is at risk.
