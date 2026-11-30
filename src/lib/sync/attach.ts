@@ -34,7 +34,7 @@ export async function providerOf(
 	loc: ProviderLocation,
 ): Promise<StorageProvider<ProviderLocation>> {
 	if (loc.kind === 'github') {
-		const m = await import('../storage/github/shared');
+		const m = await import('../storage/github/github-shared');
 		return m.githubClient().provider as StorageProvider<ProviderLocation>;
 	}
 	const m = await import('../storage/folder-shared');

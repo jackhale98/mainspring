@@ -12,7 +12,7 @@ import type { AccountInfo } from '../store-types';
 import type { Access, GitHubLocation, WriteResult } from '../types';
 import type { TokenSignIn } from './auth';
 import type { GitHubClient } from './github-client';
-import { githubClient } from './shared';
+import { githubClient } from './github-shared';
 import type { PlanFolder } from './listing';
 
 export const GITHUB_HOOK_KEY = '__mainspringGitHub';

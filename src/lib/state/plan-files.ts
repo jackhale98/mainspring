@@ -244,7 +244,7 @@ export async function openGitHub(
 	if (known) return h.openStored(known.id);
 	let base: ReturnType<typeof decodeSnapshot>;
 	try {
-		const { githubClient } = await import('../storage/github/shared');
+		const { githubClient } = await import('../storage/github/github-shared');
 		base = decodeSnapshot(await githubClient().provider.read(loc));
 	} catch (e) {
 		h.say(sentence(errorOf(e)), true);

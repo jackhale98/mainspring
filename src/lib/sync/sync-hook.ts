@@ -10,7 +10,7 @@
  */
 import type { EngineMessage, ScheduleResult } from '../../engine/protocol';
 import type { AppState } from '../state/app.svelte';
-import { githubClient } from '../storage/github/shared';
+import { githubClient } from '../storage/github/github-shared';
 import type { GitHubLocation } from '../storage/types';
 import type { EditIntent } from '../tjp/edit/types';
 import type { Controller } from './controller.svelte';

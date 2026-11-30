@@ -299,16 +299,17 @@ test.describe('two devices (16.1)', () => {
 		await settle(page, github, 'blocked', merge.parents.length, await call(b.page, 'statuses'));
 	});
 
+	// Per project in a file of its own (workers end apart), then all of them in one (16.1 evidence).
 	test.afterAll(async ({}, info) => {
-		const out = path.join('test-results', 'sync-two-devices.json');
-		let all: Record<string, unknown> = {};
-		try {
-			all = JSON.parse(fs.readFileSync(out, 'utf8')) as Record<string, unknown>;
-		} catch {
-			all = {};
+		const dir = path.join('test-results', 'sync-two-devices');
+		fs.mkdirSync(dir, { recursive: true });
+		const mine = { at: new Date().toISOString(), cases: results.splice(0) };
+		fs.writeFileSync(path.join(dir, `${info.project.name}.json`), JSON.stringify(mine));
+		const all: Record<string, unknown> = {};
+		for (const f of fs.readdirSync(dir).sort()) {
+			if (f.endsWith('.json'))
+				all[f.slice(0, -5)] = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
 		}
-		all[info.project.name] = { at: new Date().toISOString(), cases: results.splice(0) };
-		fs.mkdirSync('test-results', { recursive: true });
-		fs.writeFileSync(out, `${JSON.stringify(all, null, '\t')}\n`);
+		fs.writeFileSync('test-results/sync-two-devices.json', `${JSON.stringify(all, null, '\t')}\n`);
 	});
 });

@@ -8,7 +8,7 @@ import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ScheduleOutcome } from '../../engine/client';
 import type { ScheduleRequest } from '../../engine/protocol';
-import { githubClient } from '../storage/github/shared';
+import { githubClient } from '../storage/github/github-shared';
 import { githubRig } from '../storage/testing/github-rig';
 import { statusOf } from '../sync/shown';
 import { FakeEngineClient, flush } from '../workspace/testing/fake-engine-client';
