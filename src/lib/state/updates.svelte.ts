@@ -5,7 +5,7 @@
 // browser look for its worker, and Reload goes through the worker when one waits (`worker`,
 // lib/app/pwa.svelte.ts). Reload asks first only for what `reloadQuestion` names.
 import { BUILD } from '../app/build';
-import type { ReloadQuestion } from '../app/pwa-update';
+import type { ReloadQuestion } from '../app/reload-question';
 import { strings } from '../strings';
 import {
 	reloadToLatest,

@@ -57,7 +57,7 @@ function record(key: string, value: unknown): void {
 export async function offlineScenario(
 	o: { context: BrowserContext; page: Page; site: Site },
 	info: TestInfo,
-): Promise<void> {
+): Promise<Page> {
 	const { context, site } = o;
 	let page = o.page;
 	await withTimings(context);
@@ -152,4 +152,5 @@ export async function offlineScenario(
 		offline: fromCache,
 		offlineReload: reloaded,
 	});
+	return page;
 }

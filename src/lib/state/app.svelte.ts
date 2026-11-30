@@ -119,7 +119,7 @@ import { MARKER_KEY } from '../storage/marker';
 import type { ListedStorage } from './storage';
 import { BUILD } from '../app/build';
 import { AppPwa } from '../app/pwa.svelte';
-import { reloadQuestion, type ReloadQuestion } from '../app/pwa-update';
+import { reloadQuestion, type ReloadQuestion } from '../app/reload-question';
 import type { LocalStore } from '../storage/store-types';
 import { storageError, type WorkspaceId } from '../storage/types';
 import type { SyncController, SyncOutcome } from '../sync/types';
