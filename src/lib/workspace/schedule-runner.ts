@@ -8,7 +8,8 @@
  *
  * Runs
  * - The runner subscribes to the workspace (15.7). A change with origin 'typing' waits for
- *   `debounceMs` (300) of quiet. 'intent', 'format' and 'history' (an undo or redo) post the
+ *   `debounceMs` (300) of quiet. 'intent', 'format', 'history' (an undo or redo) and 'file'
+ *   (`Workspace.addFile`, one extra run with the new file in the request) post the
  *   request in the change's own task, before anything is derived: it needs only the text. So
  *   does the start (`runAtStart`), and `changed('now')` (a retry button).
  * - Each run sends the full workspace text (`scheduleRequestOf`, never `options.now`) with a new
@@ -192,7 +193,7 @@ class Runner implements ScheduleRunner {
 				this.#typingGoesOn();
 				this.#debounce();
 			} else {
-				// 'intent', 'format', 'history': post first; then the diagnostics follow the text at
+				// 'intent', 'format', 'history', 'file': post first; then the diagnostics follow the text at
 				// once, as for a keystroke (every state describes the text as it is); the index and
 				// checks follow in idle tasks.
 				const start = this.#timers.now();

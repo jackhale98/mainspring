@@ -25,6 +25,11 @@ export interface Drawn {
 	 * so it must be refused, with one of these reasons.
 	 */
 	readonly mustRefuse?: readonly string[];
+	/**
+	 * Files the case adds to the plan before the edit, as `Workspace.addFile` does (addInclude's new
+	 * file); they are part of the case's files from then on.
+	 */
+	readonly files?: Readonly<Record<string, string>>;
 }
 
 /** What a case aims at: ordinary edits, or text-only text that must be refused. */

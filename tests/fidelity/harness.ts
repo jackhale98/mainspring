@@ -269,6 +269,14 @@ function runChecks(c: Case, apply: ApplyFn, load: typeof loadWorkspace): Outcome
 	return done(after, changes.length);
 }
 
+/** The case's workspace; the files the draw adds come in through `Workspace.addFile`. */
 export function loadWorkspace(c: Case): Workspace {
-	return createWorkspace({ entry: c.entry, files: { ...c.files } });
+	const added = c.drawn.files ?? {};
+	const seed = Object.fromEntries(Object.entries(c.files).filter(([p]) => !(p in added)));
+	const ws = createWorkspace({ entry: c.entry, files: seed });
+	for (const [path, text] of Object.entries(added)) {
+		const r = ws.addFile(path, text);
+		if (r !== 'added') throw new Error(`addFile ${path}: ${r}`);
+	}
+	return ws;
 }

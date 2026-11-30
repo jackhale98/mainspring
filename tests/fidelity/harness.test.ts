@@ -108,6 +108,7 @@ describe('the families', () => {
 			'clearLeave',
 			'gapToTask',
 			'declareFlag',
+			'addInclude',
 			'format',
 		];
 		const known = new Set<string>([...ENFORCED, ...PENDING.map((p) => p.type)]);
