@@ -20,7 +20,7 @@
  *   the plan is open (`SyncCore.live`, T7 review C1); a merge with local text is marked pending in
  *   the base first (merge-review.ts). What the merge records is merge-review.ts.
  *
- * A little over 400 lines: the pull, a waiting conflict and its resolution share the merge in
+ * About 470 lines: the pull, a waiting conflict, its resolution and a landed write share the merge in
  * steps and the new base, which must stay one rule for all three.
  */
 import { decodeSnapshot } from '../storage/codec';

@@ -23,7 +23,12 @@
  *   parents (queue.ts). Never forced.
  * - **resolve** (8.3): the merge computed again from the text now, the choices kept by id; once
  *   every conflict has a choice, the result applied as one undo step and checked.
- * Merging and taking remote text are merge-flow.ts, pushing and waiting push-flow.ts.
+ * Saving is save-flow.ts, merging and taking remote text merge-flow.ts (what a merge records
+ * merge-review.ts), pushing and waiting push-flow.ts.
+ *
+ * About 500 lines: the state every flow reads and changes (the base, the queue, the conflict, the
+ * review, the waits), the guards on it (`live`, `keep`) and the order the flows run in stay one
+ * class; the flows themselves are the modules above.
  *
  * **A plan that closed writes nothing more** (T7 review C1). `dispose` aborts what is open, and
  * every flow calls `live()` after each await and right before it applies text or writes a store
@@ -48,27 +53,10 @@ import type { ScheduleCheck, ScheduleRunner } from '../workspace/run-types';
 import type { Workspace, WorkspaceSnapshot } from '../workspace/workspace';
 import { applyTexts, type ApplyResult } from './apply';
 import { countsOf, isErrorKey, messagesOf, stillOver } from './check';
-import { commitMessage, messageText, summarize } from './commit-message';
-import { syncStrings } from '../strings-sync';
-import {
-	baseAfter,
-	bytesOf,
-	CANCELLED,
-	changedPaths,
-	newWriteId,
-	splitChain,
-	textsOf,
-	type Texts,
-} from './queue';
+import { CANCELLED, changedPaths, splitChain, textsOf, type Texts } from './queue';
 import { PushFlow } from './push-flow';
-import type {
-	CommitDraft,
-	ConflictState,
-	MergeReview,
-	SaveOptions,
-	ScheduleSummary,
-	SyncOutcome,
-} from './types';
+import { SaveFlow, type Prepared } from './save-flow';
+import type { CommitDraft, ConflictState, MergeReview, SaveOptions, SyncOutcome } from './types';
 import type { RunRecord } from '../workspace/run-types';
 import { MergeFlow } from './merge-flow';
 
@@ -145,19 +133,6 @@ class StoreFailed extends Error {
 		this.error = error;
 	}
 }
-const M = syncStrings.message;
-
-/** What a write of a checked version would hold, and the message it would carry. */
-interface Prepared {
-	readonly check: ScheduleCheck;
-	readonly files: Texts;
-	readonly changed: readonly WorkspacePath[];
-	readonly summary: ScheduleSummary | null;
-	readonly message: { readonly subject: string; readonly body: string };
-	readonly merge: boolean;
-	/** The write is the merge commit (a chain waits under it). */
-	readonly mergeCommit: boolean;
-}
 
 export class SyncCore {
 	readonly d: SyncDeps;
@@ -179,6 +154,7 @@ export class SyncCore {
 	readonly abort = new AbortController();
 	readonly merges: MergeFlow;
 	readonly pushes: PushFlow;
+	readonly saves: SaveFlow;
 	/**
 	 * The workspace version a merge applied when the workspace held nothing beyond the queue's last
 	 * write: `sync()` may make the merge commit of exactly that text (T7 review H1). Any change
@@ -187,9 +163,6 @@ export class SyncCore {
 	auto: number | null = null;
 	#onView: (v: CoreView) => void = () => undefined;
 	#chain: Promise<unknown> = Promise.resolve();
-	/** What the last `confirm` named: `save({ anyway })` confirms it for that version. */
-	#asked: { version: number; errors: number; lossy: ReadonlySet<string>; review: number } | null =
-		null;
 	#latest: RunRecord | null = null;
 
 	constructor(d: SyncDeps) {
@@ -200,6 +173,7 @@ export class SyncCore {
 		this.savedAt = this.now();
 		this.merges = new MergeFlow(this);
 		this.pushes = new PushFlow(this);
+		this.saves = new SaveFlow(this);
 	}
 
 	/** Throws `Cancelled` once disposed (module comment). */
@@ -296,7 +270,7 @@ export class SyncCore {
 	}
 
 	/** A store write: only while live, and a failure is a store failure (8.1 #8). */
-	async #keep(f: () => Promise<void>): Promise<void> {
+	async keep(f: () => Promise<void>): Promise<void> {
 		this.live();
 		try {
 			await f();
@@ -308,14 +282,14 @@ export class SyncCore {
 	}
 
 	async setBase(b: SyncBase): Promise<void> {
-		await this.#keep(() => this.d.store.setBase(this.d.id, b));
+		await this.keep(() => this.d.store.setBase(this.d.id, b));
 		this.base = b;
 		this.recount();
 	}
 
 	/** A write landed: the new base, and the queued writes it sent leave the queue, at once (H2). */
 	async written(b: SyncBase, ids: readonly string[]): Promise<void> {
-		await this.#keep(() => this.d.store.written(this.d.id, b, ids));
+		await this.keep(() => this.d.store.written(this.d.id, b, ids));
 		this.base = b;
 		const gone = new Set(ids);
 		this.queue = this.queue.filter((w) => !gone.has(w.id));
@@ -323,7 +297,7 @@ export class SyncCore {
 	}
 
 	async setStored(c: StoredConflict | null): Promise<void> {
-		await this.#keep(() => this.d.store.setConflict(this.d.id, c));
+		await this.keep(() => this.d.store.setConflict(this.d.id, c));
 		this.stored = c;
 	}
 
@@ -436,168 +410,20 @@ export class SyncCore {
 		);
 	}
 
-	// Saving ------------------------------------------------------------------------------------
+	// Saving (save-flow.ts) ----------------------------------------------------------------------
 
 	save(o: SaveOptions = {}): Promise<SyncOutcome> {
-		return this.run(() => (this.github ? this.#saveGitHub(o) : this.#saveFolder(o)));
+		return this.run(() => this.saves.save(o));
 	}
 
-	/** The lossy files among `changed` (18.11). */
-	lossyOf(changed: readonly WorkspacePath[]): WorkspacePath[] {
-		return changed.filter((p) => this.base.lossy.has(p) || (this.d.lossy?.has(p) ?? false));
-	}
-
-	/** Whether `anyway` confirms what the last `confirm` named (sync/types.ts contract notes). */
-	#confirmed(
-		o: SaveOptions,
-		version: number,
-		errors: number,
-		lossy: readonly string[],
-		review: number,
-	): boolean {
-		const a = this.#asked;
-		return (
-			o.anyway === true &&
-			a !== null &&
-			a.version === version &&
-			errors <= a.errors &&
-			review <= a.review &&
-			lossy.every((p) => a.lossy.has(p))
-		);
-	}
-
-	async #saveFolder(o: SaveOptions): Promise<SyncOutcome> {
-		if (this.conflict) return { kind: 'conflict', conflicts: this.conflict.merge.conflicts.length };
-		await this.flushed();
-		for (let attempt = 0; attempt < 4; attempt++) {
-			const snap = this.d.workspace.snapshot();
-			const files = textsOf(snap);
-			const changed = changedPaths(files, this.base.files);
-			if (changed.length === 0) {
-				this.savedAt = this.now();
-				return { kind: 'synced', revision: this.base.revision, pulled: attempt > 0, pushed: 0 };
-			}
-			const lossy = this.lossyOf(changed);
-			if (lossy.length > 0 && !this.#confirmed(o, snap.version, 0, lossy, 0)) {
-				this.#asked = { version: snap.version, errors: 0, lossy: new Set(lossy), review: 0 };
-				return { kind: 'confirm', version: snap.version, errors: [], lossy };
-			}
-			const access = await this.d.provider.access(this.d.location);
-			this.live();
-			this.access = access;
-			if (access !== 'granted') return { kind: 'needs-access', access };
-			this.setWorking('saving');
-			const r = await this.d.provider.write(
-				this.d.location,
-				{ base: this.base.revision, files: bytesOf(files, changed), message: null },
-				this.abort.signal,
-			);
-			this.live();
-			if (r.status === 'written') {
-				await this.setBase(baseAfter(this.base, r.revision, files, changed, null));
-				this.failure = null;
-				this.savedAt = this.now();
-				return { kind: 'synced', revision: r.revision, pulled: attempt > 0, pushed: 1 };
-			}
-			if (r.status === 'failed') return this.pushes.failedProvider(r.error);
-			// Moved: read the folder and merge by text (types.ts contract notes T5), then again.
-			this.setWorking('pulling');
-			const theirs = await this.merges.readFolder();
-			this.live();
-			const taken = await this.merges.take(theirs, 'folder');
-			if (taken.kind !== 'clean') return taken.outcome;
-		}
-		return failed(storageError('server', 'folder: moved again and again'));
-	}
-
-	/** What a write of `check`'s snapshot holds (module comment; sync/types.ts "What a write holds"). */
+	/** What a write of `check`'s snapshot holds (save-flow.ts). */
 	prepare(check: ScheduleCheck): Prepared {
-		const files = textsOf(check.snapshot);
-		const { chain, rest } = splitChain(this.base, this.queue);
-		const mergeCommit = chain.length > 0 && rest.length === 0;
-		const changed = changedPaths(files, this.followed());
-		const summary = check.record ? summarize(check.record.result, this.indexOf(check)) : null;
-		const before = mergeCommit
-			? (chain.at(-1)?.summary ?? null)
-			: (this.queue.at(-1)?.summary ?? this.base.summary);
-		const generated = summary
-			? commitMessage(before, summary, changed)
-			: { subject: M.edit(changed), body: '' };
-		const message = mergeCommit ? { subject: M.merge, body: messageText(generated) } : generated;
-		return { check, files, changed, summary, message, merge: this.merging(), mergeCommit };
-	}
-
-	async #saveGitHub(o: SaveOptions): Promise<SyncOutcome> {
-		if (this.conflict) return { kind: 'conflict', conflicts: this.conflict.merge.conflicts.length };
-		this.setWorking('committing');
-		if (!(await this.flushed())) return failed(this.storeFailure!);
-		const check = await this.checked(this.d.workspace.snapshot().version);
-		const p = this.prepare(check);
-		const m = this.base.merge;
-		let reviewed = 0;
-		if (p.merge && m) {
-			if (!check.ok) {
-				this.blocked = Math.max(check.errors.length, 1);
-				return { kind: 'blocked', errors: check.errors };
-			}
-			const v = check.record ? this.reviewOf(check.record, m.over, m.edits) : null;
-			if (v?.blocks) {
-				this.blocked = Math.max(v.messages.length, 1);
-				return { kind: 'blocked', errors: v.messages };
-			}
-			if (v && !m.accepted) {
-				reviewed = v.messages.length;
-				// One tap (26): `anyway` accepts the review shown (from `sync()` or a reload) or the
-				// one this call answered, for the same version and no more warnings.
-				const shown = this.review;
-				const seen =
-					o.anyway === true &&
-					shown !== null &&
-					shown.version === check.version &&
-					reviewed <= shown.messages.length;
-				if (!seen && !this.#confirmed(o, check.version, 0, [], reviewed)) {
-					this.#asked = { version: check.version, errors: 0, lossy: new Set(), review: reviewed };
-					this.review = v;
-					return { kind: 'review', review: v };
-				}
-				await this.setBase({ ...this.base, merge: { ...m, accepted: true } });
-			}
-		}
-		if (p.changed.length === 0 && !p.mergeCommit) return this.push(false);
-		const lossy = this.lossyOf(p.changed);
-		const errors = p.merge ? 0 : check.ok ? 0 : Math.max(check.errors.length, 1);
-		if (
-			(errors > 0 || lossy.length > 0) &&
-			!this.#confirmed(o, check.version, errors, lossy, reviewed)
-		) {
-			this.#asked = { version: check.version, errors, lossy: new Set(lossy), review: reviewed };
-			return {
-				kind: 'confirm',
-				version: check.version,
-				errors: p.merge ? [] : check.errors,
-				lossy,
-			};
-		}
-		this.#asked = null;
-		await this.enqueue(p, o.message ?? messageText(p.message));
-		return this.push(false);
+		return this.saves.prepare(check);
 	}
 
 	/** Stores a write of `p` in the queue (8.1 #1: before any network write). */
-	async enqueue(p: Prepared, message: string): Promise<void> {
-		const w: PendingWrite = {
-			id: newWriteId(this.now()),
-			createdAt: this.now(),
-			base: this.base.revision,
-			files: p.files,
-			changed: new Set(p.changed),
-			message,
-			summary: p.summary,
-			checkedVersion: p.check.version,
-		};
-		await this.#keep(() => this.d.store.enqueue(this.d.id, w));
-		this.queue = [...this.queue, w];
-		this.recount();
+	enqueue(p: Prepared, message: string): Promise<void> {
+		return this.saves.enqueue(p, message);
 	}
 
 	// Pushing (push-flow.ts) --------------------------------------------------------------------
@@ -635,7 +461,7 @@ export class SyncCore {
 
 	discardQueued(writeId: string): Promise<void> {
 		return this.run(async () => {
-			await this.#keep(() => this.d.store.dequeue(this.d.id, writeId));
+			await this.keep(() => this.d.store.dequeue(this.d.id, writeId));
 			this.queue = this.queue.filter((w) => w.id !== writeId);
 			const m = this.base.merge;
 			if (this.queue.length === 0 && m?.chain)
