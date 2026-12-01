@@ -64,6 +64,10 @@ export class AppPwa implements PwaState {
 	readonly prefs: PrefStorage | null;
 	#prompt: InstallPromptEvent | null = null;
 	#worker: Promise<PwaWorker> | null = null;
+	/** `start` was called: the chunk may load. */
+	#started = false;
+	/** A plan was kept on a later visit: persistence is asked for once the chunk is here. */
+	#kept = false;
 	readonly #o: AppPwaOptions;
 	readonly #win: AppPwaOptions['win'];
 
@@ -99,7 +103,9 @@ export class AppPwa implements PwaState {
 
 	/** After the first schedule result: registers in an idle task (12.2). Once. */
 	start(): void {
-		if (!this.#worker) idle(() => this.#use(() => undefined));
+		if (this.#started) return;
+		this.#started = true;
+		idle(() => this.#use((w) => this.#kept && w.persist(false)));
 	}
 
 	/** Shows Chromium's install prompt; call it in a tap. */
@@ -112,9 +118,14 @@ export class AppPwa implements PwaState {
 		return (await p.userChoice).outcome;
 	}
 
-	/** A plan is kept in this browser: ask for persistence if it is time (module comment). */
+	/**
+	 * A plan is kept in this browser: ask for persistence if it is time (module comment), and not
+	 * before `start`, so a returning visit's restore does not bring the chunk ahead of the first result.
+	 */
 	planKept(): void {
-		if (this.returning) this.#use((w) => w.persist(false));
+		if (!this.returning) return;
+		this.#kept = true;
+		if (this.#started) this.#use((w) => w.persist(false));
 	}
 
 	/** The version check found a newer build: the browser looks for its service worker now. */

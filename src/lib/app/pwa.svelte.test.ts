@@ -108,12 +108,22 @@ describe('AppPwa', () => {
 	it('asks for persistence when a plan is kept, but never on a first visit', async () => {
 		const first = rig();
 		first.pwa.planKept();
+		first.pwa.start();
 		await tick();
-		expect(first.load).not.toHaveBeenCalled();
+		await tick();
+		expect(first.worker.calls).toEqual([]);
 		const later = rig({ returning: true });
 		later.pwa.planKept();
 		await tick();
+		// Not before the first result: the chunk waits for start().
+		expect(later.load).not.toHaveBeenCalled();
+		later.pwa.start();
+		await tick();
+		await tick();
 		expect(later.worker.calls).toEqual(['persist false']);
+		later.pwa.planKept();
+		await tick();
+		expect(later.worker.calls).toEqual(['persist false', 'persist false']);
 	});
 
 	it('has no service worker on a dev server or an origin that is not secure', async () => {
@@ -152,7 +162,8 @@ describe('AppPwa', () => {
 			win: win as unknown as Window,
 			load,
 		});
-		pwa.planKept();
+		pwa.start();
+		await tick();
 		await tick();
 		pwa.planKept();
 		await tick();

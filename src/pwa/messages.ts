@@ -32,6 +32,24 @@
  *   newer worker controls it.
  * - The cache names and `INITIAL_PWA_STATE` are added: 9.1 names the caches, and the page needs a
  *   state before the first `status`.
+ *
+ * Contract notes (T11; sw.ts, precache.ts, lib/app/pwa*.ts implement them):
+ * - **Navigations are cache-first**, not only offline: a page always opens as the build its worker
+ *   cached, and a newer build arrives through the update flow ("New version · Reload"). A navigation
+ *   to a path that is not a page of the build passes through.
+ * - **The engine `manifest.json` is served from the build's app cache** (cache-first, whatever the
+ *   request's cache mode), so a page boots the engine of its own build; the web manifest
+ *   (`manifest.webmanifest`) is network-first. `version.json` stays network-only (never cached).
+ * - **What the precache checks.** Files without a hash in their name (pages, manifests, icons) and
+ *   the engine assets are checked against SHA-256 values baked into sw.js; a mismatch fails the
+ *   install, so a cache never holds another build's page. A request with `cache: 'reload'` for an
+ *   engine asset (the engine worker's retry after a failed check) goes to the network and replaces
+ *   the entry once its bytes check out.
+ * - **`status` is posted** to every window on activate (the first install claims the open pages)
+ *   and answered on request; the page asks once registered and whenever the controller changes.
+ *   `offlineReady` and `engine` change only then.
+ * - `skip-waiting` goes to `registration.waiting`; `status` to the controller, or to
+ *   `registration.active` while the page is not yet controlled.
  */
 
 /** From the page to the service worker (6.6). */
