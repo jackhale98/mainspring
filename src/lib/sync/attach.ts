@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/**
+ * The sync controller of a stored plan at a provider, made for the app (state/app.svelte.ts): the
+ * lazy chunk's entry. The provider is the page's one (folder-shared.ts, github/shared.ts), fetched
+ * with its own chunk only for a plan that lives there.
+ */
+import type { StoredSync } from '../state/plan-keeper';
+import type { LocalStore } from '../storage/store-types';
+import type {
+	ProviderLocation,
+	StorageProvider,
+	WorkspaceId,
+	WorkspacePath,
+} from '../storage/types';
+import type { ZoneOffsets } from '../tjp/values';
+import type { ScheduleRunner } from '../workspace/run-types';
+import type { Workspace } from '../workspace/workspace';
+import { Controller } from './controller.svelte';
+
+export interface AttachOptions {
+	readonly id: WorkspaceId;
+	readonly location: ProviderLocation;
+	readonly workspace: Workspace;
+	readonly runner: ScheduleRunner;
+	readonly store: LocalStore;
+	readonly flush: () => Promise<boolean>;
+	readonly stored: StoredSync;
+	readonly lossy: ReadonlySet<WorkspacePath>;
+	readonly zones?: ZoneOffsets;
+}
+
+/** The page's provider for `loc`'s kind. */
+export async function providerOf(
+	loc: ProviderLocation,
+): Promise<StorageProvider<ProviderLocation>> {
+	if (loc.kind === 'github') {
+		const m = await import('../storage/github/github-shared');
+		return m.githubClient().provider as StorageProvider<ProviderLocation>;
+	}
+	const m = await import('../storage/folder-shared');
+	return m.folderProvider() as StorageProvider<ProviderLocation>;
+}
+
+export async function attachSync(o: AttachOptions): Promise<Controller> {
+	return new Controller({
+		id: o.id,
+		location: o.location,
+		workspace: o.workspace,
+		runner: o.runner,
+		store: o.store,
+		provider: await providerOf(o.location),
+		flush: o.flush,
+		base: o.stored.base,
+		queue: o.stored.queue,
+		conflict: o.stored.conflict,
+		lossy: o.lossy,
+		...(o.zones ? { zones: o.zones } : {}),
+	});
+}

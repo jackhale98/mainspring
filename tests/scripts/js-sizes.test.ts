@@ -136,6 +136,10 @@ describe('checkBudgets', () => {
 				'github-hook.a.js',
 				'PlanChooser.a.js',
 				'FilesQuestions.a.js',
+				'attach.a.js',
+				'browser-only.svelte.a.js',
+				'merge.a.js',
+				'NewFileDialog.a.js',
 				'pwa-register.a.js',
 			]),
 		).toEqual([]);

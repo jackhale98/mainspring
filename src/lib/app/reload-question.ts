@@ -10,7 +10,7 @@ export type ReloadQuestion = 'unsaved' | 'saving' | 'conflict';
 
 export interface ReloadRisk {
 	/** Changes are only in this tab (the store refused them): a reload loses them. */
-	readonly dirty: boolean;
+	readonly unkept: boolean;
 	/** A Save to… is writing files now. */
 	readonly saving: boolean;
 	/** The plan's sync controller (T7): `working` while a save, commit, pull or check runs. */
@@ -25,7 +25,7 @@ export interface ReloadRisk {
  * conflict view is open (`conflict`).
  */
 export function reloadQuestion(r: ReloadRisk): ReloadQuestion | null {
-	if (r.dirty) return 'unsaved';
+	if (r.unkept) return 'unsaved';
 	if (r.saving || r.sync?.status.kind === 'working') return 'saving';
 	if (r.conflictViewOpen) return 'conflict';
 	return null;

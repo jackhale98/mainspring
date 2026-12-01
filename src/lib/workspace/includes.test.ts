@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parseTjp, type TopContext } from '../tjp/document';
 import {
 	buildIncludeGraph,
@@ -384,5 +384,19 @@ describe('notIncluded (phase-4.md 21, "Not included")', () => {
 			'macro-body',
 		]);
 		expect(notIncluded(snap)).toEqual({ files: ['x.tji'], uncertain: true });
+	});
+	it('walks a file’s tree once per tree, not on every call (a keystroke elsewhere does not walk it again)', () => {
+		const snap = ws({
+			'plan.tjp': `${HEADER}\n`,
+			'a.tji': 'macro m [note]\n',
+			'b.tji': 'task t "T"\n',
+		});
+		const spies = [...snap.files.values()].map((f) => vi.spyOn(f.tree, 'iterate'));
+		const first = hiddenIncludes(snap);
+		const walked = spies.map((x) => x.mock.calls.length);
+		expect(walked.every((n) => n >= 1)).toBe(true);
+		expect(hiddenIncludes(snap)).toEqual(first);
+		expect(notIncluded(snap).uncertain).toBe(false);
+		expect(spies.map((x) => x.mock.calls.length)).toEqual(walked);
 	});
 });

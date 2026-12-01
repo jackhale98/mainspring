@@ -83,14 +83,15 @@ import {
 	type RunnerState,
 	type ScheduleRunner,
 } from '../workspace/schedule-runner';
-import type { Timers } from '../workspace/run-types';
+import type { ScheduleCheck, Timers } from '../workspace/run-types';
 import { afterAndroidKey } from '../tjp/cm/android-key';
 import { createHistory, type HistoryOutcome, type WorkspaceHistory } from '../workspace/history';
+import { notIncluded } from '../workspace/includes';
 import { createWorkspace, type Workspace } from '../workspace/workspace';
 import type { PickRole } from '../inspector/depends-picker';
 import { currentRange } from '../inspector/range';
 import type { Minutes } from '../../engine/protocol';
-import type { ResourceId, SourceRange, TaskId } from '../tjp/index';
+import type { ResourceId, SourceRange, SymbolIndex, TaskId } from '../tjp/index';
 import { nextProblem } from './diagnostics-nav';
 import { EditDispatcher, renamedBy } from './edits.svelte';
 import { GanttFilterState } from './gantt-filter.svelte';
@@ -127,7 +128,7 @@ import type { AppStorageState } from './app-storage';
 import { Keeping } from './keeping.svelte';
 import type { Acquire, MadeAt, Opening, Unstored, Where } from './plan-keeper';
 import type { ChoosePlan, LossyAsk, PlanAsk, PlanFilesHost } from './plan-files';
-import type { FolderLocation, Location } from '../storage/types';
+import type { FolderLocation, GitHubLocation, Location } from '../storage/types';
 
 export type PhoneTab = 'plan' | 'gantt' | 'people' | 'text';
 export type Phase = 'loading' | 'ready' | 'failed';
@@ -216,8 +217,13 @@ export class AppState implements AppStorageState {
 	readOnly = $state(false);
 	/** Keeping plans in this browser (keeping.svelte.ts): the line, the plans, the notices. */
 	readonly keeping: Keeping;
-	/** The sync controller is T7's; until then no plan has one. */
-	readonly sync: SyncController | null = null;
+	/**
+	 * The open plan's sync controller (T7, sync/types.ts): a stored plan this tab owns gets one once
+	 * its lazy chunk is here (a folder's or GitHub's, or a browser-only one); null for a plan that is
+	 * not stored, or read-only here.
+	 */
+	sync = $state.raw<SyncController | null>(null);
+	#syncToken = 0;
 	/** The service worker, install and persistence (lib/app/pwa.svelte.ts, T11). */
 	readonly pwa: AppPwa;
 	/**
@@ -263,9 +269,17 @@ export class AppState implements AppStorageState {
 	reveal = $state.raw<Reveal | null>(null);
 	/**
 	 * True while the open plan has changes that are only in this tab (the store refused them or
-	 * cannot be used), so switching plans or reloading asks first. Stored changes are not dirty.
+	 * cannot be used), so switching plans or reloading asks first. Stored changes are not unkept.
 	 */
-	dirty = $state(false);
+	unkept = $state(false);
+	/**
+	 * The open plan has changes the provider does not have (6.7, T7): changes only in this tab
+	 * (`unkept`), or what its sync controller has not sent (`SyncController.unsent`). Switching
+	 * plans and reloading ask only about `unkept`: the rest is stored.
+	 */
+	get dirty(): boolean {
+		return this.unkept || (this.sync?.unsent ?? false);
+	}
 	/** What the docs sheet shows: the documentation at the cursor when it was opened. */
 	docsContent = $state.raw<HoverContent | null>(null);
 	/** The editor view, set by the editor panel. Not reactive. */
@@ -286,8 +300,19 @@ export class AppState implements AppStorageState {
 	/** Undo and redo for the top bar and the keys (module comment). */
 	readonly history = new HistoryControls((o, quiet) => this.#onHistory(o, quiet));
 
-	/** The plan's files, entry first then in include order; follows the include graph. */
+	/**
+	 * The plan's files: those the include graph reaches, entry first then in include order, and then
+	 * the .tji files it does not reach (one "New file…" made whose include Undo took out, an unused file of a folder), in path
+	 * order (.tji only: another .tjp file is another plan). Follows the include graph and the files added to the workspace (`#syncFiles`).
+	 */
 	files = $state.raw<readonly WorkspacePath[]>([]);
+	/**
+	 * The files of `files` that no include reaches, which the file switcher marks "Not included"
+	 * (phase-4.md 21). Empty when the graph may miss an include (`notIncluded`: `uncertain`), so no
+	 * file is marked wrongly. Computed once per workspace version.
+	 */
+	unlinked = $state.raw<ReadonlySet<WorkspacePath>>(new Set());
+	#unlinkedAt = -1;
 	/** The index; its identity changes only when the runner derives a new one. */
 	readonly index = $derived(this.run?.index ?? null);
 	readonly diagnostics = $derived(this.run?.diagnostics ?? []);
@@ -395,9 +420,16 @@ export class AppState implements AppStorageState {
 					this.storedId = id;
 					this.#label = label;
 					writePref(this.#prefs, LAST_PLAN_KEY, key);
+					const c = this.#current;
+					const u = this.#opening?.unstored;
+					if (c) {
+						this.#attachSync(c.ws, c.runner, id, u?.at?.location ?? HERE.location, {
+							...(u?.at ? { sync: { base: u.at.base, queue: [], conflict: null } } : {}),
+						});
+					}
 				},
 				lost: () => this.#readOnlyNow(),
-				dirty: (on) => (this.dirty = on),
+				dirty: (on) => (this.unkept = on),
 			},
 			{ prefs: this.#prefs, store: opts.store, acquire: opts.acquire, load: opts.keeper },
 		);
@@ -443,7 +475,7 @@ export class AppState implements AppStorageState {
 	/** A reload the app starts (a retry that a failed chunk needs): stores first, asks if it would lose changes. */
 	async reloadPage(): Promise<boolean> {
 		await this.flush();
-		if (this.dirty && !this.#confirm(strings.update.confirmReload)) return false;
+		if (this.unkept && !this.#confirm(strings.update.confirmReload)) return false;
 		globalThis.location.reload();
 		return true;
 	}
@@ -499,8 +531,13 @@ export class AppState implements AppStorageState {
 		return this.#files((m, h) => m.openFiles(h, files, o.choose), false);
 	}
 
-	/** GitHub is T8's and T15's: nothing opens yet. */
-	readonly openGitHub = none;
+	/**
+	 * Opens a repository folder as a plan kept here with GitHub as its location (plan-files.ts; T7).
+	 * The sign-in and the repository pick are T15's views.
+	 */
+	openGitHub(loc: GitHubLocation, o: { readonly choose?: ChoosePlan } = {}): Promise<boolean> {
+		return this.#files((m, h) => m.openGitHub(h, loc, o.choose), false);
+	}
 
 	/** Save to… a folder (plan-files.ts); GitHub is T8's. */
 	saveTo(target: Location): Promise<SyncOutcome> {
@@ -547,7 +584,8 @@ export class AppState implements AppStorageState {
 	 */
 	get reloadQuestion(): ReloadQuestion | null {
 		return reloadQuestion({
-			dirty: this.dirty,
+			// Not `dirty`: unsent changes are stored and survive the reload (T7).
+			unkept: this.unkept,
 			saving: this.#saving > 0,
 			sync: this.sync,
 			conflictViewOpen: this.conflictViewOpen,
@@ -578,6 +616,15 @@ export class AppState implements AppStorageState {
 			},
 		);
 		return this.#warming;
+	}
+
+	/**
+	 * The runner's check of the text as it is now (run-types.ts `ScheduleChecker`, phase-4.md 6.5):
+	 * what a commit would write, with its result. Null while no plan is open.
+	 */
+	checkNow(): Promise<ScheduleCheck | null> {
+		const c = this.#current;
+		return c ? c.runner.checked(c.ws.snapshot().version) : Promise.resolve(null);
 	}
 
 	/** Where the open plan lives (`Location`); T14's location line reads `sync.location` later. */
@@ -665,7 +712,65 @@ export class AppState implements AppStorageState {
 		writePref(this.#prefs, LAST_PLAN_KEY, o.key);
 		this.keeping.opened(ws, o);
 		this.keeping.refresh();
+		const runner = this.#current?.runner;
+		if (runner && o.stored?.lock) {
+			this.#attachSync(ws, runner, o.stored.id, this.#where.location, o);
+		}
 		return true;
+	}
+
+	/**
+	 * Gives the open plan its sync controller (T7), from its lazy chunk: browser-only.svelte.ts for a
+	 * plan only in this browser, attach.ts (with the provider) for a folder or GitHub. A controller
+	 * that arrives after the plan closed or went read-only is disposed.
+	 */
+	#attachSync(
+		ws: Workspace,
+		runner: ScheduleRunner,
+		id: WorkspaceId,
+		location: Location,
+		o: Pick<Opening, 'sync'>,
+	): void {
+		this.#detachSync();
+		const token = ++this.#syncToken;
+		const live = () => token === this.#syncToken && this.#current?.ws === ws && !this.readOnly;
+		const take = (c: SyncController) => {
+			if (live()) this.sync = c;
+			else c.dispose();
+		};
+		if (location.kind === 'browser' || !o.sync) {
+			import('../sync/browser-only.svelte').then(
+				(m) => live() && take(new m.BrowserOnlyController(() => this.keeping.keep)),
+				() => undefined,
+			);
+			return;
+		}
+		const stored = o.sync;
+		void Promise.all([import('../sync/attach'), this.keeping.keeper()])
+			.then(([m, k]) =>
+				live()
+					? m.attachSync({
+							id,
+							location,
+							workspace: ws,
+							runner,
+							store: k.store,
+							// Bound to this plan: once it closed nothing of it is left to store (C1).
+							flush: () => (this.#current?.ws === ws ? this.flush() : Promise.resolve(false)),
+							stored,
+							lossy: this.#where.lossy,
+							zones: this.#zones,
+						})
+					: null,
+			)
+			.then((c) => c && take(c))
+			.catch((e: unknown) => console.error('sync controller failed to load', e));
+	}
+
+	#detachSync(): void {
+		this.#syncToken++;
+		this.sync?.dispose();
+		this.sync = null;
 	}
 
 	/**
@@ -680,7 +785,7 @@ export class AppState implements AppStorageState {
 	/** Before another plan opens: stores what autosave holds, then asks (`ask`) if changes would be lost. */
 	async #leave(ask: string = strings.topBar.confirmSwitch): Promise<boolean> {
 		await this.flush();
-		return !this.dirty || this.#confirm(ask);
+		return !this.unkept || this.#confirm(ask);
 	}
 
 	/** Nothing edits the plan in this tab any more (module comment). */
@@ -688,6 +793,7 @@ export class AppState implements AppStorageState {
 		if (this.readOnly) return;
 		this.keeping.stop();
 		this.readOnly = true;
+		this.#detachSync();
 		this.edits?.dispose();
 		this.edits = null;
 		this.history.attach(null);
@@ -780,8 +886,10 @@ export class AppState implements AppStorageState {
 			onEmptied: () => (this.emptiedAt = Date.now()),
 		});
 		this.#unsubscribe = [
-			ws.subscribe(() => {
+			ws.subscribe((_snap, origin) => {
 				this.#restored = false;
+				// A file was added: no schedule run follows that alone, so the list is made here.
+				if (origin === 'file') this.#syncFiles(ws);
 				// The opening now: Save to… keeps the workspace under another (`#adopt`).
 				this.keeping.changed(ws, this.#opening ?? o);
 			}),
@@ -794,7 +902,7 @@ export class AppState implements AppStorageState {
 				}
 			}),
 		];
-		this.dirty = false;
+		this.unkept = false;
 		this.collapsed = new Set();
 		this.ganttFilter.clear();
 		this.selection.clear();
@@ -803,6 +911,8 @@ export class AppState implements AppStorageState {
 		this.#current = { ws, runner };
 		this.#attachEditor();
 		this.workspace = ws;
+		// A new workspace counts its versions again: nothing computed for the last one holds.
+		this.#unlinkedAt = -1;
 		this.#syncFiles(ws);
 		this.activeFile = seed.entry;
 		this.reveal = null;
@@ -816,6 +926,7 @@ export class AppState implements AppStorageState {
 		this.keeping.opened(ws, o);
 		if (stored) this.keeping.refresh();
 		if (stored && !stored.lock) this.#readOnlyNow();
+		else if (stored) this.#attachSync(ws, runner, stored.id, this.#where.location, o);
 		this.phase = 'ready';
 		return true;
 	}
@@ -834,6 +945,14 @@ export class AppState implements AppStorageState {
 			void docs.load();
 		});
 		return this.#editorLoading;
+	}
+
+	/**
+	 * An index of the open workspace as it is now, for a check made before an edit ("New file…"
+	 * asks the edit API whether an include would be written); null when no plan is open.
+	 */
+	ensureIndex(): SymbolIndex | null {
+		return this.#current?.runner.ensureIndex() ?? null;
 	}
 
 	/** Whether the editor chunk has loaded and the open workspace has its support. */
@@ -859,11 +978,36 @@ export class AppState implements AppStorageState {
 		);
 	}
 
-	/** Updates `files` when the include graph changed (the list keeps its identity otherwise). */
+	/**
+	 * Updates `files` and `unlinked` when the include graph or the set of files changed (the list
+	 * keeps its identity otherwise). The not-included files are worked out once per workspace
+	 * version, and the walk over every tree that decides whether the graph is certain is made only
+	 * when there is such a file at all.
+	 */
 	#syncFiles(ws: Workspace | null): void {
-		const order = ws ? ws.snapshot().includes.order : [];
-		const same = order.length === this.files.length && order.every((p, i) => p === this.files[i]);
-		if (!same) this.files = [...order];
+		const snap = ws?.snapshot() ?? null;
+		const order = snap ? snap.includes.order : [];
+		const reached = new Set(order);
+		// A .tji nothing includes may be part of this plan; another .tjp file is another plan (reached
+		// through the chooser's "which plan?"), so it is not listed.
+		const rest = snap
+			? [...snap.files.keys()].filter((p) => !reached.has(p) && p.endsWith('.tji')).sort()
+			: [];
+		const list = [...order, ...rest];
+		const same = list.length === this.files.length && list.every((p, i) => p === this.files[i]);
+		if (!same) this.files = list;
+		if (snap && snap.version !== this.#unlinkedAt) {
+			this.#unlinkedAt = snap.version;
+			const out = rest.length === 0 ? null : notIncluded(snap);
+			const marked = out === null || out.uncertain ? [] : out.files.filter((p) => rest.includes(p));
+			const now = this.unlinked;
+			if (marked.length !== now.size || marked.some((p) => !now.has(p))) {
+				this.unlinked = new Set(marked);
+			}
+		} else if (!snap) {
+			this.#unlinkedAt = -1;
+			if (this.unlinked.size > 0) this.unlinked = new Set();
+		}
 		if (this.files.length > 0 && !this.files.includes(this.activeFile) && this.activeFile !== '') {
 			this.activeFile = this.files[0] ?? this.activeFile;
 		}
@@ -871,6 +1015,7 @@ export class AppState implements AppStorageState {
 
 	#teardown(): void {
 		// What autosave still holds is stored, then the lock is given up (plan-keeper.ts).
+		this.#detachSync();
 		this.keeping.end();
 		this.#current = null;
 		this.edits?.dispose();
@@ -1325,8 +1470,6 @@ function sampleOpening(sample: Sample): Opening {
 		unstored: { name: label, label, from: { sample: sample.id as SampleId } },
 	};
 }
-
-const none = (): Promise<boolean> => Promise.resolve(false);
 
 /** Opening files and folders, Save to… and Export: a lazy chunk (plan-files.ts, 12.1). */
 const plans = () => import('./plan-files');

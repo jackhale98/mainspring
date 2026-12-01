@@ -77,6 +77,19 @@
  *   panel; `lossyQuestion`, `saveToFolder` and `warmFiles` are its additions); end-to-end tests seed
  *   state through `?hooks=files` (files-hook.ts).
  *
+ * Contract notes (T7; app.svelte.ts and sync/attach.ts implement them):
+ * - `sync` is the open plan's controller once its lazy chunk is here: a stored plan this tab owns
+ *   at a folder or on GitHub gets sync/controller.svelte.ts's (made by sync/attach.ts with the page's
+ *   one provider), a plan only in this browser sync/browser-only.svelte.ts's (status
+ *   `browser-only`, the keeper's last autosave). It is null while a plan is not stored, read-only
+ *   here, or while the chunk loads; it is disposed when the plan closes or the lock is lost.
+ * - `dirty` is a getter now: `unkept` (changes only in this tab, the old `dirty`) or the
+ *   controller's `unsent`. Switching plans and the app's own reloads ask only about `unkept`.
+ * - `openGitHub(loc, { choose })` opens a repository folder (plan-files.ts): kept here already, it
+ *   opens as kept; otherwise it is read and stored at once with GitHub as its location and what was
+ *   read as its base. T15's sign-in and repository views call it; the e2e hook `?hooks=sync` too.
+ * - AppState's own members: `unkept`, `checkNow()` (the runner's check of the text now).
+ *
  * Contract notes (T11; lib/app/pwa.svelte.ts implements them):
  * - `pwa` is an `AppPwa`: the `PwaState` fields, plus `supported` (a service worker can run here),
  *   `install()` (Chromium's kept prompt, in a tap; `installable` is 6.6's name for "can install"),
@@ -84,7 +97,8 @@
  *   plan is kept on a later visit, once per browser; again after an install), `start()` (the
  *   registration, after the first result) and the update's `checkForUpdate` and `activateUpdate`.
  * - AppState's own members: `reloadQuestion` (why the update's Reload asks first: changes only in
- *   this tab, a save or commit in flight, which is `sync.status.kind === 'working'` or a Save to…
+ *   this tab (`unkept`: not `dirty`, whose unsent changes are stored and survive a reload), a save
+ *   or commit in flight, which is `sync.status.kind === 'working'` or a Save to…
  *   writing, or the conflict view open; ADR-0012 amendment) and `conflictViewOpen`, which the
  *   conflict view (T16) sets while it is open.
  */

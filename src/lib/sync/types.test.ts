@@ -23,7 +23,7 @@ import type {
 } from './types';
 
 describe('sync status and outcomes (6.3)', () => {
-	it('has the nine states of 6.3', () => {
+	it('has the nine states of 6.3 and review (26, T7)', () => {
 		expectTypeOf<SyncStatus['kind']>().toEqualTypeOf<
 			| 'browser-only'
 			| 'saved'
@@ -32,6 +32,7 @@ describe('sync status and outcomes (6.3)', () => {
 			| 'queued'
 			| 'conflict'
 			| 'blocked'
+			| 'review'
 			| 'needs-access'
 			| 'failed'
 		>();
@@ -57,6 +58,7 @@ describe('sync status and outcomes (6.3)', () => {
 			| 'merged'
 			| 'conflict'
 			| 'blocked'
+			| 'review'
 			| 'confirm'
 			| 'exists'
 			| 'needs-access'
@@ -134,6 +136,7 @@ describe('the summary and the commit message (6.5)', () => {
 			readonly parent: string | null;
 			readonly start: Minutes | null;
 			readonly end: Minutes | null;
+			readonly allocated: readonly string[];
 		}>();
 	});
 

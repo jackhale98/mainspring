@@ -85,6 +85,10 @@
  *   `write`; only the repository listing walks subtrees (github/listing.ts).
  * - **A base GitHub no longer has** (the branch was rewritten) is `moved` with `commit: null`;
  *   one it lacks while the branch still points at it is `not-found`.
+ * - **A write that landed already is `written`** (T7 review H2): when the branch update is refused
+ *   and the head is a commit with this write's tree on this write's parents (`parents ?? [base]`),
+ *   an earlier attempt whose answer was lost made it; the write answers `written` at the head, so
+ *   the caller never sends it again under a merge.
  */
 import type { WorkspacePath } from '../workspace/paths';
 import { hasIncludeSuffix, isProjectFile } from '../workspace/paths';
@@ -104,9 +108,15 @@ export type Location =
 	| { readonly kind: 'browser' }
 	/**
 	 * A local folder (Chromium, 7.2). `handle` is the key of the stored `FileSystemDirectoryHandle`
-	 * in the local store's database; `name` is the folder's name, for display.
+	 * in the local store's database; `name` is the folder's name, for display. `autoSave` (T7;
+	 * 18.6, "Save to the folder automatically"): opt-in, off when absent; T17 adds the setting.
 	 */
-	| { readonly kind: 'folder'; readonly handle: string; readonly name: string }
+	| {
+			readonly kind: 'folder';
+			readonly handle: string;
+			readonly name: string;
+			readonly autoSave?: boolean;
+	  }
 	/**
 	 * A folder of a GitHub repository (7.3). `account` is the signed-in account's key
 	 * (store-types.ts `GitHubCredential.account`); `branch` is the branch that was opened, the only
@@ -141,6 +151,11 @@ export interface RemoteSnapshot {
 	readonly author: string | null;
 	/** github: the commit's author date, ms since the epoch. folder: the newest file's mtime. */
 	readonly at: number | null;
+	/**
+	 * github: the commit's parents, in order (T7 re-check: a merge commit that landed is told by
+	 * its second parent). folder: absent.
+	 */
+	readonly parents?: readonly string[];
 }
 
 /** One write (6.1): the files that changed, on the revision they were made on. */

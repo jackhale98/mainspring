@@ -42,7 +42,7 @@ function setup(status: StatusView | null, update: 'available' | 'current' | 'unk
 		status,
 		run: null,
 		engine: 'idle',
-		dirty: false,
+		unkept: false,
 		reloadQuestion: null,
 		flush: vi.fn(async () => true),
 		goToNextProblem,

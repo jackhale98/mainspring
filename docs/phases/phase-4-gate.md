@@ -3,14 +3,16 @@
 ## Status
 
 Kept at the top of this file by the main session (ADR-0016 section 5). Update it at the end of every
-batch, before the push. **Paused by the user on 2026-11-24** after T14 part one, T5 and T6; nothing
-else is running.
+batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 and T6; resumed on
+2026-11-25 ("Continue").
 
 | Item | Now |
 | --- | --- |
-| Last green commit on main | `8b1fea69` (branch run 45329691215, 2026-11-24, 20 min 36 s; main fast-forwarded) |
-| Done and on main | T1 (ADR-0019, ADR-0020 and amendments), T3 (interfaces), T4 (plans kept in the browser), T5 (folder provider, import, export; no controls yet), T6 (merge), T13 wave 1 and its CI workflow (the OpenSSL-free ruby.wasm builds and keeps golden parity in CI; the app still ships the stock engine), T14 part one (sync status control and panel; polish 22), T18 (export of the Gantt as PNG and of tasks as CSV) |
-| Not started | T27a and T27b (New file), T7 (sync controller), T8 and T9 (GitHub provider and its fake), T11 and T12 (service worker, code-cache spike), T13 finish (switch the engine, notices), T14 part two, T15 (plan chooser, the controls for T5), T16 (conflict view), T17 (settings, install), T19 (CSP), T20 (the rest of the fixtures), T21 to T24, T25, T26; polish 20 and 21 |
+| Last green commit on main | `e5757b22` (T8, T15a and T27a merged; main fast-forwarded) |
+| Merged on the branch, CI pending | T7 (sync controller), T27b (New file dialog and switcher) |
+| Done and on main | T1 (ADR-0019, ADR-0020 and amendments), T3 (interfaces), T4 (plans kept in the browser), T5 (folder provider, import, export), T8 (GitHub provider and its fake), T15a (plan chooser, folder controls), T27a (New file: workspace and edit API), T6 (merge), T13 wave 1 and its CI workflow (the OpenSSL-free ruby.wasm builds and keeps golden parity in CI; the app still ships the stock engine), T14 part one (sync status control and panel; polish 22), T18 (export of the Gantt as PNG and of tasks as CSV) |
+| Built, in review | T11 (service worker) |
+| Not started | T12 (code-cache spike), T13 finish (switch the engine, notices), T14 part two, T15 GitHub part (sign-in, repo pick), T16 (conflict view), T17 (settings, install), T19 (CSP), T20 (the rest of the fixtures), T21 to T24, T25, T26; polish 20 and 21 |
 | Waiting on the user | T10 (register the GitHub App, the worker's host); the decisions below |
 | First-load bytes | Visual-first 335,532 of 340,000; Text-first 442,750 of 445,000 (CI-style build, 2026-11-24). Phase 4 has added about 5,970 (Visual) and 6,100 (Text) of the 6,000 allowed (section 24): the allowance is used up with T11, T14 part two and T15 still to come |
 | iPhone 14 skips | None outside the allowlist (5 of 6 entries); the four folder tests skip by capability (no `showDirectoryPicker` in WebKit) |
@@ -45,6 +47,12 @@ else is running.
 - **T7 must know** (contract notes in `src/lib/storage/types.ts`): a folder's `moved.head` can equal
   the base after a content-only change, so always read and merge by text; an added file can be left
   empty by a failed write; `MergeContext.files` wants ours' parsed files.
+- **T7 known limit.** A pending merge followed by a later conflict, where the newer remote head
+  reverted the pending change, can merge wrongly. Rare; recorded rather than fixed in T7.
+- **Merge swap symmetry, rare.** About 1 in 1,000 random runs of the swap property fail (CI's fixed
+  seed passes): one side adds `efficiency 1` above `rate 100`, the other reformats the block and
+  replaces `rate 100` with `efficiency 0.8`. One order gives a block conflict, the other an
+  attribute conflict. Already on main (the merge code is unchanged since); being fixed.
 - **Flaky under load, seen once each locally:** `folder.spec.ts` "asks which plan in a folder of
   several" (passed 16 of 16 when repeated); `src/lib/gantt/hit.test.ts` "does not allocate per call"
   (passed alone). The codec and autosave property tests got explicit 30 s timeouts.

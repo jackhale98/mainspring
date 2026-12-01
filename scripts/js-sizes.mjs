@@ -113,6 +113,10 @@ export const CHUNK_CAPS = [
 	// hidden file inputs; fetched by the first press of the chip, never by a first load (2,560 bytes
 	// on 2026-11-30).
 	{ name: 'plan-chooser', pattern: /^PlanChooser\./, cap: 3_200, lazy: true },
+	// "New file…" behind the file switcher's + (T27b, phase-4.md 21): the popover or sheet, the form, the
+	// name and include checks (state/new-file.ts) and the copy (strings-newfile.ts); fetched by the first
+	// press of the + and by no first load (3,008 bytes on 2026-11-30).
+	{ name: 'new-file', pattern: /^NewFileDialog\./, cap: 3_400, lazy: true },
 	// "Which plan?" and the question about bytes that are not UTF-8 (T15): fetched when one is asked
 	// (976 bytes on 2026-11-30).
 	{ name: 'files-questions', pattern: /^FilesQuestions\./, cap: 1_300, lazy: true },
@@ -139,8 +143,18 @@ export const CHUNK_CAPS = [
 	// the credential store, the listing and the provider (github-client), fetched by Open from
 	// GitHub, sync of a GitHub plan and the e2e hook (github-hook), never by a first load. Until T15
 	// imports github-client, the hook is its only importer and the whole provider is one chunk
-	// named after it; then the two chunks together keep this cap. 10,399 bytes on 2026-11-30.
-	{ name: 'github', pattern: /^github-(client|hook)\./, cap: 11_500, lazy: true },
+	// named after it; then the two chunks together keep this cap. 10,399 bytes on 2026-11-30. Since
+	// T7 the page's one client (github-shared.ts) is its entry and the chunk is named after it.
+	{ name: 'github', pattern: /^github-(client|hook|shared)\./, cap: 11_500, lazy: true },
+	// The sync controller of a plan at a folder or on GitHub (T7, phase-4.md 6.3, 12.1): the core, the
+	// merge flow, the queue, the check, the commit message and its copy (attach.ts is its entry),
+	// fetched when such a plan opens, never by a first load. 9,254 bytes on 2026-11-30.
+	{ name: 'sync', pattern: /^attach\./, cap: 10_500, lazy: true },
+	// A browser-only plan's controller (T7): its status only (388 bytes on 2026-11-30).
+	{ name: 'sync-browser', pattern: /^browser-only\./, cap: 600, lazy: true },
+	// The three-way merge (T6, phase-4.md 6.4): fetched by the sync controller when a pull meets local
+	// text, or a conflict is shown (16,338 bytes on 2026-11-30).
+	{ name: 'merge', pattern: /^merge\./, cap: 18_000, lazy: true },
 	// The service worker's registration (T11, phase-4.md 9.1, 9.4): registering, its status, the
 	// update flow's effects and the persistence request. A first load fetches it in an idle task after
 	// the first result, so the measured first loads count it, as they count health-checks (1,196

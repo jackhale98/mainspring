@@ -51,6 +51,8 @@ export function sentenceOf(s: Shown): string {
 			return T.conflict;
 		case 'blocked':
 			return T.blocked;
+		case 'review':
+			return T.review(s.warnings);
 		case 'needs-access':
 			return T.access[s.access];
 		case 'failed':

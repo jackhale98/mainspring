@@ -55,13 +55,14 @@ describe('added files (21, "New file")', () => {
 		};
 		expect([...write.files.keys()]).toEqual(['plan.tjp', added, notIncluded]);
 		expect(structuredClone(write)).toEqual(write);
-		// The store's members: only `remove` removes anything, and it takes a whole plan.
+		// The store's members: only `remove` removes a plan; `dequeue` and `written` drop queued writes.
 		expectTypeOf<keyof LocalStore>().toEqualTypeOf<
 			| 'plans'
 			| 'open'
 			| 'create'
 			| 'saveFiles'
 			| 'setBase'
+			| 'written'
 			| 'enqueue'
 			| 'dequeue'
 			| 'setConflict'
@@ -121,8 +122,11 @@ describe('codec and records (6.2)', () => {
 				finish: 4800,
 				start: '2027-01-01T00:00:00Z',
 				zone: 'Europe/Berlin',
-				tasks: new Map([['t', { name: 'T', parent: null, start: 0, end: 4800 }]]),
+				tasks: new Map([
+					['t', { name: 'T', parent: null, start: 0, end: 4800, allocated: ['dev'] }],
+				]),
 				booked: new Map([['dev', 2400]]),
+				names: new Map([['dev', 'Dev']]),
 			},
 		};
 		const write: PendingWrite = {

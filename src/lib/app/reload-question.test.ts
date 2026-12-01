@@ -5,7 +5,7 @@ import type { SyncStatus } from '../sync/types';
 import { reloadQuestion } from './reload-question';
 
 describe('reloadQuestion (ADR-0012 amendment)', () => {
-	const calm = { dirty: false, saving: false, sync: null, conflictViewOpen: false };
+	const calm = { unkept: false, saving: false, sync: null, conflictViewOpen: false };
 	const sync = (status: SyncStatus) => ({ status });
 
 	it('asks nothing when the plan is stored and nothing runs', () => {
@@ -32,7 +32,7 @@ describe('reloadQuestion (ADR-0012 amendment)', () => {
 	});
 
 	it('asks first of all when changes are only in this tab', () => {
-		expect(reloadQuestion({ dirty: true, saving: true, sync: null, conflictViewOpen: true })).toBe(
+		expect(reloadQuestion({ unkept: true, saving: true, sync: null, conflictViewOpen: true })).toBe(
 			'unsaved',
 		);
 	});

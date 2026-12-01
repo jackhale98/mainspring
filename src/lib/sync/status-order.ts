@@ -5,7 +5,7 @@
  * tests that pin the order. Nothing in the first load imports it.
  *
  * A store failure outranks everything (the text is only in memory); then working, conflict,
- * blocked, a provider failure, queued (also when it waits for access), needs-access, changes, and
+ * blocked, review (a merge with new warnings, T7), a provider failure, queued (also when it waits for access), needs-access, changes, and
  * last saved or browser-only. `failed` is two ranks, told apart by `where`.
  */
 import type { SyncStatus } from './types';
@@ -14,22 +14,24 @@ import type { SyncStatus } from './types';
 export function rankOf(s: SyncStatus): number {
 	switch (s.kind) {
 		case 'failed':
-			return s.where === 'store' ? 0 : 4;
+			return s.where === 'store' ? 0 : 5;
 		case 'working':
 			return 1;
 		case 'conflict':
 			return 2;
 		case 'blocked':
 			return 3;
+		case 'review':
+			return 4;
 		case 'queued':
-			return 5;
-		case 'needs-access':
 			return 6;
-		case 'changes':
+		case 'needs-access':
 			return 7;
+		case 'changes':
+			return 8;
 		case 'saved':
 		case 'browser-only':
-			return 8;
+			return 9;
 	}
 }
 

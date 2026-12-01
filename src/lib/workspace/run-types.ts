@@ -28,11 +28,18 @@
  *   up) settles every pending edit as failed.
  *
  * The schedule check of a commit (phase-4.md 6.5; T3 contract, T7 implements it with
- * engine-specialist): `ScheduleChecker` below. T7 makes `ScheduleRunner` extend it; until then
- * the sync controller takes a `ScheduleChecker`, which the runner will be.
+ * engine-specialist): `ScheduleChecker` below, which `ScheduleRunner` extends (T7). So does
+ * `OtherScheduler` (T7, phase-4.md 26): the two other sides of a merge, scheduled on the runner's
+ * client in its revision sequence, for the "needs review" count.
  */
 import type { EngineClient, EngineState } from '../../engine/client';
-import type { EngineError, Revision, ScheduleResult, Timings } from '../../engine/protocol';
+import type {
+	EngineError,
+	Revision,
+	ScheduleResult,
+	Timings,
+	WorkspacePath,
+} from '../../engine/protocol';
 import type { Finish } from '../schedule/finish';
 import type { TjpDiagnostic } from '../tjp/diagnostics';
 import type { EngineHints, SymbolIndex } from '../tjp/index';
@@ -42,7 +49,7 @@ import type { Workspace, WorkspaceSnapshot } from './workspace';
 
 export type { ChangeOrigin } from './workspace';
 
-export interface ScheduleRunner {
+export interface ScheduleRunner extends ScheduleChecker, OtherScheduler {
 	/**
 	 * The index of the workspace as it is now, derived at once if `state.index` lags (typing, or a
 	 * change whose view is still being derived). Not published; see the module comment.
@@ -179,6 +186,31 @@ export interface ScheduleChecker {
 	 * aborts or the runner is disposed first. Precondition: `version` is at most the workspace's.
 	 */
 	checked(version: number, signal?: AbortSignal): Promise<ScheduleCheck | null>;
+}
+
+/**
+ * Text that is not the workspace's, scheduled on the runner's engine client (T7; phase-4.md 26):
+ * the base and the remote side of a clean merge, whose engine messages the sync controller counts
+ * against the merged text's (sync/check.ts). Only when the merged text has an error or a warning,
+ * so an ordinary sync sends nothing of its own.
+ *
+ * Contract notes (T7): 6.5's "no other engine request" concerns what a commit writes, which is
+ * still only the runner's own result for the workspace (`checked`); these runs are never shown
+ * and never settle an edit. They keep the runner's order: one is sent only while the runner has
+ * no run of its own open or waiting for its debounce, a workspace run that comes meanwhile
+ * replaces it while it waits (latest-wins, ADR-0002 #3) and it is sent again afterwards, and one
+ * in flight makes the workspace's next run wait for it. One at a time, oldest first.
+ */
+export interface OtherScheduler {
+	/**
+	 * The engine's result for `files` with `entry`; null when `signal` aborts, the run fails, the
+	 * engine gives up or the runner is disposed. Never rejects.
+	 */
+	scheduleOther(
+		files: Readonly<Record<WorkspacePath, string>>,
+		entry: WorkspacePath,
+		signal?: AbortSignal,
+	): Promise<ScheduleResult | null>;
 }
 
 export interface Timers {

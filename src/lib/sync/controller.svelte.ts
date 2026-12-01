@@ -1,0 +1,228 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/**
+ * The sync controller of a plan at a provider (phase-4.md 6.3; sync/types.ts is the contract):
+ * the reactive `SyncController` over `SyncCore` (core.ts). Lazy: the app loads it (attach.ts) when
+ * a stored plan at a folder or on GitHub opens; a browser-only plan gets browser-only.svelte.ts.
+ *
+ * - **Status** (`statusOf`): one state at a time, in the order of sync/types.ts (status-order.ts):
+ *   a store failure, working, conflict, blocked, review, a provider failure, queued, needs-access,
+ *   changes, saved.
+ * - **When it syncs** (6.3, 7.2, 7.3): on start; GitHub on `online` and on focus or the page shown
+ *   again, at most once a minute, and on a retry's backoff; a folder on focus and the page shown
+ *   again (never by polling, folder-changes.ts `onReturn`).
+ * - **What it watches**: the workspace (the changes are counted again a moment after typing
+ *   stops) and the runner (a merge waiting is blocked or reviewed by each new result).
+ * - **A folder saves itself** only with "Save to the folder automatically" on (18.6; the
+ *   location's `autoSave`, off by default): `FOLDER_AUTOSAVE_MS` after the last change. Invalid
+ *   bytes still ask (the save answers `confirm`, which the setting does not answer).
+ */
+import { onReturn } from '../storage/folder-changes';
+import type { Location } from '../storage/types';
+import type { CommitDraft, ConflictState, MergeReview, Resolution, SaveOptions } from './types';
+import type { SyncController, SyncOutcome, SyncStatus } from './types';
+import { SyncCore, type CoreView, type SyncDeps } from './core';
+
+/** How long after a change the changes are counted again. */
+export const RECOUNT_MS = 150;
+/**
+ * A folder with "Save to the folder automatically" on (18.6) saves this long after the last change
+ * (after autosave has kept it in the browser).
+ */
+export const FOLDER_AUTOSAVE_MS = 2_000;
+/** GitHub is asked on focus at most this often (6.3). */
+export const FOCUS_SYNC_MS = 60_000;
+
+/** The status a view holds (module comment). */
+export function statusOf(v: CoreView, online: boolean): SyncStatus {
+	if (v.storeFailure) return { kind: 'failed', where: 'store', error: v.storeFailure };
+	if (v.working) return { kind: 'working', what: v.working };
+	if (v.conflict) return { kind: 'conflict', conflicts: v.conflict.merge.conflicts.length };
+	if (v.blocked !== null) return { kind: 'blocked', errors: v.blocked };
+	if (v.review && !v.review.blocks) return { kind: 'review', warnings: v.review.messages.length };
+	if (v.failure) return { kind: 'failed', where: 'provider', error: v.failure };
+	// The queue is in a merge whose commit waits for the person (`merged`, "Commit merge").
+	if (v.queue.length > 0 && v.mergeWaits && !v.wait) {
+		return { kind: 'changes', files: Math.max(v.changes, 1) };
+	}
+	if (v.queue.length > 0) {
+		const why =
+			v.wait?.why ?? (v.access !== 'granted' ? 'needs-access' : online ? 'retrying' : 'offline');
+		return { kind: 'queued', writes: v.queue.length, why, retryAt: v.wait?.retryAt ?? null };
+	}
+	if (v.access !== 'granted') return { kind: 'needs-access', access: v.access };
+	if (v.changes > 0 || v.merging) return { kind: 'changes', files: Math.max(v.changes, 1) };
+	return { kind: 'saved', at: v.savedAt, revision: v.revision };
+}
+
+/** Where `online`, focus and visibility come from; null for none (tests). */
+export interface Page {
+	readonly win: EventTarget;
+	readonly doc: EventTarget & { readonly visibilityState: DocumentVisibilityState };
+}
+
+export interface ControllerOptions extends SyncDeps {
+	readonly page?: Page | null;
+	/** Sync once on start (default true). */
+	readonly syncAtStart?: boolean;
+	/** Default `FOLDER_AUTOSAVE_MS` (tests). */
+	readonly folderAutoSaveMs?: number;
+}
+
+export class Controller implements SyncController {
+	readonly location: Location;
+	readonly core: SyncCore;
+	#v = $state.raw<CoreView>(null as unknown as CoreView);
+	readonly status = $derived(statusOf(this.#v, this.#online()));
+	readonly unsent = $derived(
+		this.#v.changes > 0 || this.#v.queue.length > 0 || this.#v.conflict !== null || this.#v.merging,
+	);
+	readonly #offs: Array<() => void> = [];
+	readonly #watchers = new Set<(s: SyncStatus) => void>();
+	#recount: ReturnType<typeof setTimeout> | null = null;
+	#autoSave: ReturnType<typeof setTimeout> | null = null;
+	readonly #autoSaveMs: number;
+	#lastFocus = -Infinity;
+	readonly started: Promise<void>;
+
+	constructor(o: ControllerOptions) {
+		this.location = o.location;
+		this.#autoSaveMs = o.folderAutoSaveMs ?? FOLDER_AUTOSAVE_MS;
+		this.core = new SyncCore(o);
+		this.core.onView((v) => {
+			this.#v = v;
+			if (this.#watchers.size === 0) return;
+			const s = statusOf(v, this.#online());
+			for (const f of this.#watchers) f(s);
+		});
+		this.core.recount();
+		this.#offs.push(
+			o.workspace.subscribe(() => {
+				this.core.touched();
+				this.#changed();
+			}),
+			o.runner.subscribe((s) => this.core.ran(s.latest)),
+		);
+		const page = o.page === undefined ? defaultPage() : o.page;
+		if (page) this.#listen(page);
+		this.started = this.core
+			.run(async () => {
+				await this.core.merges.restore();
+				return { kind: 'cancelled' };
+			})
+			.then(() => undefined);
+		if (o.syncAtStart !== false) void this.sync();
+	}
+
+	#online(): boolean {
+		return this.core?.online() ?? true;
+	}
+
+	get queue() {
+		return this.#v.queue;
+	}
+
+	get conflict(): ConflictState | null {
+		return this.#v.conflict;
+	}
+
+	get review(): MergeReview | null {
+		return this.#v.review;
+	}
+
+	/** Remote paths that differ from a workspace file only by case (merge-flow.ts "Case"). */
+	get clashes() {
+		return this.#v.clashes;
+	}
+
+	/** Calls `f` with the status at every change of the state, unbatched (tests, the e2e hook). */
+	onStatus(f: (s: SyncStatus) => void): () => void {
+		this.#watchers.add(f);
+		f(this.status);
+		return () => void this.#watchers.delete(f);
+	}
+
+	save(o?: SaveOptions): Promise<SyncOutcome> {
+		return this.core.save(o);
+	}
+
+	sync(): Promise<SyncOutcome> {
+		return this.core.sync();
+	}
+
+	resolve(r: readonly Resolution[]): Promise<SyncOutcome> {
+		return this.core.merges.resolve(r).then((o) => {
+			// Keeping ours may change no text, yet leave changes to save (18.6; re-check).
+			if (o.kind === 'merged' && o.commit) this.#autoSaveSoon();
+			return o;
+		});
+	}
+
+	discardQueued(writeId: string): Promise<void> {
+		return this.core.discardQueued(writeId);
+	}
+
+	draft(signal?: AbortSignal): Promise<CommitDraft | null> {
+		return this.core.draft(signal);
+	}
+
+	reconnect(): Promise<SyncOutcome> {
+		return this.core.reconnect();
+	}
+
+	dispose(): void {
+		this.core.dispose();
+		for (const off of this.#offs.splice(0)) off();
+		if (this.#recount !== null) clearTimeout(this.#recount);
+		if (this.#autoSave !== null) clearTimeout(this.#autoSave);
+	}
+
+	#changed(): void {
+		if (this.#recount !== null) clearTimeout(this.#recount);
+		this.#recount = setTimeout(() => {
+			this.#recount = null;
+			if (!this.core.disposed) this.core.recount();
+		}, RECOUNT_MS);
+		this.#autoSaveSoon();
+	}
+
+	/** 18.6: a folder saves itself only when the person turned that on (off by default). */
+	#autoSaveSoon(): void {
+		if (this.location.kind !== 'folder' || this.location.autoSave !== true) return;
+		if (this.#autoSave !== null) clearTimeout(this.#autoSave);
+		this.#autoSave = setTimeout(() => {
+			this.#autoSave = null;
+			if (!this.core.disposed && !this.core.conflict) void this.save();
+		}, this.#autoSaveMs);
+	}
+
+	#listen(page: Page): void {
+		if (this.location.kind === 'folder') {
+			this.#offs.push(onReturn(() => this.sync(), page));
+			return;
+		}
+		const online = () => void this.sync();
+		const focus = () => {
+			const now = Date.now();
+			if (now - this.#lastFocus < FOCUS_SYNC_MS) return;
+			this.#lastFocus = now;
+			void this.sync();
+		};
+		const shown = () => {
+			if (page.doc.visibilityState === 'visible') focus();
+		};
+		page.win.addEventListener('online', online);
+		page.win.addEventListener('focus', focus);
+		page.doc.addEventListener('visibilitychange', shown);
+		this.#offs.push(() => {
+			page.win.removeEventListener('online', online);
+			page.win.removeEventListener('focus', focus);
+			page.doc.removeEventListener('visibilitychange', shown);
+		});
+	}
+}
+
+function defaultPage(): Page | null {
+	return typeof window === 'undefined' || typeof document === 'undefined'
+		? null
+		: { win: window, doc: document };
+}
