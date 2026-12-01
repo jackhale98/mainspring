@@ -10,15 +10,17 @@
  *   names, so each is checked against its SHA-256 when it is cached). The engine assets the
  *   engine manifest names (ruby, bundle, docs; ADR-0017) go to `engineCacheName(base)` by hashed
  *   names, checked by SHA-256 of the file as published (or of the uncompressed bytes when a server
- *   removed the gzip layer). Every URL holds the base path (ADR-0006).
+ *   removed the gzip layer). ruby.wasm is kept uncompressed under its published URL, as
+ *   `application/wasm` (`storesUncompressed`; 9.3), unless that is over the quota (`isQuotaError`).
+ *   Every URL holds the base path (ADR-0006).
  * - **Routing** (`route`). Same-origin GET under the base only. Navigations to a page get the
  *   cached page with the search ignored (`/app?sample=…` opens the shell); this build's files are
  *   cache-first, and any `_astro` file (its name is its content) is looked for in every app cache
  *   of the base, so a tab still on an older build finds its own chunks; the engine
  *   `manifest.json` comes from the cache of the build that asks (`?build=`, worker.ts), so a page
- *   never boots another build's engine; engine assets are cache-first, and a request with
- *   `cache: 'reload'` (the engine worker's retry after a failed SHA-256 check) goes to the network
- *   and replaces the entry; the web manifest is network-first. `version.json`, `sw.js`, other
+ *   never boots another build's engine; engine assets are cache-first, whatever the request's cache
+ *   mode, and a request with `?recheck` (`RECHECK_PARAM`: the engine worker's retry after a failed
+ *   SHA-256 check) goes to the network and replaces the entry; the web manifest is network-first. `version.json`, `sw.js`, other
  *   origins (`api.github.com`, the sign-in relay), other methods and anything else pass through
  *   untouched and are never cached.
  * - **Versioning** (`keptBuilds`, `staleCaches`, `staleEngineEntries`; review M1, L1; re-review
@@ -31,7 +33,7 @@
  *   Another base's caches on the same origin are never touched. This runs on activate (after a
  *   complete install verified this build's files) and whenever a page says its build.
  */
-import { APP_CACHE_PREFIX, type EngineCacheState } from './messages';
+import { APP_CACHE_PREFIX, RECHECK_PARAM, type EngineCacheState } from './messages';
 
 /** One engine asset of the build (engine/manifest.json), as sw.js caches and checks it. */
 export interface EngineEntry {
@@ -71,7 +73,7 @@ export type Route =
 	| { readonly kind: 'app'; readonly key: string }
 	/** The engine manifest of `build` (null: this worker's build): that build's app cache. */
 	| { readonly kind: 'manifest'; readonly key: string; readonly build: string | null }
-	/** An engine asset: the engine cache, else the network; `fresh`: the network first, then replace. */
+	/** An engine asset: the engine cache, else the network; `fresh` (`?recheck`): the network first, then replace. */
 	| { readonly kind: 'engine'; readonly key: string; readonly fresh: boolean }
 	/** The web manifest: the network, else the cache. */
 	| { readonly kind: 'network-first'; readonly key: string };
@@ -135,7 +137,9 @@ export function route(req: RouteRequest, t: RouteTable): Route {
 	if (!path.startsWith(t.base)) return PASS;
 	const rel = path.slice(t.base.length);
 	if (rel === 'version.json' || rel === 'sw.js') return PASS;
-	if (ENGINE_FILE.test(rel)) return { kind: 'engine', key: path, fresh: req.cache === 'reload' };
+	if (ENGINE_FILE.test(rel)) {
+		return { kind: 'engine', key: path, fresh: u.searchParams.has(RECHECK_PARAM) };
+	}
 	if (rel === 'manifest.webmanifest') return { kind: 'network-first', key: path };
 	if (rel === 'engine/manifest.json') {
 		return { kind: 'manifest', key: path, build: u.searchParams.get('build') };
@@ -280,3 +284,26 @@ export function storesUncompressed(e: Pick<EngineEntry, 'role'>): boolean {
 export const WASM_HEADERS: Readonly<Record<string, string>> = Object.freeze({
 	'Content-Type': 'application/wasm',
 });
+
+/** Whether a content type is wasm's, the only one `WebAssembly.compileStreaming` takes. */
+export function isWasmType(type: string | null): boolean {
+	return (type ?? '').split(';')[0]!.trim().toLowerCase() === 'application/wasm';
+}
+
+/**
+ * Whether a cached engine entry is to be put in again uncompressed: ruby.wasm that an older build
+ * (T11) kept as published. After a write over the quota (`isQuotaError`) it is the published file
+ * again, and the next install tries once more.
+ */
+export function upgradable(e: Pick<EngineEntry, 'role'>, cachedType: string | null): boolean {
+	return storesUncompressed(e) && !isWasmType(cachedType);
+}
+
+/** Whether a failed `Cache.put` was over the storage quota. */
+export function isQuotaError(error: unknown): boolean {
+	return (
+		typeof error === 'object' &&
+		error !== null &&
+		(error as { name?: unknown }).name === 'QuotaExceededError'
+	);
+}
