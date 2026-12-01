@@ -45,8 +45,11 @@ export interface Site {
 	readonly base: string;
 	/** Every request path (with its query) the server saw, in order. */
 	readonly hits: string[];
-	/** Answers `path` (under the base, e.g. `sw.js`) with `body` until the test ends. */
-	override(rel: string, body: string, type?: string): void;
+	/**
+	 * Answers `path` (under the base, e.g. `sw.js`) with `body` until the test ends; `cache` is its
+	 * Cache-Control (`no-store` keeps a file out of the HTTP cache, so only the service worker has it).
+	 */
+	override(rel: string, body: string | Buffer, type?: string, cache?: string): void;
 	clear(): void;
 	close(): Promise<void>;
 }
@@ -55,14 +58,14 @@ async function startSite(dir = DIST): Promise<Site> {
 	const sitebase = builtBase(dir);
 	const pages = createPagesServer({ dir, base: sitebase });
 	const serve = pages.listeners('request')[0] as (q: IncomingMessage, s: ServerResponse) => void;
-	const overrides = new Map<string, { body: string; type: string }>();
+	const overrides = new Map<string, { body: string | Buffer; type: string; cache: string }>();
 	const hits: string[] = [];
 	const server: Server = createServer((req, res) => {
 		const url = req.url ?? '/';
 		hits.push(url);
 		const o = overrides.get(new URL(url, 'http://site.invalid').pathname);
 		if (o && req.method === 'GET') {
-			res.writeHead(200, { 'Content-Type': o.type, 'Cache-Control': 'max-age=600' });
+			res.writeHead(200, { 'Content-Type': o.type, 'Cache-Control': o.cache });
 			res.end(o.body);
 			return;
 		}
@@ -75,8 +78,8 @@ async function startSite(dir = DIST): Promise<Site> {
 		origin,
 		base: sitebase,
 		hits,
-		override: (rel, body, type = 'application/javascript; charset=utf-8') =>
-			void overrides.set(sitebase + rel, { body, type }),
+		override: (rel, body, type = 'application/javascript; charset=utf-8', cache = 'max-age=600') =>
+			void overrides.set(sitebase + rel, { body, type, cache }),
 		clear: () => overrides.clear(),
 		close: () =>
 			new Promise<void>((resolve) => {

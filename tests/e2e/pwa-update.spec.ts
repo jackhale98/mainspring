@@ -48,6 +48,42 @@ async function withHeldWrites(page: Page): Promise<void> {
 	});
 }
 
+/** The "New version · Reload" offer as it shows without opening anything. */
+function offered(page: Page, phone: boolean) {
+	return page.getByRole('button', {
+		name: phone ? /A new version is available\./ : /new version of Mainspring is available/,
+	});
+}
+
+/** "Check for updates" in the popover that lists this app's build; leaves the popover open. */
+async function checkForUpdates(page: Page, phone: boolean): Promise<void> {
+	await page.getByTestId(phone ? 'status-button' : 'engine-info').click();
+	await page
+		.getByTestId('engine-info-details')
+		.getByRole('button', { name: strings.update.check })
+		.click();
+}
+
+/** The second build's sw.js: another build id, and without `drop` in its precache list. */
+function nextServiceWorker(drop?: string): string {
+	const sw = fs.readFileSync(path.join(DIST, 'sw.js'), 'utf8');
+	expect(sw).toContain(own);
+	const next = sw.replaceAll(own, NEXT);
+	if (drop === undefined) return next;
+	// The minifier writes the list as strings or as one comma-joined string.
+	const without = [`"${drop}",`, `\`${drop}\`,`, `${drop},`].reduce(
+		(t, f) => t.replace(f, ''),
+		next,
+	);
+	expect(without.length, `${drop} is in the precache list`).toBeLessThan(next.length);
+	return without;
+}
+
+const waitingState = (page: Page) =>
+	page.evaluate(
+		async () => (await navigator.serviceWorker.getRegistration())?.waiting?.state ?? null,
+	);
+
 /** The "New version · Reload" control: the strip's button, or on a phone the status popover's. */
 async function newVersionReload(page: Page, phone: boolean) {
 	if (!phone) return page.getByRole('button', { name: /new version of Mainspring is available/ });
@@ -149,4 +185,87 @@ test('a second build’s worker waits; Reload activates it, asking first only wh
 			)
 			.toBe(false);
 	});
+});
+
+test('offline, Reload with a newer build announced and no worker waiting keeps the app offline (review B1)', async ({
+	page,
+	context,
+	site,
+}, info) => {
+	const phone = info.project.name !== 'desktop';
+	page.on('dialog', (d) => void d.accept());
+	await page.goto('app?sample=ui-basic&mode=visual');
+	await scheduled(page);
+	await readyOffline(page);
+	// The deploy is announced but its worker never arrives: a CDN still serves the old sw.js, or the
+	// new worker's install failed.
+	site.override('version.json', JSON.stringify({ id: NEXT, builtAt: '2099-12-31T23:59:00Z' }));
+	await checkForUpdates(page, phone);
+	if (!phone) await page.keyboard.press('Escape');
+	const reload = await newVersionReload(page, phone);
+	await expect(reload).toBeVisible();
+	await context.setOffline(true);
+	await reload.click();
+	// Nothing newer can come offline: the app and its service worker stay, and it opens offline.
+	await expect(page.getByTestId('engine-status')).toHaveText('Engine: Ready');
+	expect(await page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration()))).toBe(
+		true,
+	);
+	const next = await context.newPage();
+	await next.goto('app/');
+	await scheduled(next);
+});
+
+test('a tab of the old build keeps its own files when another tab updates (review M1)', async ({
+	page,
+	context,
+	site,
+}, info) => {
+	const phone = info.project.name !== 'desktop';
+	// A lazy chunk of this build that the next build renames, kept out of the HTTP cache, so offline
+	// only a service worker cache can give it.
+	const chunk = fs
+		.readdirSync(path.join(DIST, '_astro'))
+		.find((f) => f.startsWith('ResourcesView.') && f.endsWith('.js'));
+	expect(chunk).toBeDefined();
+	const rel = `_astro/${chunk!}`;
+	site.override(rel, fs.readFileSync(path.join(DIST, rel)), 'text/javascript', 'no-store');
+	await page.goto('app?sample=ui-basic&mode=visual');
+	await scheduled(page);
+	await readyOffline(page);
+	const b = await context.newPage();
+	await b.goto('app?sample=ui-basic&mode=visual');
+	await scheduled(b);
+
+	site.override('sw.js', nextServiceWorker(site.base + rel));
+	site.override('version.json', JSON.stringify({ id: NEXT, builtAt: '2099-12-31T23:59:00Z' }));
+	await checkForUpdates(page, phone);
+	await expect.poll(() => waitingState(page), { timeout: READY_TIMEOUT_MS }).toBe('installed');
+	if (!phone) await page.keyboard.press('Escape');
+	const loaded = page.waitForEvent('load');
+	await (await newVersionReload(page, phone)).click();
+	await loaded;
+	await scheduled(page);
+	expect(await controllerBuild(page)).toBe(NEXT);
+
+	// B still runs the first build under the new worker: it offers the reload, and its build's files
+	// stay cached while it is open.
+	await expect(offered(b, phone)).toBeVisible();
+	expect((await cacheNames(b)).some((n) => n.endsWith(own))).toBe(true);
+	await context.setOffline(true);
+	const loadedChunk = await b.evaluate(async (u) => {
+		try {
+			await import(/* @vite-ignore */ u);
+			return 'loaded';
+		} catch (e) {
+			return `failed: ${String(e)}`;
+		}
+	}, site.base + rel);
+	expect(loadedChunk).toBe('loaded');
+
+	// Once no page of the first build is left, its cache goes.
+	await b.close();
+	await page.reload();
+	await scheduled(page);
+	await expect.poll(async () => (await cacheNames(page)).some((n) => n.endsWith(own))).toBe(false);
 });
