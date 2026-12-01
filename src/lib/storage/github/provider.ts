@@ -138,7 +138,7 @@ export function createGitHubProvider(o: ProviderOptions): GitHubProvider {
 			given.add(b);
 			files.set(path, b);
 		}
-		return { revision: sha, files, author: c.author, at: c.at };
+		return { revision: sha, files, author: c.author, at: c.at, parents: c.parents };
 	}
 
 	/** The blobs a write uploads: the files whose bytes differ from the base's (module comment). */

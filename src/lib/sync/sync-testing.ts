@@ -17,6 +17,7 @@ import { createLocalStore } from '../storage/local-store';
 import type { LocalStore, SyncBase } from '../storage/store-types';
 import { FakeFs, memoryHandles } from '../storage/testing/fake-fsa';
 import { githubRig, type GitHubRig } from '../storage/testing/github-rig';
+import type { Fetch } from '../storage/net';
 import type {
 	FolderLocation,
 	GitHubLocation,
@@ -145,13 +146,14 @@ export interface SyncRig {
 export async function syncRig(
 	files: Readonly<Record<string, string>>,
 	kind: 'github' | 'folder' = 'github',
+	o: { readonly fetch?: (f: Fetch) => Fetch } = {},
 ): Promise<SyncRig> {
 	let provider: StorageProvider<ProviderLocation>;
 	let loc: ProviderLocation;
 	let gh: GitHubRig | null = null;
 	let fs: FakeFs | null = null;
 	if (kind === 'github') {
-		gh = githubRig();
+		gh = githubRig(o.fetch ? { fetch: o.fetch } : {});
 		gh.gh.seedRepo({
 			owner: 'octo',
 			name: 'plans',

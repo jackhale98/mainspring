@@ -151,6 +151,11 @@ export interface RemoteSnapshot {
 	readonly author: string | null;
 	/** github: the commit's author date, ms since the epoch. folder: the newest file's mtime. */
 	readonly at: number | null;
+	/**
+	 * github: the commit's parents, in order (T7 re-check: a merge commit that landed is told by
+	 * its second parent). folder: absent.
+	 */
+	readonly parents?: readonly string[];
 }
 
 /** One write (6.1): the files that changed, on the revision they were made on. */

@@ -8,6 +8,7 @@
 // - M1: a push that needs a second merge still answers `synced`;
 // - M2: the base has a summary after a pull and on open, so messages name what moved.
 import { afterEach, describe, expect, it } from 'vitest';
+import type { FakeGitHub } from '../../../tests/fakes/github';
 import { task } from '../workspace/testing/fake-engine-client';
 import type { LocalStore } from '../storage/store-types';
 import { StorageFailure, storageError } from '../storage/types';
@@ -190,6 +191,89 @@ describe('H2: a write whose answer was lost', () => {
 		expect(fake.history('octo/plans')).toHaveLength(commits);
 		expect(d.c.queue).toHaveLength(0);
 		expect(remoteTexts(r)).toEqual(d.texts());
+	});
+});
+
+describe('H2: a landed merge commit (a queue sent as a chain under a merge)', () => {
+	/** Offline `one`, a change elsewhere, then the sync that sends the chain under a merge. */
+	async function chained(o: Parameters<typeof syncRig>[2] = {}) {
+		const r = await syncRig(PLAN, 'github', o);
+		const fake = r.gh!.gh;
+		let online = false;
+		const d = await r.device({ online: () => online });
+		opened.push(d);
+		d.type('plan.tjp', 'effort 3d', 'effort 4d');
+		await d.c.save({ message: 'one' });
+		const elsewhere = fake.commit('octo/plans', {
+			files: { [`${DIR}/more.tji`]: PLAN['more.tji'].replace('1d', '2d') },
+		});
+		online = true;
+		return { r, fake, d, elsewhere, goOffline: () => (online = false) };
+	}
+
+	/** The history is one merge of `one` and the change elsewhere, never a second merge. */
+	function once(fake: FakeGitHub, elsewhere: string) {
+		const repo = fake.repo('octo/plans');
+		const head = repo.commit(fake.head('octo/plans')!)!;
+		expect(head.parents).toHaveLength(2);
+		expect(head.parents[1]).toBe(elsewhere);
+		expect(repo.commit(head.parents[0]!)!.message).toBe('one');
+		expect(
+			fake.history('octo/plans').filter((s) => repo.commit(s)!.parents.length === 2),
+		).toHaveLength(1);
+	}
+
+	it('whose answer was lost is found on the next sync, not sent again', async () => {
+		let patches = 0;
+		let lose = true;
+		const { r, fake, d, elsewhere } = await chained({
+			fetch: (f) => async (input, init) => {
+				const res = await f(input, init);
+				const url =
+					typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+				// The merge commit's ref update (the third PATCH) lands; its answer never comes back.
+				// From the merge commit's (the second PATCH) on, every answer is lost, its retries too.
+				if (init?.method === 'PATCH' && url.includes('/git/refs/') && ++patches >= 2 && lose) {
+					throw new TypeError('the answer was lost');
+				}
+				return res;
+			},
+		});
+		expect((await d.c.sync()).kind).not.toBe('synced');
+		lose = false;
+		const head = fake.head('octo/plans');
+		expect(await d.c.sync()).toMatchObject({ kind: 'synced', revision: head });
+		expect(fake.head('octo/plans')).toBe(head);
+		once(fake, elsewhere);
+		expect(d.c.queue).toHaveLength(0);
+		expect(remoteTexts(r)).toEqual(d.texts());
+	});
+
+	it('whose base the tab could not store is found after a reload, not sent again', async () => {
+		const { r, fake, d, elsewhere } = await chained();
+		const store = d.c.core.d.store as LocalStore;
+		const dies = (): Promise<never> =>
+			Promise.reject(new StorageFailure(storageError('server', 'the tab died')));
+		(d.c.core as unknown as { d: object }).d = {
+			...d.c.core.d,
+			store: {
+				...store,
+				written: dies,
+				setBase: store.setBase.bind(store),
+				enqueue: store.enqueue.bind(store),
+				dequeue: store.dequeue.bind(store),
+				setConflict: store.setConflict.bind(store),
+			},
+		};
+		expect((await d.c.sync()).kind).toBe('failed');
+		const head = fake.head('octo/plans');
+		const b = await d.reload();
+		opened.push(b);
+		expect(await b.c.sync()).toMatchObject({ kind: 'synced', revision: head });
+		expect(fake.head('octo/plans')).toBe(head);
+		once(fake, elsewhere);
+		expect(b.c.queue).toHaveLength(0);
+		expect(remoteTexts(r)).toEqual(b.texts());
 	});
 });
 

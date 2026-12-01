@@ -38,7 +38,7 @@ import type { MergeConflict, Resolution, WorkspaceMerge } from '../tjp/merge/typ
 import type { WorkspaceSnapshot } from '../workspace/workspace';
 import type { SyncCore } from './core';
 import { oursCounts, pendingMerge, reviewMerge, summarizeBase } from './merge-review';
-import { baseAfter, CANCELLED, changedPaths, textsOf, type Texts } from './queue';
+import { baseAfter, CANCELLED, changedPaths, splitChain, textsOf, type Texts } from './queue';
 import type { SyncOutcome } from './types';
 
 /** The provider's side: decoded text with the header data (`StoredConflict.theirs`). */
@@ -68,10 +68,12 @@ export class MergeFlow {
 		this.#c = core;
 	}
 
-	async readGitHub(): Promise<Theirs> {
+	/** The remote head's text, with its parents (only for `#landed`; never stored). */
+	async readGitHub(): Promise<Theirs & { readonly parents?: readonly string[] }> {
 		const c = this.#c;
 		const s = await c.d.provider.read(c.d.location as GitHubLocation, c.abort.signal);
-		return { ...decodeSnapshot(s), author: s.author, at: s.at };
+		const theirs: Theirs = { ...decodeSnapshot(s), author: s.author, at: s.at };
+		return s.parents ? { ...theirs, parents: s.parents } : theirs;
 	}
 
 	async readFolder(): Promise<Theirs> {
@@ -96,7 +98,7 @@ export class MergeFlow {
 				if (head === c.base.revision) return { kind: 'clean', pulled: false };
 				const theirs = await this.readGitHub();
 				c.live();
-				if (await this.#landed(theirs)) return { kind: 'clean', pulled: false };
+				if (await this.#landed(theirs, theirs.parents)) return { kind: 'clean', pulled: false };
 				return await this.take(theirs, 'github');
 			}
 			const fc = await folderChange(
@@ -124,15 +126,22 @@ export class MergeFlow {
 	 * The remote head is the queue's first writes, landed already (T7 review H2: a tab that died
 	 * before it stored that, or an answer that was lost): it differs from the base in exactly those
 	 * writes' files, with their text. Then they are written at the head, not merged again.
+	 *
+	 * With a chain waiting under a merge (queue.ts), what lands first is the merge commit: the
+	 * chain and the first write after it. The head is that commit when its second parent is the
+	 * base (the remote side it merged) and its text is the base's with that write's files (T7
+	 * re-check: the chain's tip is made again on every attempt, so its id cannot be compared).
 	 */
-	async #landed(theirs: Theirs): Promise<boolean> {
+	async #landed(theirs: Theirs, parents: readonly string[] | undefined): Promise<boolean> {
 		const c = this.#c;
-		if (c.base.merge?.chain) return false;
 		const base = c.base;
+		const { chain, rest } = splitChain(base, c.queue);
+		if (chain.length > 0 && (parents?.length !== 2 || parents[1] !== base.revision)) return false;
+		const writes = chain.length > 0 ? rest : c.queue;
 		const expected = new Map(base.files);
 		const changed = new Set<WorkspacePath>();
 		let match = -1;
-		for (const [k, w] of c.queue.entries()) {
+		for (const [k, w] of writes.entries()) {
 			for (const p of w.changed) {
 				expected.set(p, w.files.get(p) ?? '');
 				changed.add(p);
@@ -147,9 +156,11 @@ export class MergeFlow {
 				}
 			}
 			if (same) match = k;
+			// Under a merge only the merge commit itself can be the head's second-parent match.
+			if (chain.length > 0) break;
 		}
 		if (match < 0) return false;
-		const sent = c.queue.slice(0, match + 1);
+		const sent = [...chain, ...writes.slice(0, match + 1)];
 		const last = sent.at(-1)!;
 		const next = baseAfter(base, theirs.revision, expected, changed, last.summary);
 		await c.written(
