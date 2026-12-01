@@ -26,7 +26,14 @@ function fakeWorker(): PwaWorker & { calls: string[] } {
 	};
 }
 
-function rig(o: { build?: string; returning?: boolean; standalone?: boolean } = {}) {
+function rig(
+	o: {
+		build?: string;
+		returning?: boolean;
+		standalone?: boolean;
+		ask?: (answered: string | null) => boolean;
+	} = {},
+) {
 	const win = new EventTarget() as EventTarget & {
 		matchMedia: (q: string) => { matches: boolean };
 	};
@@ -41,6 +48,7 @@ function rig(o: { build?: string; returning?: boolean; standalone?: boolean } = 
 		prefs: prefs(o.returning ? { [MARKER_KEY]: '1' } : {}),
 		win: win as unknown as Window,
 		load,
+		...(o.ask ? { ask: o.ask } : {}),
 	});
 	return { pwa, win, worker, load, startPwa };
 }
@@ -151,6 +159,17 @@ describe('AppPwa', () => {
 		await tick();
 		expect(await pwa.activateUpdate(UPDATE)).toBe('reloading');
 		expect(worker.calls).toEqual(['update', 'activate true']);
+	});
+
+	it('asks again after the wait knowing what was confirmed before this Reload (re-check nit)', async () => {
+		const ask = vi.fn((answered: string | null) => answered === 'unsaved');
+		const { pwa } = rig({ build: 'dev', ask });
+		await pwa.activateUpdate({ ...UPDATE, answered: 'unsaved' });
+		expect(pwa.ask()).toBe(true);
+		expect(ask).toHaveBeenLastCalledWith('unsaved');
+		await pwa.activateUpdate(UPDATE);
+		expect(pwa.ask()).toBe(false);
+		expect(ask).toHaveBeenLastCalledWith(null);
 	});
 
 	it('does not look for the worker before the first result; start() does it then (review L3)', async () => {

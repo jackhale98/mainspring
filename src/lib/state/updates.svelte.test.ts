@@ -115,8 +115,11 @@ describe('AppUpdates with a service worker (ADR-0012 #6)', () => {
 			worker: takes,
 			location: loc,
 		});
-		expect(await u.reload(null, () => true)).toBe(true);
-		expect(takes.activateUpdate).toHaveBeenCalledWith(expect.objectContaining({ newer: false }));
+		expect(await u.reload('unsaved', () => true)).toBe(true);
+		// What was confirmed goes with it, so the question after the wait is not the same one again.
+		expect(takes.activateUpdate).toHaveBeenCalledWith(
+			expect.objectContaining({ newer: false, answered: 'unsaved' }),
+		);
 		expect(reload).not.toHaveBeenCalled();
 		const plain = worker();
 		const v = new AppUpdates({

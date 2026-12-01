@@ -59,6 +59,11 @@ export interface ActivateOptions {
 	readonly newer: boolean;
 	/** Fetches the page from the network past every cache: whether that worked, just now. */
 	readonly reachable: () => Promise<boolean>;
+	/**
+	 * What the person already confirmed before this Reload (reload-question.ts), so the question
+	 * asked again after the wait is not the same one twice (pwa.svelte.ts `ask`). Not read here.
+	 */
+	readonly answered?: string | null;
 }
 
 /** The state this chunk writes (an `AppPwa`). */

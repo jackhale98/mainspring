@@ -135,6 +135,7 @@ export class AppUpdates {
 			? await w.activateUpdate({
 					newer: this.#checked === 'available',
 					reachable: () => pageReachable(loc.href, this.#fetch),
+					answered: question,
 				})
 			: 'plain';
 		if (r === 'reloading') return true;

@@ -64,6 +64,9 @@
  *   build's engine.
  */
 
+// The build id ends in the build's UTC time as `yyyymmddhhmm` (scripts/astro-build-id.mjs): the tidy
+// compares builds by it and never deletes a newer one. Keep that ending if the id's shape changes.
+
 /** From the page to the service worker (6.6). */
 export type ToServiceWorker =
 	| { readonly type: 'skip-waiting' }

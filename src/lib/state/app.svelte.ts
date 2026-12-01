@@ -415,10 +415,11 @@ export class AppState implements AppStorageState {
 				build: BUILD.id,
 				prefs: this.#prefs,
 				flush: () => this.flush(),
-				// Asked again right before the update's reload: a save may have begun meanwhile.
-				ask: () => {
+				// Asked again right before the update's reload: a save may have begun meanwhile. Not
+				// the question the person confirmed a moment ago, though.
+				ask: (answered) => {
 					const q = this.reloadQuestion;
-					return q === null || this.#confirm(reloadQuestionText(q));
+					return q === null || q === answered || this.#confirm(reloadQuestionText(q));
 				},
 			});
 		this.keeping = new Keeping(
