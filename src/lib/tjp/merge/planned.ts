@@ -23,25 +23,69 @@ function only(e: Element | undefined): SyntaxNode | null {
 	return e && e.kind === 'stmt' && e.stmts.length === 1 ? (e.stmts[0] as SyntaxNode) : null;
 }
 
+/** An element's statement by side and start (check.ts `at`), '' when it is not one statement. */
+const key = (s: SideIx, e: Element): string => {
+	const st = only(e);
+	return st ? at(s, st) : '';
+};
+
 export const held = (plan: BlockPlan, e: Element | undefined): boolean => {
 	const st = only(e);
 	return !!st && plan.holds.has(at(1, st));
 };
 
-/** Whether a statement the plan leaves out lies between the first and last element of a run. */
-export function holesIn(seq: Seq, run: readonly Element[], plan: BlockPlan, s: SideIx): boolean {
+/** Whether a statement the plan leaves out (not one of `except`) lies within a run. */
+export function holesIn(
+	seq: Seq,
+	run: readonly Element[],
+	plan: BlockPlan,
+	s: SideIx,
+	except: ReadonlySet<Element> = new Set(),
+): boolean {
 	const first = run[0];
 	const last = run[run.length - 1];
 	if (!first || !last) return false;
 	return seq.els.some((e) => {
 		const st = only(e);
-		return !!st && plan.drops.has(at(s, st)) && e.from >= first.from && e.to <= last.to;
+		return (
+			!!st && !except.has(e) && plan.drops.has(at(s, st)) && e.from >= first.from && e.to <= last.to
+		);
 	});
 }
 
-/** Whether a run the plan does not shape holds a statement the plan holds or leaves out. */
-export function strays(given: Tri<Seq>, run: Tri<Element[]>, plan: BlockPlan): boolean {
-	return run[1].some((e) => held(plan, e)) || SIDES.some((s) => holesIn(given[s], run[s], plan, s));
+/**
+ * The run a plan does not shape, to merge as usual (keyed.ts `runMerge`); marks the plan failed
+ * when the run holds a statement the plan holds or leaves out. Where the base has the run, each
+ * side's run takes back the copies of identical additions the plan left out of its gap whose kept
+ * copy is in the other side's run (when they sit among the run's elements): a conflict over the
+ * run then offers each side as it wrote it, with its own copy, so either choice keeps one copy
+ * and the region does not depend on which copy the plan kept (seed 1525194756). `twinEnds`
+ * already took such copies off the run's ends, outside the conflict; inside the run they cannot
+ * leave it without splitting the region.
+ */
+export function asUsual(given: Tri<Seq>, t: Trimmed, plan: BlockPlan): Tri<Element[]> {
+	const back = new Set<Element>();
+	const run = SIDES.map((s) => {
+		if (s === 0 || t.run[0].length === 0) return t.run[s];
+		const other: SideIx = s === 1 ? 2 : 1;
+		const kept = new Set(t.run[other].map((e) => key(other, e)));
+		const twin = (e: Element): boolean => kept.has(plan.twins.get(key(s, e)) ?? '');
+		const gap = t.gaps[s];
+		const ins = gap.map((e) => t.run[s].includes(e) || twin(e));
+		const lo = ins.indexOf(true);
+		const hi = ins.lastIndexOf(true);
+		if (lo < 0 || ins.slice(lo, hi + 1).includes(false)) return t.run[s];
+		const out = gap.slice(lo, hi + 1);
+		for (const e of out) if (!t.run[s].includes(e)) back.add(e);
+		return out;
+	}) as unknown as Tri<Element[]>;
+	if (
+		run[1].some((e) => held(plan, e)) ||
+		SIDES.some((s) => holesIn(given[s], run[s], plan, s, back))
+	) {
+		plan.failed = true;
+	}
+	return run;
 }
 
 /**
@@ -109,10 +153,6 @@ export function twinEnds(
 ): Trimmed {
 	const as: Trimmed = { run, pos, gaps, post: [] };
 	if (!plan) return as;
-	const key = (s: SideIx, e: Element): string => {
-		const st = only(e);
-		return st ? at(s, st) : '';
-	};
 	// Each side's run with the copies left out whose kept copy is in the other side's run.
 	const side = (s: 1 | 2): Element[] => {
 		const other: SideIx = s === 1 ? 2 : 1;

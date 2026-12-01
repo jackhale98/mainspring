@@ -188,3 +188,19 @@ describe('an identical addition kept once beside a block one side deleted and th
 		for (const text of [r.ab, r.ba]) expect(count(text, /task zed/g)).toBe(1);
 	});
 });
+
+describe('an identical addition kept once inside a run both sides changed (seed 1525194756)', () => {
+	it('is one conflict over the run, each side offered with its own copy, whichever side is ours', () => {
+		const head = (body: string): string => `project p "P" 2027-01-04 +3m {\n${body}}\n`;
+		const r = both(
+			head('  now 2027-01-04\n'),
+			head('  timeformat "%Y-%m-%d"\n  currency "EUR"\n  now 2027-01-04\n'),
+			head('  currency "EUR"\n'),
+		);
+		expect(r.c).toEqual([
+			'block|both-edited|  now 2027-01-04\n' +
+				'|  timeformat "%Y-%m-%d"\n  currency "EUR"\n  now 2027-01-04\n|  currency "EUR"\n',
+		]);
+		for (const text of [r.ab, r.ba]) expect(count(text, /currency "EUR"/g)).toBe(1);
+	});
+});
