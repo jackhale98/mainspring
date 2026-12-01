@@ -22,7 +22,6 @@ export function only(e: Element | undefined): SyntaxNode | null {
 	return e && e.kind === 'stmt' && e.stmts.length === 1 ? (e.stmts[0] as SyntaxNode) : null;
 }
 
-/** An element's statement by side and start (check.ts `at`), '' when it is not one statement. */
 /**
  * Whether an element declares something other than a task (a resource, account, shift, macro,
  * flag …): statements after it may use it, so it is never moved behind them. A task keeps its
@@ -36,6 +35,7 @@ export function declaresAhead(cx: Cx, s: SideIx, e: Element): boolean {
 	return kind ? kind !== 'task' : statementKey(st, text) !== attrName(st, text);
 }
 
+/** An element's statement by side and start (check.ts `at`), '' when it is not one statement. */
 export const key = (s: SideIx, e: Element): string => {
 	const st = only(e);
 	return st ? at(s, st) : '';

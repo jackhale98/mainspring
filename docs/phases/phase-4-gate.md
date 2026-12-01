@@ -68,19 +68,18 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
 - **Merge: twin across runs fixed (2026-12-01).** A statement both sides added, kept once, could be left out
   of one side of a conflict, so taking that side dropped it. Fixed with a property that resolves every
   conflict both ways (`resolution-testing.ts`) and deterministic cases (`ends.test.ts`, `swap.test.ts`).
-  Follow-ups from its review, all older than the fix, to do before T16 ships to people:
-  1. **A moved single-valued statement** (one side moves `note`/`priority` past a statement that is not
-     unique, the other edits it in place): one resolution holds both values; the plan schedules with one
-     `attr_overwrite` warning and the later value wins, so "Keep mine" can silently become theirs.
-     `moves.ts` does not see the move.
-  2. **A resource added at two levels** (top level on one side, inside a group on the other): "Take
-     theirs" puts it at ours' place, so `allocate <group>` silently stops covering it.
-  3. **A declaration emitted after a conflict** (`ends.ts` `post`): "Take theirs" can put a `resource`
-     after a task that allocates it; the engine reports `resource_id_expected` (an error, not silent).
-  4. **The resolution oracle's "doubled" rule** counts text across the whole file, so a real doubling
-     in one block hides behind a deletion elsewhere; count within the owning block.
+  The four follow-ups from its review (a moved single-valued statement, a resource added at two levels,
+  a declaration emitted after a conflict, the oracle's "doubled" rule) were fixed on 2026-12-01
+  (`tests/fidelity/merge-cases.test.ts` schedules every resolution of each). Still open:
+  1. **A file with no final newline** whose last block one side deletes and the other changes: the
+     merged text joins two lines (`…+1mtask a "A" {`), on either choice. Found in the T16 review.
+  2. **A resource added at two levels with other edits between the copies** falls back to one conflict
+     over the whole file: nothing is lost, but "Keep mine" also drops theirs' unrelated edits, and the
+     subject still names the resource. Rare.
+  3. **Merge steps over budget:** single steps of 37 to 58 ms in the "no trees" and "trees given" perf
+     runs, at the fix and before it, against 12.5 ms on desktop (section 26).
   The swap law still fails for adjacent independent deletions grouped in one region (both resolutions
-  are safe).
+  are safe). The oracle's remaining blind spots are made-up results only (no real merge found).
 - **`src/lib/tjp/merge/supplements.ts` has no unit test beside it** (CLAUDE.md); older than Phase 4's
   merge fixes. Add one with the next merge change.
 - **CI, 2026-12-01:** the clipboard export test (`export.spec.ts`) timed out twice at 5 s on one desktop
