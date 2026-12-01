@@ -11,6 +11,7 @@ import {
 	judge,
 	main,
 	markdown,
+	repeatVisitMeasures,
 	workloadMeasures,
 } from '../../scripts/ci/timing-check.mjs';
 import { flakyTests } from '../../scripts/ci/flaky-summary.mjs';
@@ -170,5 +171,48 @@ describe('flakyTests', () => {
 
 	it('lists nothing for an empty report', () => {
 		expect(flakyTests({})).toEqual([]);
+	});
+});
+
+describe('repeat visit measures (T12)', () => {
+	const file = (runs: { firstScheduleMs: number; longestBootTaskMs: number }[]) => ({
+		desktop: { runs },
+		'iphone-14': { runs: [{ firstScheduleMs: 30_000, longestBootTaskMs: 0 }] },
+	});
+
+	it('judges the desktop first schedule against 4 s and the boot task against 50 ms', () => {
+		const rows = repeatVisitMeasures(
+			file([
+				{ firstScheduleMs: 2600, longestBootTaskMs: 0 },
+				{ firstScheduleMs: 9000, longestBootTaskMs: 120 },
+				{ firstScheduleMs: 2800, longestBootTaskMs: 0 },
+			]),
+		);
+		expect(rows.map((r) => [r.name, r.budget, r.runs, r.best, r.gross])).toEqual([
+			['repeat visit gantt-200: first schedule ms', BUDGETS.repeatFirstScheduleMs, 3, 2600, false],
+			[
+				'repeat visit gantt-200: longest task in the boot ms',
+				BUDGETS.repeatBootTaskMs,
+				3,
+				0,
+				false,
+			],
+		]);
+	});
+
+	it('is gross only when every run is over twice the budget', () => {
+		const rows = repeatVisitMeasures(
+			file([
+				{ firstScheduleMs: 8100, longestBootTaskMs: 101 },
+				{ firstScheduleMs: 9000, longestBootTaskMs: 150 },
+				{ firstScheduleMs: 8500, longestBootTaskMs: 120 },
+			]),
+		);
+		expect(rows.map((r) => r.gross)).toEqual([true, true]);
+	});
+
+	it('has nothing to judge without a desktop record', () => {
+		expect(repeatVisitMeasures(null)).toEqual([]);
+		expect(repeatVisitMeasures({ 'pixel-7': { runs: [] } })).toEqual([]);
 	});
 });
