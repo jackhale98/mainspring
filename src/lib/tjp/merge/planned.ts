@@ -90,12 +90,15 @@ export interface Trimmed {
 }
 
 /**
- * A run both sides added at one place, without what both added alike at its start and end when
- * that holds an identical addition the plan kept once (`BlockPlan.twins`): the copy kept is
- * emitted there (the start now, the end in `post`), as the merge does with lines equal on both
- * sides, and the rest is merged. Without this the copy left out was missing from its side's run,
- * so a conflict over the rest held the kept copy on one side only, and the swapped merge offered
- * other texts (seed 1890115734). A run where no such pair is at either end is returned as it is.
+ * A run without what both sides added alike at its start and end when that holds an identical
+ * addition the plan kept once (`BlockPlan.twins`): the copy kept is emitted there (the start now,
+ * the end in `post`), outside any conflict over the rest, as the merge does with lines equal on
+ * both sides, and the rest is merged. Without this the copy left out was missing from its side's
+ * run, so a conflict over the rest held the kept copy on one side only, and the swapped merge
+ * offered other texts (seed 1890115734; seed 1446471058, where one side deleted a block and the
+ * other changed it, each adding the same task beside it). Where the base has the run (a change,
+ * not only additions), only twins are taken off its ends. A run where no twin is at either end is
+ * returned as it is.
  */
 export function twinEnds(
 	cx: Cx,
@@ -105,7 +108,7 @@ export function twinEnds(
 	plan: BlockPlan | undefined,
 ): Trimmed {
 	const as: Trimmed = { run, pos, gaps, post: [] };
-	if (!plan || run[0].length > 0) return as;
+	if (!plan) return as;
 	const key = (s: SideIx, e: Element): string => {
 		const st = only(e);
 		return st ? at(s, st) : '';
@@ -130,7 +133,7 @@ export function twinEnds(
 		const [kx, ky] = [key(1, x), key(2, y)];
 		if (plan.twins.get(kx) === ky) return { x, y, s: 2, e: y, twin: true };
 		if (plan.twins.get(ky) === kx) return { x, y, s: 1, e: x, twin: true };
-		if (plan.drops.has(kx) || plan.drops.has(ky)) return null;
+		if (plan.drops.has(kx) || plan.drops.has(ky) || run[0].length > 0) return null;
 		const same = textOf(cx, 1, whole(x)) === textOf(cx, 2, whole(y));
 		return same ? { x, y, s: 1, e: x, twin: false } : null;
 	};

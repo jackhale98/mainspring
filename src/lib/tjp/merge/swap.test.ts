@@ -12,7 +12,10 @@ const H = 'project p "P" 2027-01-04 +3m\n';
 /** A conflict as both orders must agree on it: ours and theirs swapped for the second order. */
 const said = (c: MergeConflict, swap: boolean): string => {
 	const s = c.subject;
-	const what = s.kind === 'attribute' ? s.attr : s.kind === 'text' ? '' : s.change;
+	const flip = { 'deleted-ours': 'deleted-theirs', 'deleted-theirs': 'deleted-ours' } as const;
+	const change = (x: string): string =>
+		swap && (x === 'deleted-ours' || x === 'deleted-theirs') ? flip[x] : x;
+	const what = s.kind === 'attribute' ? s.attr : s.kind === 'text' ? '' : change(s.change);
 	return `${s.kind}|${what}|${c.base}|${swap ? c.theirs : c.ours}|${swap ? c.ours : c.theirs}`;
 };
 
@@ -166,5 +169,22 @@ describe('an identical addition kept once elsewhere than the other side’s copy
 			expect(count(text, /currency "EUR"/g)).toBe(1);
 			expect(text).not.toContain('timezone');
 		}
+	});
+});
+
+describe('an identical addition kept once beside a block one side deleted and the other changed (seed 1446471058)', () => {
+	it('the shared task is outside the deletion conflict, whichever side is ours', () => {
+		const review = (effort: string): string =>
+			`task review "Review" {\n  task a "A" {\n    effort ${effort}\n  }\n}\n`;
+		const zed = 'task zed "New task" {\n  duration 9h\n}\n';
+		const tail = 'task demo "Demo" {\n  duration 6h\n}\n';
+		const r = both(
+			`${H}${review('1d')}${tail}`,
+			`${H}${review('2d')}${zed}${tail}`,
+			`${H}${zed}${tail}`,
+		);
+		expect(r.c.map((c) => c.split('|').slice(0, 2).join('|'))).toEqual(['block|deleted-theirs']);
+		expect(r.c[0]).not.toContain('task zed');
+		for (const text of [r.ab, r.ba]) expect(count(text, /task zed/g)).toBe(1);
 	});
 });
