@@ -12,6 +12,11 @@
  *   assets are checked by SHA-256 against the list, so a cache never holds another build's page
  *   or a damaged download: a mismatch fails the install, and the worker that serves now stays.
  *   A new worker then waits: the page shows "New version · Reload" and sends `skip-waiting`.
+ * - **The engine cache's ruby.wasm** (phase-4.md 9.3, adopted by the user on 2026-12-01). Once its
+ *   published file checks out, ruby.wasm goes in uncompressed, as `application/wasm`, so the engine
+ *   worker compiles it as it streams and Chromium's code cache serves the compile on later visits;
+ *   an entry an older build kept as published is put in again so. A write over the quota keeps the
+ *   published file instead (9.4): the worker gunzips it as before.
  * - **Activate.** Claims the open pages, tidies (below) and tells the pages its `status`.
  * - **Tidy** (review M1; re-review B1, L1). Each app page says its build with `status`; a build's
  *   app cache, and the engine entries its manifest names, stay while a window of that build is open,
@@ -39,6 +44,8 @@ import {
 	engineUrls,
 	expectedEngineSha,
 	isAppPage,
+	isGzip,
+	isQuotaError,
 	keptBuilds,
 	missing,
 	olderThan,
@@ -46,6 +53,9 @@ import {
 	routeTable,
 	staleCaches,
 	staleEngineEntries,
+	storesUncompressed,
+	upgradable,
+	WASM_HEADERS,
 	type EngineEntry,
 	type Precache,
 } from './precache';
@@ -124,12 +134,47 @@ function copy(r: Response, bytes: ArrayBuffer): Response {
 	return new Response(bytes, { status: 200, statusText: 'OK', headers });
 }
 
-/** Fetches an engine asset and checks it; null when it is not the bytes this build names. */
-async function verifiedEngine(e: EngineEntry, cache: RequestCache): Promise<Response | null> {
-	const r = await fetchOk(e.url, cache);
+/** An engine asset's bytes with the response they came in, once they are the bytes this build names. */
+interface Checked {
+	readonly r: Response;
+	readonly bytes: ArrayBuffer;
+}
+
+/** Reads and checks an engine asset's response; null when its bytes are not this build's. */
+async function checkedEngine(e: EngineEntry, r: Response): Promise<Checked | null> {
 	const bytes = await r.arrayBuffer();
 	const ok = (await sha256(bytes)) === expectedEngineSha(e, new Uint8Array(bytes));
-	return ok ? copy(r, bytes) : null;
+	return ok ? { r, bytes } : null;
+}
+
+const fetchedEngine = async (e: EngineEntry, cache: RequestCache): Promise<Checked | null> =>
+	checkedEngine(e, await fetchOk(e.url, cache));
+
+/** ruby.wasm uncompressed, typed `application/wasm` (phase-4.md 9.3). */
+async function uncompressed(bytes: ArrayBuffer): Promise<Response> {
+	const raw = isGzip(new Uint8Array(bytes))
+		? await new Response(
+				new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')),
+			).arrayBuffer()
+		: bytes;
+	return new Response(raw, { status: 200, statusText: 'OK', headers: WASM_HEADERS });
+}
+
+/**
+ * Puts a checked engine asset in the engine cache (phase-4.md 9.3, 9.4). ruby.wasm goes in
+ * uncompressed, as `application/wasm`, which the engine worker compiles as it streams, so Chromium's
+ * code cache serves the compile on later visits; the rest goes in as fetched. When the larger write
+ * is over the quota, the published file goes in instead: the worker then gunzips it as before,
+ * without the code cache, and the app still opens offline.
+ */
+async function putEngine(cache: Cache, e: EngineEntry, c: Checked): Promise<void> {
+	if (!storesUncompressed(e)) return cache.put(e.url, copy(c.r, c.bytes));
+	try {
+		await cache.put(e.url, await uncompressed(c.bytes));
+	} catch (error) {
+		if (!isQuotaError(error)) throw error;
+		await cache.put(e.url, copy(c.r, c.bytes));
+	}
 }
 
 async function install(): Promise<void> {
@@ -146,11 +191,20 @@ async function install(): Promise<void> {
 		await app.put(url, copy(r, bytes));
 	});
 	await pool(P.engine, 2, async (e) => {
-		if (await engine.match(e.url)) return;
+		const have = await engine.match(e.url);
+		if (have) {
+			// An older build kept ruby.wasm as published: put it in again uncompressed, from its own
+			// bytes once they check out. Best effort: the entry as it is still boots the engine.
+			if (upgradable(e, have.headers.get('content-type'))) {
+				const c = await checkedEngine(e, have).catch(() => null);
+				if (c) await putEngine(engine, e, c).catch(() => undefined);
+			}
+			return;
+		}
 		// The engine worker's download is usually in the HTTP cache; a damaged copy there is passed by.
-		const r = (await verifiedEngine(e, 'default')) ?? (await verifiedEngine(e, 'reload'));
-		if (!r) throw new Error(`engine asset failed its check: ${e.url}`);
-		await engine.put(e.url, r);
+		const c = (await fetchedEngine(e, 'default')) ?? (await fetchedEngine(e, 'reload'));
+		if (!c) throw new Error(`engine asset failed its check: ${e.url}`);
+		await putEngine(engine, e, c);
 	});
 }
 
@@ -295,10 +349,8 @@ async function engineAsset(e: FetchEvent, key: string, fresh: boolean): Promise<
 	if (entry && r.ok) {
 		const clone = r.clone();
 		e.waitUntil(
-			clone.arrayBuffer().then(async (bytes) => {
-				if ((await sha256(bytes)) === expectedEngineSha(entry, new Uint8Array(bytes))) {
-					await cache.put(key, copy(clone, bytes));
-				}
+			checkedEngine(entry, clone).then(async (c) => {
+				if (c) await putEngine(cache, entry, c);
 			}),
 		);
 	}

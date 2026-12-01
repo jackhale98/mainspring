@@ -302,3 +302,33 @@ describe('large chunks without anchors: a shared edit is never applied twice (N5
 		);
 	});
 });
+
+describe('anchors do not depend on which side is ours (merge property seed 1727813312)', () => {
+	// One side moves a block above its neighbour, the other swaps two lines inside it: the lines
+	// once in all three lists are out of order on both sides, and the anchors kept were the
+	// longest run in ours' order first, so the swapped merge cut other chunks and diffed apart.
+	const swapped = (rs: ReturnType<typeof diff3Regions>): string[] =>
+		rs.map((r) => {
+			const kind = r.kind === 'ours' ? 'theirs' : r.kind === 'theirs' ? 'ours' : r.kind;
+			return JSON.stringify({ kind, o: r.o, a: r.b, b: r.a });
+		});
+	const mirrored = (o: string[], a: string[], b: string[], limit?: number): void => {
+		const ab = diff3Regions(o, a, b, limit).map((r) => JSON.stringify(r));
+		expect(swapped(diff3Regions(o, b, a, limit))).toEqual(ab);
+	};
+
+	it('gives mirrored regions when each side reorders the anchors its own way', () => {
+		mirrored(['e\n', '}\n', 'b\n'], ['}\n', 'b\n', 'e\n'], ['b\n', 'e\n', '}\n'], 0);
+	});
+
+	it('gives mirrored regions for any three lists of lines (anchors at every size)', () => {
+		const line = fc.constantFrom('a\n', 'b\n', 'c\n', 'd\n', 'e\n', 'f\n', '}\n', 'g\n');
+		const list = fc.array(line, { maxLength: 8 });
+		fc.assert(
+			fc.property(list, list, list, fc.constantFrom(0, 1, 4), (o, a, b, limit) =>
+				mirrored(o, a, b, limit),
+			),
+			{ ...SEED, numRuns: 2000 },
+		);
+	});
+});

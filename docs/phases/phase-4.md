@@ -458,9 +458,19 @@ The engine-specialist tries storing the decompressed `ruby.wasm` as an `applicat
 
 The SHA-256 check must stay (hash a tee of the stream).
 
+**Result: adopted by the user on 2026-12-01** at a measured 23% against the 25% criterion (37.8% on a busy machine). The boot long task is gone (none in 19 of 19 quiet repeat visits), and the storage grows by 24 to 25 MB. The spike note is `docs/phases/phase-4-spike-t12.md`; the decision is the ADR-0020 amendment of 2026-12-01.
+- Over the quota, the published file is kept, and the worker gunzips it as before (9.4).
+- The worker's second fetch after a failed check is marked `?recheck` (T11's contract had `cache: 'reload'`, which Chromium also sets whenever its cache is off).
+- The timing tier records the repeat visit and asserts no long task in a desktop repeat boot (`engine-repeat-visit.spec.ts`).
+
 ### 9.4 Quota, eviction and persistence
 
-- Expected use is about 11 MB of engine and app files, plus plans (KBs to a few MB). The engine cache would be about 40 MB if 9.3 is adopted.
+- **Expected use.**
+  - The engine and app files take about 12 MB as published, plus plans (KBs to a few MB).
+  - With 9.3 adopted, the engine cache is about 31 MB: ruby.wasm uncompressed is 30.6 MB in place of 9.1 MB.
+  - Chromium keeps about 4 MB of code cache beside it.
+  - Altogether that is 24 to 25 MB more: 13.4 MB becomes 37.5 MB after the first repeat visit and 38.7 MB after three more, on Pixel 7 emulation.
+- **Over the quota.** When the uncompressed write fails as over the quota, the published file is kept, so the app still opens offline, without the code cache. If nothing fits, the first install fails and Settings says the app is not available offline yet (review L5).
 - `navigator.storage.persist()` is requested after the first save of a plan or after install, never on the first visit. Settings show the result, usage and quota.
 - **Eviction.** A marker in both `localStorage` and IndexedDB records that plans exist. If the store is empty while the marker says otherwise, the app says plainly that the browser cleared its stored plans and points to GitHub or Export. WebKit may clear a site's storage after seven days of browser use without a visit, and a Home Screen app is counted separately. Plans in browser storage on iOS are therefore described as "in this browser", and GitHub is recommended.
 

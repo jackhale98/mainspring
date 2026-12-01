@@ -8,11 +8,11 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
 
 | Item | Now |
 | --- | --- |
-| Last green commit on main | `a6bc35db` (branch run 46653169456, 2026-12-01; T11; main fast-forwarded) |
-| Merged on the branch, CI pending | T14 part two (Commit sheet, queue, needs review, Ctrl/Cmd+S) |
-| Done and on main | T1 (ADR-0019, ADR-0020 and amendments), T3 (interfaces), T4 (plans kept in the browser), T5 (folder provider, import, export), T8 (GitHub provider and its fake), T15a (plan chooser, folder controls), T27a and T27b (New file), T7 (sync controller), T11 (service worker, offline, update flow), T6 (merge), T13 wave 1 and its CI workflow (the OpenSSL-free ruby.wasm builds and keeps golden parity in CI; the app still ships the stock engine), T14 part one (sync status control and panel; polish 22), T18 (export of the Gantt as PNG and of tasks as CSV) |
-| In progress | The merge fixes (twin across runs, swap asymmetry), T12 (code-cache spike) |
-| Not started | T12 (code-cache spike), T13 finish (switch the engine, notices), T15 GitHub part (sign-in, repo pick), T16 (conflict view), T17 (settings, install), T19 (CSP), T20 (the rest of the fixtures), T21 to T24, T25, T26; polish 20 and 21 |
+| Last green commit on main | `7035a915` (branch run 46688937457, 2026-12-01; T12 wasm code cache; main fast-forwarded) |
+| Merged on the branch, CI pending | None |
+| Done and on main | T1 (ADR-0019, ADR-0020 and amendments), T3 (interfaces), T4 (plans kept in the browser), T5 (folder provider, import, export), T8 (GitHub provider and its fake), T15a (plan chooser, folder controls), T27a and T27b (New file), T7 (sync controller), T11 (service worker, offline, update flow), T14 part two (Commit sheet, queue, needs review, Ctrl/Cmd+S), T12 (wasm code cache), T6 (merge), T13 wave 1 and its CI workflow (the OpenSSL-free ruby.wasm builds and keeps golden parity in CI; the app still ships the stock engine), T14 part one (sync status control and panel; polish 22), T18 (export of the Gantt as PNG and of tasks as CSV) |
+| In progress | T16 (conflict view), the merge follow-ups (watch list) |
+| Not started | T13 finish (switch the engine, notices), T15 GitHub part (sign-in, repo pick), T17 (settings, install), T19 (CSP), T20 (the rest of the fixtures), T21 to T24, T25, T26; polish 20 and 21 |
 | Waiting on the user | T10 (register the GitHub App, the worker's host); the decisions below |
 | First-load bytes | Visual-first 335,532 of 340,000; Text-first 442,750 of 445,000 (CI-style build, 2026-11-24). Phase 4 has added about 5,970 (Visual) and 6,100 (Text) of the 6,000 allowed (section 24): the allowance is used up with T11, T14 part two and T15 still to come |
 | iPhone 14 skips | None outside the allowlist (5 of 6 entries); the four folder tests skip by capability (no `showDirectoryPicker` in WebKit) |
@@ -26,6 +26,11 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
   Pixel 7 and under `/mainspring/`; on an iPhone it is covered by the real-device smoke before the release.
 - **Whole-app guard.** `TOTAL_CAP` in `scripts/js-sizes.mjs` is 720,000 bytes gzip (was 700,000). The growth
   from T11 and T14 part two is in lazy chunks with their own caps; the first-load caps are unchanged.
+- **Wasm code cache (T12, 9.3): adopted** at the measured 23% repeat-visit gain on a quiet desktop
+  (criterion 25%; 38% under load). The boot long task is gone and the engine cache grows by about 24 MB.
+  Spike note: `docs/phases/phase-4-spike-t12.md` (with the T12 merge). The uncompressed engine is
+  stored on Chromium only; Safari and other WebKit browsers keep the compressed one (about 9 MB), since
+  WebKit has no wasm code cache (user, 2026-12-01).
 - **Commit sheet and Ctrl/Cmd+S (phase-4.md section 29).** The desktop Commit window is the shared bottom
   sheet, centred, not a separate dialog; Ctrl/Cmd+S opens the Sync panel when there is nothing to save or
   commit directly. Both kept.
@@ -60,15 +65,25 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
   empty by a failed write; `MergeContext.files` wants ours' parsed files.
 - **T7 known limit.** A pending merge followed by a later conflict, where the newer remote head
   reverted the pending change, can merge wrongly. Rare; recorded rather than fixed in T7.
-- **Merge: a twin across runs (on main, being fixed).** When both sides add the same statement and it
-  ends up in different stretches of the two sides, a conflict can show one side without it, so taking
-  that side drops the statement (review of the swap fixes, 2026-12-01: four reproduced shapes, a project
-  attribute, top-level tasks, an added run, crossed additions). The rare swap asymmetry (about 1 in 1,000
-  random runs; CI's fixed seed passes) has the same roots. No conflict view exists yet (T16), so nobody
-  resolves conflicts in the app today; the fix and a property that resolves every conflict both ways are
-  in progress and land before T16.
+- **Merge: twin across runs fixed (2026-12-01).** A statement both sides added, kept once, could be left out
+  of one side of a conflict, so taking that side dropped it. Fixed with a property that resolves every
+  conflict both ways (`resolution-testing.ts`) and deterministic cases (`ends.test.ts`, `swap.test.ts`).
+  The four follow-ups from its review (a moved single-valued statement, a resource added at two levels,
+  a declaration emitted after a conflict, the oracle's "doubled" rule) were fixed on 2026-12-01
+  (`tests/fidelity/merge-cases.test.ts` schedules every resolution of each). Still open:
+  1. **A file with no final newline** whose last block one side deletes and the other changes: the
+     merged text joins two lines (`…+1mtask a "A" {`), on either choice. Found in the T16 review.
+  2. **A resource added at two levels with other edits between the copies** falls back to one conflict
+     over the whole file: nothing is lost, but "Keep mine" also drops theirs' unrelated edits, and the
+     subject still names the resource. Rare.
+  3. **Merge steps over budget:** single steps of 37 to 58 ms in the "no trees" and "trees given" perf
+     runs, at the fix and before it, against 12.5 ms on desktop (section 26).
+  The swap law still fails for adjacent independent deletions grouped in one region (both resolutions
+  are safe). The oracle's remaining blind spots are made-up results only (no real merge found).
 - **`src/lib/tjp/merge/supplements.ts` has no unit test beside it** (CLAUDE.md); older than Phase 4's
   merge fixes. Add one with the next merge change.
+- **CI, 2026-12-01:** the clipboard export test (`export.spec.ts`) timed out twice at 5 s on one desktop
+  shard, no toast at all; it now waits 20 s for the drawing (it passed on the next run).
 - **Flaky under load, seen once each locally:** `folder.spec.ts` "asks which plan in a folder of
   several" (passed 16 of 16 when repeated); `src/lib/gantt/hit.test.ts` "does not allocate per call"
   (passed alone). The codec and autosave property tests got explicit 30 s timeouts.

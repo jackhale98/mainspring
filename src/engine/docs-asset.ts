@@ -29,6 +29,7 @@
  * editor chunk and a Visual-only session never fetches the docs.
  */
 import { engineDocsMatch } from '../lib/tjp/syntax/docs';
+import { engineAssetUrl } from './engine-url';
 import { docsRef, gunzip, isGzip } from './manifest';
 import type { SyntaxDocs } from './protocol';
 
@@ -82,7 +83,10 @@ export function createEngineDocsLoader(opts: EngineDocsLoaderOptions): EngineDoc
 			const manifest = await get(opts.manifestUrl, { cache: 'no-cache', signal });
 			const ref = docsRef(await manifest.json());
 			if (!ref) return null;
-			const fetched = await get(new URL(ref.path, opts.manifestUrl), {
+			// After a failed load, `?recheck` makes the service worker take it from the network (it
+			// ignores the cache mode, which Chromium sets to 'reload' whenever its cache is off; T12
+			// review M1); `cache: 'reload'` still skips the HTTP cache where no worker runs.
+			const fetched = await get(engineAssetUrl(opts.manifestUrl, ref.path, again), {
 				priority: 'low',
 				signal,
 				...(again ? { cache: 'reload' as const } : {}),

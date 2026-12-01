@@ -29,7 +29,7 @@
  * Merging pauses between steps (types.ts rule 5): `keyedMerge` and what it calls are generators.
  */
 import type { SyntaxNode } from '@lezer/common';
-import { declCount, declsOf, elementAt, type Element } from './elements';
+import { declCount, type Element } from './elements';
 import {
 	emit,
 	emitMerged,
@@ -45,9 +45,10 @@ import {
 import { attrName, blockKind, statementKey } from './hints';
 import { slotOf } from './keywords';
 import { independent } from './check';
-import { emitPlanned, held, holesIn, planned } from './planned';
+import { asUsual, emitPost, gapsOf, twinEnds } from './ends';
+import { emitPlanned, held, planned } from './planned';
+import { moved } from './moves';
 import { alignable, element } from './statement';
-import { diffIndices } from 'node-diff3';
 import { diff3Regions, type IxRange } from './lines';
 import type { Rng } from './out';
 
@@ -111,63 +112,17 @@ export function* keyedMerge(cx: Cx, given: Tri<Seq>, parent: Parent): Step {
 				if (plan && held(plan, e[1])) plan.failed = true;
 				yield* element(cx, e, parent);
 			}
-		} else if (!plan || !emitPlanned(cx, run, pos, parent, plan)) {
-			// A run the plan does not shape merges as usual (check.ts proved the block's changes
-			// independent), unless a statement the plan holds or leaves out is in it.
-			if (
-				plan &&
-				(run[1].some((e) => held(plan, e)) || SIDES.some((s) => holesIn(given[s], run[s], plan, s)))
-			) {
-				plan.failed = true;
+		} else {
+			let t = twinEnds(cx, run, pos, gapsOf(given, seqs, ix), plan);
+			if (!plan || !emitPlanned(cx, t.run, t.pos, parent, plan, t.gaps)) {
+				// A run the plan does not shape merges as usual (check.ts proved the block's changes
+				// independent), unless a statement the plan holds or leaves out is in it.
+				if (plan) t = asUsual(cx, given, t, plan, parent);
+				yield* runMerge(cx, t.run, t.pos, parent);
 			}
-			yield* runMerge(cx, run, pos, parent);
+			emitPost(cx, t, parent, plan);
 		}
 	}
-}
-
-/** Keys (unique ones) of side `s` that sit elsewhere among the keys it shares with the base. */
-function movedOn(o: readonly string[], x: readonly string[]): Set<string> {
-	const keyed = (t: readonly string[], other: ReadonlySet<string>): string[] =>
-		t.filter((k) => k.startsWith('\u0003') && other.has(k));
-	const so = new Set(o);
-	const sx = new Set(x);
-	const out = new Set<string>();
-	for (const h of diffIndices(keyed(o, sx), keyed(x, so)))
-		for (const k of h.buffer2Content) out.add(k);
-	return out;
-}
-
-/**
- * Tasks and resources (unique ones) that side `x` declares inside another element than the base
- * does: a block moved into another block (review L4).
- */
-function movedAcross(cx: Cx, seqs: Tri<Seq>, t: Tri<string[]>, x: 1 | 2): Set<string> {
-	const out = new Set<string>();
-	const d0 = declsOf(cx.sides[0].tree, cx.sides[0].text);
-	const dx = declsOf(cx.sides[x].tree, cx.sides[x].text);
-	const inside = (s: SideIx, at: number | undefined): number =>
-		at === undefined || at < seqs[s].start || at >= seqs[s].end ? -1 : elementAt(seqs[s].els, at);
-	for (const [k, at] of d0) {
-		const i = inside(0, at);
-		if (i < 0) continue;
-		const j = inside(x, dx.get(k));
-		if (j >= 0 && t[0][i] !== t[x][j]) out.add(k);
-	}
-	return out;
-}
-
-/**
- * Whether a statement moved on one side while the other side changed the hunk too (or moved it as
- * well). Token diff3 sees a move as a delete and an add, which would lose the other side's edit
- * of it or declare it twice; the hunk is one line conflict of whole elements instead.
- */
-function moved(cx: Cx, seqs: Tri<Seq>, t: Tri<string[]>): boolean {
-	const ma = new Set([...movedOn(t[0], t[1]), ...movedAcross(cx, seqs, t, 1)]);
-	const mb = new Set([...movedOn(t[0], t[2]), ...movedAcross(cx, seqs, t, 2)]);
-	if (ma.size === 0 && mb.size === 0) return false;
-	const text = (s: SideIx): string => textOf(cx, s, { from: seqs[s].start, to: seqs[s].end });
-	if (ma.size > 0 && mb.size > 0) return true;
-	return text(ma.size > 0 ? 2 : 1) !== text(0);
 }
 
 const span = (els: readonly Element[], at: number): Rng =>

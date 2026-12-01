@@ -8,8 +8,10 @@ import {
 	gunzip,
 	isAssetCheckFailure,
 	isGzip,
+	isWasmResponse,
 	loadAsset,
 	loadManifest,
+	loadWasmAsset,
 	openAsset,
 	parseManifest,
 	sha256Hex,
@@ -194,3 +196,79 @@ describe('loadManifest and loadAsset', () => {
 		expect(asset.message).toContain('could not be downloaded');
 	});
 });
+
+describe('loadWasmAsset (phase-4.md 9.3)', () => {
+	/** The smallest valid module: the magic and version. */
+	const WASM = new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]);
+	const refOf = async (raw: Uint8Array): Promise<AssetRef> => ({
+		path: 'ruby.0123456789ab.wasm.gz',
+		sha256: await sha256Hex(raw),
+		bytes: raw.length,
+		rawBytes: raw.length,
+	});
+	const served = (body: Uint8Array, type: string | null) => async (): Promise<Response> =>
+		new Response(body as Uint8Array<ArrayBuffer>, {
+			headers: type === null ? {} : { 'Content-Type': type },
+		});
+
+	it('tells an application/wasm response, whatever its case and parameters', () => {
+		const typed = (t: string | null) =>
+			new Response('', { headers: t === null ? {} : { 'Content-Type': t } });
+		expect(isWasmResponse(typed('application/wasm'))).toBe(true);
+		expect(isWasmResponse(typed('Application/WASM; charset=binary'))).toBe(true);
+		expect(isWasmResponse(typed('application/gzip'))).toBe(false);
+		expect(isWasmResponse(typed('application/octet-stream'))).toBe(false);
+		expect(isWasmResponse(typed(null))).toBe(false);
+	});
+
+	it('compiles an application/wasm response as it streams, once its bytes check out', async () => {
+		const module = await loadWasmAsset(served(WASM, 'application/wasm'), await refOf(WASM));
+		expect(module).toBeInstanceOf(WebAssembly.Module);
+	});
+
+	it('gives the checked bytes of any other response, gunzipped, for the caller to compile', async () => {
+		const ref = await refOf(WASM);
+		const gz = new Uint8Array(gzipSync(WASM));
+		for (const [body, type] of [
+			[gz, 'application/gzip'],
+			[WASM, 'application/octet-stream'],
+			[gz, null],
+			// A server that labels the gzip file as wasm: the bytes way, not a failed compile.
+			[gz, 'application/wasm'],
+		] as const) {
+			const out = await loadWasmAsset(served(body, type), ref);
+			expect(out).toEqual(WASM);
+		}
+	});
+
+	it('fails the check (so the worker fetches again past the caches) on other bytes', async () => {
+		const ref = await refOf(WASM);
+		// Valid wasm, so only the tee's check can refuse it: a module of other bytes is never returned.
+		const other = new Uint8Array([...WASM, 0, 1, 0]);
+		const longer = await rejection(loadWasmAsset(served(other, 'application/wasm'), ref));
+		expect(isAssetCheckFailure(longer)).toBe(true);
+		expect(longer.message).toContain('wrong size');
+		const same = new Uint8Array(WASM);
+		same[7] = 1;
+		const changed = await rejection(loadWasmAsset(served(same, 'application/wasm'), ref));
+		// A different version byte: the size is right, the hash is not.
+		expect(isAssetCheckFailure(changed)).toBe(true);
+		expect(changed.message).toContain('integrity');
+	});
+
+	it('reports bytes that check out but do not compile as a boot error, not a failed check', async () => {
+		const junk = enc.encode('not wasm at all');
+		const failure = await rejection(loadWasmAsset(served(junk, 'application/wasm'), await refOf(junk)));
+		expect(failure.kind).toBe('boot');
+		expect(isAssetCheckFailure(failure)).toBe(false);
+	});
+
+	it('reports a failed download as a boot error, not a failed check', async () => {
+		const failure = await rejection(
+			loadWasmAsset(() => Promise.reject(new Error('offline')), await refOf(WASM)),
+		);
+		expect(failure.message).toContain('could not be downloaded');
+		expect(isAssetCheckFailure(failure)).toBe(false);
+	});
+});
+

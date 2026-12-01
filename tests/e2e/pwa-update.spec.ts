@@ -10,6 +10,10 @@
 // open). Where the browser has a folder picker, a Save to… a folder is held in flight: Reload asks,
 // "Cancel" keeps the page, and once the save is done Reload goes ahead without asking. The iPhone has
 // no folder to save to (and GitHub commits come with T7), so there it shows that nothing asks.
+//
+// An engine cache that a build before T12 filled holds ruby.wasm as published (gzip): the next
+// build's install puts it in again uncompressed, so the reloaded page compiles it as it streams
+// (phase-4.md 9.3).
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
@@ -20,11 +24,15 @@ import {
 	cacheNames,
 	controllerBuild,
 	DIST,
+	engineBoots,
+	engineCacheEntry,
 	engineEntries,
 	expect,
+	publishedInterpreter,
 	readyOffline,
 	test,
 } from './lib/sw-rig';
+import { engineCacheName } from '../../src/pwa/messages';
 import { READY_TIMEOUT_MS, strip } from './lib/text-mode';
 
 test.setTimeout(READY_TIMEOUT_MS * 3);
@@ -322,4 +330,53 @@ test('a tab opened while a new worker waits leaves the new build whole: after Re
 	const offline = await context.newPage();
 	await offline.goto('app/');
 	await scheduled(offline);
+});
+
+test('ruby.wasm that an older build kept as published is kept uncompressed by the next install (T12)', async ({
+	page,
+	site,
+}, info) => {
+	const phone = info.project.name !== 'desktop';
+	const interp = publishedInterpreter(site.base);
+	await page.goto('app?sample=ui-basic&mode=visual');
+	await scheduled(page);
+	await readyOffline(page);
+	// The engine cache as T11 filled it: the published file, as Pages serves it. The test path is not
+	// the service worker's, so the bytes come from the server as published.
+	site.override(
+		't12-published-interp.gz',
+		fs.readFileSync(path.join(DIST, interp.url.slice(site.base.length))),
+		'application/gzip',
+		'no-store',
+	);
+	await page.evaluate(
+		async ([name, key, from]) => {
+			const gz = await (await fetch(from)).arrayBuffer();
+			await (
+				await caches.open(name)
+			).put(key, new Response(gz, { headers: { 'Content-Type': 'application/gzip' } }));
+		},
+		[engineCacheName(site.base), interp.url, `${site.base}t12-published-interp.gz`] as const,
+	);
+	expect(await engineCacheEntry(page, site.base, interp.url)).toEqual({
+		bytes: interp.bytes,
+		type: 'application/gzip',
+	});
+	site.override('sw.js', nextServiceWorker());
+	site.override('version.json', JSON.stringify({ id: NEXT, builtAt: '2099-12-31T23:59:00Z' }));
+	await checkForUpdates(page, phone);
+	await expect.poll(() => waitingState(page), { timeout: READY_TIMEOUT_MS }).toBe('installed');
+	// The waiting worker's install put it in again, checked, uncompressed.
+	expect(await engineCacheEntry(page, site.base, interp.url)).toEqual({
+		bytes: interp.rawBytes,
+		type: 'application/wasm',
+	});
+	if (!phone) await page.keyboard.press('Escape');
+	const loaded = page.waitForEvent('load');
+	const boots = engineBoots(page);
+	await (await newVersionReload(page, phone)).click();
+	await loaded;
+	await scheduled(page);
+	await expect.poll(() => boots.length).toBeGreaterThan(0);
+	expect(boots.at(-1)?.streamed).toBe(true);
 });

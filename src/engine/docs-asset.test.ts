@@ -38,6 +38,7 @@ function published(docs: SyntaxDocs | null): Map<string, Uint8Array> {
 
 interface Call {
 	path: string;
+	search: string;
 	init: RequestInit | undefined;
 }
 
@@ -53,7 +54,7 @@ function server(files: Map<string, Uint8Array>) {
 	const fetch = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
 		const url = new URL(String(input instanceof Request ? input.url : input));
 		const name = url.pathname.replace('/base/engine/', '');
-		calls.push({ path: url.pathname, init });
+		calls.push({ path: url.pathname, search: url.search, init });
 		await gate;
 		const failure = fail.get(name);
 		if (failure === 'network') throw new TypeError('Failed to fetch');
@@ -235,9 +236,12 @@ describe('createEngineDocsLoader after a failure (T26 review)', () => {
 		});
 		expect(await loader.load()).toBeNull();
 		expect(s.calls[1]?.init?.cache).toBeUndefined();
+		expect(s.calls[1]?.search).toBe('');
 		files.set(name, good);
 		expect(await loader.load()).toEqual(DOCS);
 		expect(s.calls[3]?.path).toBe(`/base/engine/${name}`);
+		// The service worker goes to the network for `?recheck` only (T12 review M1).
+		expect(s.calls[3]?.search).toBe('?recheck=1');
 		expect(s.calls[3]?.init?.cache).toBe('reload');
 	});
 });

@@ -5,7 +5,9 @@
 // - two `workinghours` for the same weekday conflict; for different weekdays both stay;
 // - `purge allocate` against a new allocation conflicts;
 // - anything else merges cleanly with both statements, and swapping the sides changes nothing
-//   but the order.
+//   but the order;
+// - either way round, Take mine and Take theirs (or the clean merge) keep every statement both
+//   sides hold and double none (resolution-testing.ts).
 // And for the block kinds of review round 4 (blocks-testing.ts; types.ts G1, G2): a declaration
 // given a body by both sides follows the same rules; a `shift` or `account` body both changed is a
 // conflict; at the top level a macro defined twice or `copyright` said twice is a conflict; a task
@@ -17,6 +19,7 @@ import { parseTjp, syntaxIssues, textOf } from '../document';
 import { contextOf, filesOf } from './testing';
 import { typedSides, type TypedSides } from './typed-testing';
 import { blockSides } from './blocks-testing';
+import { resolutionProblems } from './resolution-testing';
 
 const SEED = process.env['FC_SEED'] === undefined ? {} : { seed: Number(process.env['FC_SEED']) };
 const RUNS = Number(process.env['MERGE_RUNS'] ?? 60) * 2;
@@ -64,6 +67,9 @@ describe(
 					const got = ab.conflicts.length > 0 ? 'conflict' : 'clean';
 					if (want !== 'either') expect(got, why).toBe(want);
 					expect(ba.conflicts.length > 0, why).toBe(got === 'conflict');
+					// Take mine and Take theirs keep what both sides hold, double nothing.
+					expect(resolutionProblems(p.entry, p.files, t.a.files, t.b.files, ab), why).toEqual([]);
+					expect(resolutionProblems(p.entry, p.files, t.b.files, t.a.files, ba), why).toEqual([]);
 					if (got === 'conflict') return;
 					const text = ab.files.get(file) ?? '';
 					for (const s of [...t.typed[0], ...t.typed[1]]) {

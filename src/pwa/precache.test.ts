@@ -3,7 +3,7 @@
 // function from a request to a strategy, the caches and engine entries an activate deletes, and the
 // status it reports. sw.ts does only the I/O around these.
 import { describe, expect, it } from 'vitest';
-import { appCacheName, engineCacheName } from './messages';
+import { appCacheName, engineCacheName, RECHECK_PARAM } from './messages';
 import {
 	appKeys,
 	buildTime,
@@ -20,6 +20,11 @@ import {
 	routeTable,
 	staleCaches,
 	staleEngineEntries,
+	isQuotaError,
+	isWasmType,
+	storesUncompressed,
+	upgradable,
+	WASM_HEADERS,
 	type Precache,
 	type RouteRequest,
 } from './precache';
@@ -123,11 +128,20 @@ describe.each(['/', '/mainspring/'])('route under base %s', (base) => {
 	it('serves engine assets cache-first, and from the network after a failed check', () => {
 		const ruby = `${base}engine/ruby.4b814fc9d135.wasm.gz`;
 		expect(route(get(ruby), t)).toEqual({ kind: 'engine', key: ruby, fresh: false });
-		expect(route(get(ruby, { cache: 'reload' }), t)).toEqual({
+		// The worker's retry after a failed check says so (`?recheck`); the entry keeps its key.
+		expect(route(get(`${ruby}?${RECHECK_PARAM}=1`, { cache: 'reload' }), t)).toEqual({
 			kind: 'engine',
 			key: ruby,
 			fresh: true,
 		});
+		// Chromium gives every worker request `cache: 'reload'` while its cache is off (DevTools,
+		// Playwright's routing): that alone stays cache-first (T12).
+		for (const cache of ['reload', 'no-cache', 'no-store'])
+			expect(route(get(ruby, { cache }), t), cache).toEqual({
+				kind: 'engine',
+				key: ruby,
+				fresh: false,
+			});
 		// Another build's engine file still goes through the engine cache (and the network).
 		const other = `${base}engine/ruby.000000000000.wasm.gz`;
 		expect(route(get(other), t)).toEqual({ kind: 'engine', key: other, fresh: false });
@@ -287,5 +301,40 @@ describe('status (6.6 contract notes)', () => {
 		const ruby = precache('/').engine[0]!;
 		expect(expectedEngineSha(ruby, new Uint8Array([0x1f, 0x8b, 8]))).toBe(ruby.sha256);
 		expect(expectedEngineSha(ruby, new Uint8Array([0, 0x61, 0x73, 0x6d]))).toBe(ruby.rawSha256);
+	});
+});
+
+describe('the uncompressed ruby.wasm (phase-4.md 9.3)', () => {
+	it('keeps only the interpreter uncompressed, typed so that compileStreaming takes it', () => {
+		expect(storesUncompressed({ role: 'ruby' })).toBe(true);
+		expect(storesUncompressed({ role: 'bundle' })).toBe(false);
+		expect(storesUncompressed({ role: 'docs' })).toBe(false);
+		expect(new Headers(WASM_HEADERS).get('content-type')).toBe('application/wasm');
+		expect(isWasmType(new Headers(WASM_HEADERS).get('content-type'))).toBe(true);
+	});
+
+	it('tells the wasm content type, whatever its case and parameters', () => {
+		expect(isWasmType('application/wasm')).toBe(true);
+		expect(isWasmType('Application/WASM; charset=binary')).toBe(true);
+		expect(isWasmType('application/gzip')).toBe(false);
+		expect(isWasmType('application/octet-stream')).toBe(false);
+		expect(isWasmType(null)).toBe(false);
+	});
+
+	it('puts in again the ruby.wasm an older build kept as published, and nothing else', () => {
+		expect(upgradable({ role: 'ruby' }, 'application/gzip')).toBe(true);
+		expect(upgradable({ role: 'ruby' }, null)).toBe(true);
+		expect(upgradable({ role: 'ruby' }, 'application/wasm')).toBe(false);
+		expect(upgradable({ role: 'bundle' }, 'application/gzip')).toBe(false);
+		expect(upgradable({ role: 'docs' }, null)).toBe(false);
+	});
+
+	it('tells a write over the quota from any other failure', () => {
+		expect(isQuotaError(new DOMException('over', 'QuotaExceededError'))).toBe(true);
+		expect(isQuotaError({ name: 'QuotaExceededError' })).toBe(true);
+		expect(isQuotaError(new DOMException('gone', 'InvalidStateError'))).toBe(false);
+		expect(isQuotaError(new TypeError('network'))).toBe(false);
+		expect(isQuotaError(null)).toBe(false);
+		expect(isQuotaError('QuotaExceededError')).toBe(false);
 	});
 });
