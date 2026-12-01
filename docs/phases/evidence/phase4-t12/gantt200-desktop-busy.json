@@ -1,0 +1,1683 @@
+{
+  "when": "2026-12-01T13:52:36.165Z",
+  "browser": "chromium",
+  "channel": null,
+  "browserVersion": "156.0.8078.4",
+  "device": "Desktop Chrome",
+  "sample": "gantt-200",
+  "probe": false,
+  "cpus": 4,
+  "ruby": {
+    "path": "ruby.4b814fc9d135.wasm.gz",
+    "bytes": 9058728,
+    "rawBytes": 30635497
+  },
+  "prepared": {
+    "gzip": "application/gzip",
+    "wasm": "application/wasm"
+  },
+  "warmup": {
+    "gzip": {
+      "form": "gzip",
+      "controlled": true,
+      "bootStartMs": 247,
+      "bootEndMs": 4633,
+      "bootLongTasks": [
+        {
+          "start": 245,
+          "duration": 390
+        },
+        {
+          "start": 635,
+          "duration": 131
+        },
+        {
+          "start": 1073,
+          "duration": 586
+        },
+        {
+          "start": 1675,
+          "duration": 71
+        },
+        {
+          "start": 1754,
+          "duration": 994
+        },
+        {
+          "start": 2757,
+          "duration": 52
+        },
+        {
+          "start": 3275,
+          "duration": 128
+        },
+        {
+          "start": 4005,
+          "duration": 173
+        }
+      ],
+      "bootLongestTaskMs": 994,
+      "afterReadyLongTasks": [
+        {
+          "start": 4633,
+          "duration": 95
+        },
+        {
+          "start": 7541,
+          "duration": 90
+        },
+        {
+          "start": 7672,
+          "duration": 51
+        },
+        {
+          "start": 7724,
+          "duration": 89
+        }
+      ],
+      "shellMs": 206,
+      "engineReadyMs": 7665,
+      "firstScheduleMs": 7724,
+      "boot": {
+        "manifestMs": 5,
+        "assetsMs": 497.4,
+        "compileMs": 137.5,
+        "streamed": false,
+        "instantiateMs": 2016.2,
+        "requireMs": 1729.1,
+        "totalMs": 4385.2,
+        "endedAt": 1796133172376.9
+      },
+      "longTasks": [
+        {
+          "start": 135,
+          "duration": 68
+        },
+        {
+          "start": 245,
+          "duration": 390
+        },
+        {
+          "start": 635,
+          "duration": 131
+        },
+        {
+          "start": 1073,
+          "duration": 586
+        },
+        {
+          "start": 1675,
+          "duration": 71
+        },
+        {
+          "start": 1754,
+          "duration": 994
+        },
+        {
+          "start": 2757,
+          "duration": 52
+        },
+        {
+          "start": 3275,
+          "duration": 128
+        },
+        {
+          "start": 4005,
+          "duration": 173
+        },
+        {
+          "start": 4633,
+          "duration": 95
+        },
+        {
+          "start": 7541,
+          "duration": 90
+        },
+        {
+          "start": 7672,
+          "duration": 51
+        },
+        {
+          "start": 7724,
+          "duration": 89
+        }
+      ],
+      "longTaskCount": 13,
+      "longestTaskMs": 994,
+      "maxGapMs": 983,
+      "loadBefore": 12.9,
+      "loadAfter": 15.6
+    },
+    "wasm": {
+      "form": "wasm",
+      "controlled": true,
+      "bootStartMs": 818,
+      "bootEndMs": 3183,
+      "bootLongTasks": [
+        {
+          "start": 606,
+          "duration": 282
+        },
+        {
+          "start": 1339,
+          "duration": 364
+        },
+        {
+          "start": 1718,
+          "duration": 79
+        },
+        {
+          "start": 1823,
+          "duration": 94
+        },
+        {
+          "start": 1917,
+          "duration": 196
+        },
+        {
+          "start": 2450,
+          "duration": 159
+        },
+        {
+          "start": 2979,
+          "duration": 52
+        }
+      ],
+      "bootLongestTaskMs": 364,
+      "afterReadyLongTasks": [
+        {
+          "start": 3191,
+          "duration": 82
+        },
+        {
+          "start": 3667,
+          "duration": 72
+        },
+        {
+          "start": 3767,
+          "duration": 105
+        },
+        {
+          "start": 3900,
+          "duration": 112
+        },
+        {
+          "start": 4405,
+          "duration": 202
+        }
+      ],
+      "shellMs": 566,
+      "engineReadyMs": 6154,
+      "firstScheduleMs": 6233,
+      "boot": {
+        "manifestMs": 20.2,
+        "assetsMs": 458.3,
+        "compileMs": 0,
+        "streamed": true,
+        "instantiateMs": 721.1,
+        "requireMs": 1165.6,
+        "totalMs": 2365.2,
+        "endedAt": 1796133196614.2
+      },
+      "longTasks": [
+        {
+          "start": 488,
+          "duration": 74
+        },
+        {
+          "start": 606,
+          "duration": 282
+        },
+        {
+          "start": 1339,
+          "duration": 364
+        },
+        {
+          "start": 1718,
+          "duration": 79
+        },
+        {
+          "start": 1823,
+          "duration": 94
+        },
+        {
+          "start": 1917,
+          "duration": 196
+        },
+        {
+          "start": 2450,
+          "duration": 159
+        },
+        {
+          "start": 2979,
+          "duration": 52
+        },
+        {
+          "start": 3191,
+          "duration": 82
+        },
+        {
+          "start": 3667,
+          "duration": 72
+        },
+        {
+          "start": 3767,
+          "duration": 105
+        },
+        {
+          "start": 3900,
+          "duration": 112
+        },
+        {
+          "start": 4405,
+          "duration": 202
+        }
+      ],
+      "longTaskCount": 13,
+      "longestTaskMs": 364,
+      "maxGapMs": 333,
+      "loadBefore": 17,
+      "loadAfter": 17.6
+    }
+  },
+  "storage": {
+    "gzip": {
+      "estimate": {
+        "quota": 10750838470,
+        "usage": 13420230,
+        "usageDetails": {
+          "caches": 13406208,
+          "serviceWorkerRegistrations": 14022
+        }
+      },
+      "caches": {
+        "mainspring-app-/a6bc35db-202612011350": {
+          "entries": 164,
+          "bytes": 2682484
+        },
+        "mainspring-engine/": {
+          "entries": 3,
+          "bytes": 9507684
+        }
+      },
+      "onDisk": {
+        "profile": 27556010,
+        "cacheStorage": 13368497,
+        "codeCacheWasm": 72,
+        "codeCacheJs": 290,
+        "httpCache": 12282884
+      }
+    },
+    "wasm": {
+      "estimate": {
+        "quota": 10774886086,
+        "usage": 37467846,
+        "usageDetails": {
+          "caches": 37453824,
+          "serviceWorkerRegistrations": 14022
+        }
+      },
+      "caches": {
+        "mainspring-app-/a6bc35db-202612011350": {
+          "entries": 164,
+          "bytes": 2682484
+        },
+        "mainspring-engine/": {
+          "entries": 3,
+          "bytes": 31084453
+        }
+      },
+      "onDisk": {
+        "profile": 51603131,
+        "cacheStorage": 37415618,
+        "codeCacheWasm": 72,
+        "codeCacheJs": 290,
+        "httpCache": 12282884
+      }
+    }
+  },
+  "visits": [
+    {
+      "run": 1,
+      "form": "gzip",
+      "controlled": true,
+      "bootStartMs": 230,
+      "bootEndMs": 3402,
+      "bootLongTasks": [
+        {
+          "start": 225,
+          "duration": 169
+        },
+        {
+          "start": 973,
+          "duration": 351
+        },
+        {
+          "start": 1324,
+          "duration": 105
+        },
+        {
+          "start": 1441,
+          "duration": 101
+        },
+        {
+          "start": 1542,
+          "duration": 213
+        },
+        {
+          "start": 1819,
+          "duration": 235
+        },
+        {
+          "start": 2686,
+          "duration": 75
+        },
+        {
+          "start": 2873,
+          "duration": 121
+        }
+      ],
+      "bootLongestTaskMs": 351,
+      "afterReadyLongTasks": [
+        {
+          "start": 6092,
+          "duration": 67
+        }
+      ],
+      "shellMs": 209,
+      "engineReadyMs": 6057,
+      "firstScheduleMs": 6161,
+      "boot": {
+        "manifestMs": 6,
+        "assetsMs": 311.7,
+        "compileMs": 170.5,
+        "streamed": false,
+        "instantiateMs": 1377.5,
+        "requireMs": 1307.1,
+        "totalMs": 3172.8,
+        "endedAt": 1796133210347.3
+      },
+      "longTasks": [
+        {
+          "start": 139,
+          "duration": 68
+        },
+        {
+          "start": 225,
+          "duration": 169
+        },
+        {
+          "start": 973,
+          "duration": 351
+        },
+        {
+          "start": 1324,
+          "duration": 105
+        },
+        {
+          "start": 1441,
+          "duration": 101
+        },
+        {
+          "start": 1542,
+          "duration": 213
+        },
+        {
+          "start": 1819,
+          "duration": 235
+        },
+        {
+          "start": 2686,
+          "duration": 75
+        },
+        {
+          "start": 2873,
+          "duration": 121
+        },
+        {
+          "start": 6092,
+          "duration": 67
+        }
+      ],
+      "longTaskCount": 10,
+      "longestTaskMs": 351,
+      "maxGapMs": 350,
+      "loadBefore": 17.6,
+      "loadAfter": 19
+    },
+    {
+      "run": 1,
+      "form": "wasm",
+      "controlled": true,
+      "bootStartMs": 252,
+      "bootEndMs": 2168,
+      "bootLongTasks": [
+        {
+          "start": 222,
+          "duration": 240
+        },
+        {
+          "start": 462,
+          "duration": 90
+        }
+      ],
+      "bootLongestTaskMs": 240,
+      "afterReadyLongTasks": [
+        {
+          "start": 2169,
+          "duration": 72
+        },
+        {
+          "start": 2241,
+          "duration": 58
+        },
+        {
+          "start": 3718,
+          "duration": 94
+        },
+        {
+          "start": 3859,
+          "duration": 159
+        },
+        {
+          "start": 4120,
+          "duration": 172
+        },
+        {
+          "start": 5822,
+          "duration": 79
+        }
+      ],
+      "shellMs": 218,
+      "engineReadyMs": 5762,
+      "firstScheduleMs": 5902,
+      "boot": {
+        "manifestMs": 10,
+        "assetsMs": 496,
+        "compileMs": 0,
+        "streamed": true,
+        "instantiateMs": 546.5,
+        "requireMs": 864.1,
+        "totalMs": 1916.6,
+        "endedAt": 1796133221614.1
+      },
+      "longTasks": [
+        {
+          "start": 148,
+          "duration": 66
+        },
+        {
+          "start": 222,
+          "duration": 240
+        },
+        {
+          "start": 462,
+          "duration": 90
+        },
+        {
+          "start": 2169,
+          "duration": 72
+        },
+        {
+          "start": 2241,
+          "duration": 58
+        },
+        {
+          "start": 3718,
+          "duration": 94
+        },
+        {
+          "start": 3859,
+          "duration": 159
+        },
+        {
+          "start": 4120,
+          "duration": 172
+        },
+        {
+          "start": 5822,
+          "duration": 79
+        }
+      ],
+      "longTaskCount": 9,
+      "longestTaskMs": 240,
+      "maxGapMs": 333,
+      "loadBefore": 19,
+      "loadAfter": 20.2
+    },
+    {
+      "run": 2,
+      "form": "wasm",
+      "controlled": true,
+      "bootStartMs": 557,
+      "bootEndMs": 2103,
+      "bootLongTasks": [
+        {
+          "start": 550,
+          "duration": 268
+        },
+        {
+          "start": 818,
+          "duration": 109
+        }
+      ],
+      "bootLongestTaskMs": 268,
+      "afterReadyLongTasks": [
+        {
+          "start": 4623,
+          "duration": 59
+        }
+      ],
+      "shellMs": 536,
+      "engineReadyMs": 4569,
+      "firstScheduleMs": 4623,
+      "boot": {
+        "manifestMs": 48.7,
+        "assetsMs": 671.3,
+        "compileMs": 0,
+        "streamed": true,
+        "instantiateMs": 336.1,
+        "requireMs": 490.2,
+        "totalMs": 1546.3,
+        "endedAt": 1796133233970.3
+      },
+      "longTasks": [
+        {
+          "start": 457,
+          "duration": 76
+        },
+        {
+          "start": 550,
+          "duration": 268
+        },
+        {
+          "start": 818,
+          "duration": 109
+        },
+        {
+          "start": 4623,
+          "duration": 59
+        }
+      ],
+      "longTaskCount": 4,
+      "longestTaskMs": 268,
+      "maxGapMs": 383,
+      "loadBefore": 20.2,
+      "loadAfter": 20.6
+    },
+    {
+      "run": 2,
+      "form": "gzip",
+      "controlled": true,
+      "bootStartMs": 439,
+      "bootEndMs": 4219,
+      "bootLongTasks": [
+        {
+          "start": 350,
+          "duration": 400
+        },
+        {
+          "start": 1712,
+          "duration": 321
+        },
+        {
+          "start": 2047,
+          "duration": 135
+        },
+        {
+          "start": 2235,
+          "duration": 60
+        },
+        {
+          "start": 2311,
+          "duration": 190
+        },
+        {
+          "start": 2847,
+          "duration": 137
+        },
+        {
+          "start": 3333,
+          "duration": 77
+        },
+        {
+          "start": 3412,
+          "duration": 67
+        }
+      ],
+      "bootLongestTaskMs": 400,
+      "afterReadyLongTasks": [
+        {
+          "start": 4269,
+          "duration": 132
+        },
+        {
+          "start": 7077,
+          "duration": 148
+        }
+      ],
+      "shellMs": 343,
+      "engineReadyMs": 7012,
+      "firstScheduleMs": 7227,
+      "boot": {
+        "manifestMs": 9.9,
+        "assetsMs": 724.4,
+        "compileMs": 179.6,
+        "streamed": false,
+        "instantiateMs": 1441.1,
+        "requireMs": 1424.9,
+        "totalMs": 3779.9,
+        "endedAt": 1796133247401
+      },
+      "longTasks": [
+        {
+          "start": 52,
+          "duration": 64
+        },
+        {
+          "start": 127,
+          "duration": 64
+        },
+        {
+          "start": 272,
+          "duration": 68
+        },
+        {
+          "start": 350,
+          "duration": 400
+        },
+        {
+          "start": 1712,
+          "duration": 321
+        },
+        {
+          "start": 2047,
+          "duration": 135
+        },
+        {
+          "start": 2235,
+          "duration": 60
+        },
+        {
+          "start": 2311,
+          "duration": 190
+        },
+        {
+          "start": 2847,
+          "duration": 137
+        },
+        {
+          "start": 3333,
+          "duration": 77
+        },
+        {
+          "start": 3412,
+          "duration": 67
+        },
+        {
+          "start": 4269,
+          "duration": 132
+        },
+        {
+          "start": 7077,
+          "duration": 148
+        }
+      ],
+      "longTaskCount": 13,
+      "longestTaskMs": 400,
+      "maxGapMs": 450,
+      "loadBefore": 20.6,
+      "loadAfter": 20.1
+    },
+    {
+      "run": 3,
+      "form": "gzip",
+      "controlled": true,
+      "bootStartMs": 255,
+      "bootEndMs": 3254,
+      "bootLongTasks": [
+        {
+          "start": 238,
+          "duration": 150
+        },
+        {
+          "start": 389,
+          "duration": 51
+        },
+        {
+          "start": 917,
+          "duration": 431
+        },
+        {
+          "start": 1351,
+          "duration": 282
+        },
+        {
+          "start": 1634,
+          "duration": 130
+        },
+        {
+          "start": 1810,
+          "duration": 143
+        },
+        {
+          "start": 2218,
+          "duration": 61
+        }
+      ],
+      "bootLongestTaskMs": 431,
+      "afterReadyLongTasks": [
+        {
+          "start": 3827,
+          "duration": 122
+        },
+        {
+          "start": 6000,
+          "duration": 203
+        },
+        {
+          "start": 6243,
+          "duration": 127
+        }
+      ],
+      "shellMs": 222,
+      "engineReadyMs": 6377,
+      "firstScheduleMs": 6425,
+      "boot": {
+        "manifestMs": 14.5,
+        "assetsMs": 337.2,
+        "compileMs": 90.6,
+        "streamed": false,
+        "instantiateMs": 1601.4,
+        "requireMs": 955.3,
+        "totalMs": 2999,
+        "endedAt": 1796133260299.2998
+      },
+      "longTasks": [
+        {
+          "start": 162,
+          "duration": 58
+        },
+        {
+          "start": 238,
+          "duration": 150
+        },
+        {
+          "start": 389,
+          "duration": 51
+        },
+        {
+          "start": 917,
+          "duration": 431
+        },
+        {
+          "start": 1351,
+          "duration": 282
+        },
+        {
+          "start": 1634,
+          "duration": 130
+        },
+        {
+          "start": 1810,
+          "duration": 143
+        },
+        {
+          "start": 2218,
+          "duration": 61
+        },
+        {
+          "start": 3827,
+          "duration": 122
+        },
+        {
+          "start": 6000,
+          "duration": 203
+        },
+        {
+          "start": 6243,
+          "duration": 127
+        }
+      ],
+      "longTaskCount": 11,
+      "longestTaskMs": 431,
+      "maxGapMs": 433,
+      "loadBefore": 20.1,
+      "loadAfter": 19.4
+    },
+    {
+      "run": 3,
+      "form": "wasm",
+      "controlled": true,
+      "bootStartMs": 336,
+      "bootEndMs": 2123,
+      "bootLongTasks": [
+        {
+          "start": 302,
+          "duration": 240
+        }
+      ],
+      "bootLongestTaskMs": 240,
+      "afterReadyLongTasks": [
+        {
+          "start": 2173,
+          "duration": 90
+        },
+        {
+          "start": 4551,
+          "duration": 395
+        }
+      ],
+      "shellMs": 287,
+      "engineReadyMs": 4502,
+      "firstScheduleMs": 4948,
+      "boot": {
+        "manifestMs": 30.5,
+        "assetsMs": 537.5,
+        "compileMs": 0,
+        "streamed": true,
+        "instantiateMs": 469.8,
+        "requireMs": 749,
+        "totalMs": 1786.8,
+        "endedAt": 1796133272127.2
+      },
+      "longTasks": [
+        {
+          "start": 216,
+          "duration": 66
+        },
+        {
+          "start": 302,
+          "duration": 240
+        },
+        {
+          "start": 2173,
+          "duration": 90
+        },
+        {
+          "start": 4551,
+          "duration": 395
+        }
+      ],
+      "longTaskCount": 4,
+      "longestTaskMs": 395,
+      "maxGapMs": 300,
+      "loadBefore": 19.4,
+      "loadAfter": 20
+    },
+    {
+      "run": 4,
+      "form": "wasm",
+      "controlled": true,
+      "bootStartMs": 257,
+      "bootEndMs": 1421,
+      "bootLongTasks": [
+        {
+          "start": 251,
+          "duration": 283
+        },
+        {
+          "start": 535,
+          "duration": 86
+        },
+        {
+          "start": 644,
+          "duration": 57
+        }
+      ],
+      "bootLongestTaskMs": 283,
+      "afterReadyLongTasks": [
+        {
+          "start": 1421,
+          "duration": 54
+        },
+        {
+          "start": 3598,
+          "duration": 70
+        }
+      ],
+      "shellMs": 247,
+      "engineReadyMs": 3591,
+      "firstScheduleMs": 3677,
+      "boot": {
+        "manifestMs": 14.2,
+        "assetsMs": 459.5,
+        "compileMs": 0,
+        "streamed": true,
+        "instantiateMs": 240,
+        "requireMs": 449.9,
+        "totalMs": 1163.6,
+        "endedAt": 1796133283016
+      },
+      "longTasks": [
+        {
+          "start": 181,
+          "duration": 63
+        },
+        {
+          "start": 251,
+          "duration": 283
+        },
+        {
+          "start": 535,
+          "duration": 86
+        },
+        {
+          "start": 644,
+          "duration": 57
+        },
+        {
+          "start": 1421,
+          "duration": 54
+        },
+        {
+          "start": 3598,
+          "duration": 70
+        }
+      ],
+      "longTaskCount": 6,
+      "longestTaskMs": 283,
+      "maxGapMs": 383,
+      "loadBefore": 20,
+      "loadAfter": 19.3
+    },
+    {
+      "run": 4,
+      "form": "gzip",
+      "controlled": true,
+      "bootStartMs": 317,
+      "bootEndMs": 3666,
+      "bootLongTasks": [
+        {
+          "start": 281,
+          "duration": 140
+        },
+        {
+          "start": 421,
+          "duration": 109
+        },
+        {
+          "start": 1438,
+          "duration": 129
+        },
+        {
+          "start": 1567,
+          "duration": 391
+        },
+        {
+          "start": 2189,
+          "duration": 93
+        },
+        {
+          "start": 2285,
+          "duration": 82
+        }
+      ],
+      "bootLongestTaskMs": 391,
+      "afterReadyLongTasks": [
+        {
+          "start": 3689,
+          "duration": 61
+        },
+        {
+          "start": 4366,
+          "duration": 205
+        },
+        {
+          "start": 5761,
+          "duration": 64
+        },
+        {
+          "start": 7472,
+          "duration": 153
+        },
+        {
+          "start": 7764,
+          "duration": 102
+        }
+      ],
+      "shellMs": 256,
+      "engineReadyMs": 7757,
+      "firstScheduleMs": 7873,
+      "boot": {
+        "manifestMs": 6.5,
+        "assetsMs": 713.2,
+        "compileMs": 107.4,
+        "streamed": false,
+        "instantiateMs": 1728.6,
+        "requireMs": 792.9,
+        "totalMs": 3348.6,
+        "endedAt": 1796133295521.1
+      },
+      "longTasks": [
+        {
+          "start": 187,
+          "duration": 66
+        },
+        {
+          "start": 281,
+          "duration": 140
+        },
+        {
+          "start": 421,
+          "duration": 109
+        },
+        {
+          "start": 1438,
+          "duration": 129
+        },
+        {
+          "start": 1567,
+          "duration": 391
+        },
+        {
+          "start": 2189,
+          "duration": 93
+        },
+        {
+          "start": 2285,
+          "duration": 82
+        },
+        {
+          "start": 3689,
+          "duration": 61
+        },
+        {
+          "start": 4366,
+          "duration": 205
+        },
+        {
+          "start": 5761,
+          "duration": 64
+        },
+        {
+          "start": 7472,
+          "duration": 153
+        },
+        {
+          "start": 7764,
+          "duration": 102
+        }
+      ],
+      "longTaskCount": 12,
+      "longestTaskMs": 391,
+      "maxGapMs": 367,
+      "loadBefore": 19.3,
+      "loadAfter": 18.8
+    },
+    {
+      "run": 5,
+      "form": "gzip",
+      "controlled": true,
+      "bootStartMs": 316,
+      "bootEndMs": 3827,
+      "bootLongTasks": [
+        {
+          "start": 306,
+          "duration": 263
+        },
+        {
+          "start": 570,
+          "duration": 50
+        },
+        {
+          "start": 1181,
+          "duration": 348
+        },
+        {
+          "start": 1529,
+          "duration": 116
+        },
+        {
+          "start": 1752,
+          "duration": 55
+        },
+        {
+          "start": 1808,
+          "duration": 58
+        },
+        {
+          "start": 1898,
+          "duration": 72
+        },
+        {
+          "start": 2381,
+          "duration": 64
+        },
+        {
+          "start": 2682,
+          "duration": 55
+        },
+        {
+          "start": 2780,
+          "duration": 228
+        },
+        {
+          "start": 3063,
+          "duration": 93
+        }
+      ],
+      "bootLongestTaskMs": 348,
+      "afterReadyLongTasks": [
+        {
+          "start": 7483,
+          "duration": 50
+        },
+        {
+          "start": 7535,
+          "duration": 59
+        }
+      ],
+      "shellMs": 299,
+      "engineReadyMs": 7474,
+      "firstScheduleMs": 7535,
+      "boot": {
+        "manifestMs": 14.1,
+        "assetsMs": 473.4,
+        "compileMs": 143.4,
+        "streamed": false,
+        "instantiateMs": 1267.8,
+        "requireMs": 1613,
+        "totalMs": 3511.7,
+        "endedAt": 1796133310124.3
+      },
+      "longTasks": [
+        {
+          "start": 237,
+          "duration": 60
+        },
+        {
+          "start": 306,
+          "duration": 263
+        },
+        {
+          "start": 570,
+          "duration": 50
+        },
+        {
+          "start": 1181,
+          "duration": 348
+        },
+        {
+          "start": 1529,
+          "duration": 116
+        },
+        {
+          "start": 1752,
+          "duration": 55
+        },
+        {
+          "start": 1808,
+          "duration": 58
+        },
+        {
+          "start": 1898,
+          "duration": 72
+        },
+        {
+          "start": 2381,
+          "duration": 64
+        },
+        {
+          "start": 2682,
+          "duration": 55
+        },
+        {
+          "start": 2780,
+          "duration": 228
+        },
+        {
+          "start": 3063,
+          "duration": 93
+        },
+        {
+          "start": 7483,
+          "duration": 50
+        },
+        {
+          "start": 7535,
+          "duration": 59
+        }
+      ],
+      "longTaskCount": 14,
+      "longestTaskMs": 348,
+      "maxGapMs": 333,
+      "loadBefore": 18.8,
+      "loadAfter": 19.3
+    },
+    {
+      "run": 5,
+      "form": "wasm",
+      "controlled": true,
+      "bootStartMs": 289,
+      "bootEndMs": 1843,
+      "bootLongTasks": [
+        {
+          "start": 276,
+          "duration": 273
+        }
+      ],
+      "bootLongestTaskMs": 273,
+      "afterReadyLongTasks": [
+        {
+          "start": 4508,
+          "duration": 55
+        }
+      ],
+      "shellMs": 269,
+      "engineReadyMs": 4495,
+      "firstScheduleMs": 4564,
+      "boot": {
+        "manifestMs": 31.5,
+        "assetsMs": 693.4,
+        "compileMs": 0,
+        "streamed": true,
+        "instantiateMs": 234.2,
+        "requireMs": 595.2,
+        "totalMs": 1554.3,
+        "endedAt": 1796133322407.2002
+      },
+      "longTasks": [
+        {
+          "start": 187,
+          "duration": 80
+        },
+        {
+          "start": 276,
+          "duration": 273
+        },
+        {
+          "start": 4508,
+          "duration": 55
+        }
+      ],
+      "longTaskCount": 3,
+      "longestTaskMs": 273,
+      "maxGapMs": 317,
+      "loadBefore": 19.3,
+      "loadAfter": 19.2
+    },
+    {
+      "run": 6,
+      "form": "wasm",
+      "controlled": true,
+      "bootStartMs": 277,
+      "bootEndMs": 1576,
+      "bootLongTasks": [
+        {
+          "start": 254,
+          "duration": 254
+        }
+      ],
+      "bootLongestTaskMs": 254,
+      "afterReadyLongTasks": [
+        {
+          "start": 1577,
+          "duration": 52
+        },
+        {
+          "start": 3960,
+          "duration": 64
+        }
+      ],
+      "shellMs": 244,
+      "engineReadyMs": 4312,
+      "firstScheduleMs": 4372,
+      "boot": {
+        "manifestMs": 25.5,
+        "assetsMs": 593.6,
+        "compileMs": 0,
+        "streamed": true,
+        "instantiateMs": 242.9,
+        "requireMs": 437.4,
+        "totalMs": 1299.4,
+        "endedAt": 1796133333228.6
+      },
+      "longTasks": [
+        {
+          "start": 181,
+          "duration": 60
+        },
+        {
+          "start": 254,
+          "duration": 254
+        },
+        {
+          "start": 1577,
+          "duration": 52
+        },
+        {
+          "start": 3960,
+          "duration": 64
+        }
+      ],
+      "longTaskCount": 4,
+      "longestTaskMs": 254,
+      "maxGapMs": 283,
+      "loadBefore": 19.2,
+      "loadAfter": 20.1
+    },
+    {
+      "run": 6,
+      "form": "gzip",
+      "controlled": true,
+      "bootStartMs": 343,
+      "bootEndMs": 3753,
+      "bootLongTasks": [
+        {
+          "start": 343,
+          "duration": 215
+        },
+        {
+          "start": 558,
+          "duration": 80
+        },
+        {
+          "start": 704,
+          "duration": 52
+        },
+        {
+          "start": 1160,
+          "duration": 467
+        },
+        {
+          "start": 1638,
+          "duration": 171
+        },
+        {
+          "start": 1809,
+          "duration": 90
+        },
+        {
+          "start": 1907,
+          "duration": 193
+        },
+        {
+          "start": 2396,
+          "duration": 250
+        },
+        {
+          "start": 2646,
+          "duration": 55
+        },
+        {
+          "start": 2759,
+          "duration": 127
+        },
+        {
+          "start": 3073,
+          "duration": 61
+        },
+        {
+          "start": 3139,
+          "duration": 53
+        }
+      ],
+      "bootLongestTaskMs": 467,
+      "afterReadyLongTasks": [
+        {
+          "start": 3754,
+          "duration": 52
+        },
+        {
+          "start": 7458,
+          "duration": 52
+        },
+        {
+          "start": 7934,
+          "duration": 80
+        },
+        {
+          "start": 8015,
+          "duration": 126
+        },
+        {
+          "start": 8550,
+          "duration": 116
+        }
+      ],
+      "shellMs": 331,
+      "engineReadyMs": 8534,
+      "firstScheduleMs": 8670,
+      "boot": {
+        "manifestMs": 34.2,
+        "assetsMs": 377.5,
+        "compileMs": 166.7,
+        "streamed": false,
+        "instantiateMs": 1413.8,
+        "requireMs": 1418.1,
+        "totalMs": 3410.3,
+        "endedAt": 1796133346440.9
+      },
+      "longTasks": [
+        {
+          "start": 183,
+          "duration": 145
+        },
+        {
+          "start": 343,
+          "duration": 215
+        },
+        {
+          "start": 558,
+          "duration": 80
+        },
+        {
+          "start": 704,
+          "duration": 52
+        },
+        {
+          "start": 1160,
+          "duration": 467
+        },
+        {
+          "start": 1638,
+          "duration": 171
+        },
+        {
+          "start": 1809,
+          "duration": 90
+        },
+        {
+          "start": 1907,
+          "duration": 193
+        },
+        {
+          "start": 2396,
+          "duration": 250
+        },
+        {
+          "start": 2646,
+          "duration": 55
+        },
+        {
+          "start": 2759,
+          "duration": 127
+        },
+        {
+          "start": 3073,
+          "duration": 61
+        },
+        {
+          "start": 3139,
+          "duration": 53
+        },
+        {
+          "start": 3754,
+          "duration": 52
+        },
+        {
+          "start": 7458,
+          "duration": 52
+        },
+        {
+          "start": 7934,
+          "duration": 80
+        },
+        {
+          "start": 8015,
+          "duration": 126
+        },
+        {
+          "start": 8550,
+          "duration": 116
+        }
+      ],
+      "longTaskCount": 18,
+      "longestTaskMs": 467,
+      "maxGapMs": 483,
+      "loadBefore": 20.1,
+      "loadAfter": 21.5
+    }
+  ],
+  "summary": {
+    "gzip": {
+      "firstScheduleMs": {
+        "median": 7381,
+        "min": 6161,
+        "max": 8670,
+        "n": 6
+      },
+      "engineReadyMs": {
+        "median": 7243,
+        "min": 6057,
+        "max": 8534,
+        "n": 6
+      },
+      "bootTotalMs": {
+        "median": 3379.45,
+        "min": 2999,
+        "max": 3779.9,
+        "n": 6
+      },
+      "bootAssetsMs": {
+        "median": 425.45,
+        "min": 311.7,
+        "max": 724.4,
+        "n": 6
+      },
+      "bootCompileMs": {
+        "median": 155.05,
+        "min": 90.6,
+        "max": 179.6,
+        "n": 6
+      },
+      "longestTaskMs": {
+        "median": 395.5,
+        "min": 348,
+        "max": 467,
+        "n": 6
+      },
+      "longTaskCount": {
+        "median": 12.5,
+        "min": 10,
+        "max": 18,
+        "n": 6
+      },
+      "bootLongestTaskMs": {
+        "median": 395.5,
+        "min": 348,
+        "max": 467,
+        "n": 6
+      },
+      "bootLongTaskCount": {
+        "median": 8,
+        "min": 6,
+        "max": 12,
+        "n": 6
+      },
+      "afterReadyLongTaskCount": {
+        "median": 2.5,
+        "min": 1,
+        "max": 5,
+        "n": 6
+      },
+      "maxGapMs": {
+        "median": 400,
+        "min": 333,
+        "max": 483,
+        "n": 6
+      },
+      "load": {
+        "median": 19.700000000000003,
+        "min": 17.6,
+        "max": 20.6,
+        "n": 6
+      }
+    },
+    "wasm": {
+      "firstScheduleMs": {
+        "median": 4593.5,
+        "min": 3677,
+        "max": 5902,
+        "n": 6
+      },
+      "engineReadyMs": {
+        "median": 4498.5,
+        "min": 3591,
+        "max": 5762,
+        "n": 6
+      },
+      "bootTotalMs": {
+        "median": 1550.3,
+        "min": 1163.6,
+        "max": 1916.6,
+        "n": 6
+      },
+      "bootAssetsMs": {
+        "median": 565.55,
+        "min": 459.5,
+        "max": 693.4,
+        "n": 6
+      },
+      "bootCompileMs": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "n": 6
+      },
+      "longestTaskMs": {
+        "median": 270.5,
+        "min": 240,
+        "max": 395,
+        "n": 6
+      },
+      "longTaskCount": {
+        "median": 4,
+        "min": 3,
+        "max": 9,
+        "n": 6
+      },
+      "bootLongestTaskMs": {
+        "median": 261,
+        "min": 240,
+        "max": 283,
+        "n": 6
+      },
+      "bootLongTaskCount": {
+        "median": 1.5,
+        "min": 1,
+        "max": 3,
+        "n": 6
+      },
+      "afterReadyLongTaskCount": {
+        "median": 2,
+        "min": 1,
+        "max": 6,
+        "n": 6
+      },
+      "maxGapMs": {
+        "median": 325,
+        "min": 283,
+        "max": 383,
+        "n": 6
+      },
+      "load": {
+        "median": 19.35,
+        "min": 19,
+        "max": 20.2,
+        "n": 6
+      }
+    }
+  }
+}
