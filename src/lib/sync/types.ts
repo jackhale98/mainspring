@@ -212,7 +212,16 @@ export type SyncOutcome =
 	 * head, so the next `save()` writes it ("Commit merge"; GitHub: the merge commit when the queue
 	 * had commits, 18.10; blocking, 18.9). False: the text equals the remote head; nothing to send.
 	 */
-	| { readonly kind: 'merged'; readonly commit: boolean }
+	| {
+			readonly kind: 'merged';
+			readonly commit: boolean;
+			/**
+			 * A folder's merge (never blocked, 18.9) whose text does not schedule: the engine's errors
+			 * for the applied version (possibly none, when the check did not finish). Absent when it
+			 * schedules, and always for GitHub, where that is `blocked` (T16 review M1).
+			 */
+			readonly errors?: readonly TjpDiagnostic[];
+	  }
 	/** The merge has conflicts: the conflict state is set and stored (8.3). Also `save()` meanwhile. */
 	| { readonly kind: 'conflict'; readonly conflicts: number }
 	/** The text to commit does not schedule: a merge cannot be committed (18.9, no override). */

@@ -201,7 +201,8 @@
 							data-testid="conflict-apply"
 							aria-disabled={flow.complete && !applying ? undefined : 'true'}
 							aria-describedby={!flow.complete && n > 0 ? `${uid}-left` : undefined}
-							onclick={apply}>{applying ? S.buttons.applying : S.buttons.apply(n)}</button
+							onclick={apply}
+							>{applying ? S.buttons.applying : S.buttons.apply(flow.complete ? n : null)}</button
 						>
 					{:else}
 						<button type="button" data-testid="conflict-close" onclick={() => flow.close()}

@@ -11,6 +11,8 @@ import { resolve } from './merge';
 import {
 	EMPTY_DRAFTS,
 	allowed,
+	commentDropped,
+	doneSentence,
 	editOf,
 	effectOf,
 	groupsOf,
@@ -20,6 +22,9 @@ import {
 	regionText,
 	remainingOf,
 	resolutionsOf,
+	seedSide,
+	shapeOf,
+	staleEdit,
 	startOf,
 	takeOf,
 	withEdit,
@@ -315,6 +320,75 @@ describe('Edit…', () => {
 	});
 });
 
+describe('an attribute’s place in the file (T16 review L4, N3)', () => {
+	const one = (body: string, eol = '\n'): WorkspaceMerge => {
+		const t = (e: string): string =>
+			`project p "P" 2027-01-04 +1m${eol}task a "A" ${body.replace('E', e)}${eol}`;
+		return merge1(t('3d'), t('5d'), t('8d'));
+	};
+	const typed = (m: WorkspaceMerge, text: string): string => {
+		const c = m.conflicts[0]!;
+		const shape = shapeOf(m.files, c);
+		const r = resolve(
+			m,
+			resolutionsOf(m.conflicts, withEdit(EMPTY_DRAFTS, c, text), new Map([[c.id, shape]])),
+		);
+		return (r as Map<string, string>).get('plan.tjp')!;
+	};
+
+	it('a comment typed into a statement that shares its line would hide the rest, so it is left out', () => {
+		const m = one('{ effort E }');
+		const c = m.conflicts[0]!;
+		expect(shapeOf(m.files, c)).toMatchObject({ inline: true });
+		expect(commentDropped('effort 6d # why', shapeOf(m.files, c))).toBe(true);
+		expect(commentDropped('effort 6d // why', shapeOf(m.files, c))).toBe(true);
+		expect(commentDropped('note "a # b"', shapeOf(m.files, c))).toBe(false);
+		expect(typed(m, 'effort 6d # why')).toContain('{ effort 6d }');
+		expect(typed(m, 'effort 6d // why')).toContain('{ effort 6d }');
+		// A '#' inside a quoted string is not a comment.
+		expect(typed(m, 'note "a # b"')).toContain('{ note "a # b" }');
+	});
+
+	it('keeps a comment where the statement has its line to itself', () => {
+		const m = one('{\n  effort E\n}');
+		const c = m.conflicts[0]!;
+		expect(shapeOf(m.files, c)).toMatchObject({ inline: false });
+		expect(commentDropped('effort 6d # why', shapeOf(m.files, c))).toBe(false);
+		expect(typed(m, 'effort 6d # why')).toContain('  effort 6d # why\n');
+	});
+
+	it('writes the file’s line ends for a statement of several lines (CRLF)', () => {
+		const m = one('{\r\n  effort E\r\n}', '\r\n');
+		const c = m.conflicts[0]!;
+		expect(shapeOf(m.files, c).crlf).toBe(true);
+		expect(typed(m, 'effort 6d\n  priority 3')).toContain('  effort 6d\r\n  priority 3\r\n}');
+	});
+});
+
+describe('Edit… where you deleted it, and where your text moved on (T16 review N4, N5)', () => {
+	it('starts from theirs when yours is not there', () => {
+		const gone = merge1(
+			BASE,
+			swap(BASE, /task b[^]*\n}\n/.exec(BASE)![0], ''),
+			swap(BASE, 'effort 2d', 'effort 9d'),
+		).conflicts[0]!;
+		expect(gone.ours).toBeNull();
+		expect(seedSide(gone)).toBe('theirs');
+		expect(editOf(EMPTY_DRAFTS, gone)).toBe(startOf(gone, 'theirs'));
+		expect(takeOf(withPick(EMPTY_DRAFTS, gone, 'edit'), gone)).toEqual({ text: gone.theirs });
+		expect(seedSide(deletedTheirs().conflicts[0]!)).toBe('ours');
+	});
+
+	it('knows when your text changed after the Edit… was begun', () => {
+		const c = attributes().conflicts[0]!;
+		const d = withPick(EMPTY_DRAFTS, c, 'edit');
+		expect(staleEdit(d, c)).toBe(false);
+		expect(staleEdit(d, { ...c, ours: 'effort 7d' })).toBe(true);
+		// Only an Edit… can be stale.
+		expect(staleEdit(withPick(d, c, 'ours'), { ...c, ours: 'effort 7d' })).toBe(false);
+	});
+});
+
 describe('stored choices', () => {
 	it('come back as picks, and an edited text as the field’s text', () => {
 		const m = attributes();
@@ -377,6 +451,23 @@ describe('words', () => {
 		expect(linesOf('a\r\nb\r\n')).toEqual(['a', 'b']);
 		expect(linesOf('a\n\nb')).toEqual(['a', '', 'b']);
 		expect(linesOf('')).toEqual([]);
+	});
+});
+
+describe('the result in words', () => {
+	it('never says a merge schedules when it did not (a folder: Save stays)', () => {
+		expect(doneSentence({ kind: 'ok', commit: true }, 'folder')).toMatch(/schedules/);
+		const e = [{} as never];
+		const bad = doneSentence({ kind: 'ok', commit: true, errors: e }, 'folder');
+		expect(bad).not.toMatch(/The plan schedules/);
+		expect(bad).toMatch(/1 error/);
+		expect(doneSentence({ kind: 'ok', commit: true, errors: [] }, 'folder')).toMatch(
+			/did not finish/,
+		);
+		expect(nextOf({ kind: 'merged', commit: true, errors: e })).toEqual({
+			kind: 'done',
+			done: { kind: 'ok', commit: true, errors: e },
+		});
 	});
 });
 

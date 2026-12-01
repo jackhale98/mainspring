@@ -17,6 +17,8 @@ export const conflictStrings = {
 		folder: (n: number, ago: string | null) =>
 			`${count(n)} with the folder: changed on disk${ago ? `, ${ago}` : ''}`,
 	},
+	/** Editing made yours the same as theirs while the conflict waited: nothing is left to choose. */
+	noneLeft: 'No conflicts are left. Apply takes in the other side’s changes.',
 	intro: (side: string) =>
 		`${side} has changes to the same tasks as yours. Choose what to keep for each one.`,
 	/** The two sides' names, as columns and in the choices. */
@@ -81,7 +83,14 @@ export const conflictStrings = {
 	/** Edit…: a text field with both versions beside it. */
 	edit: {
 		label: 'Your text',
-		hint: 'This replaces both versions. It starts as your version.',
+		hint: (fromTheirs: boolean) =>
+			`This replaces both versions. It starts as ${fromTheirs ? 'theirs, since you deleted it' : 'your version'}.`,
+		/** Your text in the plan changed after this was typed. */
+		changed:
+			'Your text in the plan has changed since you began this. Check it still says what you mean.',
+		/** A comment typed into a statement that shares its line would hide what follows it. */
+		inlineComment:
+			'This statement shares its line with other text, so a comment here would hide it. The comment is left out.',
 		startMine: 'Start from mine',
 		startTheirs: (side: string) => `Start from ${side}’s`,
 		startBoth: 'Start from both',
@@ -90,7 +99,9 @@ export const conflictStrings = {
 	/** The foot of the view. */
 	buttons: {
 		later: 'Later',
-		apply: (n: number) => (n === 0 ? 'Apply' : n === 1 ? 'Apply 1 choice' : `Apply ${n} choices`),
+		/** "Apply" until every conflict has a choice, then the count (N1). */
+		apply: (n: number | null) =>
+			n === null || n === 0 ? 'Apply' : n === 1 ? 'Apply 1 choice' : `Apply ${n} choices`,
 		applying: 'Applying…',
 		download: 'Download both versions',
 		downloading: 'Preparing…',
@@ -98,6 +109,7 @@ export const conflictStrings = {
 		commit: 'Commit merge',
 		save: 'Save',
 		review: 'Review and commit',
+		reconnect: 'Allow access',
 	},
 	/** Under Apply, while it cannot be pressed. */
 	remaining: (n: number) =>
@@ -119,6 +131,11 @@ export const conflictStrings = {
 		ok: {
 			github: 'The plan schedules. Commit the merge to send it to GitHub.',
 			folder: 'The plan schedules. Save it to write it to the folder.',
+			/** A folder's merge that does not schedule: Save stays (18.9), and the errors are said. */
+			errors: (n: number) =>
+				`The merged plan has ${n === 1 ? '1 error' : `${n} errors`}. A folder is saved as it is: save it anyway, or fix ${n === 1 ? 'it' : 'them'} in the text first.`,
+			errorsUnknown:
+				'The check of the merged plan did not finish, so it is not known whether it schedules. A folder is saved as it is.',
 			nothing: {
 				github: 'The plan schedules. It is the same as GitHub, so there is nothing to send.',
 				folder: 'The plan schedules. It is the same as the folder, so there is nothing to save.',
@@ -128,9 +145,15 @@ export const conflictStrings = {
 			n === 0
 				? 'The check of the merged plan did not finish, so it cannot be committed yet. Try again in a moment.'
 				: `The merged plan has ${n === 1 ? '1 error' : `${n} errors`}, so it cannot be committed. Fix ${n === 1 ? 'it' : 'them'} in the text first.`,
+		saved: 'Saved to the folder.',
 		blockedNext: 'When the plan schedules, commit the merge from the Sync panel.',
 		review: (n: number) =>
 			`The merged plan has ${n === 1 ? 'a warning' : `${n} warnings`} that neither version had.`,
+	},
+	/** A folder's Save that did not finish. */
+	problem: {
+		access: 'Allow access to the folder again, then save.',
+		failed: 'The folder could not be written. Your text is safe in this browser.',
 	},
 	/** Download both versions. */
 	download: {

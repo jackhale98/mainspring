@@ -49,7 +49,7 @@
 {#snippet side(who: string, key: string, text: string | null, titled = true)}
 	{@const lines = linesOf(text)}
 	<div class="side" data-side={key}>
-		{#if titled}<h5>{who}</h5>{/if}
+		{#if titled}<svelte:element this={attribute ? 'h5' : 'h4'}>{who}</svelte:element>{/if}
 		{#if text === null || lines.length === 0}
 			<p class="none" data-testid="conflict-{key}">{empty(text)}</p>
 		{:else if lines.length > LONG}
@@ -125,7 +125,18 @@
 				autocapitalize="off"
 				autocomplete="off"
 				aria-describedby="{uid}-edit-hint"></textarea>
-			<p class="hint" id="{uid}-edit-hint">{S.edit.hint}</p>
+			<p class="hint" id="{uid}-edit-hint">
+				{S.edit.hint(seedSide(c) === 'theirs' && c.only !== 'theirs')}
+			</p>
+			{#if staleEdit(flow.drafts, c)}<p class="hint warn" data-testid="conflict-stale">
+					{S.edit.changed}
+				</p>{/if}
+			{#if commentDropped(editOf(flow.drafts, c), flow.shapes.get(c.id))}<p
+					class="hint warn"
+					data-testid="conflict-inline"
+				>
+					{S.edit.inlineComment}
+				</p>{/if}
 			<div class="starts">
 				<button type="button" onclick={() => flow.type(c, startOf(c, 'ours'))}
 					>{S.edit.startMine}</button
@@ -164,12 +175,13 @@
 		font-size: var(--text-sm);
 		overflow-wrap: anywhere;
 	}
-	h5 {
+	.side :is(h4, h5) {
 		color: var(--color-text-muted);
 		font-weight: 600;
 	}
-	h4 {
+	.item > h4 {
 		font-family: var(--font-mono);
+		color: var(--color-text);
 	}
 	.sides {
 		display: grid;
@@ -318,6 +330,10 @@
 		color: var(--color-text-muted);
 		font-size: var(--text-xs);
 		line-height: var(--leading);
+	}
+	.hint.warn {
+		color: var(--color-brass-ink);
+		font-weight: 600;
 	}
 	.edit {
 		display: grid;

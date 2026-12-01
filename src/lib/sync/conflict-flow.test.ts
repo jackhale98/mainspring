@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppState } from '../state/app.svelte';
 import { edited, PLAN } from './merge-testing';
 import { ConflictFlow } from './conflict-flow.svelte';
+import type { SyncOutcome } from './types';
 import { DIR, engineMessage, syncRig, type Device, type Judge } from './sync-testing';
 
 const opened: Device[] = [];
@@ -224,7 +225,12 @@ describe('a folder', () => {
 		r.fs!.advance(5000);
 		r.fs!.put('plan.tjp', X_EFFORT('8d')['plan.tjp']!);
 		expect(await d.c.sync()).toEqual({ kind: 'conflict', conflicts: 1 });
-		const save = vi.fn(async () => undefined);
+		const save = vi.fn(async (): Promise<SyncOutcome | null> => ({
+			kind: 'synced',
+			revision: 'r',
+			pulled: false,
+			pushed: 1,
+		}));
 		const app = appOf(d);
 		const flow = new ConflictFlow(app, { saveFolder: save });
 		flow.start();
@@ -237,5 +243,141 @@ describe('a folder', () => {
 		await flow.commit();
 		expect(save).toHaveBeenCalledOnce();
 		expect(app.commitOpen).toBe(false);
+	});
+});
+
+describe('the review round (T16)', () => {
+	it('says no conflicts are left when editing made yours the same as theirs (L1)', async () => {
+		const { d } = await conflicted();
+		d.type('plan.tjp', 'effort 5d', 'effort 8d');
+		d.type('plan.tjp', 'effort 7d', 'effort 9d');
+		const flow = new ConflictFlow(appOf(d));
+		flow.start();
+		await vi.waitFor(() => expect(flow.fresh).toBe(true));
+		expect(flow.conflicts).toEqual([]);
+		expect(flow.header).toBe('No conflicts are left. Apply takes in the other side’s changes.');
+		expect(flow.complete).toBe(true);
+		await flow.apply();
+		expect(flow.done).toMatchObject({ kind: 'ok' });
+	});
+
+	async function folderMerged(save: () => Promise<SyncOutcome | null>) {
+		const r = await syncRig(PLAN, 'folder');
+		const d = await r.device();
+		opened.push(d);
+		d.type('plan.tjp', 'effort 3d', 'effort 5d');
+		r.fs!.advance(5000);
+		r.fs!.put('plan.tjp', X_EFFORT('8d')['plan.tjp']!);
+		await d.c.sync();
+		const app = appOf(d);
+		const flow = new ConflictFlow(app, { saveFolder: save });
+		flow.start();
+		await vi.waitFor(() => expect(flow.fresh).toBe(true));
+		flow.pick(flow.conflicts[0]!, 'ours');
+		await flow.apply();
+		return { flow, app, d };
+	}
+
+	it('a folder merge that does not schedule is not called scheduled, and Save stays (M1)', async () => {
+		const r = await syncRig(PLAN, 'folder');
+		const d = await r.device({
+			judge: (f) =>
+				(f['plan.tjp'] ?? '').includes('depends !nope')
+					? { messages: [engineMessage('error', 'task_depends_unknown', 4)] }
+					: {},
+		});
+		opened.push(d);
+		d.type('plan.tjp', 'effort 3d', 'effort 5d');
+		r.fs!.advance(5000);
+		r.fs!.put('plan.tjp', X_EFFORT('8d')['plan.tjp']!);
+		await d.c.sync();
+		const flow = new ConflictFlow(appOf(d));
+		flow.start();
+		await vi.waitFor(() => expect(flow.fresh).toBe(true));
+		flow.type(flow.conflicts[0]!, 'effort 6d\n  depends !nope');
+		await flow.apply();
+		expect(flow.done).toMatchObject({ kind: 'ok', commit: true });
+		expect(flow.done?.kind === 'ok' && flow.done.errors?.length).toBe(1);
+		expect(d.c.status.kind).toBe('changes');
+	});
+
+	it('a Save that finds the folder moved again goes back to choosing (L2)', async () => {
+		const { flow } = await folderMerged(async () => ({ kind: 'conflict', conflicts: 1 }));
+		await flow.commit();
+		expect(flow.step).toBe('choose');
+		expect(flow.note).toEqual({ kind: 'again', conflicts: 1 });
+	});
+
+	it('a Save that needs access, or fails, says so on the result and keeps the view (L2)', async () => {
+		const a = await folderMerged(async () => ({ kind: 'needs-access', access: 'prompt' }));
+		await a.flow.commit();
+		expect(a.app.conflictOpen).toBe(true);
+		expect(a.flow.problem).toEqual({
+			text: 'Allow access to the folder again, then save.',
+			reconnect: true,
+		});
+		const b = await folderMerged(async () => ({
+			kind: 'failed',
+			error: { kind: 'server', message: 'x' } as never,
+		}));
+		await b.flow.commit();
+		expect(b.app.conflictOpen).toBe(true);
+		expect(b.flow.problem?.reconnect).toBe(false);
+	});
+
+	it('a Save that wrote closes the view and says so (L2)', async () => {
+		const { flow, app } = await folderMerged(async () => ({
+			kind: 'synced',
+			revision: 'r',
+			pulled: false,
+			pushed: 1,
+		}));
+		await flow.commit();
+		expect(app.conflictOpen).toBe(false);
+		expect(app.edits.say).toHaveBeenCalledWith('Saved to the folder.');
+	});
+
+	it('a view closed while it applies says how it went, and its choices are not kept (L3)', async () => {
+		const { d } = await conflicted();
+		const app = appOf(d);
+		const flow = new ConflictFlow(app);
+		flow.start();
+		await vi.waitFor(() => expect(flow.fresh).toBe(true));
+		for (const c of flow.conflicts) flow.pick(c, 'ours');
+		const applying = flow.apply();
+		// Closed at once (Escape): the sheet goes, the merge still applies.
+		flow.later();
+		flow.stop();
+		await applying;
+		expect(app.edits.say).toHaveBeenCalledWith(
+			'The plan schedules. Commit the merge to send it to GitHub.',
+			false,
+		);
+		expect(d.c.conflict).toBeNull();
+		const again = new ConflictFlow(app);
+		again.start();
+		expect(again.drafts.picks.size).toBe(0);
+	});
+
+	it('a view closed while it applies tells a blocked merge with its next step (L3)', async () => {
+		const judge: Judge = (f) =>
+			(f['plan.tjp'] ?? '').includes('effort 8d')
+				? { messages: [engineMessage('error', 'task_overspecified', 3)] }
+				: {};
+		const { d } = await conflicted({ judge });
+		const app = appOf(d);
+		const flow = new ConflictFlow(app);
+		flow.start();
+		await vi.waitFor(() => expect(flow.fresh).toBe(true));
+		flow.pick(flow.conflicts[0]!, 'theirs');
+		flow.pick(flow.conflicts[1]!, 'ours');
+		const applying = flow.apply();
+		flow.later();
+		flow.stop();
+		await applying;
+		const [text, sticky] = app.edits.say.mock.calls.at(-1) as [string, boolean];
+		expect(text).toMatch(/cannot be committed/);
+		expect(text).toMatch(/Sync panel/);
+		expect(sticky).toBe(true);
 	});
 });

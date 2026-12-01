@@ -24,7 +24,7 @@
  *   choices; the view applies nothing until every conflict has a choice.
  */
 import type { TjpDiagnostic } from '../tjp/diagnostics-types';
-import type { MergeConflict, Owner, Resolution, Take } from '../tjp/merge/types';
+import type { Files, MergeConflict, Owner, Resolution, Take } from '../tjp/merge/types';
 import type { MergeReview, SyncOutcome } from './types';
 import { conflictStrings as S, type Place } from '../strings-conflict';
 
@@ -34,9 +34,61 @@ export type Pick = 'ours' | 'theirs' | 'both' | 'edit';
 export interface Drafts {
 	readonly picks: ReadonlyMap<string, Pick>;
 	readonly edits: ReadonlyMap<string, string>;
+	/** Ours' text of a conflict when its Edit… was begun, to tell the person if it changed since (N5). */
+	readonly seen: ReadonlyMap<string, string | null>;
 }
 
-export const EMPTY_DRAFTS: Drafts = { picks: new Map(), edits: new Map() };
+export const EMPTY_DRAFTS: Drafts = { picks: new Map(), edits: new Map(), seen: new Map() };
+
+/**
+ * Where an attribute's region sits in the merged file: `inline` when other text shares its line (a
+ * one-line body, `{ effort 5d }`), `crlf` when the file's lines end in CRLF. Edit… needs both: a
+ * comment typed into a shared line would comment out what follows it, and a statement of several
+ * lines keeps the file's line ends (T16 review L4, N3).
+ */
+export interface Shape {
+	readonly inline: boolean;
+	readonly crlf: boolean;
+}
+
+/** The shape of `c`'s region in the merged `files`. */
+export function shapeOf(files: Files, c: MergeConflict): Shape {
+	const text = files.get(c.file) ?? '';
+	const from = Math.min(c.at.from, text.length);
+	const start = text.lastIndexOf('\n', from - 1) + 1;
+	const nl = text.indexOf('\n', c.at.to);
+	const end = nl < 0 ? text.length : nl;
+	const before = text.slice(start, from);
+	const after = text.slice(Math.min(c.at.to, end), end);
+	return {
+		inline: before.trim() !== '' || after.trim() !== '',
+		crlf: nl >= 0 ? text[nl - 1] === '\r' : text.includes('\r\n'),
+	};
+}
+
+/** `line` without a trailing `#` or `//` comment (not one inside a quoted string). */
+function withoutComment(line: string): string {
+	let quote = '';
+	for (let i = 0; i < line.length; i++) {
+		const ch = line[i] as string;
+		if (quote) {
+			if (ch === '\\') i++;
+			else if (ch === quote) quote = '';
+		} else if (ch === '"' || ch === "'") quote = ch;
+		else if (ch === '#' || (ch === '/' && line[i + 1] === '/')) return line.slice(0, i);
+	}
+	return line;
+}
+
+/** Whether Edit… leaves out a comment of `typed` because the statement shares its line (L4). */
+export function commentDropped(typed: string, shape: Shape | undefined): boolean {
+	return (
+		!!shape?.inline &&
+		lf(typed)
+			.split('\n')
+			.some((l) => withoutComment(l) !== l)
+	);
+}
 
 /** The picks a conflict offers, in the order they are shown. */
 export function allowed(c: MergeConflict): readonly Pick[] {
@@ -73,16 +125,23 @@ export function startOf(c: MergeConflict, from: 'ours' | 'theirs' | 'both'): str
 	return from === 'ours' ? o : from === 'theirs' ? t : joined(o, t);
 }
 
+/** The side an Edit… starts from: yours, or theirs where yours is not there (deleted) or not allowed. */
+export const seedSide = (c: MergeConflict): 'ours' | 'theirs' =>
+	c.only === 'theirs' || c.ours === null ? 'theirs' : 'ours';
+
 /**
  * The region's text for what the person typed (module comment: Edit…). Empty stays empty: it
- * removes the region.
+ * removes the region. `shape` is the attribute's place in the file (`shapeOf`).
  */
-export function regionText(c: MergeConflict, typed: string): string {
+export function regionText(c: MergeConflict, typed: string, shape?: Shape): string {
 	let t = lf(typed);
 	const s = c.subject;
-	if (s.kind === 'attribute') t = t.trim();
-	else if (s.kind !== 'file' && t !== '' && !t.endsWith('\n')) t += '\n';
-	return crlf(c) ? t.replace(/\n/g, '\r\n') : t;
+	if (s.kind === 'attribute') {
+		if (shape?.inline) t = t.split('\n').map(withoutComment).join('\n');
+		t = t.trim();
+	} else if (s.kind !== 'file' && t !== '' && !t.endsWith('\n')) t += '\n';
+	const eol = s.kind === 'attribute' && shape ? shape.crlf : crlf(c);
+	return eol ? t.replace(/\n/g, '\r\n') : t;
 }
 
 /** The pick a stored choice is, with the text to show for an Edit…. */
@@ -101,18 +160,17 @@ export function withStored(from: Drafts, choices: readonly Resolution[]): Drafts
 		picks.set(r.conflict, p.pick);
 		if (p.text !== undefined) edits.set(r.conflict, p.text);
 	}
-	return { picks, edits };
+	return { picks, edits, seen: from.seen };
 }
 
-/** `p` chosen for `c`; Edit… starts from ours' text when nothing was typed for it yet. */
+/** `p` chosen for `c`; Edit… starts from `seedSide` when nothing was typed for it yet. */
 export function withPick(d: Drafts, c: MergeConflict, p: Pick): Drafts {
 	if (!isAllowed(c, p)) return d;
 	const picks = new Map(d.picks).set(c.id, p);
-	if (p !== 'edit' || d.edits.has(c.id)) return { picks, edits: d.edits };
-	return {
-		picks,
-		edits: new Map(d.edits).set(c.id, startOf(c, c.only === 'theirs' ? 'theirs' : 'ours')),
-	};
+	if (p !== 'edit') return { ...d, picks };
+	const seen = d.seen.has(c.id) ? d.seen : new Map(d.seen).set(c.id, c.ours);
+	if (d.edits.has(c.id)) return { ...d, picks, seen };
+	return { picks, seen, edits: new Map(d.edits).set(c.id, startOf(c, seedSide(c))) };
 }
 
 /** What the person typed for an Edit… (which is then the pick). */
@@ -120,28 +178,34 @@ export function withEdit(d: Drafts, c: MergeConflict, text: string): Drafts {
 	return {
 		picks: new Map(d.picks).set(c.id, 'edit'),
 		edits: new Map(d.edits).set(c.id, text),
+		seen: d.seen.has(c.id) ? d.seen : new Map(d.seen).set(c.id, c.ours),
 	};
 }
 
 /** The text shown in an Edit… field. */
 export const editOf = (d: Drafts, c: MergeConflict): string =>
-	d.edits.get(c.id) ?? startOf(c, c.only === 'theirs' ? 'theirs' : 'ours');
+	d.edits.get(c.id) ?? startOf(c, seedSide(c));
+
+/** Your text in the plan is not what it was when this Edit… was begun (N5). */
+export const staleEdit = (d: Drafts, c: MergeConflict): boolean =>
+	d.picks.get(c.id) === 'edit' && d.seen.has(c.id) && d.seen.get(c.id) !== c.ours;
 
 /** The choice for `c` as the controller takes it, or null when none (or none allowed) is made. */
-export function takeOf(d: Drafts, c: MergeConflict): Take | null {
+export function takeOf(d: Drafts, c: MergeConflict, shape?: Shape): Take | null {
 	const p = d.picks.get(c.id);
 	if (p === undefined || !isAllowed(c, p)) return null;
-	return p === 'edit' ? { text: regionText(c, editOf(d, c)) } : p;
+	return p === 'edit' ? { text: regionText(c, editOf(d, c), shape) } : p;
 }
 
 /** The choices to hand to `resolve`: one per conflict of `conflicts` that has an allowed pick. */
 export function resolutionsOf(
 	conflicts: readonly MergeConflict[],
 	d: Drafts,
+	shapes?: ReadonlyMap<string, Shape>,
 ): readonly Resolution[] {
 	const out: Resolution[] = [];
 	for (const c of conflicts) {
-		const take = takeOf(d, c);
+		const take = takeOf(d, c, shapes?.get(c.id));
 		if (take !== null) out.push({ conflict: c.id, take });
 	}
 	return out;
@@ -304,7 +368,12 @@ export type Next =
 
 /** A merge applied: its text schedules (`ok`), or it does not (`blocked`), or it needs a look. */
 export type Done =
-	| { readonly kind: 'ok'; readonly commit: boolean }
+	| {
+			readonly kind: 'ok';
+			readonly commit: boolean;
+			/** A folder's merge that does not schedule (18.9: Save stays): the engine's errors (T16 review M1). */
+			readonly errors?: readonly TjpDiagnostic[];
+	  }
 	| { readonly kind: 'blocked'; readonly errors: readonly TjpDiagnostic[] }
 	| { readonly kind: 'review'; readonly review: MergeReview };
 
@@ -312,7 +381,10 @@ export type Done =
 export function nextOf(o: SyncOutcome): Next {
 	switch (o.kind) {
 		case 'merged':
-			return { kind: 'done', done: { kind: 'ok', commit: o.commit } };
+			return {
+				kind: 'done',
+				done: { kind: 'ok', commit: o.commit, ...(o.errors ? { errors: o.errors } : {}) },
+			};
 		case 'blocked':
 			return { kind: 'done', done: { kind: 'blocked', errors: o.errors } };
 		case 'review':
@@ -326,4 +398,15 @@ export function nextOf(o: SyncOutcome): Next {
 		default:
 			return { kind: 'note', note: 'failed' };
 	}
+}
+
+/** What the result says, for the view and for a view that was closed while it applied (L3). */
+export function doneSentence(done: Done, place: Place): string {
+	const D = S.done;
+	if (done.kind === 'blocked') return D.blocked(done.errors.length);
+	if (done.kind === 'review') return D.review(done.review.messages.length);
+	if (!done.commit) return D.ok.nothing[place];
+	if (done.errors)
+		return done.errors.length > 0 ? D.ok.errors(done.errors.length) : D.ok.errorsUnknown;
+	return D.ok[place];
 }

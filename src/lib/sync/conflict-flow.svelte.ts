@@ -23,11 +23,13 @@ import { conflictStrings as S, type Place } from '../strings-conflict';
 import type { MergeConflict } from '../tjp/merge/types';
 import {
 	EMPTY_DRAFTS,
+	doneSentence,
 	groupsOf,
 	headerOf,
 	nextOf,
 	remainingOf,
 	resolutionsOf,
+	shapeOf,
 	withEdit,
 	withPick,
 	withStored,
@@ -35,7 +37,7 @@ import {
 	type Drafts,
 	type Pick,
 } from './conflict-view';
-import type { ConflictState, SyncController } from './types';
+import type { ConflictState, SyncController, SyncOutcome } from './types';
 
 /** What the view says apart from the groups. */
 export type Note =
@@ -50,7 +52,7 @@ export interface FlowDeps {
 	readonly now?: () => number;
 	readonly phone?: () => boolean;
 	/** A folder's Save (save-key.ts `saveFolder`). */
-	readonly saveFolder?: (app: AppState) => Promise<unknown>;
+	readonly saveFolder?: (app: AppState) => Promise<SyncOutcome | null>;
 }
 
 const coarse = (): boolean => globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
@@ -67,6 +69,8 @@ export class ConflictFlow {
 	downloading = $state(false);
 	/** What the last download or save said, for the status line under the foot. */
 	said = $state('');
+	/** A folder's Save that did not finish, on the result: what to say, and whether Reconnect helps. */
+	problem = $state.raw<{ readonly text: string; readonly reconnect: boolean } | null>(null);
 	#token = 0;
 	#exporter: Promise<typeof import('../storage/export-files')> | null = null;
 
@@ -93,12 +97,21 @@ export class ConflictFlow {
 
 	readonly groups = $derived(groupsOf(this.conflicts));
 	readonly remaining = $derived(remainingOf(this.conflicts, this.drafts));
+	/** Where each attribute's region is in the merged file (Edit… line ends and comments). */
+	readonly shapes = $derived(
+		new Map(
+			this.conflicts
+				.filter((c) => c.subject.kind === 'attribute')
+				.map((c) => [c.id, shapeOf(this.state?.merge.files ?? new Map(), c)] as const),
+		),
+	);
 	/** Every conflict has a choice (a merge with none is complete: applying takes the other side in). */
 	readonly complete = $derived(this.state !== null && this.remaining.length === 0);
 
 	get header(): string {
 		const s = this.state;
 		if (!s) return '';
+		if (this.conflicts.length === 0) return S.noneLeft;
 		const at = s.theirs.at;
 		const ago = at === null ? null : relativeTime(at, (this.#deps.now ?? Date.now)());
 		return headerOf(this.place, this.conflicts.length, s.theirs, ago);
@@ -112,6 +125,7 @@ export class ConflictFlow {
 		this.done = null;
 		this.note = null;
 		this.said = '';
+		this.problem = null;
 		this.fresh = false;
 		if (!ctl) return;
 		this.drafts = withStored(kept.get(ctl) ?? EMPTY_DRAFTS, ctl.conflict?.choices ?? []);
@@ -122,17 +136,19 @@ export class ConflictFlow {
 			this.fresh = true;
 			return;
 		}
-		void ctl.resolve(resolutionsOf(this.conflicts, this.drafts), { apply: false }).then((o) => {
-			if (mine !== this.#token) return;
-			this.fresh = true;
-			if (o.kind === 'cancelled') return;
-			const s = this.state;
-			if (!s) {
-				this.note = { kind: 'gone' };
-				return;
-			}
-			this.drafts = withStored(this.drafts, s.choices);
-		});
+		void ctl
+			.resolve(resolutionsOf(this.conflicts, this.drafts, this.shapes), { apply: false })
+			.then((o) => {
+				if (mine !== this.#token) return;
+				this.fresh = true;
+				if (o.kind === 'cancelled') return;
+				const s = this.state;
+				if (!s) {
+					this.note = { kind: 'gone' };
+					return;
+				}
+				this.drafts = withStored(this.drafts, s.choices);
+			});
 	}
 
 	/** The view is gone for now (closed or unmounted): what was chosen is kept. */
@@ -157,7 +173,7 @@ export class ConflictFlow {
 		const ctl = this.ctl;
 		if (this.step === 'choose' && ctl && this.state) {
 			kept.set(ctl, this.drafts);
-			const r = resolutionsOf(this.conflicts, this.drafts);
+			const r = resolutionsOf(this.conflicts, this.drafts, this.shapes);
 			if (r.length > 0) void ctl.resolve(r, { apply: false });
 		}
 		this.#app.conflictOpen = false;
@@ -183,16 +199,25 @@ export class ConflictFlow {
 		const mine = this.#token;
 		this.step = 'applying';
 		this.note = null;
-		const o = await ctl.resolve(resolutionsOf(this.conflicts, this.drafts));
-		if (mine !== this.#token) return;
+		const o = await ctl.resolve(resolutionsOf(this.conflicts, this.drafts, this.shapes));
+		// The view was closed while it applied: the merge is in the text all the same, so say how it went.
+		const closed = mine !== this.#token;
 		const next = nextOf(o);
-		switch (next.kind) {
-			case 'done':
-				kept.delete(ctl);
-				this.drafts = EMPTY_DRAFTS;
-				this.done = next.done;
-				this.step = 'done';
+		if (next.kind === 'done') {
+			kept.delete(ctl);
+			if (closed) {
+				const text = doneSentence(next.done, this.place);
+				const blocked = next.done.kind === 'blocked';
+				this.#app.edits?.say(blocked ? `${text} ${S.done.blockedNext}` : text, blocked);
 				return;
+			}
+			this.drafts = EMPTY_DRAFTS;
+			this.done = next.done;
+			this.step = 'done';
+			return;
+		}
+		if (closed) return;
+		switch (next.kind) {
 			case 'again':
 				this.step = 'choose';
 				this.drafts = withStored(this.drafts, this.state?.choices ?? []);
@@ -218,8 +243,29 @@ export class ConflictFlow {
 			return;
 		}
 		const save = this.#deps.saveFolder ?? (await import('./save-key')).saveFolder;
-		await save(this.#app);
-		this.#app.conflictOpen = false;
+		this.problem = null;
+		const o = await save(this.#app);
+		if (o === null) return;
+		if (o.kind === 'synced') {
+			this.#app.edits?.say(S.done.saved);
+			this.#app.conflictOpen = false;
+		} else if (o.kind === 'conflict') {
+			// The folder moved again before the write: a new conflict, with choices to make.
+			this.step = 'choose';
+			this.done = null;
+			this.drafts = withStored(EMPTY_DRAFTS, this.state?.choices ?? []);
+			this.note = { kind: 'again', conflicts: o.conflicts };
+		} else if (o.kind === 'needs-access') {
+			this.problem = { text: S.problem.access, reconnect: true };
+		} else {
+			this.problem = { text: S.problem.failed, reconnect: false };
+		}
+	}
+
+	/** Reconnect to the folder, inside the tap (its permission needs the gesture). */
+	async reconnect(): Promise<void> {
+		const o = await this.ctl?.reconnect();
+		this.problem = o?.kind === 'needs-access' ? { text: S.problem.access, reconnect: true } : null;
 	}
 
 	/** Download both versions: yours and theirs as one .zip (storage/export-files.ts). */

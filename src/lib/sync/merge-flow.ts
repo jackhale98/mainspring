@@ -467,7 +467,15 @@ export class MergeFlow {
 				c.conflict = null;
 				c.auto = null;
 				this.#done();
-				if (!c.github) return { kind: 'merged', commit: c.changes > 0 };
+				if (!c.github) {
+					// A folder's Save is never blocked (18.9), but the person is told whether the merged
+					// text schedules: the engine's check of exactly the applied version (T16 review M1).
+					const check = await c.checked(version);
+					const commit = c.changes > 0;
+					return check.ok
+						? { kind: 'merged', commit }
+						: { kind: 'merged', commit, errors: check.errors };
+				}
 				const stopped = await this.waiting();
 				if (stopped) return stopped;
 				return { kind: 'merged', commit: c.changes > 0 || c.queue.length > 0 };

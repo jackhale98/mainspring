@@ -13,7 +13,7 @@
 	import { onMount } from 'svelte';
 	import type { AppState } from '../../lib/state/app.svelte';
 	import type { ConflictFlow } from '../../lib/sync/conflict-flow.svelte';
-	import type { Done } from '../../lib/sync/conflict-view';
+	import { doneSentence, type Done } from '../../lib/sync/conflict-view';
 	import { bySeverity } from '../../lib/sync/review-view';
 	import { conflictStrings as S } from '../../lib/strings-conflict';
 	import ReviewList from './ReviewList.svelte';
@@ -33,18 +33,12 @@
 	const title = $derived(
 		done.kind === 'ok' ? D.headingOk : done.kind === 'blocked' ? D.headingBlocked : D.headingReview,
 	);
-	const sentence = $derived(
-		done.kind === 'ok'
-			? done.commit
-				? D.ok[place]
-				: D.ok.nothing[place]
-			: done.kind === 'blocked'
-				? D.blocked(done.errors.length)
-				: D.review(done.review.messages.length),
-	);
+	const sentence = $derived(doneSentence(done, place));
 	const warnings = $derived(
 		done.kind === 'review' ? bySeverity(done.review.messages).warnings : [],
 	);
+	/** A folder's merge that does not schedule: its errors are listed, Save stays (18.9). */
+	const folderErrors = $derived(done.kind === 'ok' ? (done.errors ?? []) : []);
 	let busy = $state(false);
 
 	async function commit(): Promise<void> {
@@ -68,6 +62,16 @@
 		<p class="hint">{D.blockedNext}</p>
 	{:else if done.kind === 'review'}
 		<ReviewList {app} messages={warnings} kind="warnings" onshow={() => flow.close()} />
+	{:else if folderErrors.length > 0}
+		<ReviewList {app} messages={folderErrors} kind="errors" onshow={() => flow.close()} />
+	{/if}
+	{#if flow.problem}
+		<div class="problem" role="alert" data-testid="conflict-problem">
+			<p>{flow.problem.text}</p>
+			{#if flow.problem.reconnect}
+				<button type="button" onclick={() => void flow.reconnect()}>{S.buttons.reconnect}</button>
+			{/if}
+		</div>
 	{/if}
 	<div class="buttons">
 		<button type="button" data-testid="conflict-close" onclick={() => flow.close()}
@@ -108,6 +112,11 @@
 	p {
 		margin: 0;
 		line-height: var(--leading);
+	}
+	.problem {
+		display: grid;
+		gap: var(--space-2);
+		justify-items: start;
 	}
 	.hint {
 		color: var(--color-text-muted);
