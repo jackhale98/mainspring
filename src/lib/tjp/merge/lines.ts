@@ -224,10 +224,23 @@ function anchorsOf(
 	for (const e of seen.values())
 		if (e[0] === 1 && e[2] === 1 && e[4] === 1) triples.push([e[1], e[3], e[5]]);
 	triples.sort((x, y) => x[0] - y[0]);
-	const byA = increasing(triples.map((t) => t[1])).map(
-		(k) => triples[k] as [number, number, number],
-	);
-	return increasing(byA.map((t) => t[2])).map((k) => byA[k] as [number, number, number]);
+	// The longest run in one side's order, then in the other's, kept from whichever side goes first
+	// gives the longer run (on a tie, the run of earlier base lines): the anchors, and so the chunks
+	// and both diffs, do not depend on which side is ours (merge property seed 1727813312: each
+	// side reordered lines its own way, and the swapped merge diffed them apart).
+	const run = (first: 1 | 2): Array<[number, number, number]> => {
+		const second = first === 1 ? 2 : 1;
+		const by = increasing(triples.map((t) => t[first])).map(
+			(k) => triples[k] as [number, number, number],
+		);
+		return increasing(by.map((t) => t[second])).map((k) => by[k] as [number, number, number]);
+	};
+	const [x, y] = [run(1), run(2)];
+	if (x.length !== y.length) return x.length > y.length ? x : y;
+	const i = x.findIndex((t, k) => t[0] !== (y[k] as [number, number, number])[0]);
+	return i < 0 || (x[i] as [number, number, number])[0] < (y[i] as [number, number, number])[0]
+		? x
+		: y;
 }
 
 function* hunks3(
