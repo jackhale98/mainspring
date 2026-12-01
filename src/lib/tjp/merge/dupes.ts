@@ -137,7 +137,17 @@ export function* dedupeSteps(
 		const oursText = slice(d.texts[1], ol);
 		const theirsText = slice(d.texts[2], linesOf(d.texts[2], t[0] as SyntaxNode));
 		const ranges: Rng[] = copies.map((c) => linesOf(text, c));
-		const keep = ranges.findIndex((r) => slice(text, r) === oursText);
+		// Ours' copy: the one with ours' text, and when both have it (one resource added alike in
+		// two blocks), the one in the block that holds ours' copy (else it depended on the order).
+		const blockOf = (n: SyntaxNode, t: string): string => {
+			const owner = n.parent?.parent;
+			return owner ? (statementKey(owner, t) ?? '?') : '';
+		};
+		const mine = (i: number): boolean => slice(text, ranges[i] as Rng) === oursText;
+		const keep =
+			mine(0) && mine(1)
+				? copies.findIndex((c) => blockOf(c, text) === blockOf(os, d.texts[1]))
+				: ranges.findIndex((_, i) => mine(i));
 		if (keep < 0) continue;
 		const cut = ranges[1 - keep] as Rng;
 		const held = ranges[keep] as Rng;

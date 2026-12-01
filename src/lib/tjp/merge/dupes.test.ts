@@ -230,6 +230,18 @@ describe('a resource added at the top level by one side and inside another by th
 		});
 	}
 
+	it('added alike inside two different resources: the same conflict both ways (seed 1945794528)', () => {
+		const two = `${H}resource rev "Rev" {\n  resource a "A"\n}\nresource s "S" {\n  rate 600.0\n}\n`;
+		const joe = '  resource joe "Joe" {\n    efficiency 0.8\n  }\n';
+		const ours = two.replace('  rate 600.0\n', `  rate 600.0\n${joe}`);
+		const theirs = two.replace('  resource a "A"\n', `  resource a "A"\n${joe}`);
+		const r = both(two, ours, theirs);
+		expect(kinds(r.c)).toEqual(['block|added-twice']);
+		const m = merge1(two, ours, theirs);
+		expect(resolveAll(m, 'ours').get('plan.tjp')).toBe(ours);
+		expect(resolveAll(m, 'theirs').get('plan.tjp')).toBe(theirs);
+	});
+
 	it('is the whole file when a side also changed the text between the two places', () => {
 		const b2 = base.replace('  resource a "A"\n', '  resource a "A"\n  resource b "B"\n');
 		const ours = b2
