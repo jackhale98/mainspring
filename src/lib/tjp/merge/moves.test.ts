@@ -72,6 +72,17 @@ describe('a single-valued statement one side changed in place and the other move
 		expect(kinds(r.c)).toEqual(['block|both-edited']);
 	});
 
+	it('a repeatable statement moved while the other side added one of its kind beside it', () => {
+		// The line diff saw B's move as two regions (a deletion and an addition); the hunk around
+		// the deletion now takes in the addition too, by the statement's text (refine.ts).
+		const r = both(
+			T('  flags a\n  maxend 2027-03-01\n'),
+			T('  flags f\n  flags a\n  maxend 2027-03-01\n'),
+			T('  maxend 2027-03-01\n  flags a\n'),
+		);
+		for (const text of [r.ab, r.ba]) expect(text.match(/^  flags a$/gm)).toHaveLength(1);
+	});
+
 	it('moved on one side while the other only added beside it (review p2)', () => {
 		const r = both(
 			T('  note "n"\n  priority 300\n  flags a\n'),

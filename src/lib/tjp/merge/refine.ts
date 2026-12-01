@@ -164,10 +164,21 @@ export function* mergeSpan(cx: Cx, sp: Tri<Span>, parent: Parent, pre?: Lined): 
 	// in one place and added in another.
 	const decls = SIDES.map((s) => declsOf(cx.sides[s].tree, cx.sides[s].text));
 	/** Keys of elements: their own (unique on every side), and tasks or resources declared once. */
+	// A statement is also known by its text where its key is not unique (two `flags` lines): one
+	// side moving `flags a` past a statement the other side edited read as a deletion in the hunk
+	// and a clean addition elsewhere, and Take mine held it twice (T6 review round 5).
+	const said = (s: SideIx, e: Element): string =>
+		e.kind === 'stmt'
+			? `\u0000${e.key ?? ''}\u0000${cx.sides[s].text.slice(e.lead, e.to).trim()}`
+			: '';
+	const idsOf = (s: SideIx, e: Element): string[] =>
+		[e.key ?? '', said(s, e)].filter((k) => k !== '' && counts.get(k) === 1);
 	const counts = new Map<string, number>();
 	for (const s of SIDES) {
 		const seen = new Map<string, number>();
-		for (const e of els[s]) if (e.key !== null) seen.set(e.key, (seen.get(e.key) ?? 0) + 1);
+		for (const e of els[s]) {
+			for (const k of [e.key ?? '', said(s, e)]) if (k !== '') seen.set(k, (seen.get(k) ?? 0) + 1);
+		}
 		for (const [key, n] of seen) counts.set(key, Math.max(counts.get(key) ?? 0, n));
 	}
 	const widen = (lo0: number, hi0: number): [number, number] => {
@@ -196,9 +207,7 @@ export function* mergeSpan(cx: Cx, sp: Tri<Span>, parent: Parent, pre?: Lined): 
 			SIDES.forEach((s) => {
 				const x = r[s] as Rng;
 				for (const e of els[s]) {
-					if (e.from >= x.from && e.to <= x.to && e.key !== null && counts.get(e.key) === 1) {
-						inside.add(e.key);
-					}
+					if (e.from >= x.from && e.to <= x.to) for (const k of idsOf(s, e)) inside.add(k);
 				}
 				for (const [k, at] of decls[s] as ReadonlyMap<string, number>) {
 					if (at >= x.from && at < x.to) inside.add(k);
@@ -209,7 +218,7 @@ export function* mergeSpan(cx: Cx, sp: Tri<Span>, parent: Parent, pre?: Lined): 
 				const x = r[s] as Rng;
 				const out = (at: number): boolean => at < x.from || at >= x.to;
 				for (const e of els[s]) {
-					if (e.key !== null && inside.has(e.key) && out(e.from) && out(e.to - 1)) {
+					if (idsOf(s, e).some((k) => inside.has(k)) && out(e.from) && out(e.to - 1)) {
 						need(s, Math.min(e.from, x.from), Math.max(e.to, x.to));
 					}
 				}
