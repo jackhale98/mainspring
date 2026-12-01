@@ -73,8 +73,14 @@ describe('what the button is', () => {
 		expect(modeOf(draft({ merge: true }), review({ blocks: true }))).toMatchObject({
 			kind: 'blocked',
 		});
-		// Never fewer than one, when the text does not schedule and the list is empty.
-		expect(modeOf(draft({ ok: false, merge: true }), null)).toEqual({ kind: 'blocked', errors: 1 });
+		// No error to list: the check did not give a result, which the sheet says (0 errors).
+		expect(modeOf(draft({ ok: false, merge: true }), null)).toEqual({ kind: 'blocked', errors: 0 });
+		expect(modeOf(draft({ ok: false }), null)).toEqual({ kind: 'anyway', errors: 0 });
+		// A review with a new error counts its messages.
+		expect(modeOf(draft({ merge: true }), review({ blocks: true }))).toEqual({
+			kind: 'blocked',
+			errors: 1,
+		});
 	});
 
 	it('is one tap for a merge with warnings neither side had (26)', () => {
@@ -141,6 +147,12 @@ describe('what an answer means for the sheet', () => {
 		});
 		// Already sent with `anyway`: what comes back is asked, not sent again.
 		expect(nextOf(confirm(), shown(anyway), true)).toMatchObject({ kind: 'ask' });
+	});
+
+	it('takes a new draft when the text changed since the one shown (B1)', () => {
+		expect(nextOf({ kind: 'changed', version: 5 }, shown(ready), false)).toEqual({
+			kind: 'changed',
+		});
 	});
 
 	it('hands a block, a review, a conflict and a lost sign-in to the sheet', () => {

@@ -36,7 +36,11 @@ function setup(n = 2) {
 	mounted.push(
 		mount(SyncQueue, {
 			target,
-			props: { app: app as unknown as AppState, onnote: (t: string) => notes.push(t) },
+			props: {
+				app: app as unknown as AppState,
+				onnote: (t: string) => notes.push(t),
+				onempty: () => undefined,
+			},
 		}),
 	);
 	flushSync();

@@ -239,6 +239,32 @@ describe('viewChunkSet', () => {
 		]);
 	});
 
+	it('does not follow what a first-load chunk imports lazily, though the views share that chunk (L5)', () => {
+		// A chunk the first load fetches and a People view also imports is named after one of its
+		// modules (here the status control's); what it imports lazily (the Commit sheet) is the first
+		// load's own, not a People view's.
+		const shared = {
+			...sources,
+			'App.a.js': `${sources['App.a.js']}import"./SyncStatus.a.js";`,
+			'SyncStatus.a.js': 'const p=()=>import("./CommitSheet.a.js");export const s=1;',
+			'CommitSheet.a.js': 'import{r}from"./ReviewList.a.js";',
+			'ReviewList.a.js': 'export const r=1;',
+			'PeopleView.a.js': `${sources['PeopleView.a.js']}import{s}from"./SyncStatus.a.js";`,
+		};
+		const set = viewChunkSet(shared, html);
+		for (const f of ['SyncStatus.a.js', 'CommitSheet.a.js', 'ReviewList.a.js'])
+			expect(set.has(f), f).toBe(false);
+		// And the views' own lazy chunks are still found.
+		expect(set.has('Calendar.a.js')).toBe(true);
+		// A chunk only a view imports is followed as before, lazy imports included.
+		const own = {
+			...shared,
+			'Calendar.a.js': `${shared['Calendar.a.js']}import("./Extra.a.js");`,
+			'Extra.a.js': 'export const e=1;',
+		};
+		expect(viewChunkSet(own, html).has('Extra.a.js')).toBe(true);
+	});
+
 	it('leaves out what plan health shares: the checks the first load fetches, and Why here?', () => {
 		// The heatmap's cell details fetch WhyHere, which imports the checks' context; the first load
 		// fetches the same context (the Health button's count) with a dynamic import of its own.

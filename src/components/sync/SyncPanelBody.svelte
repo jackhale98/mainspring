@@ -78,6 +78,8 @@
 	const working = $derived(s.kind === 'working' || tapping);
 	const shown = $derived(s.kind === 'working' ? resting : actions);
 	let note = $state('');
+	/** Where the focus goes when what it was on is gone (the queue's last row). */
+	let stateLine: HTMLElement | undefined = $state();
 
 	/** What Reconnect needs: the folder's permission or the account's sign-in. */
 	const access = $derived(
@@ -133,7 +135,16 @@
 				void tap('reconnect', () => c.reconnect());
 				break;
 			case 'accept-review':
-				void tap('save', () => c.save({ anyway: true }));
+				void tap('save', async () => {
+					const o = await c.save({ anyway: true });
+					// A file with bytes that are not UTF-8 asks first (18.11): the sheet does that.
+					if (o.kind === 'confirm') {
+						app.commitAsk = { errors: o.errors, lossy: o.lossy };
+						app.commitOpen = true;
+						close?.();
+					}
+					return o;
+				});
 				break;
 			case 'commit':
 				app.commitOpen = true;
@@ -177,7 +188,7 @@
 </script>
 
 <div class="body" data-testid="sync-panel-body" data-kind={s.kind} data-tone={v.tone}>
-	<p class="state">{sentenceOf(s, place)}</p>
+	<p class="state" tabindex="-1" bind:this={stateLine}>{sentenceOf(s, place)}</p>
 	<dl>
 		<!-- A sample is not stored anywhere yet: the sentence says where its copy will be. -->
 		{#if s.kind !== 'sample'}
@@ -233,7 +244,7 @@
 	{#if (s.kind === 'blocked' || s.kind === 'review') && edits.length > 0}
 		<ReviewEdits rows={edits} place={other} />
 	{/if}
-	<SyncQueue {app} onnote={(t) => (note = t)} />
+	<SyncQueue {app} onnote={(t) => (note = t)} onempty={() => stateLine?.focus()} />
 	<div class="actions" data-testid="sync-files">
 		{#each files as f (f)}
 			<!-- Straight from the click: the folder picker or the share sheet needs the tap (plan-chooser.ts). -->
@@ -270,6 +281,10 @@
 	.state {
 		margin: 0;
 		line-height: var(--leading);
+	}
+	.state:focus-visible {
+		outline: 3px solid var(--color-focus);
+		outline-offset: 2px;
 	}
 	dl {
 		display: grid;

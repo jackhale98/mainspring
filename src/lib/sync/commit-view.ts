@@ -23,9 +23,12 @@ export type CommitMode =
 	/** No file differs from what was sent, and no merge waits. */
 	| { readonly kind: 'nothing' }
 	| { readonly kind: 'ready'; readonly merge: boolean }
-	/** An ordinary commit with engine errors: "Commit anyway", the errors listed (18.9). */
+	/**
+	 * An ordinary commit with engine errors: "Commit anyway", the errors listed (18.9). `errors` is 0
+	 * when the check did not give a result (it crashed or timed out): the sheet says so.
+	 */
 	| { readonly kind: 'anyway'; readonly errors: number }
-	/** A merge that does not schedule: no button (18.9, no override). */
+	/** A merge that does not schedule: no button (18.9, no override); `errors` as above. */
 	| { readonly kind: 'blocked'; readonly errors: number }
 	/** A merge with warnings neither side had: one tap accepts them (26). */
 	| { readonly kind: 'review'; readonly warnings: number };
@@ -33,13 +36,16 @@ export type CommitMode =
 export function modeOf(draft: CommitDraft | null, review: MergeReview | null): CommitMode {
 	if (draft === null) return { kind: 'checking' };
 	if (draft.merge && (!draft.ok || review?.blocks)) {
-		return { kind: 'blocked', errors: Math.max(draft.errors.length, 1) };
+		return {
+			kind: 'blocked',
+			errors: draft.errors.length || (review?.blocks ? review.messages.length : 0),
+		};
 	}
 	if (draft.merge && review && draft.ok) {
 		return { kind: 'review', warnings: review.messages.length };
 	}
 	if (draft.files.length === 0 && !draft.merge) return { kind: 'nothing' };
-	if (!draft.ok) return { kind: 'anyway', errors: Math.max(draft.errors.length, 1) };
+	if (!draft.ok) return { kind: 'anyway', errors: draft.errors.length };
 	return { kind: 'ready', merge: draft.merge };
 }
 
@@ -56,6 +62,8 @@ export type Next =
 			readonly lossy: readonly string[];
 	  }
 	| { readonly kind: 'blocked'; readonly errors: readonly TjpDiagnostic[] }
+	/** The text changed since the draft: take a new draft and show it (nothing was committed). */
+	| { readonly kind: 'changed' }
 	| { readonly kind: 'review'; readonly review: MergeReview }
 	/** Conflicts wait: close and hand over to the conflict view (T16). */
 	| { readonly kind: 'conflict' }
@@ -100,6 +108,8 @@ export function nextOf(
 			return { kind: 'blocked', errors: o.errors };
 		case 'review':
 			return { kind: 'review', review: o.review };
+		case 'changed':
+			return { kind: 'changed' };
 		case 'conflict':
 			return { kind: 'conflict' };
 		case 'needs-access':

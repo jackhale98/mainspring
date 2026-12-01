@@ -102,11 +102,15 @@ test('discarding a queued commit asks first and offers Export; the text stays in
 	await ask.getByRole('button', { name: 'Keep it' }).click();
 	await expect(panel(page).getByTestId('queue-item')).toHaveCount(1);
 	await expect(ask).toHaveCount(0);
+	// The focus is back on the row's Discard, not on the page (L1).
+	await expect(discard).toBeFocused();
 
 	await discard.click();
 	await ask.getByRole('button', { name: 'Discard commit' }).click();
 	await expect(panel(page).getByTestId('queue-item')).toHaveCount(0);
 	await expect(panel(page).getByTestId('sync-note')).toHaveText('Discarded the queued commit.');
+	// The last row is gone: the focus is on the panel's sentence, not on the page (L1).
+	await expect(panel(page).getByTestId('sync-panel-body').locator('.state')).toBeFocused();
 	// Nothing was sent, and the edit is still in the text, as a change to commit.
 	expect(github.history('octo/plans')).toHaveLength(1);
 	expect((await call(page, 'texts'))['plan.tjp']).toContain('effort 5d');

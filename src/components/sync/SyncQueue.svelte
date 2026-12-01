@@ -7,6 +7,7 @@
 	the focus goes to the list's heading, since the row it was on is gone.
 -->
 <script lang="ts">
+	import { tick } from 'svelte';
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { queueRows } from '../../lib/sync/panel';
 	import { syncStrings as S } from '../../lib/strings-sync';
@@ -15,13 +16,22 @@
 		app: AppState;
 		/** Said politely when a commit was discarded. */
 		onnote: (text: string) => void;
+		/** The last row went: the focus has nowhere in the list to be. */
+		onempty: () => void;
 	}
-	let { app, onnote }: Props = $props();
+	let { app, onnote, onempty }: Props = $props();
 
 	const rows = $derived(queueRows(app.sync?.queue ?? []));
 	let asking = $state<string | null>(null);
 	let busy = $state(false);
 	let heading: HTMLElement | undefined = $state();
+
+	/** "Keep it": the question goes, and the focus returns to the row's Discard. */
+	async function keep(id: string): Promise<void> {
+		asking = null;
+		await tick();
+		document.querySelector<HTMLElement>(`[data-discard="${CSS.escape(id)}"]`)?.focus();
+	}
 
 	async function discard(id: string): Promise<void> {
 		if (busy) return;
@@ -30,7 +40,10 @@
 			await app.sync?.discardQueued(id);
 			asking = null;
 			onnote(S.queue.discarded);
-			heading?.focus();
+			await tick();
+			// The list's heading, or, with nothing left in it, the panel's sentence.
+			if (heading) heading.focus();
+			else onempty();
 		} finally {
 			busy = false;
 		}
@@ -52,9 +65,7 @@
 							<p><strong>{S.queue.askTitle}</strong> {S.queue.askText}</p>
 							<div class="buttons">
 								<!-- svelte-ignore a11y_autofocus -->
-								<button type="button" autofocus onclick={() => (asking = null)}
-									>{S.queue.keep}</button
-								>
+								<button type="button" autofocus onclick={() => keep(r.id)}>{S.queue.keep}</button>
 								<button
 									type="button"
 									onclick={() =>
@@ -73,6 +84,7 @@
 						<button
 							type="button"
 							class="plain"
+							data-discard={r.id}
 							aria-label={S.queue.discardLabel(r.subject)}
 							onclick={() => (asking = r.id)}>{S.queue.discard}</button
 						>

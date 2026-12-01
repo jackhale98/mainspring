@@ -6,8 +6,8 @@
  * CodeMirror.
  *
  * Outside the editor the keys are left alone in text fields (an input, a textarea or another
- * contenteditable keeps its own undo) and when something already handled them: the editor's
- * keymap prevents the default of a key it ran.
+ * contenteditable keeps its own undo), inside a modal sheet or dialog, and when something already
+ * handled them: the editor's keymap prevents the default of a key it ran.
  */
 import type { KeyBinding } from '@codemirror/view';
 
@@ -60,11 +60,24 @@ function editable(target: EventTarget | null): boolean {
 	return host !== null && host.getAttribute('contenteditable') !== 'false';
 }
 
+/**
+ * Whether the key came from inside a modal sheet or dialog: the plan behind it is not what the
+ * person is working on, so its history is not theirs to undo from there (T14 part two review B1: a
+ * Commit sheet showed files that Ctrl+Z had changed behind it).
+ */
+function inModal(target: EventTarget | null): boolean {
+	return (
+		typeof Element !== 'undefined' &&
+		target instanceof Element &&
+		target.closest('dialog[data-modal="true"]') !== null
+	);
+}
+
 /** Binds the keys outside the editor on `target` (the window); returns the unbind. */
 export function bindHistoryKeys(target: EventTarget, h: HistoryCommands): () => void {
 	const onKey = (ev: Event) => {
 		const e = ev as KeyboardEvent;
-		if (e.defaultPrevented || editable(e.target)) return;
+		if (e.defaultPrevented || editable(e.target) || inModal(e.target)) return;
 		const command = historyKey(e);
 		if (!command) return;
 		e.preventDefault();

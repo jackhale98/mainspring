@@ -70,4 +70,17 @@ describe('the app and its sync controller (T7)', () => {
 		expect(a.storedId).toBe(id);
 		await flush();
 	});
+
+	it('clears what was asked of the controller when its plan goes (T14 part two review M3)', async () => {
+		const b = browser(undefined, { client: () => new AutoEngine() });
+		const a = await ready(b.tab());
+		expect(await a.openNewPlan({ name: 'Mine', start: '2027-01-04', timezone: null })).toBe(true);
+		await vi.waitFor(() => expect(a.sync).not.toBeNull());
+		// Another plan opens: a stale request must not open the conflict view or the sheet on it.
+		a.conflictOpen = true;
+		a.commitOpen = true;
+		expect(await a.openNewPlan({ name: 'Other', start: '2027-01-04', timezone: null })).toBe(true);
+		expect(a.conflictOpen).toBe(false);
+		expect(a.commitOpen).toBe(false);
+	});
 });

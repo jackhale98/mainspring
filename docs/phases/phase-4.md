@@ -982,3 +982,9 @@ popovers. This amends 11.1, where the chooser was "as desktop" on a tablet and t
   this browser, a sample, a read-only tab, and every state that needs the person first).
 - **The Saving row** of the panel says how the plan reaches its place, including a folder's "Automatically" when
   its `autoSave` is on (the setting itself is T17's).
+- **The Commit sheet commits what it shows (review B1).** Its draft is for one workspace version; when the text
+  moves while it is open (a field applied, an undo, a sync's merge) a new draft is taken, and at Commit the
+  version is checked and passed to `save({ version })`, which answers `changed` and writes nothing when the text
+  is another one. A message the person edited is kept. Ctrl+Z and Ctrl+Y inside a modal sheet no longer act
+  on the plan behind it. The errors or warnings are listed above the message (18.9). The panel's one-tap
+  accept hands a file with bytes that are not UTF-8 to the sheet, which asks (`AppState.commitAsk`).

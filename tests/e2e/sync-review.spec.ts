@@ -4,8 +4,8 @@
 // with a commit of device A's; the merge is clean as text, and:
 // - **a new error** (A deleted a task, B made another depend on it): the status says "Fix errors",
 //   the panel lists the engine error with its place and "Show in text" and offers no commit, Ctrl+S
-//   opens the panel and not the sheet; once the text is fixed, "Commit the merge" writes a merge
-//   commit with both parents;
+//   opens the panel and not the sheet; once the text is fixed, "Commit the merge" commits the merged
+//   text on top of A's commit (one parent: a merge commit with two is made only for queued commits);
 // - **a new warning** (A limited a task's end, B made the task longer): "Review merge", the warning
 //   and what each side changed in the panel, and one tap accepts it and commits the merge, from the
 //   panel or from the Commit sheet.

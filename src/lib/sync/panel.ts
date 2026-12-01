@@ -253,6 +253,8 @@ export function resultNote(
 			return R.conflict;
 		case 'needs-access':
 			return tap === 'reconnect' ? R.stillNeedsAccess : null;
+		case 'changed':
+			return null;
 		case 'failed':
 			return R.failed;
 		case 'browser-only':

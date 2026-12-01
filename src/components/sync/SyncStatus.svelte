@@ -61,6 +61,10 @@
 	function onkeydown(e: KeyboardEvent): void {
 		if (!isSaveKey(e) || e.defaultPrevented) return;
 		e.preventDefault();
+		// A Task details field still being edited applies its change on blur: let it, so that what is
+		// saved or listed in the Commit sheet includes it (T14 part two review B1).
+		const field = document.activeElement;
+		if (field instanceof HTMLElement && field.matches('input, textarea, select')) field.blur();
 		void import('../../lib/sync/save-key').then((m) =>
 			m.saveKey(app, {
 				openPanel() {

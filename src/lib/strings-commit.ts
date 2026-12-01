@@ -26,7 +26,15 @@ export const commitStrings = {
 				? 'This merge has 1 error, so it cannot be committed. Fix it in the text first.'
 				: `This merge has ${n} errors, so it cannot be committed. Fix them in the text first.`,
 		nothing: 'There is nothing new to commit.',
+		/** The check gave no result (it crashed or timed out): no errors to list. */
+		unknown: 'The check did not finish, so it is not known whether the plan schedules.',
+		blockedUnknown:
+			'The check of this merge did not finish, so it cannot be committed. Try again in a moment.',
 	},
+	/** The text changed while the sheet was open: its files, check and message are new. */
+	renewed: 'The plan changed while this was open. The files and the check are up to date.',
+	/** This tab no longer holds the plan (another tab took it, or it was closed). */
+	gone: 'This tab no longer has this plan open for changes, so nothing can be committed from here. Close this, then open the plan again.',
 	errorsHeading: 'Errors',
 	showInText: 'Show in text',
 	buttons: {

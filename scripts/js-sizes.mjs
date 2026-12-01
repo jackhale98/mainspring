@@ -113,8 +113,9 @@ export const CHUNK_CAPS = [
 	{ name: 'sync-panel', pattern: /^SyncPanel\./, cap: 3_600, lazy: true },
 	// The Commit sheet (T14 part two): the message, the files, the check line, "Commit anyway", the
 	// question and the problem views, and its copy (strings-commit.ts); fetched by the panel's Commit or
-	// Ctrl or Cmd+S, never by a first load (4,049 bytes on 2026-12-01).
-	{ name: 'commit-sheet', pattern: /^CommitSheet\./, cap: 4_400, lazy: true },
+	// Ctrl or Cmd+S, never by a first load (4,049 bytes on 2026-12-01; 4,944 with the draft taken again when the text
+	// moves, the version check at Commit and the question the panel hands over, review B1 and M2).
+	{ name: 'commit-sheet', pattern: /^CommitSheet\./, cap: 5_100, lazy: true },
 	// What the panel and the sheet share for a merge that needs a look (26): the messages with Show in text,
 	// what each side changed, the queue's list and its Discard question, and the diff of a side's lines
 	// (1,886 bytes on 2026-12-01).
