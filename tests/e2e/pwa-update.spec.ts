@@ -130,6 +130,10 @@ test('a second build’s worker waits; Reload activates it, asking first only wh
 		},
 		[abandoned, elsewhere],
 	);
+	// The landing page runs no app code and never says a build: it must not hold the tidy back
+	// (re-review L1).
+	const landing = await page.context().newPage();
+	await landing.goto('./');
 
 	await test.step('the second build’s worker installs and waits', async () => {
 		const sw = fs.readFileSync(path.join(DIST, 'sw.js'), 'utf8');
@@ -281,4 +285,41 @@ test('a tab of the old build keeps its own files when another tab updates (revie
 		}
 	}, site.base + rel);
 	expect(loadedChunk).toBe('loaded');
+});
+
+test('a tab opened while a new worker waits leaves the new build whole: after Reload it opens offline (re-review B1)', async ({
+	page,
+	context,
+	site,
+}, info) => {
+	const phone = info.project.name !== 'desktop';
+	await page.goto('app?sample=ui-basic&mode=visual');
+	await scheduled(page);
+	await readyOffline(page);
+	site.override('sw.js', nextServiceWorker());
+	site.override('version.json', JSON.stringify({ id: NEXT, builtAt: '2099-12-31T23:59:00Z' }));
+	await checkForUpdates(page, phone);
+	await expect.poll(() => waitingState(page), { timeout: READY_TIMEOUT_MS }).toBe('installed');
+	if (!phone) await page.keyboard.press('Escape');
+	expect(await cacheNames(page)).toContain(appCacheName(NEXT, site.base));
+
+	// A second tab opens meanwhile: it says its build to the worker that serves it, which answers
+	// once it has tidied. The waiting build's caches must survive that.
+	const b = await context.newPage();
+	await b.goto('app?sample=ui-basic&mode=visual');
+	await scheduled(b);
+	await readyOffline(b);
+	expect(await cacheNames(b)).toContain(appCacheName(NEXT, site.base));
+	await b.close();
+
+	const loaded = page.waitForEvent('load');
+	await (await newVersionReload(page, phone)).click();
+	await loaded;
+	await scheduled(page);
+	expect(await controllerBuild(page)).toBe(NEXT);
+	await readyOffline(page);
+	await context.setOffline(true);
+	const offline = await context.newPage();
+	await offline.goto('app/');
+	await scheduled(offline);
 });
