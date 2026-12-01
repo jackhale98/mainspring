@@ -137,3 +137,17 @@ describe('an identical addition kept once beside the other side’s own addition
 		}
 	});
 });
+
+describe('an identical addition kept once at the start of a conflict both sides added (seed 1890115734)', () => {
+	it('the shared statement is outside the conflict, whichever side is ours', () => {
+		const base = `${H}resource tom "Tom" {\n}\n`;
+		const at = (add: string): string => base.replace('"Tom" {\n', `"Tom" {\n${add}`);
+		const r = both(
+			base,
+			at('  rate 120.5\n  resource ida "Ida" {\n    efficiency 1.2\n  }\n'),
+			at('  rate 120.5\n  leaves special "Offsite" 2026-02-13 +1d\n'),
+		);
+		expect(r.c.map((c) => c.split('|').slice(0, 2).join('|'))).toEqual(['block|both-edited']);
+		for (const text of [r.ab, r.ba]) expect(count(text, /rate 120\.5/g)).toBe(1);
+	});
+});

@@ -39,6 +39,11 @@ export function holesIn(seq: Seq, run: readonly Element[], plan: BlockPlan, s: S
 	});
 }
 
+/** Whether a run the plan does not shape holds a statement the plan holds or leaves out. */
+export function strays(given: Tri<Seq>, run: Tri<Element[]>, plan: BlockPlan): boolean {
+	return run[1].some((e) => held(plan, e)) || SIDES.some((s) => holesIn(given[s], run[s], plan, s));
+}
+
 /**
  * The sequences without the statements the plan leaves out. A planned statement that shares its
  * lines with others cannot be left out or held alone: the plan fails (one conflict instead).
@@ -74,6 +79,95 @@ export function gapsOf(given: Tri<Seq>, seqs: Tri<Seq>, ix: Tri<IxRange>): Tri<E
 		const after = seqs[s].els[ix[s][1]];
 		return els.slice(before ? els.indexOf(before) + 1 : 0, after ? els.indexOf(after) : els.length);
 	}) as unknown as Tri<Element[]>;
+}
+
+/** A run to merge, its positions and gaps, and what is emitted after it (`twinEnds`). */
+export interface Trimmed {
+	readonly run: Tri<Element[]>;
+	readonly pos: Tri<number>;
+	readonly gaps: Tri<Element[]>;
+	readonly post: ReadonlyArray<readonly [SideIx, Element]>;
+}
+
+/**
+ * A run both sides added at one place, without what both added alike at its start and end when
+ * that holds an identical addition the plan kept once (`BlockPlan.twins`): the copy kept is
+ * emitted there (the start now, the end in `post`), as the merge does with lines equal on both
+ * sides, and the rest is merged. Without this the copy left out was missing from its side's run,
+ * so a conflict over the rest held the kept copy on one side only, and the swapped merge offered
+ * other texts (seed 1890115734). A run where no such pair is at either end is returned as it is.
+ */
+export function twinEnds(
+	cx: Cx,
+	run: Tri<Element[]>,
+	pos: Tri<number>,
+	gaps: Tri<Element[]>,
+	plan: BlockPlan | undefined,
+): Trimmed {
+	const as: Trimmed = { run, pos, gaps, post: [] };
+	if (!plan || run[0].length > 0) return as;
+	const key = (s: SideIx, e: Element): string => {
+		const st = only(e);
+		return st ? at(s, st) : '';
+	};
+	// Each side's run with the copies left out whose kept copy is in the other side's run.
+	const side = (s: 1 | 2): Element[] => {
+		const other: SideIx = s === 1 ? 2 : 1;
+		const kept = new Set(run[other].map((e) => key(other, e)));
+		return gaps[s].filter((e) => run[s].includes(e) || kept.has(plan.twins.get(key(s, e)) ?? ''));
+	};
+	const [a, b] = [side(1), side(2)];
+	interface Pair {
+		readonly x: Element;
+		readonly y: Element;
+		/** The copy emitted. */
+		readonly s: SideIx;
+		readonly e: Element;
+		readonly twin: boolean;
+	}
+	/** Ours' `x` and theirs' `y` as one copy, or null when they are not alike. */
+	const pair = (x: Element, y: Element): Pair | null => {
+		const [kx, ky] = [key(1, x), key(2, y)];
+		if (plan.twins.get(kx) === ky) return { x, y, s: 2, e: y, twin: true };
+		if (plan.twins.get(ky) === kx) return { x, y, s: 1, e: x, twin: true };
+		if (plan.drops.has(kx) || plan.drops.has(ky)) return null;
+		const same = textOf(cx, 1, whole(x)) === textOf(cx, 2, whole(y));
+		return same ? { x, y, s: 1, e: x, twin: false } : null;
+	};
+	const pre: Pair[] = [];
+	while (pre.length < Math.min(a.length, b.length)) {
+		const r = pair(a[pre.length] as Element, b[pre.length] as Element);
+		if (!r) break;
+		pre.push(r);
+	}
+	const post: Pair[] = [];
+	while (post.length < Math.min(a.length, b.length) - pre.length) {
+		const r = pair(
+			a[a.length - 1 - post.length] as Element,
+			b[b.length - 1 - post.length] as Element,
+		);
+		if (!r) break;
+		post.unshift(r);
+	}
+	if (![...pre, ...post].some((r) => r.twin)) return as;
+	const ends = new Set([...pre, ...post].flatMap((r) => [r.x, r.y]));
+	const rest = SIDES.map((s) => run[s].filter((e) => !ends.has(e))) as unknown as Tri<Element[]>;
+	// Where a side's rest starts: its first element, else the first of the end it shares, else
+	// the end of the start it shares.
+	const start = (s: 1 | 2): number => {
+		const pick = (r: Pair): Element => (s === 1 ? r.x : r.y);
+		const first = rest[s][0] ?? (post[0] ? pick(post[0]) : undefined);
+		if (first) return first.from;
+		const last = pre[pre.length - 1];
+		return last ? pick(last).to : pos[s];
+	};
+	for (const r of pre) emit(cx, r.s, whole(r.e));
+	return {
+		run: rest,
+		pos: [pos[0], start(1), start(2)],
+		gaps,
+		post: post.map((r) => [r.s, r.e] as const),
+	};
 }
 
 /**
