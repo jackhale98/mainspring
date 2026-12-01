@@ -29,9 +29,11 @@ const said = (text: string, st: SyntaxNode): string =>
  * `}` in a generated plan) gives other paths for the same statements, which is not the merge's.
  * A resource declaration counts by its id alone (TaskJuggler's resource ids are global): one
  * side's `resource joe` inside `rev` and the other's at the top level are one resource, and
- * Take theirs puts theirs' at ours' place. A statement is doubled only when its count by its text
- * alone rose too: one side renaming a task while the other edits a statement in it gives that
- * statement under a name neither side has, once. A resource both sides declare in different blocks is
+ * Take theirs puts theirs' at ours' place. A statement is doubled only when a side holds it and
+ * its count by its text alone rose too: one side renaming a task while the other edits a
+ * statement in it gives that statement under a name neither side has, once, and a statement
+ * merge of two edits to different lines of one statement (a `leaves` list) gives a statement
+ * neither side has. A resource both sides declare in different blocks is
  * not counted as doubled: that is an interaction across blocks the merge leaves to the engine
  * (types.ts G3, `resource_exists`, which the sync controller turns into "needs review").
  */
@@ -112,7 +114,10 @@ export function resolutionProblems(
 			const lost = new Set<string>();
 			const doubled = new Set<string>();
 			for (const [k, n] of a) if ((r.get(k) ?? 0) < Math.min(n, b.get(k) ?? 0)) lost.add(k);
-			for (const [k, n] of r) if (n > Math.max(a.get(k) ?? 0, b.get(k) ?? 0)) doubled.add(k);
+			for (const [k, n] of r) {
+				const most = Math.max(a.get(k) ?? 0, b.get(k) ?? 0);
+				if (most > 0 && n > most) doubled.add(k);
+			}
 			return { lost, doubled };
 		};
 		const [f, o, x] = [flagged('full'), flagged('own'), flagged('bare')];
