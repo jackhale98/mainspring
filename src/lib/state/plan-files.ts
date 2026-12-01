@@ -21,7 +21,9 @@
  *   finishes it (M4). A plan whose paths differ only by case is refused. Then the plan lives there:
  *   it is stored anew at the folder, with what was written as its base, and the browser copy (made
  *   by the flush, M2) is removed. The workspace stays open, its history too. `saveToFolder` is the
- *   control's flow (picker, `saveTo`, `saveToSentence`). GitHub is T8's.
+ *   control's flow (picker, `saveTo`, `saveToSentence`). A GitHub target and "Open from GitHub" are
+ *   plan-files-github.ts (T15), fetched from here when first used; what they share with the folder
+ *   flows (`entryOf`, `asking`, `sentence`, `lossyOf`, `keepAt`) is exported below.
  * - **Opened files whose paths differ only by case** are refused, saying so (H1).
  * - **Export**: the plan's text now as one `.tjp` or a `.zip`, by the share sheet on a phone or a
  *   download (export-files.ts).
@@ -49,6 +51,7 @@ import {
 	type WorkspacePath,
 } from '../storage/types';
 import type { SyncOutcome } from '../sync/types';
+import type { GitHubOpen } from './plan-files-github';
 import { storageStrings } from '../strings-storage';
 import type { SampleWorkspace } from '../workspace/samples';
 import type { Workspace } from '../workspace/workspace';
@@ -87,7 +90,7 @@ export type ChoosePlan = (q: PlanQuestion) => Promise<WorkspacePath | null>;
 export type PlanAsk = PlanQuestion & { readonly answer: (p: WorkspacePath | null) => void };
 
 /** Asks through the host's notice. */
-const asking =
+export const asking =
 	(h: PlanFilesHost): ChoosePlan =>
 	(q) =>
 		new Promise((resolve) => {
@@ -143,7 +146,7 @@ export interface PlanFilesHost {
 export { folderProvider };
 
 /** The sentence for a failure (strings-storage.ts `files`). */
-function sentence(e: StorageError): string {
+export function sentence(e: StorageError): string {
 	switch (e.kind) {
 		case 'too-large':
 			return S.tooLarge;
@@ -160,11 +163,11 @@ function sentence(e: StorageError): string {
 	}
 }
 
-const errorOf = (e: unknown): StorageError =>
+export const errorOf = (e: unknown): StorageError =>
 	isStorageFailure(e) ? e.error : storageError('server', 'plan-files');
 
 /** The entry: the only `.tjp`, or the one the person chooses; null when none or cancelled. */
-async function entryOf(
+export async function entryOf(
 	plans: readonly WorkspacePath[],
 	where: string,
 	choose: ChoosePlan,
@@ -217,53 +220,18 @@ export async function openFolder(
 	);
 }
 
-const sameRepoFolder = (a: Location, b: GitHubLocation): boolean =>
-	a.kind === 'github' &&
-	a.account === b.account &&
-	a.owner.toLowerCase() === b.owner.toLowerCase() &&
-	a.repo.toLowerCase() === b.repo.toLowerCase() &&
-	a.branch === b.branch &&
-	a.dir === b.dir;
-
 /**
- * "Open from GitHub" (T7; T15's views call it with the location the person picked): a repository
- * folder kept here already opens as it was kept; otherwise its plan files are read (the GitHub
- * client loads then), several `.tjp` files ask which, and the plan is stored at once with the
- * repository folder as its location and what was read as its sync base. Nothing is written.
+ * "Open from GitHub" (T7; T15's sign-in and repository views call it with the location the person
+ * picked): plan-files-github.ts, fetched here so that the folder and files flows do not carry it.
+ * `report` hears how it ended (the views word a folder without a plan themselves).
  */
 export async function openGitHub(
 	h: PlanFilesHost,
 	loc: GitHubLocation,
 	choose: ChoosePlan = asking(h),
+	report?: (r: GitHubOpen) => void,
 ): Promise<boolean> {
-	const kept = await h
-		.keeper()
-		.then((k) => k.plans())
-		.catch((): readonly StoredPlan[] => []);
-	const known = kept.find((s) => sameRepoFolder(s.location, loc));
-	if (known) return h.openStored(known.id);
-	let base: ReturnType<typeof decodeSnapshot>;
-	try {
-		const { githubClient } = await import('../storage/github/github-shared');
-		base = decodeSnapshot(await githubClient().provider.read(loc));
-	} catch (e) {
-		h.say(sentence(errorOf(e)), true);
-		return false;
-	}
-	const plans = planEntries(base.files.keys());
-	if (plans.length === 0) {
-		h.say(S.noPlan, true);
-		return false;
-	}
-	const where = loc.dir === '' ? loc.repo : `${loc.repo}/${loc.dir}`;
-	const entry = await entryOf(plans, where, choose);
-	if (entry === null || !(await h.leave())) return false;
-	const name = plans.length > 1 ? `${where}: ${entry}` : where;
-	return h.make(
-		{ name, label: name, from: { opened: true } },
-		{ entry, files: Object.fromEntries(base.files) },
-		{ location: loc, base: { ...base, kept: new Set(), summary: null } },
-	);
+	return (await import('./plan-files-github')).openGitHub(h, loc, choose, report);
 }
 
 /** "Open files…" and "Import folder…" (module comment). */
@@ -306,16 +274,51 @@ export async function pickFolder(h: PlanFilesHost): Promise<FolderLocation | nul
 const failed = (error: StorageError): SyncOutcome => ({ kind: 'failed', error });
 
 /** The names of the lossy files the plan has: Save to… and Export write them all (18.11). */
-const lossyOf = (cur: OpenPlan, files: Readonly<Record<WorkspacePath, string>>): string[] =>
+export const lossyOf = (cur: OpenPlan, files: Readonly<Record<WorkspacePath, string>>): string[] =>
 	[...cur.where.lossy].filter((p) => p in files).sort();
 
 const same = (a: Uint8Array | undefined, b: Uint8Array): boolean =>
 	a !== undefined && a.length === b.length && a.every((x, i) => x === b[i]);
 
+/**
+ * The open plan lives at `target` from now on, as `name`, with `synced` as its base (Save to…): it is
+ * stored anew there (a new id, the views' preferences copied), the open workspace becomes that
+ * plan's, and the browser copy goes once it has. Null when it worked, else the failure.
+ */
+export async function keepAt(
+	h: PlanFilesHost,
+	cur: OpenPlan,
+	target: FolderLocation | GitHubLocation,
+	name: string,
+	synced: SyncBase,
+): Promise<SyncOutcome | null> {
+	const was = cur.where.from ?? cur.unstored?.from ?? { opened: true };
+	const from: StoredPlan['from'] = 'opened' in was ? { opened: true } : was;
+	try {
+		const k = await h.keeper();
+		// The text now, with what was typed meanwhile (the first save stores every file again).
+		const seed = { entry: cur.ws.snapshot().entry, files: cur.ws.texts() };
+		const opening: Opening = await k.create({ name, label: name, from }, seed, {
+			location: target,
+			base: synced,
+		});
+		// The views' preferences go with the plan (as a sample's copy's do, plan-keeper.ts).
+		copyPlanPrefs(h.prefs(), h.key(), opening.key);
+		// The browser copy goes only once the open workspace is the new place's plan.
+		if (h.adopt(cur.ws, { ...opening, all: true }) && cur.storedId !== null) {
+			await k.remove(cur.storedId).catch(() => undefined);
+		}
+	} catch (e) {
+		return failed(errorOf(e));
+	}
+	return null;
+}
+
 /** Save to… (module comment; app-storage.ts `saveTo`). */
 export async function saveTo(h: PlanFilesHost, target: Location): Promise<SyncOutcome> {
 	if (target.kind === 'browser') return { kind: 'browser-only' };
-	if (target.kind === 'github') return failed(storageError('unsupported', 'save-to: github'));
+	if (target.kind === 'github')
+		return (await import('./plan-files-github')).saveToGitHub(h, target);
 	const asked = h.open();
 	if (!asked) return { kind: 'cancelled' };
 	if (asked.readOnly) return failed(storageError('not-owner', 'save-to: read-only'));
@@ -386,26 +389,8 @@ export async function saveTo(h: PlanFilesHost, target: Location): Promise<SyncOu
 		kept: new Set(),
 		summary: null,
 	};
-	const was = cur.where.from ?? cur.unstored?.from ?? { opened: true };
-	const from: StoredPlan['from'] = 'opened' in was ? { opened: true } : was;
-	let opening: Opening;
-	try {
-		const k = await h.keeper();
-		// The text now, with what was typed meanwhile (the first save stores every file again).
-		const seed = { entry: cur.ws.snapshot().entry, files: cur.ws.texts() };
-		opening = await k.create({ name: target.name, label: target.name, from }, seed, {
-			location: target,
-			base: synced,
-		});
-		// The views' preferences go with the plan (as a sample's copy's do, plan-keeper.ts).
-		copyPlanPrefs(h.prefs(), h.key(), opening.key);
-		// The browser copy goes only once the open workspace is the folder's plan.
-		if (h.adopt(cur.ws, { ...opening, all: true }) && cur.storedId !== null) {
-			await k.remove(cur.storedId).catch(() => undefined);
-		}
-	} catch (e) {
-		return failed(errorOf(e));
-	}
+	const kept = await keepAt(h, cur, target, target.name, synced);
+	if (kept) return kept;
 	return { kind: 'synced', revision: r.revision, pulled: false, pushed: write.size };
 }
 

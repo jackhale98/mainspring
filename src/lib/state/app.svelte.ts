@@ -128,7 +128,9 @@ import type { SyncController, SyncOutcome } from '../sync/types';
 import type { AppStorageState } from './app-storage';
 import { Keeping } from './keeping.svelte';
 import type { Acquire, MadeAt, Opening, Unstored, Where } from './plan-keeper';
+import type { GitHubAsk } from './github-ask';
 import type { ChoosePlan, LossyAsk, PlanAsk, PlanFilesHost } from './plan-files';
+import type { GitHubOpen } from './plan-files-github';
 import type { FolderLocation, GitHubLocation, Location } from '../storage/types';
 
 export type PhoneTab = 'plan' | 'gantt' | 'people' | 'text';
@@ -244,6 +246,12 @@ export class AppState implements AppStorageState {
 	emptiedAt = $state(0);
 	/** The New plan sheet (NewPlanSheet.svelte). */
 	newPlanOpen = $state(false);
+	/**
+	 * The GitHub sheet (components/storage/GitHubSheet.svelte, T15), open while this is set: Open from
+	 * GitHub…, Save to GitHub… and Reconnect, which the sync controller asks for when a plan's sign-in is
+	 * gone. `done` answers the asker; the sheet clears this when it closes.
+	 */
+	githubAsk = $state.raw<GitHubAsk | null>(null);
 	/**
 	 * The Commit sheet (components/sync/CommitSheet.svelte, T14): opened by the Sync panel's Commit,
 	 * by Ctrl or Cmd+S on a GitHub plan, and by T16's "Commit merge".
@@ -562,11 +570,15 @@ export class AppState implements AppStorageState {
 	}
 
 	/**
-	 * Opens a repository folder as a plan kept here with GitHub as its location (plan-files.ts; T7).
-	 * The sign-in and the repository pick are T15's views.
+	 * Opens a repository folder as a plan kept here with GitHub as its location (plan-files-github.ts;
+	 * T7). The sign-in and the repository pick are the GitHub sheet's (`githubAsk`, T15), which asks
+	 * which plan itself (`choose`) and hears how it ended (`report`).
 	 */
-	openGitHub(loc: GitHubLocation, o: { readonly choose?: ChoosePlan } = {}): Promise<boolean> {
-		return this.#files((m, h) => m.openGitHub(h, loc, o.choose), false);
+	openGitHub(
+		loc: GitHubLocation,
+		o: { readonly choose?: ChoosePlan; readonly report?: (r: GitHubOpen) => void } = {},
+	): Promise<boolean> {
+		return this.#files((m, h) => m.openGitHub(h, loc, o.choose, o.report), false);
 	}
 
 	/** Save to… a folder (plan-files.ts); GitHub is T8's. */
@@ -790,6 +802,7 @@ export class AppState implements AppStorageState {
 							stored,
 							lossy: this.#where.lossy,
 							zones: this.#zones,
+							signIn: (a) => (this.githubAsk = a),
 						})
 					: null,
 			)

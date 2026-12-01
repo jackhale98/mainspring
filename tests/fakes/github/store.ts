@@ -35,6 +35,8 @@ export class GitRepo {
 		readonly name: string,
 		public isPrivate: boolean,
 		public defaultBranch: string,
+		/** Archived: read-only for everyone; GitHub answers 403 to a write. */
+		public archived = false,
 	) {}
 
 	get fullName(): string {

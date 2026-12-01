@@ -236,6 +236,8 @@ export class FakeGitHub {
 		readonly name: string;
 		readonly private?: boolean;
 		readonly defaultBranch?: string;
+		/** Archived: it lists with `archived: true` and refuses every write (403). */
+		readonly archived?: boolean;
 		/** No commit at all: the git endpoints answer 409. */
 		readonly empty?: boolean;
 		readonly files?: Files;
@@ -248,6 +250,7 @@ export class FakeGitHub {
 			opts.name,
 			opts.private ?? true,
 			opts.defaultBranch ?? 'main',
+			opts.archived ?? false,
 		);
 		this.repos.set(repo.fullName.toLowerCase(), repo);
 		if (opts.empty !== true) {
