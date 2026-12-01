@@ -90,7 +90,8 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
   shard, no toast at all; it now waits 20 s for the drawing (it passed on the next run).
 - **Flaky under load, seen once each locally:** `folder.spec.ts` "asks which plan in a folder of
   several" (passed 16 of 16 when repeated); `src/lib/gantt/hit.test.ts` "does not allocate per call"
-  (passed alone). The codec and autosave property tests got explicit 30 s timeouts.
+  (passed alone; failed once in CI on 2026-12-01 at 4,054,304 of 4,000,000 bytes, now measured after a
+  warm-up loop). The codec and autosave property tests got explicit 30 s timeouts.
 - **Unverified on real devices** (18.15, at the release): Safari's clipboard for "Copy Gantt as
   image"; T15's pickers and share sheet on an iPhone.
 - **Before the release:** the user re-records the goldens on Ruby 3.4; `THIRD_PARTY_NOTICES.md` still
