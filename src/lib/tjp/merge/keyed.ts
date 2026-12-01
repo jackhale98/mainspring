@@ -45,7 +45,7 @@ import {
 import { attrName, blockKind, statementKey } from './hints';
 import { slotOf } from './keywords';
 import { independent } from './check';
-import { emitPlanned, held, holesIn, planned } from './planned';
+import { emitPlanned, gapsOf, held, holesIn, planned } from './planned';
 import { alignable, element } from './statement';
 import { diffIndices } from 'node-diff3';
 import { diff3Regions, type IxRange } from './lines';
@@ -111,7 +111,7 @@ export function* keyedMerge(cx: Cx, given: Tri<Seq>, parent: Parent): Step {
 				if (plan && held(plan, e[1])) plan.failed = true;
 				yield* element(cx, e, parent);
 			}
-		} else if (!plan || !emitPlanned(cx, run, pos, parent, plan)) {
+		} else if (!plan || !emitPlanned(cx, run, pos, parent, plan, gapsOf(given, seqs, ix))) {
 			// A run the plan does not shape merges as usual (check.ts proved the block's changes
 			// independent), unless a statement the plan holds or leaves out is in it.
 			if (

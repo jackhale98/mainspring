@@ -4,6 +4,8 @@
  * are taken out of the sequences, and a run that merges cleanly is emitted element by element,
  * each statement the plan holds as its conflict (`attribute`, or `block` `added-twice`), marked
  * done. statement.ts keeps the result only when every hold is done and the plan did not fail.
+ * A run is judged as if what the plan left out were still in it (`standIn`), so that which side
+ * is ours does not change whether it merges cleanly (merge.property.test.ts, swapping).
  */
 import type { SyntaxNode } from '@lezer/common';
 import { at, independent, type BlockPlan } from './check';
@@ -11,6 +13,7 @@ import type { Element } from './elements';
 import { blockKind } from './hints';
 import { emit, SIDES, textOf, type Cx, type Parent, type SideIx, type Tri } from './emit';
 import type { Seq } from './keyed';
+import type { IxRange } from './lines';
 import type { Rng } from './out';
 
 const whole = (e: Element): Rng => ({ from: e.from, to: e.to });
@@ -61,8 +64,122 @@ export function planned(seqs: Tri<Seq>, plan: BlockPlan): Tri<Seq> {
 }
 
 /**
+ * Each side's elements between a run's neighbours in the given sequences: the run with the
+ * statements the plan left out at its place (keyed.ts).
+ */
+export function gapsOf(given: Tri<Seq>, seqs: Tri<Seq>, ix: Tri<IxRange>): Tri<Element[]> {
+	return SIDES.map((s) => {
+		const els = given[s].els;
+		const before = seqs[s].els[ix[s][0] - 1];
+		const after = seqs[s].els[ix[s][1]];
+		return els.slice(before ? els.indexOf(before) + 1 : 0, after ? els.indexOf(after) : els.length);
+	}) as unknown as Tri<Element[]>;
+}
+
+/**
+ * The side whose run, apart from statements that stand in for one the plan left out of the other
+ * side's gap, is the base's: there that side changed nothing the other did not, and the other
+ * side's run is taken with the stand-ins at their partners' places. A stand-in is one of ours'
+ * holds (its theirs' statement left out, here or elsewhere) or the copy kept of an identical
+ * addition whose twin is left out of the other side's gap. With the stand-ins left in, the token
+ * diff saw both sides change the run, while the swapped merge (the other copy kept, or theirs'
+ * statement held) saw one: the same edits gave a finer conflict one way round only (seeds
+ * 1862099294, 1724370402, 1387402344).
+ */
+function standIn(
+	cx: Cx,
+	mid: Tri<Element[]>,
+	gaps: Tri<Element[]>,
+	plan: BlockPlan,
+	base: string,
+): { yields: 1 | 2; stands: Map<string, Element> } | null {
+	const kept = new Map([...plan.twins].map(([gone, k]) => [k, gone]));
+	for (const yields of [1, 2] as const) {
+		const other: SideIx = yields === 1 ? 2 : 1;
+		const gone = new Set(
+			gaps[other].flatMap((e) => {
+				const st = only(e);
+				return st && plan.drops.has(at(other, st)) ? [at(other, st)] : [];
+			}),
+		);
+		const stands = new Map<string, Element>();
+		const rest = mid[yields].filter((e) => {
+			const st = only(e);
+			if (!st) return true;
+			const k = at(yields, st);
+			const hold = yields === 1 ? plan.holds.get(k) : undefined;
+			const twin = kept.get(k);
+			if (hold) stands.set(at(2, hold.theirs), e);
+			else if (twin !== undefined && gone.has(twin)) stands.set(twin, e);
+			else return true;
+			return false;
+		});
+		const said = rest.map((e) => textOf(cx, yields, whole(e))).join('');
+		if (stands.size > 0 && said === base) return { yields, stands };
+	}
+	return null;
+}
+
+/** Emits one element of a run, a statement the plan holds as its conflict. */
+function emitOne(
+	cx: Cx,
+	s: SideIx,
+	e: Element,
+	pos: Tri<number>,
+	parent: Parent,
+	plan: BlockPlan,
+): void {
+	const st = only(e);
+	const hold = s === 1 && st ? plan.holds.get(at(1, st)) : undefined;
+	if (!st || !hold) {
+		emit(cx, s, whole(e));
+		return;
+	}
+	const theirs = cx.sides[2].text;
+	if (hold.block) {
+		// The two blocks' own lines (each side's comments above stay outside the region).
+		emit(cx, 1, { from: e.from, to: e.lead });
+		const mine = { from: e.lead, to: e.to };
+		const at0 = emit(cx, 1, mine);
+		const y = hold.theirs;
+		const ls = theirs.lastIndexOf('\n', y.from - 1) + 1;
+		const nl = theirs.indexOf('\n', y.to);
+		cx.out.conflict({
+			subject: {
+				kind: 'block',
+				owner: cx.naming.owner(st, cx.sides[1].text),
+				change: 'added-twice',
+			},
+			base: null,
+			ours: textOf(cx, 1, mine),
+			theirs: theirs.slice(ls, nl < 0 ? theirs.length : nl + 1),
+			at: at0,
+			atOurs: mine,
+			atBase: { from: pos[0], to: pos[0] },
+			both: false,
+		});
+	} else {
+		emit(cx, 1, { from: e.from, to: st.from });
+		const at0 = emit(cx, 1, st);
+		cx.out.conflict({
+			subject: { kind: 'attribute', owner: parent.owner, attr: hold.attr },
+			base: null,
+			ours: textOf(cx, 1, st),
+			theirs: theirs.slice(hold.theirs.from, hold.theirs.to),
+			at: at0,
+			atOurs: { from: st.from, to: st.to },
+			atBase: { from: pos[0], to: pos[0] },
+			both: false,
+		});
+		emit(cx, 1, { from: st.to, to: e.to });
+	}
+	plan.done.add(at(1, st));
+}
+
+/**
  * Emits a run element by element when the run merges cleanly (one side changed it, or both
- * alike), a held statement as its conflict; false when it does not merge cleanly.
+ * alike, or one side only by stand-ins: `standIn`), a held statement as its conflict; false when
+ * it does not merge cleanly. `gaps` are the run with what the plan left out at its place.
  */
 export function emitPlanned(
 	cx: Cx,
@@ -70,6 +187,7 @@ export function emitPlanned(
 	pos: Tri<number>,
 	parent: Parent,
 	plan: BlockPlan,
+	gaps: Tri<Element[]>,
 ): boolean {
 	const text = (s: SideIx, els: readonly Element[]): string =>
 		els.map((e) => textOf(cx, s, whole(e))).join('');
@@ -100,6 +218,7 @@ export function emitPlanned(
 	// them). Without this the run was clean only when one side's additions were all left out, so
 	// the same two edits gave an attribute conflict one way round and a whole-block one the other.
 	let both = false;
+	let stood: ReturnType<typeof standIn> = null;
 	if (side === null) {
 		const [ta, tb] = [cx.sides[1].text, cx.sides[2].text];
 		const plain = (e: Element): boolean => {
@@ -114,58 +233,38 @@ export function emitPlanned(
 			mid[1].every((x) =>
 				mid[2].every((y) => independent(only(x) as SyntaxNode, ta, only(y) as SyntaxNode, tb)),
 			);
-		if (!both) return false;
+		if (!both) stood = standIn(cx, mid, gaps, plan, t[0]);
+		if (!both && !stood) return false;
 	}
-	const first: SideIx = side ?? 1;
+	const one = (s: SideIx, e: Element): void => emitOne(cx, s, e, pos, parent, plan);
 	for (const e of run[1].slice(0, p)) emit(cx, 1, whole(e));
-	for (const e of mid[first]) {
-		const st = only(e);
-		const hold = first === 1 && st ? plan.holds.get(at(1, st)) : undefined;
-		if (!st || !hold) {
-			emit(cx, first, whole(e));
-			continue;
+	if (stood) {
+		// The other side's run, each stand-in at its partner's place; a hold whose theirs' statement
+		// is elsewhere keeps its place before or after the rest of its side's run.
+		const { yields, stands } = stood;
+		const taken: SideIx = yields === 1 ? 2 : 1;
+		const key = (e: Element): string | null => {
+			const st = only(e);
+			return st ? at(taken, st) : null;
+		};
+		const here = new Set(gaps[taken].map(key));
+		const standing = new Set(stands.values());
+		const firstRest = mid[yields].findIndex((e) => !standing.has(e));
+		const loose = [...stands].filter(([k]) => !here.has(k)).map(([, e]) => e);
+		const early = (e: Element): boolean => firstRest < 0 || mid[yields].indexOf(e) < firstRest;
+		for (const e of loose.filter(early)) one(yields, e);
+		const inMid = new Set(mid[taken]);
+		for (const e of gaps[taken]) {
+			const stand = stands.get(key(e) ?? '');
+			if (stand) one(yields, stand);
+			else if (inMid.has(e)) one(taken, e);
 		}
-		const theirs = cx.sides[2].text;
-		if (hold.block) {
-			// The two blocks' own lines (each side's comments above stay outside the region).
-			emit(cx, 1, { from: e.from, to: e.lead });
-			const mine = { from: e.lead, to: e.to };
-			const at0 = emit(cx, 1, mine);
-			const y = hold.theirs;
-			const ls = theirs.lastIndexOf('\n', y.from - 1) + 1;
-			const nl = theirs.indexOf('\n', y.to);
-			cx.out.conflict({
-				subject: {
-					kind: 'block',
-					owner: cx.naming.owner(st, cx.sides[1].text),
-					change: 'added-twice',
-				},
-				base: null,
-				ours: textOf(cx, 1, mine),
-				theirs: theirs.slice(ls, nl < 0 ? theirs.length : nl + 1),
-				at: at0,
-				atOurs: mine,
-				atBase: { from: pos[0], to: pos[0] },
-				both: false,
-			});
-		} else {
-			emit(cx, 1, { from: e.from, to: st.from });
-			const at0 = emit(cx, 1, st);
-			cx.out.conflict({
-				subject: { kind: 'attribute', owner: parent.owner, attr: hold.attr },
-				base: null,
-				ours: textOf(cx, 1, st),
-				theirs: theirs.slice(hold.theirs.from, hold.theirs.to),
-				at: at0,
-				atOurs: { from: st.from, to: st.to },
-				atBase: { from: pos[0], to: pos[0] },
-				both: false,
-			});
-			emit(cx, 1, { from: st.to, to: e.to });
-		}
-		plan.done.add(at(1, st));
+		for (const e of loose.filter((e) => !early(e))) one(yields, e);
+	} else {
+		const first: SideIx = side ?? 1;
+		for (const e of mid[first]) one(first, e);
+		if (both) for (const e of mid[2]) one(2, e);
 	}
-	if (both) for (const e of mid[2]) emit(cx, 2, whole(e));
 	for (const e of run[1].slice(run[1].length - q)) emit(cx, 1, whole(e));
 	return true;
 }

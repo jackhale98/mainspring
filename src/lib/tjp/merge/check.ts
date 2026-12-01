@@ -52,6 +52,8 @@ export interface BlockPlan {
 	readonly holds: ReadonlyMap<string, Hold>;
 	/** Statements (by `at`) left out of the merge: theirs' side of a hold, a duplicate. */
 	readonly drops: ReadonlySet<string>;
+	/** Each duplicate left out (by `at`) to the identical copy the merge keeps (by `at`). */
+	readonly twins: ReadonlyMap<string, string>;
 	/** Holds emitted so far (refine.ts checks all were). */
 	readonly done: Set<string>;
 	/** Set when the merge could not follow the plan (a run that is not clean). */
@@ -264,6 +266,7 @@ export function checkBlock(
 	if ([unkeyedA, unkeyedB].some((d) => d.added.length + d.removed.length > 0)) return 'whole';
 	const holds = new Map<string, Hold>();
 	const drops = new Set<string>();
+	const twins = new Map<string, string>();
 	const slots = new Set([...o.bySlot.keys(), ...a.bySlot.keys(), ...b.bySlot.keys()]);
 	const changed = new Map<string, Tri<{ added: SyntaxNode[]; removed: SyntaxNode[] }>>();
 	for (const slot of slots) {
@@ -279,8 +282,9 @@ export function checkBlock(
 	/** Keeps one of two identical additions (module comment). */
 	const collapse = (x: SyntaxNode, y: SyntaxNode): void => {
 		const cy = commented(b.text, y);
-		if (cy && !commented(a.text, x)) drops.add(at(1, x));
-		else drops.add(at(2, y));
+		const [gone, kept] = cy && !commented(a.text, x) ? [at(1, x), at(2, y)] : [at(2, y), at(1, x)];
+		drops.add(gone);
+		twins.set(gone, kept);
 	};
 	/** A clash: one addition each side, held at ours; else the whole block. */
 	const clash = (slot: string, block: boolean): boolean => {
@@ -384,5 +388,5 @@ export function checkBlock(
 			}
 		}
 	}
-	return { holds, drops, done: new Set(), failed: false };
+	return { holds, drops, twins, done: new Set(), failed: false };
 }
