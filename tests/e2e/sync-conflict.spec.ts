@@ -447,6 +447,8 @@ test.describe('while a conflict waits', () => {
 		);
 		// Apply with one open does not apply: it takes the person to the first conflict that needs a choice.
 		// aria-disabled, so Playwright's own enabled check would wait: the press is what is tested.
+		// The sheet may still be sliding in: force skips the stable check, so wait until it is in view.
+		await expect(apply(page)).toBeInViewport();
 		await apply(page).click({ force: true });
 		await expect(group(page, 'Beta').getByRole('radio', { name: 'Keep mine' })).toBeFocused();
 		await expect(view(page).getByTestId('conflict-done')).toHaveCount(0);
