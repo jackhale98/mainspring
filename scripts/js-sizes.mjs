@@ -143,8 +143,8 @@ export const CHUNK_CAPS = [
 	{ name: 'github', pattern: /^github-(client|hook)\./, cap: 11_500, lazy: true },
 	// The service worker's registration (T11, phase-4.md 9.1, 9.4): registering, its status, the
 	// update flow's effects and the persistence request. A first load fetches it in an idle task after
-	// the first result, so the measured first loads count it, as they count health-checks (1,005
-	// bytes on 2026-11-30). sw.js itself is not page JS: it is reported apart (`serviceWorker`).
+	// the first result, so the measured first loads count it, as they count health-checks (1,196
+	// bytes on 2026-12-01). sw.js itself is not page JS: it is reported apart (`serviceWorker`).
 	{ name: 'pwa-register', pattern: /^pwa-register\./, cap: 1_300 },
 ];
 
