@@ -10,6 +10,7 @@
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import type { EngineMessage, ScheduleResult, TaskResult } from '../../engine/protocol';
+import type { GitHubAsk } from '../state/github-ask';
 import { createAutosave } from '../storage/autosave';
 import { decodeSnapshot } from '../storage/codec';
 import { createFolderProvider } from '../storage/folder';
@@ -131,6 +132,8 @@ export interface DeviceOptions {
 	readonly page?: Page | null;
 	/** A folder with "Save to the folder automatically" on (18.6), after this many ms. */
 	readonly autoSaveMs?: number;
+	/** What the app does when Reconnect needs the GitHub sheet (T15). */
+	readonly signIn?: (ask: GitHubAsk) => void;
 }
 
 export interface SyncRig {
@@ -226,6 +229,7 @@ async function open(
 		syncAtStart: false,
 		pause: () => Promise.resolve(),
 		...(o.online ? { online: o.online } : {}),
+		...(o.signIn ? { signIn: o.signIn } : {}),
 	});
 	await c.started;
 	const d: Device = {

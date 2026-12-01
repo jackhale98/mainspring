@@ -80,12 +80,16 @@ describe('the panel model', () => {
 
 describe('the panel file buttons (T15)', () => {
 	const folder = { kind: 'folder', handle: 'h', name: 'acme' } as const;
-	it('Export for every plan, Save to… only for one in this browser where folders exist', () => {
+	it('Export for every plan, Save to… only for one in this browser (folders where they exist, GitHub everywhere)', () => {
 		expect(fileActionsOf({ kind: 'browser' }, false, { folder: true })).toEqual([
 			'save-to',
+			'save-to-github',
 			'export',
 		]);
-		expect(fileActionsOf({ kind: 'browser' }, false, { folder: false })).toEqual(['export']);
+		expect(fileActionsOf({ kind: 'browser' }, false, { folder: false })).toEqual([
+			'save-to-github',
+			'export',
+		]);
 		// Already in a folder, or read-only here: only Export.
 		expect(fileActionsOf(folder, false, { folder: true })).toEqual(['export']);
 		expect(fileActionsOf({ kind: 'browser' }, true, { folder: true })).toEqual(['export']);

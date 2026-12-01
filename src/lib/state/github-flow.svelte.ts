@@ -107,6 +107,18 @@ export class GitHubFlow {
 		else if (this.step === 'plan') this.pick.answer(null);
 	}
 
+	/** The connection is back: what failed for lack of it loads again. */
+	retryOffline(): void {
+		const off = (e: { readonly kind: string }): boolean => e.kind === 'offline';
+		const { repos, branches, folders, repo } = this.pick;
+		if (repos.state === 'error' && off(repos.error)) void this.pick.loadRepos();
+		else if (repo && branches.state === 'error' && off(branches.error))
+			void this.pick.chooseRepo(repo);
+		else if (repo && folders.state === 'error' && off(folders.error)) void this.pick.retryFolders();
+		else if (this.pick.problem?.kind === 'error' && off(this.pick.problem.error))
+			this.pick.clearProblem();
+	}
+
 	/** The sign-in is gone while picking: sign in again, and say so. */
 	signedOut(): void {
 		this.changeAccount();

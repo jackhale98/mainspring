@@ -11,7 +11,7 @@
  */
 import type { PendingWrite } from '../storage/store-types';
 import type { Access, Location, StorageErrorKind } from '../storage/types';
-import { canSaveTo, type Capabilities } from '../state/plan-chooser';
+import { canSaveTo, canSaveToGitHub, type Capabilities } from '../state/plan-chooser';
 import { strings } from '../strings';
 import { syncStrings } from '../strings-sync';
 import type { Shown } from './shown';
@@ -268,12 +268,12 @@ export function resultNote(
 }
 
 /** The file buttons of the panel (T15): Export for every plan, Save to… for one only in this browser. */
-export type PanelFileAction = 'save-to' | 'export';
+export type PanelFileAction = 'save-to' | 'save-to-github' | 'export';
 
 /**
  * Where the plan can go from here: "Save to folder…" where folders exist and the plan lives only in
- * this browser (a sample's copy too), a tab that holds the plan; "Export plan files" always, even
- * read-only (it only reads). Their pickers open from the button's own click (plan-chooser.ts).
+ * this browser (a sample's copy too), a tab that holds the plan; "Save to GitHub…" for the same plan
+ * in any browser (T15); "Export plan files" always, even read-only (it only reads). Their pickers open from the button's own click (plan-chooser.ts).
  */
 export function fileActionsOf(
 	loc: Location,
@@ -282,6 +282,7 @@ export function fileActionsOf(
 ): readonly PanelFileAction[] {
 	const out: PanelFileAction[] = [];
 	if (canSaveTo(loc, readOnly, caps)) out.push('save-to');
+	if (canSaveToGitHub(loc, readOnly)) out.push('save-to-github');
 	out.push('export');
 	return out;
 }

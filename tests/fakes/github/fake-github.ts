@@ -63,8 +63,9 @@ export interface TokenRecord {
 	readonly token: string;
 	readonly login: string;
 	readonly kind: 'pat' | 'app';
-	readonly contents: 'read' | 'write';
-	readonly repos: 'all' | ReadonlySet<string>;
+	/** Tests may change what a token can do after it was made. */
+	contents: 'read' | 'write';
+	repos: 'all' | ReadonlySet<string>;
 	expiresAt: number | null;
 	revoked: boolean;
 }

@@ -12,8 +12,10 @@
 	sheet's. The plan that is open has `aria-current` and a check.
 -->
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { planKey } from '../../lib/state/app-storage';
+	import { Online } from '../../lib/state/online.svelte';
 	import { fileActions, type Capabilities, type FileAction } from '../../lib/state/plan-chooser';
 	import { strings } from '../../lib/strings';
 	import { chooserStrings as C } from '../../lib/strings-chooser';
@@ -36,6 +38,10 @@
 	const needsFiles = (a: FileAction): boolean =>
 		a === 'open-folder' || a === 'save-to' || a === 'export';
 	const waiting = $derived(app.filesLoad !== 'ready');
+	/** GitHub needs a connection: its two rows say so while the device is offline (T11, T15). */
+	const online = new Online();
+	onMount(() => () => online.dispose());
+	const isGitHub = (a: FileAction): boolean => a === 'open-github' || a === 'save-to-github';
 	const actions = $derived(
 		fileActions(caps, { location: locationOf(app), readOnly: app.readOnly }),
 	);
@@ -121,12 +127,14 @@
 		<ul>
 			{#each actions as a (a)}
 				{@const blocked = waiting && needsFiles(a)}
+				{@const offline = isGitHub(a) && !online.value}
 				<li>
 					<button
 						type="button"
 						class="row"
 						class:blocked
 						data-action={a}
+						data-offline={offline ? 'true' : undefined}
 						aria-disabled={blocked ? 'true' : undefined}
 						onclick={() => (blocked ? void app.warmFiles() : onfile(a))}
 					>
@@ -137,9 +145,11 @@
 									? app.filesLoad === 'failed'
 										? C.prepareFailed
 										: C.preparing
-									: a === 'export' && share
-										? C.exportShare
-										: C.actions[a].hint}</span
+									: offline
+										? C.githubOffline
+										: a === 'export' && share
+											? C.exportShare
+											: C.actions[a].hint}</span
 							>
 						</span>
 					</button>

@@ -117,6 +117,7 @@ export const githubStrings = {
 		},
 		accounts: {
 			heading: 'Signed in on this device',
+			loading: 'Reading the accounts on this device…',
 			continueAs: (login: string) => `Continue as ${login}`,
 			kind: { app: 'Signed in with GitHub', token: 'Token' },
 			keep: { device: 'Kept on this device', session: 'This session only' },
@@ -230,8 +231,12 @@ export const githubStrings = {
 		topFolder: 'Top folder of the repository',
 		folders: {
 			heading: 'Folders with a plan',
+			headingSave: 'Folders that already hold a plan (not available)',
 			loading: 'Looking for plans on this branch…',
-			none: 'No folder on this branch holds a plan file. Type a folder to start one there.',
+			none: {
+				open: 'No folder on this branch holds a plan file. Type a folder to start one there.',
+				save: 'No folder on this branch holds a plan file yet, so any folder is free.',
+			},
 			plans: (names: readonly string[]) =>
 				names.length === 1 ? (names[0] ?? '') : `${names.length} plans: ${names.join(', ')}`,
 			failed: 'The folders could not be listed. You can still type the folder.',

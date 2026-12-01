@@ -5,6 +5,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
 	canSaveTo,
+	canSaveToGitHub,
 	capabilities,
 	fileActions,
 	pageEnv,
@@ -55,17 +56,23 @@ describe('the file buttons', () => {
 			'open-folder',
 			'open-files',
 			'import-folder',
+			'open-github',
 			'save-to',
+			'save-to-github',
 			'export',
 		]);
-		// An iPhone: files and export only.
+		// An iPhone: files, GitHub and export only.
 		expect(fileActions({ folder: false, importFolder: false }, HERE)).toEqual([
 			'open-files',
+			'open-github',
+			'save-to-github',
 			'export',
 		]);
 		expect(fileActions({ folder: false, importFolder: true }, HERE)).toEqual([
 			'open-files',
 			'import-folder',
+			'open-github',
+			'save-to-github',
 			'export',
 		]);
 	});
@@ -103,6 +110,7 @@ describe('runFileAction', () => {
 			openFolder: vi.fn(async () => true),
 			saveToFolder: vi.fn(async () => null),
 			exportPlan: vi.fn(async () => undefined),
+			githubAsk: null as FilesApp['githubAsk'],
 		} satisfies FilesApp;
 		const pickers = { files: { click: vi.fn() }, folder: { click: vi.fn() } };
 		return { app, pickers };
@@ -120,6 +128,32 @@ describe('runFileAction', () => {
 		// Synchronous: each effect has happened when the call returns, before any microtask.
 		for (const a of all) runFileAction(app, a, pickers);
 		expect(seen).toEqual(['files', 'folder', 'open-folder', 'save-to', 'export']);
+	});
+
+	it('opens the GitHub sheet in the tap, for Open or Save, and starts no picker', () => {
+		const { app, pickers } = rig();
+		runFileAction(app, 'open-github', pickers);
+		expect(app.githubAsk).toEqual({ mode: 'open' });
+		runFileAction(app, 'save-to-github', pickers);
+		expect(app.githubAsk).toEqual({ mode: 'save' });
+		expect(pickers.files.click).not.toHaveBeenCalled();
+		expect(pickers.folder.click).not.toHaveBeenCalled();
+		expect(app.openFolder).not.toHaveBeenCalled();
+	});
+
+	it('Save to GitHub… is for a plan only in this browser, in a tab that holds it', () => {
+		const gh = {
+			kind: 'github',
+			account: 'a',
+			owner: 'o',
+			repo: 'r',
+			branch: 'main',
+			dir: '',
+		} as const;
+		expect(canSaveToGitHub(HERE.location, false)).toBe(true);
+		expect(canSaveToGitHub(HERE.location, true)).toBe(false);
+		expect(canSaveToGitHub(gh, false)).toBe(false);
+		expect(canSaveToGitHub({ kind: 'folder', handle: 'h', name: 'x' }, false)).toBe(false);
 	});
 
 	it('clicks only the input that belongs to the button', () => {
