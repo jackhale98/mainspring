@@ -108,6 +108,9 @@ ADR-0006 (Pages preview), ADR-0012 (build name and update check), ADR-0016 (CI t
   It needs no change to the policy or the headers, since `public/_headers` already exists.
 - **Offline behaviour depends on the build name.** Each build has its own app cache. Engine files are
   checked by hash in the worker. A corrupt cache entry fails the boot check and is fetched again.
+- **A broken `sw.js` has a kill switch** (T11 review). The browser's update check on navigation
+  fetches `sw.js` past the HTTP cache, so deploying a no-op `sw.js` that unregisters itself and
+  deletes its caches reaches every installed copy on its next visit.
 - **Real-device coverage is thin for the gate.** The 15-minute smoke test is the only real-device
   check in Phase 4. The full device pass waits for Phase 6.
 - **CI stays slow for now.** The waived target means the run can exceed the old goal. The service

@@ -12,11 +12,18 @@
  *    (`app?sample=…`) opens offline too, and nothing reached the server while offline.
  * 5. Back online, a damaged engine file in the cache fails the worker's check and is fetched again.
  *
- * The queued GitHub commit of 16.2 step 5 needs the sync controller (T7) and is added with it.
+ * `offlineCommitScenario` is 16.2's step 5, a test of its own: a plan opened from the fake GitHub,
+ * a commit made offline is queued by the sync controller (T7, through its e2e hook `?hooks=sync`;
+ * the Commit sheet is T14's), and back online it is pushed. The fake GitHub answers routed requests
+ * even under `setOffline(true)` in Chromium, so "offline" is the browser's (`navigator.onLine`), as
+ * the controller reads it; and nothing reaches the fake while offline.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
+import type { GitHubLocation } from '../../../src/lib/storage/types';
+import type { SyncHook } from '../../../src/lib/sync/sync-hook';
+import type { FakeGitHub } from '../../fakes/github/fake-github';
 import { precacheList } from '../../../scripts/astro-sw.mjs';
 import { engineCacheName } from '../../../src/pwa/messages';
 import { modKey } from './keys';
@@ -169,4 +176,86 @@ export async function offlineScenario(
 		offlineReload: reloaded,
 	});
 	return page;
+}
+
+const TOKEN = 'SECRET-e2e-offline-commit-5c1e';
+const REPO = 'octo/plans';
+const PLAN_DIR = 'plans/offline';
+const PLAN = 'project p "P" 2027-01-04 +1m\ntask t "T" {\n  duration 1d\n}\n';
+
+/** Calls the sync hook's method `name` in `page` (plain data both ways). */
+function hook<K extends keyof SyncHook>(
+	page: Page,
+	name: K,
+	...args: SyncHook[K] extends (...a: infer A) => unknown ? A : never
+): Promise<SyncHook[K] extends (...a: never[]) => infer R ? Awaited<R> : never> {
+	return page.evaluate(
+		([n, a]) => {
+			const h = (
+				window as unknown as { __mainspringSync: Record<string, (...x: unknown[]) => unknown> }
+			).__mainspringSync;
+			return h[n]!(...a);
+		},
+		[name, args] as const,
+	) as never;
+}
+
+const syncKind = (page: Page) => hook(page, 'status').then((s) => s?.kind ?? null);
+
+/** 16.2 step 5 (module comment). */
+export async function offlineCommitScenario(o: {
+	context: BrowserContext;
+	page: Page;
+	site: Site;
+	github: FakeGitHub;
+}): Promise<void> {
+	const { context, site, github } = o;
+	let page = o.page;
+	github.addToken(TOKEN, { login: 'octo' });
+	github.seedRepo({ owner: 'octo', name: 'plans', files: { [`${PLAN_DIR}/plan.tjp`]: PLAN } });
+	const before = github.head(REPO);
+
+	await test.step('online: the plan opens from GitHub, and the app gets ready to work offline', async () => {
+		await page.goto('app?hooks=sync');
+		await page.waitForFunction(() => '__mainspringSync' in window);
+		const account = await hook(page, 'signInWithToken', TOKEN);
+		expect(account).not.toBeNull();
+		const loc: GitHubLocation = {
+			kind: 'github',
+			account: account!,
+			owner: 'octo',
+			repo: 'plans',
+			branch: 'main',
+			dir: PLAN_DIR,
+		};
+		expect(await hook(page, 'openGitHub', loc)).toBe(true);
+		await expect.poll(() => syncKind(page), { timeout: READY_TIMEOUT_MS }).toBe('saved');
+		await scheduled(page);
+		await readyOffline(page);
+	});
+
+	await test.step('offline, a new page opens the plan from the cache; a commit is queued', async () => {
+		await context.setOffline(true);
+		await page.close();
+		page = await context.newPage();
+		await page.goto('app/?hooks=sync');
+		await scheduled(page);
+		await page.waitForFunction(() => '__mainspringSync' in window);
+		await expect.poll(() => hook(page, 'ready'), { timeout: READY_TIMEOUT_MS }).toBe(true);
+		expect(await hook(page, 'replaceText', 'plan.tjp', 'duration 1d', 'duration 3d')).toBe(true);
+		await expect.poll(() => syncKind(page)).toBe('changes');
+		expect(await hook(page, 'save')).toMatchObject({ kind: 'queued', why: 'offline' });
+		expect(await hook(page, 'status')).toMatchObject({ kind: 'queued', why: 'offline', writes: 1 });
+		expect(github.head(REPO)).toBe(before);
+	});
+
+	await test.step('back online, the queued commit is pushed', async () => {
+		await context.setOffline(false);
+		await expect.poll(() => syncKind(page), { timeout: READY_TIMEOUT_MS }).toBe('saved');
+		expect(github.head(REPO)).not.toBe(before);
+		expect(github.text(REPO, `${PLAN_DIR}/plan.tjp`)).toContain('duration 3d');
+		// The app's own files still come from the service worker's caches.
+		expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+		expect(site.base.endsWith('/')).toBe(true);
+	});
 }

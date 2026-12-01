@@ -173,7 +173,7 @@ describe('the allowlist', () => {
 
 	it('is short, with an allowed reason and a detail on every entry', () => {
 		expect(WEBKIT_ALLOWLIST.length).toBeLessThanOrEqual(MAX_WEBKIT_ALLOWLIST);
-		const reasons = ['cdp-touch', 'chromium-performance-api', 'android-editcontext'];
+		const reasons = ['cdp-touch', 'chromium-performance-api', 'android-editcontext', 'webkit-sw'];
 		for (const e of WEBKIT_ALLOWLIST) {
 			expect(reasons).toContain(e.reason);
 			expect(e.detail.length).toBeGreaterThan(10);
