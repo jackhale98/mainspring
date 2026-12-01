@@ -101,8 +101,12 @@ describe('hitTest', () => {
 		const a = { x: 0, y: 0, w: 0, h: 0 };
 		expect(layout.hitInto(0, a)).toBe(true);
 		expect(layout.hitInto(2, a)).toBe(false);
+		const move = (i: number): unknown => hitTest(layout, model, 40 + (i % 50), 14 + (i % 30));
+		// Warmed first, so the engine's own compiling of the loop is not counted as the calls' garbage
+		// (CI measured 4,054,304 bytes once without it, 2026-12-01).
+		for (let i = 0; i < 20000; i++) move(i);
 		const before = process.memoryUsage().heapUsed;
-		for (let i = 0; i < 20000; i++) hitTest(layout, model, 40 + (i % 50), 14 + (i % 30));
+		for (let i = 0; i < 20000; i++) move(i);
 		// Generous bound: a result object per call is tens of bytes, not hundreds of kilobytes.
 		expect(process.memoryUsage().heapUsed - before).toBeLessThan(4_000_000);
 	});
