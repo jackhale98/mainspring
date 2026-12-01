@@ -132,6 +132,7 @@ describe('checkBudgets', () => {
 				'PlanNotice.a.js',
 				'SyncPanel.a.js',
 				'CommitSheet.a.js',
+				'ConflictView.a.js',
 				'ReviewList.a.js',
 				'save-key.a.js',
 				'strings-sync.a.js',

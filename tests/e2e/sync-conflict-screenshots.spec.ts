@@ -16,7 +16,6 @@ import {
 	openView,
 	syncToConflict,
 	typeEdit,
-	view,
 } from './lib/conflict-view-rig';
 import { expect, test } from './lib/fixtures';
 import { deviceName } from './lib/gantt-rig';

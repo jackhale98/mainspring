@@ -95,56 +95,108 @@ const ALL = (w: 'ours' | 'theirs'): Picks => ({
 });
 
 test.describe('one merge with a conflict of every kind', () => {
-	test('the header and the groups say what each side did', async ({ page, github }) => {
+	test('the view says what each side did; Edit… starts from mine; Download both versions', async ({
+		page,
+		github,
+	}) => {
 		const sha = await conflicted(page, github);
 		await openView(page);
-		await expect(view(page).getByTestId('conflict-header')).toHaveText(
-			new RegExp(`^7 conflicts with GitHub: commit ${sha.slice(0, 7)} by octocat, .+`),
-		);
-		// One group per task, with the attribute inside it: You, GitHub, Before.
-		const alpha = group(page, 'Alpha');
-		await expect(alpha.getByRole('heading', { level: 3 })).toContainText('Task');
-		await expect(alpha.getByTestId('conflict-mine')).toHaveText('effort 5d');
-		await expect(alpha.getByTestId('conflict-theirs')).toHaveText('effort 8d');
-		await expect(alpha.getByTestId('conflict-before')).toHaveText('effort 3d');
-		// A block deleted on one side shows what the other changed, and says who deleted it.
-		await expect(group(page, 'Gamma')).toContainText(
-			'The other side deleted this, and you changed it.',
-		);
-		await expect(group(page, 'Gamma').getByTestId('conflict-theirs')).toHaveText('Deleted');
-		await expect(group(page, 'Delta')).toContainText(
-			'You deleted this, and the other side changed it.',
-		);
-		await expect(group(page, 'Delta').getByTestId('conflict-mine')).toHaveText('Deleted');
-		// A file deleted on one side.
-		await expect(group(page, 'work/more.tji', 'file')).toContainText(
-			'The other side deleted this file',
-		);
-		// Keep both only where the merge allows it (a run of text), never for an attribute.
-		await expect(
-			group(page, 'plan.tjp', 'text').getByRole('radio', { name: 'Keep both' }),
-		).toHaveCount(1);
-		await expect(alpha.getByRole('radio', { name: 'Keep both' })).toHaveCount(0);
-		await expect(group(page, 'Gamma').getByRole('radio', { name: 'Keep both' })).toHaveCount(0);
-		// Each group is named by its subject, each choice is a radio group.
-		await expect(alpha.getByRole('radiogroup', { name: 'effort of Alpha' })).toBeVisible();
-		// Nothing is chosen, so Apply says what is left and is not available.
-		await expect(view(page).getByTestId('conflict-left')).toHaveText(
-			'Choose what to keep for 7 more conflicts.',
-		);
-		await expect(apply(page)).toHaveAttribute('aria-disabled', 'true');
-		await expect(group(page, 'Alpha').getByTestId('conflict-effect')).toHaveText(
-			'Nothing chosen yet.',
-		);
-		await choose(alpha, 'Take theirs');
-		await expect(alpha.getByTestId('conflict-effect')).toHaveText(
-			'GitHub’s version replaces yours. Yours is left out.',
-		);
-		await expect(view(page).getByTestId('conflict-left')).toHaveText(
-			'Choose what to keep for 6 more conflicts.',
-		);
-		// Nothing was applied: the text is mine, and the remote is theirs.
-		expect(await call(page, 'texts')).toEqual(MINE);
+		{
+			await expect(view(page).getByTestId('conflict-header')).toHaveText(
+				new RegExp(`^7 conflicts with GitHub: commit ${sha.slice(0, 7)} by octocat, .+`),
+			);
+			// One group per task, with the attribute inside it: You, GitHub, Before.
+			const alpha = group(page, 'Alpha');
+			await expect(alpha.getByRole('heading', { level: 3 })).toContainText('Task');
+			await expect(alpha.getByTestId('conflict-mine')).toHaveText('effort 5d');
+			await expect(alpha.getByTestId('conflict-theirs')).toHaveText('effort 8d');
+			await expect(alpha.getByTestId('conflict-before')).toHaveText('effort 3d');
+			// A block deleted on one side shows what the other changed, and says who deleted it.
+			await expect(group(page, 'Gamma')).toContainText(
+				'The other side deleted this, and you changed it.',
+			);
+			await expect(group(page, 'Gamma').getByTestId('conflict-theirs')).toHaveText('Deleted');
+			await expect(group(page, 'Delta')).toContainText(
+				'You deleted this, and the other side changed it.',
+			);
+			await expect(group(page, 'Delta').getByTestId('conflict-mine')).toHaveText('Deleted');
+			// A file deleted on one side.
+			await expect(group(page, 'work/more.tji', 'file')).toContainText(
+				'The other side deleted this file',
+			);
+			// Keep both only where the merge allows it (a run of text), never for an attribute.
+			await expect(
+				group(page, 'plan.tjp', 'text').getByRole('radio', { name: 'Keep both' }),
+			).toHaveCount(1);
+			await expect(alpha.getByRole('radio', { name: 'Keep both' })).toHaveCount(0);
+			await expect(group(page, 'Gamma').getByRole('radio', { name: 'Keep both' })).toHaveCount(0);
+			// Each group is named by its subject, each choice is a radio group.
+			await expect(alpha.getByRole('radiogroup', { name: 'effort of Alpha' })).toBeVisible();
+			// Nothing is chosen, so Apply says what is left and is not available.
+			await expect(view(page).getByTestId('conflict-left')).toHaveText(
+				'Choose what to keep for 7 more conflicts.',
+			);
+			await expect(apply(page)).toHaveAttribute('aria-disabled', 'true');
+			await expect(group(page, 'Alpha').getByTestId('conflict-effect')).toHaveText(
+				'Nothing chosen yet.',
+			);
+			await choose(alpha, 'Take theirs');
+			await expect(alpha.getByTestId('conflict-effect')).toHaveText(
+				'GitHub’s version replaces yours. Yours is left out.',
+			);
+			await expect(view(page).getByTestId('conflict-left')).toHaveText(
+				'Choose what to keep for 6 more conflicts.',
+			);
+			// Nothing was applied: the text is mine, and the remote is theirs.
+			expect(await call(page, 'texts')).toEqual(MINE);
+		}
+		{
+			const g = group(page, 'plan.tjp', 'text');
+			await choose(g, 'Edit…');
+			await expect(g.getByLabel('Your text')).toHaveValue('# owner: Ana\n');
+			await g.getByRole('button', { name: 'Start from GitHub’s' }).click();
+			await expect(g.getByLabel('Your text')).toHaveValue('# owner: Raj\n');
+			await g.getByRole('button', { name: 'Start from both' }).click();
+			await expect(g.getByLabel('Your text')).toHaveValue('# owner: Ana\n# owner: Raj\n');
+			await g.getByRole('button', { name: 'Start from mine' }).click();
+			await expect(g.getByLabel('Your text')).toHaveValue('# owner: Ana\n');
+			// Another choice and back: what was typed is still there.
+			await typeEdit(g, '# owner: both of us');
+			await choose(g, 'Keep mine');
+			await choose(g, 'Edit…');
+			await expect(g.getByLabel('Your text')).toHaveValue('# owner: both of us');
+		}
+		{
+			// A phone offers its share sheet where the browser has one; the test wants the download.
+			await page.evaluate(() => {
+				for (const k of ['share', 'canShare']) {
+					Object.defineProperty(navigator, k, { value: undefined, configurable: true });
+				}
+			});
+			const download = page.waitForEvent('download');
+			await view(page).getByTestId('conflict-download').click();
+			const file = await download;
+			expect(file.suggestedFilename()).toMatch(/-both-versions\.zip$/);
+			const path = await file.path();
+			const zip = unzipSync(new Uint8Array(fs.readFileSync(path)));
+			const text = (p: string): string | undefined =>
+				zip[p] === undefined ? undefined : new TextDecoder().decode(zip[p]);
+			expect(Object.keys(zip).sort()).toEqual(
+				[
+					...Object.keys(MINE).map((p) => `yours/${p}`),
+					...Object.keys({ ...BASE, ...THEIRS })
+						.filter((p) => THEIRS[p] !== null)
+						.map((p) => `theirs/${p}`),
+				].sort(),
+			);
+			for (const [p, t] of Object.entries(MINE)) expect(text(`yours/${p}`)).toBe(t);
+			expect(text('theirs/plan.tjp')).toBe(THEIRS['plan.tjp']);
+			expect(text('theirs/notes.tji')).toBe(NOTES.theirs);
+			expect(text('theirs/work/more.tji')).toBeUndefined();
+			await expect(view(page).getByTestId('conflict-said')).toContainText('both-versions.zip');
+			// Nothing changed: still all unresolved, still conflicted.
+			await expect(control(page)).toHaveAttribute('data-kind', 'conflict');
+		}
 	});
 
 	for (const w of ['ours', 'theirs'] as const) {
@@ -207,28 +259,6 @@ test.describe('one merge with a conflict of every kind', () => {
 		expect(await call(page, 'texts')).toEqual(committedTexts(picks));
 		await commitMerge(page);
 		expect(onGitHub(github)).toEqual(committed(picks));
-	});
-
-	test('Edit… starts from my text, and Start from… puts the other versions in', async ({
-		page,
-		github,
-	}) => {
-		await conflicted(page, github);
-		await openView(page);
-		const g = group(page, 'plan.tjp', 'text');
-		await choose(g, 'Edit…');
-		await expect(g.getByLabel('Your text')).toHaveValue('# owner: Ana\n');
-		await g.getByRole('button', { name: 'Start from GitHub’s' }).click();
-		await expect(g.getByLabel('Your text')).toHaveValue('# owner: Raj\n');
-		await g.getByRole('button', { name: 'Start from both' }).click();
-		await expect(g.getByLabel('Your text')).toHaveValue('# owner: Ana\n# owner: Raj\n');
-		await g.getByRole('button', { name: 'Start from mine' }).click();
-		await expect(g.getByLabel('Your text')).toHaveValue('# owner: Ana\n');
-		// Another choice and back: what was typed is still there.
-		await typeEdit(g, '# owner: both of us');
-		await choose(g, 'Keep mine');
-		await choose(g, 'Edit…');
-		await expect(g.getByLabel('Your text')).toHaveValue('# owner: both of us');
 	});
 });
 
@@ -304,7 +334,7 @@ test.describe('while a conflict waits', () => {
 		await syncToConflict(page, () => call(page, 'sync'));
 	}
 
-	test('Later keeps the text, the queue, the stored conflict and the choices; the badge stays', async ({
+	test('Later keeps the text, the queue, the stored conflict and the choices; Apply then is one undo step', async ({
 		page,
 		github,
 	}) => {
@@ -328,6 +358,16 @@ test.describe('while a conflict waits', () => {
 		await expect(control(page)).toHaveAttribute('data-kind', 'conflict');
 		// A reload of the controller's state is the store's: the choice was kept there too.
 		expect(await call(page, 'conflicts')).toHaveLength(1);
+		// Applied with the kept choice, the merge is one step in the history; undone, my text is back.
+		await openView(page);
+		await applyToDone(page);
+		expect((await call(page, 'texts'))['plan.tjp']).toBe(ALPHA_THEIRS);
+		await view(page).getByTestId('conflict-close').click();
+		await expect(view(page)).toBeHidden();
+		await page.getByRole('button', { name: /^Undo/ }).first().click();
+		await expect
+			.poll(async () => (await call(page, 'texts'))['plan.tjp'], { timeout: 15_000 })
+			.toContain('effort 5d');
 	});
 
 	test('editing goes on, and Apply merges the text as it is then, with the earlier choice', async ({
@@ -398,24 +438,6 @@ test.describe('while a conflict waits', () => {
 		await commitMerge(page);
 		expect(onGitHub(github)['plan.tjp']).toBe(plan);
 	});
-
-	test('the merge is one undo step, and the other side is never lost when it is undone', async ({
-		page,
-		github,
-	}) => {
-		await alphaConflict(page, github);
-		await openView(page);
-		await choose(group(page, 'Alpha'), 'Take theirs');
-		await applyToDone(page);
-		expect((await call(page, 'texts'))['plan.tjp']).toBe(ALPHA_THEIRS);
-		await view(page).getByTestId('conflict-close').click();
-		await expect(view(page)).toBeHidden();
-		await page.keyboard.press(`${await modKey(page)}+z`);
-		// One undo brings back my text before the merge (the step is labelled in History).
-		await expect
-			.poll(async () => (await call(page, 'texts'))['plan.tjp'], { timeout: 15_000 })
-			.toContain('effort 5d');
-	});
 });
 
 test.describe('a merge that does not schedule', () => {
@@ -461,61 +483,28 @@ test.describe('a merge that does not schedule', () => {
 	});
 });
 
-test.describe('Download both versions', () => {
-	test('is a zip of mine and theirs, every file of each', async ({ page, github }) => {
-		await conflicted(page, github);
-		await openView(page);
-		// A phone offers its share sheet where the browser has one; the test wants the download.
-		await page.evaluate(() => {
-			for (const k of ['share', 'canShare']) {
-				Object.defineProperty(navigator, k, { value: undefined, configurable: true });
-			}
-		});
-		const download = page.waitForEvent('download');
-		await view(page).getByTestId('conflict-download').click();
-		const file = await download;
-		expect(file.suggestedFilename()).toMatch(/-both-versions\.zip$/);
-		const path = await file.path();
-		const zip = unzipSync(new Uint8Array(fs.readFileSync(path)));
-		const text = (p: string): string | undefined =>
-			zip[p] === undefined ? undefined : new TextDecoder().decode(zip[p]);
-		expect(Object.keys(zip).sort()).toEqual(
-			[
-				...Object.keys(MINE).map((p) => `yours/${p}`),
-				...Object.keys({ ...BASE, ...THEIRS })
-					.filter((p) => THEIRS[p] !== null)
-					.map((p) => `theirs/${p}`),
-			].sort(),
-		);
-		for (const [p, t] of Object.entries(MINE)) expect(text(`yours/${p}`)).toBe(t);
-		expect(text('theirs/plan.tjp')).toBe(THEIRS['plan.tjp']);
-		expect(text('theirs/notes.tji')).toBe(NOTES.theirs);
-		expect(text('theirs/work/more.tji')).toBeUndefined();
-		await expect(view(page).getByTestId('conflict-said')).toContainText('both-versions.zip');
-		// Nothing changed: still all unresolved, still conflicted.
-		await expect(control(page)).toHaveAttribute('data-kind', 'conflict');
-	});
+test('accessibility, light and dark: the groups, an open Edit…, and the result', async ({
+	page,
+	github,
+}) => {
+	const both = async (what: string): Promise<void> => {
+		for (const scheme of ['light', 'dark'] as const) {
+			await page.emulateMedia({ colorScheme: scheme });
+			await axeView(page, `${what} (${scheme})`);
+		}
+	};
+	await conflicted(page, github);
+	await openView(page);
+	await both('the view, nothing chosen');
+	await choose(group(page, 'Alpha'), 'Take theirs');
+	await choose(group(page, 'plan.tjp', 'text'), 'Edit…');
+	await both('the view with an Edit… open');
+	// The keyboard: arrows move between the choices of a radio group, as in any radio group.
+	const alpha = group(page, 'Alpha');
+	await alpha.getByRole('radio', { name: 'Take theirs' }).focus();
+	await page.keyboard.press('ArrowLeft');
+	await expect(alpha.getByRole('radio', { name: 'Keep mine' })).toBeChecked();
+	await pick(page, ALL('ours'));
+	await applyToDone(page);
+	await both('the result');
 });
-
-for (const scheme of ['light', 'dark'] as const) {
-	test(`accessibility (${scheme}): the groups, an open Edit…, and the result`, async ({
-		page,
-		github,
-	}) => {
-		await page.emulateMedia({ colorScheme: scheme });
-		await conflicted(page, github);
-		await openView(page);
-		await axeView(page, `the view, nothing chosen (${scheme})`);
-		await choose(group(page, 'Alpha'), 'Take theirs');
-		await choose(group(page, 'plan.tjp', 'text'), 'Edit…');
-		await axeView(page, `the view with an Edit… open (${scheme})`);
-		// The keyboard: arrows move between the choices of a radio group, as in any radio group.
-		const alpha = group(page, 'Alpha');
-		await alpha.getByRole('radio', { name: 'Take theirs' }).focus();
-		await page.keyboard.press('ArrowLeft');
-		await expect(alpha.getByRole('radio', { name: 'Keep mine' })).toBeChecked();
-		await pick(page, ALL('ours'));
-		await applyToDone(page);
-		await axeView(page, `the result (${scheme})`);
-	});
-}

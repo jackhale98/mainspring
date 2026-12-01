@@ -233,6 +233,19 @@
 		font-weight: 600;
 		cursor: pointer;
 	}
+	/* The disclosure's own marker went with `display: flex`: a chevron says it opens. */
+	.before summary::before {
+		content: '';
+		inline-size: 6px;
+		block-size: 6px;
+		margin-inline-end: var(--space-2);
+		border: solid currentColor;
+		border-width: 0 2px 2px 0;
+		transform: rotate(-45deg);
+	}
+	.before[open] summary::before {
+		transform: rotate(45deg);
+	}
 	.before summary:focus-visible {
 		outline: 3px solid var(--color-focus);
 		outline-offset: 2px;
