@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Merge properties (phase-4.md 13.1, 22; types.ts "Laws" and "Stable ids") over realistic sides:
+// Merge properties (phase-4.md 13.1, 22; types.ts "Laws" and "Stable ids") over realistic sides
+// (over 400 lines: the properties share one set of generators, helpers and run settings):
 // generated and golden plans edited by random edit-API intents (sides-testing.ts), one or four per
 // side. FC_SEED fixes
 // the fast-check seed (CI sets it); MERGE_RUNS sizes the runs.
 // - laws: merge(b, x, b) = x, merge(b, b, x) = x and merge(b, x, x) = x, clean;
 // - swapping ours and theirs gives the same conflicts with their sides swapped;
+// - Take mine everywhere and Take theirs everywhere (or the clean merge), both ways round, keep
+//   every statement both sides hold and hold none more often than either side
+//   (resolution-testing.ts; the T6 review of the swap fixes);
 // - commutation: intents on different tasks that do not insert at one place merge cleanly, equal
 //   to applying B on top of A (and A on top of B for the swapped merge); and edits aimed at one
 //   task or at adjacent lines (most reach refinement: the count is printed) merge the same way,
@@ -37,6 +41,7 @@ import {
 	type Texts,
 } from './sides-testing';
 import { contextOf, filesOf, resolveAll, resolveEach } from './testing';
+import { resolutionProblems } from './resolution-testing';
 import { trueConflict } from './lines';
 import { lined } from './refine';
 import { mergeWorkspace } from '../../sync/merge';
@@ -142,6 +147,23 @@ describe('merge properties (13.1)', { timeout: 300_000 }, () => {
 				if (ab.conflicts.length === 0) {
 					// Clean both ways: the files differ at most in the order of two adds at one place.
 					expect(Object.keys(plain(ba)).sort()).toEqual(Object.keys(plain(ab)).sort());
+				}
+			}),
+			opts,
+		);
+	});
+
+	it('every resolution keeps what both sides hold and doubles nothing, both ways round', () => {
+		fc.assert(
+			fc.property(seeds, (seed) => {
+				const s = twoSides(seed, ENFORCED, seed % 2 === 0 ? 3 : 0);
+				fc.pre(s !== null);
+				if (!s) return;
+				for (const [x, y] of [
+					[s.a.files, s.b.files],
+					[s.b.files, s.a.files],
+				] as const) {
+					expect(resolutionProblems(s.p.entry, x, y, merge(s.p, s.p.files, x, y))).toEqual([]);
 				}
 			}),
 			opts,
