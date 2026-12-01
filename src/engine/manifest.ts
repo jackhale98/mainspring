@@ -168,64 +168,6 @@ export async function openAsset(ref: AssetRef, fetched: Uint8Array): Promise<Uin
 			throw checkFailure(`The engine file ${ref.path} is not valid gzip.`, String(error));
 		}
 	}
-	await checkRaw(ref, raw);
-	return raw;
-}
-
-/** Reads one published engine file (relative to the engine directory) as a fetch `Response`. */
-export type ResponseLoader = (path: string) => Promise<Response>;
-
-/** Whether `WebAssembly.compileStreaming` takes the response: its type is `application/wasm`. */
-export function isWasmResponse(response: Response): boolean {
-	const type = response.headers.get('content-type') ?? '';
-	return type.split(';')[0]!.trim().toLowerCase() === 'application/wasm';
-}
-
-/**
- * A wasm asset (ruby.wasm) through `fetchAsset` (phase-4.md 9.3). A response served as
- * `application/wasm` (the service worker's engine cache holds it so) is compiled as it streams,
- * with `WebAssembly.compileStreaming`, so Chromium can take the compile from its code cache, while
- * a tee of the same bytes (`clone()`, which keeps what the code cache keys on) is checked against
- * the manifest. The module is returned only once the bytes check out: a compile runs no code, and
- * nothing is instantiated before the check. Any other response gives its checked bytes, which the
- * caller compiles as before. Failures are those of `loadAsset` and `openAsset`.
- */
-export async function loadWasmAsset(
-	fetchAsset: ResponseLoader,
-	ref: AssetRef,
-): Promise<WebAssembly.Module | Uint8Array> {
-	const downloadFailed = (error: unknown): EngineFailure =>
-		error instanceof EngineFailure
-			? error
-			: bootError(`The engine file ${ref.path} could not be downloaded.`, String(error));
-	let response: Response;
-	try {
-		response = await fetchAsset(ref.path);
-	} catch (error) {
-		throw downloadFailed(error);
-	}
-	const streamed = isWasmResponse(response) ? response.clone() : null;
-	const compiled = streamed ? WebAssembly.compileStreaming(response) : null;
-	// Awaited only after the check; a rejection meanwhile is not an unhandled one.
-	compiled?.catch(() => undefined);
-	let fetched: Uint8Array;
-	try {
-		fetched = new Uint8Array(await (streamed ?? response).arrayBuffer());
-	} catch (error) {
-		throw downloadFailed(error);
-	}
-	// A server that labels gzip as wasm: the bytes path, which gunzips.
-	if (!compiled || isGzip(fetched)) return openAsset(ref, fetched);
-	await checkRaw(ref, fetched);
-	try {
-		return await compiled;
-	} catch (error) {
-		throw bootError('The engine could not start.', String(error));
-	}
-}
-
-/** Checks uncompressed bytes against the manifest's length and SHA-256 (`openAsset`). */
-async function checkRaw(ref: AssetRef, raw: Uint8Array): Promise<void> {
 	if (raw.length !== ref.rawBytes) {
 		throw checkFailure(
 			`The engine file ${ref.path} has the wrong size.`,
@@ -239,6 +181,7 @@ async function checkRaw(ref: AssetRef, raw: Uint8Array): Promise<void> {
 			`sha256 ${sha256}, manifest says ${ref.sha256}`,
 		);
 	}
+	return raw;
 }
 
 /** Loads and validates manifest.json through `load`. */

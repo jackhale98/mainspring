@@ -39,7 +39,6 @@ import {
 	engineUrls,
 	expectedEngineSha,
 	isAppPage,
-	isGzip,
 	keptBuilds,
 	missing,
 	olderThan,
@@ -47,8 +46,6 @@ import {
 	routeTable,
 	staleCaches,
 	staleEngineEntries,
-	storesUncompressed,
-	WASM_HEADERS,
 	type EngineEntry,
 	type Precache,
 } from './precache';
@@ -127,27 +124,12 @@ function copy(r: Response, bytes: ArrayBuffer): Response {
 	return new Response(bytes, { status: 200, statusText: 'OK', headers });
 }
 
-/**
- * What the engine cache keeps of a checked asset (phase-4.md 9.3): ruby.wasm uncompressed, typed
- * `application/wasm`, which the engine worker compiles as it streams (so Chromium's code cache can
- * serve the compile on a later visit) and checks by a tee; any other asset as fetched.
- */
-async function stored(e: EngineEntry, r: Response, bytes: ArrayBuffer): Promise<Response> {
-	if (!storesUncompressed(e)) return copy(r, bytes);
-	const raw = isGzip(new Uint8Array(bytes))
-		? await new Response(
-				new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')),
-			).arrayBuffer()
-		: bytes;
-	return new Response(raw, { status: 200, statusText: 'OK', headers: WASM_HEADERS });
-}
-
 /** Fetches an engine asset and checks it; null when it is not the bytes this build names. */
 async function verifiedEngine(e: EngineEntry, cache: RequestCache): Promise<Response | null> {
 	const r = await fetchOk(e.url, cache);
 	const bytes = await r.arrayBuffer();
 	const ok = (await sha256(bytes)) === expectedEngineSha(e, new Uint8Array(bytes));
-	return ok ? stored(e, r, bytes) : null;
+	return ok ? copy(r, bytes) : null;
 }
 
 async function install(): Promise<void> {
@@ -315,7 +297,7 @@ async function engineAsset(e: FetchEvent, key: string, fresh: boolean): Promise<
 		e.waitUntil(
 			clone.arrayBuffer().then(async (bytes) => {
 				if ((await sha256(bytes)) === expectedEngineSha(entry, new Uint8Array(bytes))) {
-					await cache.put(key, await stored(entry, clone, bytes));
+					await cache.put(key, copy(clone, bytes));
 				}
 			}),
 		);

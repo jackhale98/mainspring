@@ -20,8 +20,6 @@ import {
 	routeTable,
 	staleCaches,
 	staleEngineEntries,
-	storesUncompressed,
-	WASM_HEADERS,
 	type Precache,
 	type RouteRequest,
 } from './precache';
@@ -289,14 +287,5 @@ describe('status (6.6 contract notes)', () => {
 		const ruby = precache('/').engine[0]!;
 		expect(expectedEngineSha(ruby, new Uint8Array([0x1f, 0x8b, 8]))).toBe(ruby.sha256);
 		expect(expectedEngineSha(ruby, new Uint8Array([0, 0x61, 0x73, 0x6d]))).toBe(ruby.rawSha256);
-	});
-});
-
-describe('the uncompressed ruby.wasm (phase-4.md 9.3)', () => {
-	it('keeps only the interpreter uncompressed, typed so that compileStreaming takes it', () => {
-		expect(storesUncompressed({ role: 'ruby' })).toBe(true);
-		expect(storesUncompressed({ role: 'bundle' })).toBe(false);
-		expect(storesUncompressed({ role: 'docs' })).toBe(false);
-		expect(new Headers(WASM_HEADERS).get('content-type')).toBe('application/wasm');
 	});
 });
