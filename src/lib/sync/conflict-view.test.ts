@@ -48,12 +48,20 @@ const swap = (t: string, from: string, to: string): string => {
 /** Two attributes of A, one of B (three conflicts, two groups). */
 function attributes(): WorkspaceMerge {
 	const ours = swap(swap(BASE, 'effort 3d', 'effort 5d\n  priority 100'), 'effort 2d', 'effort 1d');
-	const theirs = swap(swap(BASE, 'effort 3d', 'effort 8d\n  priority 900'), 'effort 2d', 'effort 4d');
+	const theirs = swap(
+		swap(BASE, 'effort 3d', 'effort 8d\n  priority 900'),
+		'effort 2d',
+		'effort 4d',
+	);
 	return merge1(BASE, ours, theirs);
 }
 /** B deleted there and changed here (a block). */
 const deletedTheirs = (): WorkspaceMerge =>
-	merge1(BASE, swap(BASE, 'effort 2d', 'effort 9d'), swap(BASE, /task b[^]*\n}\n/.exec(BASE)![0], ''));
+	merge1(
+		BASE,
+		swap(BASE, 'effort 2d', 'effort 9d'),
+		swap(BASE, /task b[^]*\n}\n/.exec(BASE)![0], ''),
+	);
 /** Both sides added a task at the end (different ids: Keep both). */
 const addedTwice = (): WorkspaceMerge =>
 	merge1(BASE, `${BASE}task c "C" {\n  effort 1d\n}\n`, `${BASE}task d "D" {\n  effort 2d\n}\n`);
@@ -241,7 +249,10 @@ describe('every pick comes out of resolve as exactly that choice', () => {
 describe('Edit…', () => {
 	const make = (c: MergeConflict, text: string): Drafts => withEdit(EMPTY_DRAFTS, c, text);
 	const one = (m: WorkspaceMerge, c: MergeConflict, typed: string): string => {
-		const r = resolve(m, resolutionsOf(m.conflicts.length === 1 ? m.conflicts : [c], make(c, typed)));
+		const r = resolve(
+			m,
+			resolutionsOf(m.conflicts.length === 1 ? m.conflicts : [c], make(c, typed)),
+		);
 		expect(isUnresolved(r)).toBe(false);
 		return (r as Map<string, string>).get(c.file)!;
 	};
@@ -256,7 +267,11 @@ describe('Edit…', () => {
 	});
 
 	it('puts the typed text where the region was, exactly (an attribute)', () => {
-		const m = merge1(BASE, swap(BASE, 'effort 3d', 'effort 5d'), swap(BASE, 'effort 3d', 'effort 8d'));
+		const m = merge1(
+			BASE,
+			swap(BASE, 'effort 3d', 'effort 5d'),
+			swap(BASE, 'effort 3d', 'effort 8d'),
+		);
 		const c = m.conflicts[0]!;
 		expect(one(m, c, 'effort 6d')).toBe(swap(BASE, 'effort 3d', 'effort 6d'));
 		// The field's own trailing line end and indentation are not part of a statement.
@@ -325,8 +340,12 @@ describe('words', () => {
 		const c = attributes().conflicts[0]!;
 		expect(effectOf(c, null, 'github')).toBe('Nothing chosen yet.');
 		expect(effectOf(c, 'ours', 'github')).toBe('Your version stays. GitHub’s is left out.');
-		expect(effectOf(c, 'theirs', 'github')).toBe('GitHub’s version replaces yours. Yours is left out.');
-		expect(effectOf(c, 'theirs', 'folder')).toBe('The folder’s version replaces yours. Yours is left out.');
+		expect(effectOf(c, 'theirs', 'github')).toBe(
+			'GitHub’s version replaces yours. Yours is left out.',
+		);
+		expect(effectOf(c, 'theirs', 'folder')).toBe(
+			'The folder’s version replaces yours. Yours is left out.',
+		);
 		expect(effectOf(c, 'both', 'github')).toBe('Yours comes first, then GitHub’s. Both are kept.');
 		expect(effectOf(c, 'edit', 'github')).toBe('Your own text replaces both.');
 	});
@@ -334,7 +353,9 @@ describe('words', () => {
 	it('says removal where a side has nothing', () => {
 		const c = deletedTheirs().conflicts[0]!;
 		expect(c.theirs).toBeNull();
-		expect(effectOf(c, 'theirs', 'github')).toBe('It is removed, as GitHub did. Yours is left out.');
+		expect(effectOf(c, 'theirs', 'github')).toBe(
+			'It is removed, as GitHub did. Yours is left out.',
+		);
 	});
 
 	it('writes the header with the commit, its author and how long ago, or says "on disk"', () => {

@@ -228,10 +228,12 @@ export class AppState implements AppStorageState {
 	/** The service worker, install and persistence (lib/app/pwa.svelte.ts, T11). */
 	readonly pwa: AppPwa;
 	/**
-	 * The conflict view is open: the update's Reload asks first (ADR-0012 amendment). The conflict
-	 * view (T16) sets it while it is open.
+	 * The conflict view is open: the update's Reload asks first (ADR-0012 amendment). The view (T16)
+	 * is open exactly while `conflictOpen` is set, so this derives from it.
 	 */
-	conflictViewOpen = $state(false);
+	get conflictViewOpen(): boolean {
+		return this.conflictOpen;
+	}
 	/** Save to… calls writing files now (`saveTo`, `saveToFolder`): the update's Reload asks first. */
 	#saving = $state(0);
 	#label = $state('');
@@ -255,7 +257,7 @@ export class AppState implements AppStorageState {
 		readonly errors: readonly TjpDiagnostic[];
 		readonly lossy: readonly string[];
 	} | null>(null);
-	/** The conflict view (T16 mounts it; T14's panel and Commit sheet only ask for it). */
+	/** The conflict view (components/sync/ConflictView.svelte, T16): the Sync panel and the Commit sheet ask for it. */
 	conflictOpen = $state(false);
 	phase = $state<Phase>('loading');
 	loadError = $state<string | null>(null);

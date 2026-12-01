@@ -55,7 +55,8 @@ const lf = (t: string): string => t.replace(/\r\n?/g, '\n');
 
 /** Whether the region is written with CRLF line ends (ours' first, as the editor holds ours). */
 function crlf(c: MergeConflict): boolean {
-	for (const t of [c.ours, c.theirs, c.base]) if (t !== null && t.includes('\n')) return t.includes('\r\n');
+	for (const t of [c.ours, c.theirs, c.base])
+		if (t !== null && t.includes('\n')) return t.includes('\r\n');
 	return false;
 }
 
@@ -108,7 +109,10 @@ export function withPick(d: Drafts, c: MergeConflict, p: Pick): Drafts {
 	if (!isAllowed(c, p)) return d;
 	const picks = new Map(d.picks).set(c.id, p);
 	if (p !== 'edit' || d.edits.has(c.id)) return { picks, edits: d.edits };
-	return { picks, edits: new Map(d.edits).set(c.id, startOf(c, c.only === 'theirs' ? 'theirs' : 'ours')) };
+	return {
+		picks,
+		edits: new Map(d.edits).set(c.id, startOf(c, c.only === 'theirs' ? 'theirs' : 'ours')),
+	};
 }
 
 /** What the person typed for an Edit… (which is then the pick). */
@@ -232,7 +236,7 @@ export function groupsOf(conflicts: readonly MergeConflict[]): ConflictGroup[] {
 				byOwner.set(key, g);
 				groups.push(group);
 			}
-			g.items.push(item(c, S.attribute(s.attr)));
+			g.items.push(item(c, s.attr));
 		} else if (s.kind === 'block') {
 			groups.push({
 				key: c.id,
@@ -241,7 +245,8 @@ export function groupsOf(conflicts: readonly MergeConflict[]): ConflictGroup[] {
 				title: ownerTitle(s.owner, c.file),
 				id: idOf(s.owner),
 				file: c.file,
-				note: s.change === 'added-twice' && c.both ? S.block['added-twice-both'] : S.block[s.change],
+				note:
+					s.change === 'added-twice' && c.both ? S.block['added-twice-both'] : S.block[s.change],
 				items: [item(c, ownerTitle(s.owner, c.file))],
 			});
 		} else if (s.kind === 'file') {

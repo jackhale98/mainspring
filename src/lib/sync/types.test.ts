@@ -13,6 +13,7 @@ import type {
 	CommitDraft,
 	CommitMessageFn,
 	ConflictState,
+	ResolveOptions,
 	SaveOptions,
 	ScheduleSummary,
 	SummarizeFn,
@@ -99,8 +100,9 @@ describe('the controller (6.3)', () => {
 			(o?: SaveOptions) => Promise<SyncOutcome>
 		>();
 		expectTypeOf<SyncController['sync']>().toEqualTypeOf<() => Promise<SyncOutcome>>();
+		// T16 added the optional `ResolveOptions` (`apply: false`: store, show, never apply).
 		expectTypeOf<SyncController['resolve']>().toEqualTypeOf<
-			(r: readonly Resolution[]) => Promise<SyncOutcome>
+			(r: readonly Resolution[], o?: ResolveOptions) => Promise<SyncOutcome>
 		>();
 		expectTypeOf<SyncController['discardQueued']>().toEqualTypeOf<
 			(writeId: string) => Promise<void>

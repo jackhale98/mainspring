@@ -90,6 +90,11 @@
 		/** A `data-testid` for the dialog (the contract specs name a sheet by it). */
 		testid?: string | undefined;
 		/**
+		 * A large modal bottom sheet (the conflict view, with its columns): 64 rem wide where there is
+		 * room, not 40; full height on a tablet and a phone, up to 88% of the screen on a desktop.
+		 */
+		large?: boolean;
+		/**
 		 * The person closed the sheet: set the owner's `open` to false. It is called as the slide
 		 * away begins, not at its end. When the dialog closes without the person having closed it (the
 		 * owner did, through `open`, or the browser did) it is called once the dialog has closed.
@@ -121,6 +126,7 @@
 		detent,
 		focusOnOpen = true,
 		testid,
+		large = false,
 		onclose,
 		onleft,
 		ondetent,
@@ -390,6 +396,7 @@
 	data-side={side}
 	data-modal={modal}
 	data-detent={closing ? heldDetent : detent}
+	data-large={large ? '' : undefined}
 	data-dragging={dragPx !== null ? '' : undefined}
 	style:block-size={dragPx === null ? undefined : `${dragPx}px`}
 	aria-labelledby={titleId}
@@ -527,6 +534,22 @@
 		box-shadow: var(--shadow-raised);
 		padding-block-end: env(safe-area-inset-bottom);
 		animation: slide-bottom calc(var(--sheet-ms) * 1ms) var(--ease-sheet);
+	}
+	.sheet[data-side='bottom'][data-modal='true'][data-large] .inner {
+		inline-size: min(64rem, 100%);
+		max-block-size: 88%;
+	}
+	/* A tablet and a phone: full height, below the status bar (a phone's top bar is left clear). */
+	@media (max-width: 1023px) {
+		.sheet[data-side='bottom'][data-modal='true'][data-large] .inner {
+			block-size: calc(100% - 12px - env(safe-area-inset-top));
+			max-block-size: none;
+		}
+	}
+	@media (max-width: 599px) {
+		.sheet[data-side='bottom'][data-modal='true'][data-large] .inner {
+			block-size: calc(100% - var(--size-topbar) - env(safe-area-inset-top));
+		}
 	}
 	/* On a phone the sheet ends above the floating tab bar (the margin, not a padding, so that the
 	   top stays auto and the sheet keeps the iPhone placement above). The heights below are shares

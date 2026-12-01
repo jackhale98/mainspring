@@ -119,7 +119,7 @@
 	load={() => import('./SyncPanel.svelte')}
 	props={{ app, sheet, id: popoverId, panel }}
 />
-<!-- The Commit sheet (T14 part two): opened by the panel's Commit and by Ctrl or Cmd+S on a GitHub plan. -->
+<!-- The Commit sheet (T14 part two): opened by the panel's Commit, by Ctrl or Cmd+S on a GitHub plan, and by the conflict view's Commit merge. -->
 <LazyMount
 	when={app.commitOpen === true}
 	load={() => import('./CommitSheet.svelte')}
@@ -129,6 +129,20 @@
 	}}
 	onfail={() => {
 		app.commitOpen = false;
+		app.edits?.say(strings.keep.loadFailed);
+	}}
+/>
+
+<!-- The conflict view (T16): opened by the panel's Resolve conflicts… and by the Commit sheet's conflict answer. -->
+<LazyMount
+	when={app.conflictOpen === true}
+	load={() => import('./ConflictView.svelte')}
+	props={{
+		app,
+		restore: () => button && document.activeElement === document.body && button.focus(),
+	}}
+	onfail={() => {
+		app.conflictOpen = false;
 		app.edits?.say(strings.keep.loadFailed);
 	}}
 />

@@ -17,10 +17,8 @@ export const conflictStrings = {
 		folder: (n: number, ago: string | null) =>
 			`${count(n)} with the folder: changed on disk${ago ? `, ${ago}` : ''}`,
 	},
-	intro: {
-		github: 'GitHub has changes to the same tasks as yours. Choose what to keep for each one.',
-		folder: 'The folder has changes to the same tasks as yours. Choose what to keep for each one.',
-	},
+	intro: (side: string) =>
+		`${side} has changes to the same tasks as yours. Choose what to keep for each one.`,
 	/** The two sides' names, as columns and in the choices. */
 	side: {
 		mine: 'You',
@@ -54,13 +52,14 @@ export const conflictStrings = {
 		'deleted-theirs': 'The other side deleted this file, and you changed it.',
 		'added-twice': 'Both sides added a file with this name.',
 	},
-	attribute: (attr: string) => attr,
 	inFile: (file: string) => `in ${file}`,
-	/** A line count for a long block. */
-	lines: (n: number) => (n === 1 ? '1 line' : `${n} lines`),
+	/** A long block scrolls: its region's name for a screen reader. */
+	region: (who: string, side: string) => `${who}: ${side}’s text`,
 	/** The choices (radio buttons) and what the chosen one does. */
 	choose: {
-		legend: 'What to keep',
+		/** The radio group's name: "effort of Build API" for an attribute, the group's name otherwise. */
+		attribute: (attr: string, title: string) => `${attr} of ${title}`,
+		other: (title: string) => `What to keep in ${title}`,
 		ours: 'Keep mine',
 		theirs: 'Take theirs',
 		both: 'Keep both',
@@ -91,7 +90,7 @@ export const conflictStrings = {
 	/** The foot of the view. */
 	buttons: {
 		later: 'Later',
-		apply: (n: number) => (n === 1 ? 'Apply 1 choice' : `Apply ${n} choices`),
+		apply: (n: number) => (n === 0 ? 'Apply' : n === 1 ? 'Apply 1 choice' : `Apply ${n} choices`),
 		applying: 'Applying…',
 		download: 'Download both versions',
 		downloading: 'Preparing…',
@@ -102,19 +101,15 @@ export const conflictStrings = {
 	},
 	/** Under Apply, while it cannot be pressed. */
 	remaining: (n: number) =>
-		n === 1 ? 'Choose what to keep for 1 more conflict.' : `Choose what to keep for ${n} more conflicts.`,
+		`Choose what to keep for ${n === 1 ? '1 more conflict' : `${n} more conflicts`}.`,
 	/** What the view says when it cannot apply, or what came of Apply. */
 	status: {
 		applying: 'Applying your choices and checking that the plan schedules…',
 		newConflicts: (n: number) =>
-			n === 1
-				? 'The text changed since you chose. 1 conflict still needs a choice.'
-				: `The text changed since you chose. ${n} conflicts still need a choice.`,
+			`The text changed since you chose. ${n === 1 ? '1 conflict needs' : `${n} conflicts need`} a choice.`,
 		failed: 'That did not go through. Your text and your choices are safe.',
 		offline: 'You are offline. Your text and your choices are safe.',
 		gone: 'The conflict is resolved: the other side’s changes are in your plan now.',
-		goneFolder: 'The conflict is resolved: the folder’s changes are in your plan now.',
-		later: 'Your text and the waiting changes stay as they are.',
 	},
 	/** After Apply. */
 	done: {
@@ -129,27 +124,17 @@ export const conflictStrings = {
 		blocked: (n: number) =>
 			n === 0
 				? 'The check of the merged plan did not finish, so it cannot be committed yet. Try again in a moment.'
-				: n === 1
-					? 'The merged plan has 1 error, so it cannot be committed. Fix it in the text first.'
-					: `The merged plan has ${n} errors, so it cannot be committed. Fix them in the text first.`,
+				: `The merged plan has ${n === 1 ? '1 error' : `${n} errors`}, so it cannot be committed. Fix ${n === 1 ? 'it' : 'them'} in the text first.`,
 		blockedNext: 'When the plan schedules, commit the merge from the Sync panel.',
 		review: (n: number) =>
-			n === 1
-				? 'The merged plan has a warning that neither version had.'
-				: `The merged plan has ${n} warnings that neither version had.`,
+			`The merged plan has ${n === 1 ? 'a warning' : `${n} warnings`} that neither version had.`,
 	},
 	/** Download both versions. */
 	download: {
 		lossy: (files: readonly string[]) =>
-			files.length === 1
-				? `${files[0] ?? ''} had bytes that are not UTF-8. They appear as replacement characters in the download.`
-				: `${files.join(', ')} had bytes that are not UTF-8. They appear as replacement characters in the download.`,
+			`${files.join(', ')} had bytes that are not UTF-8. Those bytes are replacement characters in the download.`,
 		downloaded: (name: string) => `Downloaded ${name}.`,
-		shared: (name: string) => `Shared ${name}.`,
 		failed: 'The download did not work. Your text is unchanged.',
-		/** The folders inside the zip. */
-		mineFolder: 'yours',
-		theirsFolder: 'theirs',
 	},
 } as const;
 
