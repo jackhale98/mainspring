@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The merges of the T6 review round 5 cases, scheduled in the real engine (the built
 // public/engine bundle in Node): every resolution (Take mine and Take theirs, or the clean merge)
-// of each case, both ways round, must schedule without an error and without a message that says
+// of each case, both ways round, must schedule without an error a side does not have on its own,
+// and without a message that says
 // a value or a declaration was said twice (merge.property.test.ts `GUARANTEED`) more often than
 // the sides do; and where the two sides declare a resource under different parents, a choice keeps
 // it under that side's parent.
@@ -38,7 +39,25 @@ const task = (id: string, body: string): string => `task ${id} "${id}" {\n${body
 const u = task('u', '  effort 1d\n  allocate dev\n');
 const rev = `${H}resource rev "Rev" {\n  resource a "A"\n}\ntask t "T" {\n  effort 1d\n  allocate rev\n}\n`;
 
+const EOF = 'project p "P" 2027-01-04 +1m';
+const eofTask = (id: string, effort: string): string =>
+	`\ntask ${id} "${id}" {\n  duration ${effort}\n}`;
+
 const CASES: Record<string, readonly [string, string, string]> = {
+	// Round 6: a side deleted the last block of a file without a final line break.
+	// The review's shape: the deleting side holds no task (its own `no_tasks`), and a joined
+	// line reads `+1mtask a` (one bad duration).
+	eofDeleted: [EOF + eofTask('a', '3d'), EOF + eofTask('a', '5d'), EOF],
+	eofAfterTask: [
+		EOF + eofTask('b', '1d') + eofTask('a', '3d'),
+		EOF + eofTask('b', '1d') + eofTask('a', '5d'),
+		EOF + eofTask('b', '1d'),
+	],
+	eofAppended: [
+		EOF + eofTask('t', '1d') + eofTask('z', '1d'),
+		EOF + eofTask('t', '1d') + eofTask('z', '1d') + eofTask('w', '2d'),
+		EOF + eofTask('t', '1d'),
+	],
 	move: [
 		T('  note "n"\n  flags a\n'),
 		T('  note "k"\n  flags a\n'),
@@ -97,7 +116,8 @@ describe('the review round 5 merges schedule (engine)', { timeout: 300_000 }, ()
 	for (const [name, [o, a, b]] of Object.entries(CASES)) {
 		it(`${name}: every resolution schedules, says nothing twice, keeps each side's parents`, () => {
 			const sides = { ours: schedule(a), theirs: schedule(b) };
-			for (const s of [sides.ours, sides.theirs]) expect(errors(s)).toEqual([]);
+			// No error beyond what a side has on its own (a side may hold no task).
+			const known = new Set([...errors(sides.ours), ...errors(sides.theirs)]);
 			for (const [x, y, label] of [
 				[a, b, 'ab'],
 				[b, a, 'ba'],
@@ -113,7 +133,10 @@ describe('the review round 5 merges schedule (engine)', { timeout: 300_000 }, ()
 				for (const [take, text] of outs) {
 					const why = `${name} ${label} ${take}:\n${text}`;
 					const r = schedule(text);
-					expect(errors(r), why).toEqual([]);
+					expect(
+						errors(r).filter((e) => !known.has(e)),
+						why,
+					).toEqual([]);
 					const [ta, tb] = [twice(sides.ours), twice(sides.theirs)];
 					for (const [id, n] of twice(r)) {
 						expect(n, `${why}\n${id}`).toBeLessThanOrEqual(

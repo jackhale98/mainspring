@@ -179,7 +179,7 @@ describe(
 			fc.nat(10),
 			fc.nat(POOL.length - 1),
 		);
-		const edits = fc.array(op, { minLength: 1, maxLength: 4 });
+		const edits = fc.array(op, { minLength: 0, maxLength: 4 });
 		const apply = (base: readonly string[], ops: readonly Op[]): string[] => {
 			const out = [...base];
 			for (const [kind, i, j] of ops) {
@@ -201,30 +201,58 @@ describe(
 			/^(flags|task|depends|allocate|workinghours)\b/.test(l)
 				? (l.split('\n')[0] ?? '').replace(/ #.*/, '')
 				: (l.split(' ')[0] ?? '');
-		const body = (ls: readonly string[]): string =>
-			`${H}resource ann "Ann"\ntask t "T" {\n${ls.map((l) => `  ${l}\n`).join('')}}\n`;
+		/**
+		 * The file: task t's body, then the file's last task as each side left it (kept, deleted,
+		 * edited, or followed by another), with or without a final line break (review round 6: a
+		 * side deleting the last block joined the line before it to the other side's block).
+		 */
+		const TAILS = {
+			keep: 'task z "Z" {\n  effort 1d\n}',
+			drop: '',
+			edit: 'task z "Z" {\n  effort 5d\n}',
+			more: 'task z "Z" {\n  effort 1d\n}\ntask w "W" {\n  effort 2d\n}',
+		} as const;
+		type Tail = keyof typeof TAILS;
+		const tail = fc.record({
+			end: fc.constantFrom<Tail>('keep', 'drop', 'edit', 'more'),
+			nl: fc.boolean(),
+		});
+		const body = (ls: readonly string[], t: { end: Tail; nl: boolean }): string => {
+			const text = `${H}resource ann "Ann"\ntask t "T" {\n${ls.map((l) => `  ${l}\n`).join('')}}\n${TAILS[t.end]}`;
+			const trimmed = text.replace(/\n+$/, '');
+			return t.nl ? `${trimmed}\n` : trimmed;
+		};
 		const SEED =
 			process.env['FC_SEED'] === undefined ? {} : { seed: Number(process.env['FC_SEED']) };
 
 		it('take ours and take theirs, both ways round, keep what both sides hold and double nothing', () => {
 			fc.assert(
-				fc.property(fc.subarray(BASE, { minLength: 1 }), edits, edits, (base, ea, eb) => {
-					const [a, b] = [apply(base, ea), apply(base, eb)];
-					// A side that says one value twice (two `priority`s), which no edit makes.
-					const once = (ls: readonly string[]): boolean => new Set(ls.map(slot)).size === ls.length;
-					fc.pre(once(a) && once(b));
-					const [to, ta, tb] = [body(base), body(a), body(b)];
-					const f = (t: string): Record<string, string> => ({ 'plan.tjp': t });
-					const why = `${to}---\n${ta}---\n${tb}`;
-					expect(
-						resolutionProblems('plan.tjp', f(to), f(ta), f(tb), merge1(to, ta, tb)),
-						why,
-					).toEqual([]);
-					expect(
-						resolutionProblems('plan.tjp', f(to), f(tb), f(ta), merge1(to, tb, ta)),
-						why,
-					).toEqual([]);
-				}),
+				fc.property(
+					fc.subarray(BASE, { minLength: 1 }),
+					edits,
+					edits,
+					fc.boolean(),
+					tail,
+					tail,
+					(base, ea, eb, nl, za, zb) => {
+						const [a, b] = [apply(base, ea), apply(base, eb)];
+						// A side that says one value twice (two `priority`s), which no edit makes.
+						const once = (ls: readonly string[]): boolean =>
+							new Set(ls.map(slot)).size === ls.length;
+						fc.pre(once(a) && once(b));
+						const [to, ta, tb] = [body(base, { end: 'keep', nl }), body(a, za), body(b, zb)];
+						const f = (t: string): Record<string, string> => ({ 'plan.tjp': t });
+						const why = `${to}---\n${ta}---\n${tb}`;
+						expect(
+							resolutionProblems('plan.tjp', f(to), f(ta), f(tb), merge1(to, ta, tb)),
+							why,
+						).toEqual([]);
+						expect(
+							resolutionProblems('plan.tjp', f(to), f(tb), f(ta), merge1(to, tb, ta)),
+							why,
+						).toEqual([]);
+					},
+				),
 				{ ...SEED, numRuns: Number(process.env['MERGE_RUNS'] ?? 60) * 5 },
 			);
 		});

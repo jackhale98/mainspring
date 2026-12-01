@@ -79,6 +79,22 @@ function joinBoth(ours: string, theirs: string): string {
 	return `${ours}\n${theirs}`;
 }
 
+/**
+ * `before + chosen + after`, with a line break where the chosen text would otherwise run into a
+ * token on either side: a region at the end of a file whose last line has no line break holds
+ * nothing on one side, and the other side's block went onto that line (`}task z`; review round
+ * 6). Two tokens glued together are never what either side wrote; a line break between them is.
+ */
+function joined(before: string, chosen: string, after: string): string {
+	if (chosen === '') return before + after;
+	const eol = /\r\n/.test(before + chosen + after) ? '\r\n' : '\n';
+	const glued = (x: string | undefined, y: string | undefined): boolean =>
+		!!x && !!y && /\S/.test(x) && /\S/.test(y);
+	const head = glued(before[before.length - 1], chosen[0]) ? eol : '';
+	const tail = glued(chosen[chosen.length - 1], after[0]) ? eol : '';
+	return before + head + chosen + tail + after;
+}
+
 function apply(text: string, c: MergeConflict, take: Take): string {
 	const { from, to } = c.at;
 	const s = c.subject;
@@ -92,7 +108,7 @@ function apply(text: string, c: MergeConflict, take: Take): string {
 			: take === 'both'
 				? joinBoth(c.ours ?? '', c.theirs ?? '')
 				: ((take === 'ours' ? c.ours : c.theirs) ?? '');
-	if (s.kind !== 'attribute') return text.slice(0, from) + chosen + text.slice(to);
+	if (s.kind !== 'attribute') return joined(text.slice(0, from), chosen, text.slice(to));
 	if (chosen === '') return removeStatement(text, from, to);
 	if (from === to) return insertStatement(text, from, chosen);
 	return text.slice(0, from) + chosen + text.slice(to);

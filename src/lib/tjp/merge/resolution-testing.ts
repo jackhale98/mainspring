@@ -6,6 +6,8 @@
 // - say no single-valued attribute twice in one block where neither side does (types.ts G1:
 //   TaskJuggler keeps the later value, at most with an `attr_overwrite` warning), whatever the
 //   two values are;
+// - start on a line of its own each statement both sides start one with (no line joined to the
+//   one before it where a side's file ends without a line break);
 // - declare each resource where one side declares it, as that side wrote it: a resource one
 //   side added at the top level and the other inside another resource is one resource (its id is
 //   global), and a choice that moves the other side's declaration to ours' place changes what
@@ -49,6 +51,11 @@ export interface Counts {
 	readonly slots: Map<string, number>;
 	readonly places: Set<string>;
 	readonly paths: Map<string, Set<string>>;
+	/**
+	 * Full keys of statements set apart from the token before them (spacing, a `{`, or the file's
+	 * start before them), not glued to it (`}task z`).
+	 */
+	readonly starts: Set<string>;
 }
 
 export function counts(entry: string, files: Texts): Counts {
@@ -59,20 +66,24 @@ export function counts(entry: string, files: Texts): Counts {
 	const slots = new Map<string, number>();
 	const places = new Set<string>();
 	const paths = new Map<string, Set<string>>();
+	const starts = new Set<string>();
 	const add = (m: Map<string, number>, k: string): void => {
 		m.set(k, (m.get(k) ?? 0) + 1);
 	};
 	for (const [f, t] of Object.entries(files)) {
+		let at = 0;
 		const both = (k: string, o: string): void => {
 			add(full, k);
 			add(own, o);
 			owner.set(k, o);
+			if (at === 0 || /[\s{]/.test(t[at - 1] ?? '')) starts.add(k);
 		};
 		const walk = (node: SyntaxNode, path: string, by: string): void => {
 			for (const st of statementsIn(node)) {
 				const body = st.getChild('Body');
 				const kind = blockKind(st);
 				const seg = `${kind}:${statementKey(st, t) ?? '?'}`;
+				at = st.from;
 				if (kind === 'resource') {
 					places.add(`${path}|${said(t, { from: st.from, to: body ? body.from : st.to })}`);
 					paths.set(seg, (paths.get(seg) ?? new Set()).add(path));
@@ -88,7 +99,7 @@ export function counts(entry: string, files: Texts): Counts {
 		};
 		walk(parseTjp(t, { top: tops.get(f) ?? 'global' }).topNode, f, f);
 	}
-	return { full, own, owner, slots, places, paths };
+	return { full, own, owner, slots, places, paths, starts };
 }
 
 export function mergeOf(entry: string, base: Texts, ours: Texts, theirs: Texts): WorkspaceMerge {
@@ -136,6 +147,16 @@ export function resolutionProblems(
 		}
 		for (const [k, n] of cr.slots) {
 			if (n > 1 && n > more(ca.slots, cb.slots, k)) out.push(`${label}: said twice ${k}`);
+		}
+		// A statement glued to the token before it (a line joined to the one before it where a
+		// side's file ends without a line break, review round 6): what every side that holds it
+		// sets apart is set apart in the resolution.
+		const own = (c: Counts, k: string): boolean => !c.full.has(k) || c.starts.has(k);
+		for (const k of cr.full.keys()) {
+			const held = ca.full.has(k) || cb.full.has(k);
+			if (held && own(ca, k) && own(cb, k) && !cr.starts.has(k)) {
+				out.push(`${label}: joined ${k}`);
+			}
 		}
 		for (const p of cr.places) {
 			if (!ca.places.has(p) && !cb.places.has(p)) out.push(`${label}: misplaced ${p}`);
