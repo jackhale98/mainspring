@@ -1167,6 +1167,13 @@ export const strings = {
 		label: (path: string) => `Editor for ${path}`,
 		files: 'Files',
 		file: 'File',
+		/** The file switcher's "+" and the phone's button: opens the New file dialog (phase-4.md 21). */
+		newFile: 'New file…',
+		/** On the tab or option of a file no `include` reaches (text, so that colour is not alone). */
+		notIncluded: 'Not included',
+		/** Its explanation (a tooltip and the tab's description). */
+		notIncludedHint:
+			'No include line reads this file, so the schedule ignores it. Nothing is deleted.',
 		format: 'Format',
 		docs: 'Docs',
 		docsTitle: 'Documentation',

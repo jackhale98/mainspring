@@ -135,6 +135,7 @@ describe('checkBudgets', () => {
 				'attach.a.js',
 				'browser-only.svelte.a.js',
 				'merge.a.js',
+				'NewFileDialog.a.js',
 			]),
 		).toEqual([]);
 	});

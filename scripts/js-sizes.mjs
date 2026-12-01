@@ -111,6 +111,10 @@ export const CHUNK_CAPS = [
 	// hidden file inputs; fetched by the first press of the chip, never by a first load (2,560 bytes
 	// on 2026-11-30).
 	{ name: 'plan-chooser', pattern: /^PlanChooser\./, cap: 3_200, lazy: true },
+	// "New file…" behind the file switcher's + (T27b, phase-4.md 21): the popover or sheet, the form, the
+	// name and include checks (state/new-file.ts) and the copy (strings-newfile.ts); fetched by the first
+	// press of the + and by no first load (3,008 bytes on 2026-11-30).
+	{ name: 'new-file', pattern: /^NewFileDialog\./, cap: 3_400, lazy: true },
 	// "Which plan?" and the question about bytes that are not UTF-8 (T15): fetched when one is asked
 	// (976 bytes on 2026-11-30).
 	{ name: 'files-questions', pattern: /^FilesQuestions\./, cap: 1_300, lazy: true },

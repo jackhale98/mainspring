@@ -85,11 +85,12 @@ import {
 import type { ScheduleCheck, Timers } from '../workspace/run-types';
 import { afterAndroidKey } from '../tjp/cm/android-key';
 import { createHistory, type HistoryOutcome, type WorkspaceHistory } from '../workspace/history';
+import { notIncluded } from '../workspace/includes';
 import { createWorkspace, type Workspace } from '../workspace/workspace';
 import type { PickRole } from '../inspector/depends-picker';
 import { currentRange } from '../inspector/range';
 import type { Minutes } from '../../engine/protocol';
-import type { ResourceId, SourceRange, TaskId } from '../tjp/index';
+import type { ResourceId, SourceRange, SymbolIndex, TaskId } from '../tjp/index';
 import { nextProblem } from './diagnostics-nav';
 import { EditDispatcher, renamedBy } from './edits.svelte';
 import { GanttFilterState } from './gantt-filter.svelte';
@@ -287,8 +288,19 @@ export class AppState implements AppStorageState {
 	/** Undo and redo for the top bar and the keys (module comment). */
 	readonly history = new HistoryControls((o, quiet) => this.#onHistory(o, quiet));
 
-	/** The plan's files, entry first then in include order; follows the include graph. */
+	/**
+	 * The plan's files: those the include graph reaches, entry first then in include order, and then
+	 * the .tji files it does not reach (one "New file…" made whose include Undo took out, an unused file of a folder), in path
+	 * order (.tji only: another .tjp file is another plan). Follows the include graph and the files added to the workspace (`#syncFiles`).
+	 */
 	files = $state.raw<readonly WorkspacePath[]>([]);
+	/**
+	 * The files of `files` that no include reaches, which the file switcher marks "Not included"
+	 * (phase-4.md 21). Empty when the graph may miss an include (`notIncluded`: `uncertain`), so no
+	 * file is marked wrongly. Computed once per workspace version.
+	 */
+	unlinked = $state.raw<ReadonlySet<WorkspacePath>>(new Set());
+	#unlinkedAt = -1;
 	/** The index; its identity changes only when the runner derives a new one. */
 	readonly index = $derived(this.run?.index ?? null);
 	readonly diagnostics = $derived(this.run?.diagnostics ?? []);
@@ -833,8 +845,10 @@ export class AppState implements AppStorageState {
 			onEmptied: () => (this.emptiedAt = Date.now()),
 		});
 		this.#unsubscribe = [
-			ws.subscribe(() => {
+			ws.subscribe((_snap, origin) => {
 				this.#restored = false;
+				// A file was added: no schedule run follows that alone, so the list is made here.
+				if (origin === 'file') this.#syncFiles(ws);
 				// The opening now: Save to… keeps the workspace under another (`#adopt`).
 				this.keeping.changed(ws, this.#opening ?? o);
 			}),
@@ -856,6 +870,8 @@ export class AppState implements AppStorageState {
 		this.#current = { ws, runner };
 		this.#attachEditor();
 		this.workspace = ws;
+		// A new workspace counts its versions again: nothing computed for the last one holds.
+		this.#unlinkedAt = -1;
 		this.#syncFiles(ws);
 		this.activeFile = seed.entry;
 		this.reveal = null;
@@ -890,6 +906,14 @@ export class AppState implements AppStorageState {
 		return this.#editorLoading;
 	}
 
+	/**
+	 * An index of the open workspace as it is now, for a check made before an edit ("New file…"
+	 * asks the edit API whether an include would be written); null when no plan is open.
+	 */
+	ensureIndex(): SymbolIndex | null {
+		return this.#current?.runner.ensureIndex() ?? null;
+	}
+
 	/** Whether the editor chunk has loaded and the open workspace has its support. */
 	get editorReady(): boolean {
 		return this.#editorBundle !== null;
@@ -913,11 +937,36 @@ export class AppState implements AppStorageState {
 		);
 	}
 
-	/** Updates `files` when the include graph changed (the list keeps its identity otherwise). */
+	/**
+	 * Updates `files` and `unlinked` when the include graph or the set of files changed (the list
+	 * keeps its identity otherwise). The not-included files are worked out once per workspace
+	 * version, and the walk over every tree that decides whether the graph is certain is made only
+	 * when there is such a file at all.
+	 */
 	#syncFiles(ws: Workspace | null): void {
-		const order = ws ? ws.snapshot().includes.order : [];
-		const same = order.length === this.files.length && order.every((p, i) => p === this.files[i]);
-		if (!same) this.files = [...order];
+		const snap = ws?.snapshot() ?? null;
+		const order = snap ? snap.includes.order : [];
+		const reached = new Set(order);
+		// A .tji nothing includes may be part of this plan; another .tjp file is another plan (reached
+		// through the chooser's "which plan?"), so it is not listed.
+		const rest = snap
+			? [...snap.files.keys()].filter((p) => !reached.has(p) && p.endsWith('.tji')).sort()
+			: [];
+		const list = [...order, ...rest];
+		const same = list.length === this.files.length && list.every((p, i) => p === this.files[i]);
+		if (!same) this.files = list;
+		if (snap && snap.version !== this.#unlinkedAt) {
+			this.#unlinkedAt = snap.version;
+			const out = rest.length === 0 ? null : notIncluded(snap);
+			const marked = out === null || out.uncertain ? [] : out.files.filter((p) => rest.includes(p));
+			const now = this.unlinked;
+			if (marked.length !== now.size || marked.some((p) => !now.has(p))) {
+				this.unlinked = new Set(marked);
+			}
+		} else if (!snap) {
+			this.#unlinkedAt = -1;
+			if (this.unlinked.size > 0) this.unlinked = new Set();
+		}
 		if (this.files.length > 0 && !this.files.includes(this.activeFile) && this.activeFile !== '') {
 			this.activeFile = this.files[0] ?? this.activeFile;
 		}
