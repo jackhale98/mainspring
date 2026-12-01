@@ -132,3 +132,45 @@ dedicated workflow, `.github/workflows/ruby-wasm.yml`, and nowhere else.
   group, with read-only permissions. It takes one runner for 30 to 60 minutes.
 - Its inputs are pinned by SHA-256. Unpinned downloads are never built into an uploaded binary: hashes are
   recorded in a fetch-only run first, then pinned.
+
+## Amendment 2026-12-01: the wasm code cache is adopted (user)
+
+The spike of spec 9.3 (T12; `docs/phases/phase-4-spike-t12.md`) met two of its three criteria. The user
+adopted it all the same ("Adopt it", 2026-12-01).
+
+**What was measured.** Chromium 156, on the shared 4-vCPU sandbox, with `gantt-200` on a repeat visit with
+the service worker. There were 14 interleaved runs of each form, at load 2 to 5.
+
+- **First schedule:** 3,333 to 2,558 ms. That is a 23.3% gain against the 25% criterion (37.8% at load
+  about 20).
+- **Engine boot:** 1,398 to 809 ms.
+- **Long tasks during the boot:** 1 to 3 in every visit before (123 to 226 ms), none in 19 of 19 after.
+- **Storage:** 24 to 25 MB more on Pixel 7 emulation (13.4 MB to 37.5 to 38.7 MB). ruby.wasm takes
+  30.6 MB uncompressed in place of 9.1 MB, plus about 4 MB of Chromium's code cache.
+- **Fedora:** 5,143 to 3,903 ms.
+- **WebKit** has no code cache and is not slower.
+
+**What changes in decision 4.**
+
+- `mainspring-engine` keeps ruby.wasm uncompressed, as `application/wasm`, under its published URL.
+- The engine worker compiles it with `WebAssembly.compileStreaming`. A tee of the same bytes is checked
+  against the manifest's size and SHA-256, and the module is used only once the check passes.
+- When the larger write is over the quota, the published file is kept, and the worker gunzips it as
+  before. The app still opens offline. A first install that cannot keep the engine at all says so
+  (review L5).
+- An engine cache that T11 filled (ruby.wasm as published) is put in again uncompressed at the next
+  install.
+- The worker's second fetch after a failed check is marked with `?recheck`, not with
+  `cache: 'reload'`. Chromium gives a worker's requests that mode whenever its cache is off (DevTools,
+  Playwright's request routing). That sent every engine fetch to the network and kept the Chromium e2e
+  tests off the cache-first path.
+
+**Consequences.**
+
+- Phase-0 deviation 2 is closed for repeat visits. A first visit still compiles in full and keeps the
+  deviation.
+- The timing tier records the repeat visit and asserts that no long task falls in a desktop repeat boot
+  (`tests/e2e/engine-repeat-visit.spec.ts`, `test-results/repeat-visit.json`, judged by
+  `scripts/ci/timing-check.mjs`).
+- Settings shows the larger usage. The engine cache is about 31 MB plus the code cache, where 9.4 had
+  estimated about 40 MB.

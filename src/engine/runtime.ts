@@ -25,7 +25,14 @@
 import { WASI } from '@bjorn3/browser_wasi_shim';
 import { RbError, RbFatalError, RubyVM, type RbValue } from '@ruby/wasm-wasi';
 import { EngineFailure, isFatalWasmError } from './failure.ts';
-import { decodeText, loadAsset, loadManifest, type AssetLoader } from './manifest.ts';
+import {
+	decodeText,
+	loadAsset,
+	loadManifest,
+	loadWasmAsset,
+	type AssetLoader,
+	type ResponseLoader,
+} from './manifest.ts';
 import type { EngineVersions, ScheduleRequest, ScheduleResult, SyntaxDocs, Timings } from './protocol';
 import type { TokenOracleResult } from './token-oracle';
 import { BUNDLE_ROOT, WORKSPACE_ROOT, clearDirectory, createEngineFs, type LogFn } from './wasi-fs.ts';
@@ -33,9 +40,11 @@ import { BUNDLE_ROOT, WORKSPACE_ROOT, clearDirectory, createEngineFs, type LogFn
 export interface BootTimings {
 	/** manifest.json fetched and checked. */
 	manifestMs: number;
-	/** Both assets fetched, gunzipped and verified (in parallel). */
+	/** Both assets fetched, gunzipped and verified (in parallel); a streamed compile included. */
 	assetsMs: number;
 	compileMs: number;
+	/** ruby.wasm was compiled as it streamed (`BootOptions.fetchWasm`). */
+	streamed: boolean;
 	/** WASI set-up and Ruby VM start. */
 	instantiateMs: number;
 	/** TaskJuggler and the bridge required. */
@@ -71,6 +80,12 @@ export interface NodeEngine extends Engine {
 export interface BootOptions {
 	/** Reads a file next to manifest.json. */
 	load: AssetLoader;
+	/**
+	 * Reads ruby.wasm as a `Response` (the worker). One served as `application/wasm` is compiled as
+	 * it streams and checked by a tee (manifest.ts `loadWasmAsset`; phase-4.md 9.3); any other is
+	 * checked and compiled as `load`'s bytes are. Without it, `load`.
+	 */
+	fetchWasm?: ResponseLoader;
 	/** Ruby's stdout and stderr. Default: dropped. */
 	log?: LogFn;
 	/** Clock in ms. Default: `performance.now`. */
@@ -318,13 +333,19 @@ async function boot(opts: BootOptions): Promise<WasmEngine> {
 	const t0 = now();
 	const manifest = await loadManifest(opts.load);
 	const t1 = now();
-	const [rubyBytes, bundleBytes] = await Promise.all([
-		loadAsset(opts.load, manifest.ruby),
+	const [rubyAsset, bundleBytes] = await Promise.all([
+		opts.fetchWasm
+			? loadWasmAsset(opts.fetchWasm, manifest.ruby)
+			: loadAsset(opts.load, manifest.ruby),
 		loadAsset(opts.load, manifest.bundle),
 	]);
 	const t2 = now();
 	try {
-		const module = await WebAssembly.compile(rubyBytes as Uint8Array<ArrayBuffer>);
+		// A streamed module was compiled while it downloaded (inside assetsMs; compileMs is 0).
+		const module =
+			rubyAsset instanceof WebAssembly.Module
+				? rubyAsset
+				: await WebAssembly.compile(rubyAsset as Uint8Array<ArrayBuffer>);
 		const t3 = now();
 		const files = parseBundle(decodeText(bundleBytes));
 		const fs = createEngineFs(files, log);
@@ -344,6 +365,7 @@ async function boot(opts: BootOptions): Promise<WasmEngine> {
 			manifestMs: round1(t1 - t0),
 			assetsMs: round1(t2 - t1),
 			compileMs: round1(t3 - t2),
+			streamed: rubyAsset instanceof WebAssembly.Module,
 			instantiateMs: round1(t4 - t3),
 			requireMs: round1(t5 - t4),
 			totalMs: round1(t5 - t0),

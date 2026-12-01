@@ -42,9 +42,9 @@
  *   (`manifest.webmanifest`) is network-first. `version.json` stays network-only (never cached).
  * - **What the precache checks.** Files without a hash in their name (pages, manifests, icons) and
  *   the engine assets are checked against SHA-256 values baked into sw.js; a mismatch fails the
- *   install, so a cache never holds another build's page. A request with `cache: 'reload'` for an
- *   engine asset (the engine worker's retry after a failed check) goes to the network and replaces
- *   the entry once its bytes check out.
+ *   install, so a cache never holds another build's page. A request for an engine asset with
+ *   `?recheck` (`RECHECK_PARAM`, the engine worker's retry after a failed check; was `cache:
+ *   'reload'` until T12) goes to the network and replaces the entry once its bytes check out.
  * - **`status` is posted** to every window on activate (the first install claims the open pages)
  *   and answered on request; the page asks once registered and whenever the controller changes.
  *   `offlineReady` and `engine` change only then.
@@ -62,10 +62,30 @@
  *   it offers the reload. The engine worker asks for `manifest.json?build=<its build>`, which the
  *   service worker answers from that build's cache or refuses (503): a tab never boots another
  *   build's engine.
+ *
+ * Contract notes (T12, adopted by the user on 2026-12-01; phase-4.md 9.3, 9.4):
+ * - **ruby.wasm in `engineCacheName(base)` is uncompressed**, as `application/wasm`, under its
+ *   published URL (`ruby.<hash12>.wasm.gz`), so the engine worker compiles it with
+ *   `WebAssembly.compileStreaming` (Chromium's code cache then serves the compile) while a tee of
+ *   the bytes is checked against the manifest (src/engine/manifest.ts `loadWasmAsset`): 30.6 MB in
+ *   place of 9.1 MB, plus Chromium's code cache beside the entry (about 4 MB). An entry an older
+ *   build kept as published is put in again uncompressed at the next install.
+ * - **Over the quota**, the published file is kept instead; the worker gunzips it as before, and
+ *   `offlineReady` is still true. A write that fails otherwise fails the install as before (L5).
+ * - `engine` (the hashes) and the tidy are unchanged: entries are named by their published URLs.
  */
 
 // The build id ends in the build's UTC time as `yyyymmddhhmm` (scripts/astro-build-id.mjs): the tidy
 // compares builds by it and never deletes a newer one. Keep that ending if the id's shape changes.
+
+/**
+ * The query parameter of the engine worker's second fetch of an engine asset, after a copy failed its
+ * check (src/engine/worker.ts): the service worker takes it from the network and replaces the entry
+ * (precache.ts `route`). A marker of its own, not `cache: 'reload'`: Chromium also gives a worker's
+ * requests that mode when its cache is off (DevTools, Playwright's request routing), which would
+ * send every engine fetch to the network (T12).
+ */
+export const RECHECK_PARAM = 'recheck';
 
 /** From the page to the service worker (6.6). */
 export type ToServiceWorker =

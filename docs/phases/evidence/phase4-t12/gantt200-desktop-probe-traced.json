@@ -1,0 +1,1409 @@
+{
+  "when": "2026-12-01T14:20:14.575Z",
+  "browser": "chromium",
+  "channel": null,
+  "browserVersion": "156.0.8078.4",
+  "device": "Desktop Chrome",
+  "sample": "gantt-200",
+  "probe": true,
+  "cpus": 4,
+  "ruby": {
+    "path": "ruby.4b814fc9d135.wasm.gz",
+    "bytes": 9058728,
+    "rawBytes": 30635497
+  },
+  "prepared": {
+    "gzip": "application/gzip",
+    "wasm": "application/wasm"
+  },
+  "warmup": {
+    "gzip": {
+      "form": "gzip",
+      "controlled": true,
+      "bootStartMs": 201,
+      "bootEndMs": 1746,
+      "bootLongTasks": [
+        {
+          "start": 661,
+          "duration": 158
+        },
+        {
+          "start": 926,
+          "duration": 70
+        }
+      ],
+      "bootLongestTaskMs": 158,
+      "afterReadyLongTasks": [
+        {
+          "start": 1750,
+          "duration": 53
+        }
+      ],
+      "shellMs": 187,
+      "engineReadyMs": 3420,
+      "firstScheduleMs": 3456,
+      "boot": {
+        "manifestMs": 9.7,
+        "assetsMs": 248.1,
+        "compileMs": 56.8,
+        "streamed": false,
+        "instantiateMs": 553.1,
+        "requireMs": 677,
+        "totalMs": 1544.7,
+        "endedAt": 1796134821302.5
+      },
+      "longTasks": [
+        {
+          "start": 111,
+          "duration": 64
+        },
+        {
+          "start": 192,
+          "duration": 132
+        },
+        {
+          "start": 661,
+          "duration": 158
+        },
+        {
+          "start": 926,
+          "duration": 70
+        },
+        {
+          "start": 1750,
+          "duration": 53
+        }
+      ],
+      "longTaskCount": 5,
+      "longestTaskMs": 158,
+      "maxGapMs": 167,
+      "loadBefore": 2.2,
+      "loadAfter": 2.1
+    },
+    "wasm": {
+      "form": "wasm",
+      "controlled": true,
+      "bootStartMs": 206,
+      "bootEndMs": 1548,
+      "bootLongTasks": [
+        {
+          "start": 577,
+          "duration": 168
+        },
+        {
+          "start": 928,
+          "duration": 60
+        }
+      ],
+      "bootLongestTaskMs": 168,
+      "afterReadyLongTasks": [
+        {
+          "start": 1557,
+          "duration": 53
+        }
+      ],
+      "shellMs": 185,
+      "engineReadyMs": 3073,
+      "firstScheduleMs": 3123,
+      "boot": {
+        "manifestMs": 11,
+        "assetsMs": 208.9,
+        "compileMs": 0,
+        "streamed": true,
+        "instantiateMs": 419.1,
+        "requireMs": 703,
+        "totalMs": 1342,
+        "endedAt": 1796134835520.6
+      },
+      "longTasks": [
+        {
+          "start": 122,
+          "duration": 59
+        },
+        {
+          "start": 202,
+          "duration": 146
+        },
+        {
+          "start": 577,
+          "duration": 168
+        },
+        {
+          "start": 928,
+          "duration": 60
+        },
+        {
+          "start": 1557,
+          "duration": 53
+        }
+      ],
+      "longTaskCount": 5,
+      "longestTaskMs": 168,
+      "maxGapMs": 167,
+      "loadBefore": 2.4,
+      "loadAfter": 2.2
+    }
+  },
+  "storage": {
+    "gzip": {
+      "estimate": {
+        "quota": 10750838214,
+        "usage": 13419974,
+        "usageDetails": {
+          "caches": 13405952,
+          "serviceWorkerRegistrations": 14022
+        }
+      },
+      "caches": {
+        "mainspring-app-/65d61e50-202612011414": {
+          "entries": 164,
+          "bytes": 2682484
+        },
+        "mainspring-engine/": {
+          "entries": 3,
+          "bytes": 9507684
+        }
+      },
+      "onDisk": {
+        "profile": 27555661,
+        "cacheStorage": 13368353,
+        "codeCacheWasm": 72,
+        "codeCacheJs": 290,
+        "httpCache": 12282884
+      }
+    },
+    "wasm": {
+      "estimate": {
+        "quota": 10774889414,
+        "usage": 37471174,
+        "usageDetails": {
+          "caches": 37457152,
+          "serviceWorkerRegistrations": 14022
+        }
+      },
+      "caches": {
+        "mainspring-app-/65d61e50-202612011414": {
+          "entries": 164,
+          "bytes": 2682484
+        },
+        "mainspring-engine/": {
+          "entries": 3,
+          "bytes": 31084453
+        }
+      },
+      "onDisk": {
+        "profile": 51606512,
+        "cacheStorage": 37418979,
+        "codeCacheWasm": 72,
+        "codeCacheJs": 290,
+        "httpCache": 12282884
+      }
+    }
+  },
+  "visits": [
+    {
+      "run": 1,
+      "form": "gzip",
+      "controlled": true,
+      "bootStartMs": 196,
+      "bootEndMs": 1536,
+      "bootLongTasks": [
+        {
+          "start": 645,
+          "duration": 128
+        },
+        {
+          "start": 800,
+          "duration": 81
+        }
+      ],
+      "bootLongestTaskMs": 128,
+      "afterReadyLongTasks": [],
+      "shellMs": 187,
+      "engineReadyMs": 3057,
+      "firstScheduleMs": 3099,
+      "boot": {
+        "manifestMs": 9.4,
+        "assetsMs": 253.4,
+        "compileMs": 45.4,
+        "streamed": false,
+        "instantiateMs": 473.8,
+        "requireMs": 557.6,
+        "totalMs": 1339.6,
+        "endedAt": 1796134845323.2002
+      },
+      "longTasks": [
+        {
+          "start": 121,
+          "duration": 63
+        },
+        {
+          "start": 192,
+          "duration": 127
+        },
+        {
+          "start": 645,
+          "duration": 128
+        },
+        {
+          "start": 800,
+          "duration": 81
+        }
+      ],
+      "longTaskCount": 4,
+      "longestTaskMs": 128,
+      "maxGapMs": 150,
+      "loadBefore": 2.2,
+      "loadAfter": 2.1
+    },
+    {
+      "run": 1,
+      "form": "wasm",
+      "controlled": true,
+      "bootStartMs": 206,
+      "bootEndMs": 1051,
+      "bootLongTasks": [],
+      "bootLongestTaskMs": 0,
+      "afterReadyLongTasks": [],
+      "shellMs": 190,
+      "engineReadyMs": 2584,
+      "firstScheduleMs": 2654,
+      "boot": {
+        "manifestMs": 10.5,
+        "assetsMs": 251.3,
+        "compileMs": 0.1,
+        "streamed": true,
+        "instantiateMs": 190.2,
+        "requireMs": 392.4,
+        "totalMs": 844.5,
+        "endedAt": 1796134854089.7
+      },
+      "longTasks": [
+        {
+          "start": 112,
+          "duration": 74
+        },
+        {
+          "start": 196,
+          "duration": 141
+        }
+      ],
+      "longTaskCount": 2,
+      "longestTaskMs": 141,
+      "maxGapMs": 183,
+      "loadBefore": 2.1,
+      "loadAfter": 1.9
+    },
+    {
+      "run": 2,
+      "form": "wasm",
+      "controlled": true,
+      "bootStartMs": 213,
+      "bootEndMs": 999,
+      "bootLongTasks": [],
+      "bootLongestTaskMs": 0,
+      "afterReadyLongTasks": [],
+      "shellMs": 200,
+      "engineReadyMs": 2533,
+      "firstScheduleMs": 2577,
+      "boot": {
+        "manifestMs": 12.3,
+        "assetsMs": 263.5,
+        "compileMs": 0,
+        "streamed": true,
+        "instantiateMs": 170.6,
+        "requireMs": 339.2,
+        "totalMs": 785.6,
+        "endedAt": 1796134862917.1
+      },
+      "longTasks": [
+        {
+          "start": 119,
+          "duration": 76
+        },
+        {
+          "start": 207,
+          "duration": 135
+        }
+      ],
+      "longTaskCount": 2,
+      "longestTaskMs": 135,
+      "maxGapMs": 167,
+      "loadBefore": 1.9,
+      "loadAfter": 1.8
+    },
+    {
+      "run": 2,
+      "form": "gzip",
+      "controlled": true,
+      "bootStartMs": 180,
+      "bootEndMs": 1416,
+      "bootLongTasks": [
+        {
+          "start": 600,
+          "duration": 125
+        },
+        {
+          "start": 738,
+          "duration": 70
+        }
+      ],
+      "bootLongestTaskMs": 125,
+      "afterReadyLongTasks": [],
+      "shellMs": 162,
+      "engineReadyMs": 2963,
+      "firstScheduleMs": 3008,
+      "boot": {
+        "manifestMs": 10.3,
+        "assetsMs": 226.6,
+        "compileMs": 44.3,
+        "streamed": false,
+        "instantiateMs": 422.1,
+        "requireMs": 533.5,
+        "totalMs": 1236.8,
+        "endedAt": 1796134872063.7
+      },
+      "longTasks": [
+        {
+          "start": 103,
+          "duration": 57
+        },
+        {
+          "start": 166,
+          "duration": 118
+        },
+        {
+          "start": 600,
+          "duration": 125
+        },
+        {
+          "start": 738,
+          "duration": 70
+        }
+      ],
+      "longTaskCount": 4,
+      "longestTaskMs": 125,
+      "maxGapMs": 150,
+      "loadBefore": 1.8,
+      "loadAfter": 2
+    },
+    {
+      "run": 3,
+      "form": "gzip",
+      "controlled": true,
+      "bootStartMs": 197,
+      "bootEndMs": 1549,
+      "bootLongTasks": [
+        {
+          "start": 643,
+          "duration": 123
+        }
+      ],
+      "bootLongestTaskMs": 123,
+      "afterReadyLongTasks": [],
+      "shellMs": 179,
+      "engineReadyMs": 3194,
+      "firstScheduleMs": 3259,
+      "boot": {
+        "manifestMs": 7.9,
+        "assetsMs": 241.6,
+        "compileMs": 49.8,
+        "streamed": false,
+        "instantiateMs": 516.1,
+        "requireMs": 537.4,
+        "totalMs": 1352.8,
+        "endedAt": 1796134881408
+      },
+      "longTasks": [
+        {
+          "start": 114,
+          "duration": 62
+        },
+        {
+          "start": 183,
+          "duration": 123
+        },
+        {
+          "start": 643,
+          "duration": 123
+        }
+      ],
+      "longTaskCount": 3,
+      "longestTaskMs": 123,
+      "maxGapMs": 150,
+      "loadBefore": 2,
+      "loadAfter": 1.9
+    },
+    {
+      "run": 3,
+      "form": "wasm",
+      "controlled": true,
+      "bootStartMs": 152,
+      "bootEndMs": 858,
+      "bootLongTasks": [],
+      "bootLongestTaskMs": 0,
+      "afterReadyLongTasks": [],
+      "shellMs": 141,
+      "engineReadyMs": 2422,
+      "firstScheduleMs": 2463,
+      "boot": {
+        "manifestMs": 9.4,
+        "assetsMs": 215.5,
+        "compileMs": 0,
+        "streamed": true,
+        "instantiateMs": 161.9,
+        "requireMs": 319.3,
+        "totalMs": 706.1,
+        "endedAt": 1796134890141.9
+      },
+      "longTasks": [
+        {
+          "start": 85,
+          "duration": 54
+        },
+        {
+          "start": 144,
+          "duration": 114
+        }
+      ],
+      "longTaskCount": 2,
+      "longestTaskMs": 114,
+      "maxGapMs": 150,
+      "loadBefore": 1.9,
+      "loadAfter": 1.7
+    },
+    {
+      "run": 4,
+      "form": "wasm",
+      "controlled": true,
+      "bootStartMs": 156,
+      "bootEndMs": 887,
+      "bootLongTasks": [],
+      "bootLongestTaskMs": 0,
+      "afterReadyLongTasks": [],
+      "shellMs": 146,
+      "engineReadyMs": 2704,
+      "firstScheduleMs": 2751,
+      "boot": {
+        "manifestMs": 5.9,
+        "assetsMs": 211.9,
+        "compileMs": 0,
+        "streamed": true,
+        "instantiateMs": 146.1,
+        "requireMs": 366.7,
+        "totalMs": 730.6,
+        "endedAt": 1796134898798.9
+      },
+      "longTasks": [
+        {
+          "start": 94,
+          "duration": 50
+        },
+        {
+          "start": 153,
+          "duration": 108
+        }
+      ],
+      "longTaskCount": 2,
+      "longestTaskMs": 108,
+      "maxGapMs": 133,
+      "loadBefore": 1.7,
+      "loadAfter": 1.7
+    },
+    {
+      "run": 4,
+      "form": "gzip",
+      "controlled": true,
+      "bootStartMs": 272,
+      "bootEndMs": 2047,
+      "bootLongTasks": [
+        {
+          "start": 279,
+          "duration": 160
+        },
+        {
+          "start": 898,
+          "duration": 149
+        }
+      ],
+      "bootLongestTaskMs": 160,
+      "afterReadyLongTasks": [],
+      "shellMs": 258,
+      "engineReadyMs": 3985,
+      "firstScheduleMs": 4041,
+      "boot": {
+        "manifestMs": 13.5,
+        "assetsMs": 291.5,
+        "compileMs": 70.3,
+        "streamed": false,
+        "instantiateMs": 681.3,
+        "requireMs": 718.8,
+        "totalMs": 1775.4,
+        "endedAt": 1796134908962.5
+      },
+      "longTasks": [
+        {
+          "start": 164,
+          "duration": 92
+        },
+        {
+          "start": 279,
+          "duration": 160
+        },
+        {
+          "start": 898,
+          "duration": 149
+        }
+      ],
+      "longTaskCount": 3,
+      "longestTaskMs": 160,
+      "maxGapMs": 200,
+      "loadBefore": 1.7,
+      "loadAfter": 1.8
+    },
+    {
+      "run": 5,
+      "form": "gzip",
+      "controlled": true,
+      "bootStartMs": 242,
+      "bootEndMs": 1836,
+      "bootLongTasks": [
+        {
+          "start": 745,
+          "duration": 226
+        },
+        {
+          "start": 1079,
+          "duration": 58
+        },
+        {
+          "start": 1162,
+          "duration": 76
+        }
+      ],
+      "bootLongestTaskMs": 226,
+      "afterReadyLongTasks": [],
+      "shellMs": 228,
+      "engineReadyMs": 3466,
+      "firstScheduleMs": 3506,
+      "boot": {
+        "manifestMs": 19,
+        "assetsMs": 255.1,
+        "compileMs": 61.8,
+        "streamed": false,
+        "instantiateMs": 587.6,
+        "requireMs": 669.9,
+        "totalMs": 1593.4,
+        "endedAt": 1796134919020.3
+      },
+      "longTasks": [
+        {
+          "start": 153,
+          "duration": 72
+        },
+        {
+          "start": 234,
+          "duration": 135
+        },
+        {
+          "start": 745,
+          "duration": 226
+        },
+        {
+          "start": 1079,
+          "duration": 58
+        },
+        {
+          "start": 1162,
+          "duration": 76
+        }
+      ],
+      "longTaskCount": 5,
+      "longestTaskMs": 226,
+      "maxGapMs": 233,
+      "loadBefore": 1.8,
+      "loadAfter": 1.7
+    },
+    {
+      "run": 5,
+      "form": "wasm",
+      "controlled": true,
+      "bootStartMs": 214,
+      "bootEndMs": 1006,
+      "bootLongTasks": [],
+      "bootLongestTaskMs": 0,
+      "afterReadyLongTasks": [],
+      "shellMs": 203,
+      "engineReadyMs": 2431,
+      "firstScheduleMs": 2488,
+      "boot": {
+        "manifestMs": 11.8,
+        "assetsMs": 261.8,
+        "compileMs": 0,
+        "streamed": true,
+        "instantiateMs": 175.9,
+        "requireMs": 342.4,
+        "totalMs": 791.9,
+        "endedAt": 1796134927859.3
+      },
+      "longTasks": [
+        {
+          "start": 134,
+          "duration": 65
+        },
+        {
+          "start": 207,
+          "duration": 143
+        }
+      ],
+      "longTaskCount": 2,
+      "longestTaskMs": 143,
+      "maxGapMs": 183,
+      "loadBefore": 1.7,
+      "loadAfter": 2.2
+    },
+    {
+      "run": "trace",
+      "form": "gzip",
+      "controlled": true,
+      "bootStartMs": 218,
+      "bootEndMs": 1669,
+      "bootLongTasks": [
+        {
+          "start": 729,
+          "duration": 138
+        }
+      ],
+      "bootLongestTaskMs": 138,
+      "afterReadyLongTasks": [],
+      "shellMs": 206,
+      "engineReadyMs": 3585,
+      "firstScheduleMs": 3621,
+      "boot": {
+        "manifestMs": 17.6,
+        "assetsMs": 249.2,
+        "compileMs": 53.7,
+        "streamed": false,
+        "instantiateMs": 553.2,
+        "requireMs": 577.6,
+        "totalMs": 1451.3,
+        "endedAt": 1796134937201
+      },
+      "longTasks": [
+        {
+          "start": 139,
+          "duration": 64
+        },
+        {
+          "start": 212,
+          "duration": 163
+        },
+        {
+          "start": 729,
+          "duration": 138
+        }
+      ],
+      "longTaskCount": 3,
+      "longestTaskMs": 163,
+      "maxGapMs": 200,
+      "loadBefore": 2.2,
+      "loadAfter": 2.3,
+      "trace": {
+        "mainThreadLongestTask": {
+          "ms": 138.099,
+          "cpuMs": 3.127
+        },
+        "wasm": {
+          "wasm.AsyncCompile": {
+            "count": 1,
+            "totalMs": 0,
+            "maxMs": 0,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.AsyncCompileJob": {
+            "count": 1,
+            "totalMs": 0,
+            "maxMs": 0,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.DecodeModule": {
+            "count": 1,
+            "totalMs": 39.8,
+            "maxMs": 39.8,
+            "threads": [
+              "ThreadPoolForegroundWorker"
+            ]
+          },
+          "wasm.DecodeWasmModule": {
+            "count": 1,
+            "totalMs": 39.8,
+            "maxMs": 39.8,
+            "threads": [
+              "ThreadPoolForegroundWorker"
+            ]
+          },
+          "V8.GC_MC_CLEAR_SWEEP_WASM_CODE_POINTER_TABLE": {
+            "count": 3,
+            "totalMs": 0,
+            "maxMs": 0,
+            "threads": [
+              "ThreadPoolForegroundWorker"
+            ]
+          },
+          "wasm.ValidateFunctions": {
+            "count": 1,
+            "totalMs": 36.1,
+            "maxMs": 36.1,
+            "threads": [
+              "ThreadPoolForegroundWorker"
+            ]
+          },
+          "wasm.ValidateFunctionsTask": {
+            "count": 5,
+            "totalMs": 97.5,
+            "maxMs": 34.1,
+            "threads": [
+              "ThreadPoolForegroundWorker"
+            ]
+          },
+          "wasm.GetNativeModuleFromCache": {
+            "count": 1,
+            "totalMs": 0.1,
+            "maxMs": 0.1,
+            "threads": [
+              "ThreadPoolForegroundWorker"
+            ]
+          },
+          "wasm.NewNativeModule": {
+            "count": 1,
+            "totalMs": 0.9,
+            "maxMs": 0.9,
+            "threads": [
+              "ThreadPoolForegroundWorker"
+            ]
+          },
+          "wasm.BaselineFinished": {
+            "count": 1,
+            "totalMs": 0.1,
+            "maxMs": 0.1,
+            "threads": [
+              "ThreadPoolForegroundWorker"
+            ]
+          },
+          "wasm.FinishAsyncCompile": {
+            "count": 1,
+            "totalMs": 0.2,
+            "maxMs": 0.2,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.Debug.OnAfterCompile": {
+            "count": 1,
+            "totalMs": 0,
+            "maxMs": 0,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.OnCompilationSucceeded": {
+            "count": 1,
+            "totalMs": 0,
+            "maxMs": 0,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.AsyncInstantiate": {
+            "count": 1,
+            "totalMs": 13.6,
+            "maxMs": 13.6,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.SyncInstantiate": {
+            "count": 1,
+            "totalMs": 13.6,
+            "maxMs": 13.6,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.InstanceBuilder.Build": {
+            "count": 1,
+            "totalMs": 13.6,
+            "maxMs": 13.6,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.ExecuteStartFunction": {
+            "count": 1,
+            "totalMs": 0,
+            "maxMs": 0,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.CompileLazy": {
+            "count": 2624,
+            "totalMs": 267.5,
+            "maxMs": 9.7,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.CompileBaseline": {
+            "count": 2626,
+            "totalMs": 165.8,
+            "maxMs": 6.4,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.AddCompiledCode": {
+            "count": 2910,
+            "totalMs": 92.9,
+            "maxMs": 9.3,
+            "threads": [
+              "DedicatedWorker thread",
+              "ThreadPoolForegroundWorker"
+            ]
+          },
+          "wasm.PublishCode": {
+            "count": 2910,
+            "totalMs": 10.9,
+            "maxMs": 2.5,
+            "threads": [
+              "DedicatedWorker thread",
+              "ThreadPoolForegroundWorker"
+            ]
+          },
+          "wasm.GrowMemory": {
+            "count": 207,
+            "totalMs": 15.3,
+            "maxMs": 3.6,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.ExecuteCompilationUnits": {
+            "count": 295,
+            "totalMs": 3496.4,
+            "maxMs": 292.4,
+            "threads": [
+              "ThreadPoolForegroundWorker"
+            ]
+          },
+          "wasm.TopTierCompilation": {
+            "count": 284,
+            "totalMs": 3495.6,
+            "maxMs": 292.4,
+            "threads": [
+              "ThreadPoolForegroundWorker"
+            ]
+          },
+          "wasm.OnFinishedUnits": {
+            "count": 286,
+            "totalMs": 0.5,
+            "maxMs": 0.1,
+            "threads": [
+              "ThreadPoolForegroundWorker",
+              "DedicatedWorker thread"
+            ]
+          },
+          "V8.WasmCodeGC": {
+            "count": 8,
+            "totalMs": 5.7,
+            "maxMs": 5.3,
+            "threads": [
+              "DedicatedWorker thread",
+              "CrRendererMain",
+              "ServiceWorker thread"
+            ]
+          },
+          "wasm.ReportLiveCodeForGC": {
+            "count": 17,
+            "totalMs": 7.4,
+            "maxMs": 5.3,
+            "threads": [
+              "DedicatedWorker thread",
+              "ServiceWorker thread",
+              "CrRendererMain"
+            ]
+          },
+          "wasm.FreeDeadCode": {
+            "count": 3,
+            "totalMs": 7,
+            "maxMs": 5.2,
+            "threads": [
+              "CrRendererMain",
+              "ServiceWorker thread"
+            ]
+          },
+          "wasm.CompilationChunkFinished": {
+            "count": 2,
+            "totalMs": 0,
+            "maxMs": 0,
+            "threads": [
+              "ThreadPoolForegroundWorker"
+            ]
+          },
+          "wasm.CompileWasmImportCallWrapper": {
+            "count": 1,
+            "totalMs": 1.1,
+            "maxMs": 1.1,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "run": "trace",
+      "form": "wasm",
+      "controlled": true,
+      "bootStartMs": 272,
+      "bootEndMs": 1138,
+      "bootLongTasks": [],
+      "bootLongestTaskMs": 0,
+      "afterReadyLongTasks": [],
+      "shellMs": 246,
+      "engineReadyMs": 2789,
+      "firstScheduleMs": 2839,
+      "boot": {
+        "manifestMs": 12.6,
+        "assetsMs": 282.1,
+        "compileMs": 0,
+        "streamed": true,
+        "instantiateMs": 192,
+        "requireMs": 378.9,
+        "totalMs": 865.6,
+        "endedAt": 1796134947336.4001
+      },
+      "longTasks": [
+        {
+          "start": 176,
+          "duration": 67
+        },
+        {
+          "start": 253,
+          "duration": 148
+        }
+      ],
+      "longTaskCount": 2,
+      "longestTaskMs": 148,
+      "maxGapMs": 183,
+      "loadBefore": 2.3,
+      "loadAfter": 2.3,
+      "trace": {
+        "mainThreadLongestTask": {
+          "ms": 37.209,
+          "cpuMs": 25.215
+        },
+        "wasm": {
+          "wasm.StartStreamingCompilation": {
+            "count": 1,
+            "totalMs": 0,
+            "maxMs": 0,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.AsyncCompileJob": {
+            "count": 1,
+            "totalMs": 0,
+            "maxMs": 0,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.InitializeStreaming": {
+            "count": 1,
+            "totalMs": 0,
+            "maxMs": 0,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.WasmStreaming.Unpack": {
+            "count": 1,
+            "totalMs": 0,
+            "maxMs": 0,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.SetUrl": {
+            "count": 1,
+            "totalMs": 0,
+            "maxMs": 0,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.OnBytesReceived": {
+            "count": 15,
+            "totalMs": 21.2,
+            "maxMs": 5.1,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.FinishStreaming": {
+            "count": 1,
+            "totalMs": 66.9,
+            "maxMs": 66.9,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.Deserialize": {
+            "count": 1,
+            "totalMs": 14.7,
+            "maxMs": 14.7,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.DecodeWasmModule": {
+            "count": 1,
+            "totalMs": 7,
+            "maxMs": 7,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.GetNativeModuleFromCache": {
+            "count": 1,
+            "totalMs": 0.1,
+            "maxMs": 0.1,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.NewNativeModule": {
+            "count": 1,
+            "totalMs": 1.3,
+            "maxMs": 1.3,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.PublishCode": {
+            "count": 200,
+            "totalMs": 5.4,
+            "maxMs": 2.3,
+            "threads": [
+              "ThreadPoolForegroundWorker",
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.CompilationAfterDeserialization": {
+            "count": 1,
+            "totalMs": 0.1,
+            "maxMs": 0.1,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.ExecuteCompilationUnits": {
+            "count": 104,
+            "totalMs": 445.8,
+            "maxMs": 39,
+            "threads": [
+              "ThreadPoolForegroundWorker"
+            ]
+          },
+          "wasm.BaselineCompilation": {
+            "count": 10,
+            "totalMs": 225,
+            "maxMs": 38.9,
+            "threads": [
+              "ThreadPoolForegroundWorker"
+            ]
+          },
+          "wasm.CompileBaseline": {
+            "count": 2077,
+            "totalMs": 123.5,
+            "maxMs": 14.7,
+            "threads": [
+              "ThreadPoolForegroundWorker",
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.FinishAsyncCompile": {
+            "count": 1,
+            "totalMs": 1,
+            "maxMs": 1,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.Debug.OnAfterCompile": {
+            "count": 1,
+            "totalMs": 0,
+            "maxMs": 0,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.OnCompilationSucceeded": {
+            "count": 1,
+            "totalMs": 0,
+            "maxMs": 0,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.AddCompiledCode": {
+            "count": 182,
+            "totalMs": 12.1,
+            "maxMs": 3.1,
+            "threads": [
+              "ThreadPoolForegroundWorker",
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.OnFinishedUnits": {
+            "count": 104,
+            "totalMs": 1.1,
+            "maxMs": 0.8,
+            "threads": [
+              "ThreadPoolForegroundWorker",
+              "DedicatedWorker thread"
+            ]
+          },
+          "V8.GC_MC_CLEAR_SWEEP_WASM_CODE_POINTER_TABLE": {
+            "count": 2,
+            "totalMs": 0,
+            "maxMs": 0,
+            "threads": [
+              "ThreadPoolForegroundWorker"
+            ]
+          },
+          "wasm.AsyncInstantiate": {
+            "count": 1,
+            "totalMs": 34.3,
+            "maxMs": 34.3,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.SyncInstantiate": {
+            "count": 1,
+            "totalMs": 34.3,
+            "maxMs": 34.3,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.InstanceBuilder.Build": {
+            "count": 1,
+            "totalMs": 34.3,
+            "maxMs": 34.3,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.ExecuteStartFunction": {
+            "count": 1,
+            "totalMs": 0,
+            "maxMs": 0,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.GrowMemory": {
+            "count": 207,
+            "totalMs": 5.9,
+            "maxMs": 1.6,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.TopTierCompilation": {
+            "count": 93,
+            "totalMs": 220.1,
+            "maxMs": 15.2,
+            "threads": [
+              "ThreadPoolForegroundWorker"
+            ]
+          },
+          "wasm.CompileWasmImportCallWrapper": {
+            "count": 1,
+            "totalMs": 0.4,
+            "maxMs": 0.4,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          },
+          "wasm.CompileLazy": {
+            "count": 78,
+            "totalMs": 4.2,
+            "maxMs": 0.8,
+            "threads": [
+              "DedicatedWorker thread"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "summary": {
+    "gzip": {
+      "firstScheduleMs": {
+        "median": 3259,
+        "min": 3008,
+        "max": 4041,
+        "n": 5
+      },
+      "engineReadyMs": {
+        "median": 3194,
+        "min": 2963,
+        "max": 3985,
+        "n": 5
+      },
+      "bootTotalMs": {
+        "median": 1352.8,
+        "min": 1236.8,
+        "max": 1775.4,
+        "n": 5
+      },
+      "bootAssetsMs": {
+        "median": 253.4,
+        "min": 226.6,
+        "max": 291.5,
+        "n": 5
+      },
+      "bootCompileMs": {
+        "median": 49.8,
+        "min": 44.3,
+        "max": 70.3,
+        "n": 5
+      },
+      "longestTaskMs": {
+        "median": 128,
+        "min": 123,
+        "max": 226,
+        "n": 5
+      },
+      "longTaskCount": {
+        "median": 4,
+        "min": 3,
+        "max": 5,
+        "n": 5
+      },
+      "bootLongestTaskMs": {
+        "median": 128,
+        "min": 123,
+        "max": 226,
+        "n": 5
+      },
+      "bootLongTaskCount": {
+        "median": 2,
+        "min": 1,
+        "max": 3,
+        "n": 5
+      },
+      "afterReadyLongTaskCount": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "n": 5
+      },
+      "maxGapMs": {
+        "median": 150,
+        "min": 150,
+        "max": 233,
+        "n": 5
+      },
+      "load": {
+        "median": 1.8,
+        "min": 1.7,
+        "max": 2.2,
+        "n": 5
+      }
+    },
+    "wasm": {
+      "firstScheduleMs": {
+        "median": 2577,
+        "min": 2463,
+        "max": 2751,
+        "n": 5
+      },
+      "engineReadyMs": {
+        "median": 2533,
+        "min": 2422,
+        "max": 2704,
+        "n": 5
+      },
+      "bootTotalMs": {
+        "median": 785.6,
+        "min": 706.1,
+        "max": 844.5,
+        "n": 5
+      },
+      "bootAssetsMs": {
+        "median": 251.3,
+        "min": 211.9,
+        "max": 263.5,
+        "n": 5
+      },
+      "bootCompileMs": {
+        "median": 0,
+        "min": 0,
+        "max": 0.1,
+        "n": 5
+      },
+      "longestTaskMs": {
+        "median": 135,
+        "min": 108,
+        "max": 143,
+        "n": 5
+      },
+      "longTaskCount": {
+        "median": 2,
+        "min": 2,
+        "max": 2,
+        "n": 5
+      },
+      "bootLongestTaskMs": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "n": 5
+      },
+      "bootLongTaskCount": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "n": 5
+      },
+      "afterReadyLongTaskCount": {
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "n": 5
+      },
+      "maxGapMs": {
+        "median": 167,
+        "min": 133,
+        "max": 183,
+        "n": 5
+      },
+      "load": {
+        "median": 1.9,
+        "min": 1.7,
+        "max": 2.1,
+        "n": 5
+      }
+    }
+  }
+}

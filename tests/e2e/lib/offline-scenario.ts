@@ -25,9 +25,19 @@ import type { GitHubLocation } from '../../../src/lib/storage/types';
 import type { SyncHook } from '../../../src/lib/sync/sync-hook';
 import type { FakeGitHub } from '../../fakes/github/fake-github';
 import { precacheList } from '../../../scripts/astro-sw.mjs';
-import { appCacheName, engineCacheName } from '../../../src/pwa/messages';
+import { appCacheName, engineCacheName, RECHECK_PARAM } from '../../../src/pwa/messages';
 import { modKey } from './keys';
-import { DIST, readyOffline, timings, withTimings, type Site, type Timings } from './sw-rig';
+import {
+	DIST,
+	engineBoots,
+	engineCacheEntry,
+	publishedInterpreter,
+	readyOffline,
+	timings,
+	withTimings,
+	type Site,
+	type Timings,
+} from './sw-rig';
 import { editor, READY_TIMEOUT_MS, strip } from './text-mode';
 
 const OUT = path.join(process.cwd(), 'test-results', 'offline.json');
@@ -74,6 +84,7 @@ export async function offlineScenario(
 ): Promise<Page> {
 	const { context, site } = o;
 	let page = o.page;
+	const interp = publishedInterpreter(site.base);
 	// The gate's pictures (16.2), light, from the run at the root base only.
 	const device = site.base === '/' ? SHOT_NAMES[info.project.name] : undefined;
 	const shot = (name: string) =>
@@ -92,6 +103,12 @@ export async function offlineScenario(
 		// The copy is stored: the address drops the sample (App.svelte), so `app/` opens it.
 		await expect(page).not.toHaveURL(/[?&]sample=/, { timeout: 10_000 });
 		await readyOffline(page, shot('ready'));
+		// The site serves the engine as Pages does (application/gzip): this first visit gunzipped it,
+		// and the service worker keeps it uncompressed for the next (phase-4.md 9.3).
+		expect(await engineCacheEntry(page, site.base, interp.url)).toEqual({
+			bytes: interp.rawBytes,
+			type: 'application/wasm',
+		});
 	});
 
 	const before = site.hits.length;
@@ -100,9 +117,13 @@ export async function offlineScenario(
 		await context.setOffline(true);
 		await page.close();
 		page = await context.newPage();
+		const boots = engineBoots(page);
 		await page.goto('app/');
 		await scheduled(page);
 		fromCache = await timings(page);
+		// The engine compiled ruby.wasm as it streamed from the cache (Chromium: from its code cache).
+		await expect.poll(() => boots.length).toBeGreaterThan(0);
+		expect(boots.map((b) => b.streamed)).toEqual([true]);
 		const opened = shot('open');
 		if (opened) await page.screenshot({ path: opened });
 		await expect(finishAttr(page)).toHaveAttribute('datetime', /^2026-06-0[34]/);
@@ -134,31 +155,31 @@ export async function offlineScenario(
 
 	await test.step('back online, a damaged engine file is fetched again', async () => {
 		await context.setOffline(false);
-		const wasm = await page.evaluate(async (name) => {
-			const c = await caches.open(name);
-			const key = (await c.keys()).find((r) => /\/[a-z]+\.[0-9a-f]{12}\.wasm\.gz$/.test(r.url));
-			if (!key) return null;
-			// The gzip magic and nothing after it: the worker's check fails.
-			await c.put(key, new Response(new Uint8Array([0x1f, 0x8b, 8, 0])));
-			return new URL(key.url).pathname;
-		}, engineCacheName(site.base));
-		expect(wasm).not.toBeNull();
-		const at = site.hits.length;
-		await page.reload();
-		await scheduled(page);
-		expect(site.hits.slice(at)).toContain(wasm);
-		const size = (p: string) => fs.statSync(path.join(DIST, p.slice(site.base.length))).size;
-		await expect
-			.poll(() =>
-				page.evaluate(
-					async ([u, name]) => {
-						const r = await (await caches.open(name)).match(u);
-						return r ? (await r.arrayBuffer()).byteLength : 0;
-					},
-					[wasm!, engineCacheName(site.base)] as const,
-				),
-			)
-			.toBe(size(wasm!));
+		// Two damages: gzip that does not unpack (the bytes path), and wasm of the wrong size served as
+		// application/wasm (the streamed compile, whose tee fails the check before anything runs).
+		for (const damage of ['gzip', 'wasm'] as const) {
+			await page.evaluate(
+				async ([name, key, kind]) =>
+					(await caches.open(name)).put(
+						key,
+						kind === 'gzip'
+							? new Response(new Uint8Array([0x1f, 0x8b, 8, 0]))
+							: new Response(new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]), {
+									headers: { 'Content-Type': 'application/wasm' },
+								}),
+					),
+				[engineCacheName(site.base), interp.url, damage] as const,
+			);
+			const at = site.hits.length;
+			await page.reload();
+			await scheduled(page);
+			// The worker's check failed, and its second fetch went to the network (`?recheck`).
+			expect(site.hits.slice(at), damage).toContain(`${interp.url}?${RECHECK_PARAM}=1`);
+			// Checked and kept again uncompressed (9.3).
+			await expect
+				.poll(() => engineCacheEntry(page, site.base, interp.url))
+				.toEqual({ bytes: interp.rawBytes, type: 'application/wasm' });
+		}
 	});
 
 	const id = JSON.parse(fs.readFileSync(path.join(DIST, 'version.json'), 'utf8')) as { id: string };

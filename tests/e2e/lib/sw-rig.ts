@@ -25,11 +25,14 @@ import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 import { createPagesServer } from '../../../scripts/serve-pages.mjs';
+import { ENGINE_ROLES } from '../../../scripts/astro-sw.mjs';
 import { engineCacheName } from '../../../src/pwa/messages';
 import { test as base } from './fixtures';
 import { READY_TIMEOUT_MS } from './text-mode';
 
 export const DIST = path.join(process.cwd(), 'dist');
+/** The engine manifest's role of the interpreter (scripts/astro-sw.mjs). */
+const [INTERP] = ENGINE_ROLES;
 
 /** The base path the build in `dist/` was made with, from its app page's manifest link. */
 export function builtBase(dir = DIST): string {
@@ -169,13 +172,13 @@ export async function timings(page: Page): Promise<Timings> {
 }
 
 /** Opens the popover that lists this app's build (desktop: the engine pill; phones: the status). */
-async function openAppDetails(page: Page): Promise<void> {
+export async function openAppDetails(page: Page): Promise<void> {
 	const desktop = page.getByTestId('engine-info');
 	await ((await desktop.isVisible()) ? desktop : page.getByTestId('status-button')).click();
 	await expect(page.getByTestId('engine-info-details')).toBeVisible();
 }
 
-async function closeAppDetails(page: Page): Promise<void> {
+export async function closeAppDetails(page: Page): Promise<void> {
 	await page.keyboard.press('Escape');
 	await expect(page.getByTestId('engine-info-details')).toBeHidden();
 }
@@ -227,3 +230,71 @@ export const engineEntries = (page: Page, base: string): Promise<string[]> =>
 		async (name) => (await (await caches.open(name)).keys()).map((r) => r.url).sort(),
 		engineCacheName(base),
 	);
+
+/** The published ruby.wasm of the build in `dir`: its URL path under `base` and both its sizes. */
+export function publishedInterpreter(
+	base: string,
+	dir = DIST,
+): { url: string; bytes: number; rawBytes: number } {
+	const m = JSON.parse(readFileSync(path.join(dir, 'engine', 'manifest.json'), 'utf8')) as Record<
+		string,
+		{ path: string; bytes: number; rawBytes: number }
+	>;
+	const e = m[INTERP]!;
+	return { url: `${base}engine/${e.path}`, bytes: e.bytes, rawBytes: e.rawBytes };
+}
+
+/** What the engine cache of `base` holds under `url`: its size and content type, or null. */
+export const engineCacheEntry = (page: Page, base: string, url: string) =>
+	page.evaluate(
+		async ([name, u]) => {
+			const r = await (await caches.open(name)).match(u);
+			return r
+				? { bytes: (await r.arrayBuffer()).byteLength, type: r.headers.get('content-type') }
+				: null;
+		},
+		[engineCacheName(base), url] as const,
+	);
+
+/** The engine worker's boot timings, as it logs them (`[engine] boot`; runtime.ts `BootTimings`). */
+export interface EngineBoot {
+	totalMs: number;
+	/** ruby.wasm was compiled as it streamed, from the engine cache's `application/wasm` entry. */
+	streamed: boolean;
+	/** The epoch ms the boot ended (worker.ts). */
+	endedAt: number;
+	[k: string]: unknown;
+}
+
+/** Collects the boot timings of every engine worker `page` starts, from now on. */
+export function engineBoots(page: Page): EngineBoot[] {
+	const boots: EngineBoot[] = [];
+	page.on('worker', (w) =>
+		w.on('console', (m) => {
+			const t = m.text();
+			if (t.startsWith('[engine] boot ')) boots.push(JSON.parse(t.slice(14)) as EngineBoot);
+		}),
+	);
+	return boots;
+}
+
+/**
+ * A `sw.js` whose engine-cache writes of ruby.wasm fail as over the quota (`QuotaExceededError`):
+ * `uncompressed` only the uncompressed `application/wasm` form (phase-4.md 9.4: the published file
+ * is kept instead), `every` any form (the first install fails: L5). The build's own sw.js follows.
+ */
+export function quotaServiceWorker(fail: 'uncompressed' | 'every', dir = DIST): string {
+	const { url } = publishedInterpreter(builtBase(dir), dir);
+	const shim = `(() => {
+	const put = Cache.prototype.put;
+	Cache.prototype.put = function (req, res) {
+		const url = new URL(typeof req === 'string' ? req : req.url, self.location.href).pathname;
+		const wasm = (res && res.headers.get('content-type')) === 'application/wasm';
+		if (url === ${JSON.stringify(url)} && (${fail === 'every'} || wasm))
+			return Promise.reject(new DOMException('over the quota (test)', 'QuotaExceededError'));
+		return put.call(this, req, res);
+	};
+})();
+`;
+	return shim + readFileSync(path.join(dir, 'sw.js'), 'utf8');
+}

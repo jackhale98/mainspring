@@ -4,10 +4,27 @@
 // service workers allowed (lib/sw-rig.ts). The steps are lib/offline-scenario.ts; the same run
 // under /mainspring/ is tests/base-path/offline.spec.ts. Timings from the cache go to
 // test-results/offline.json.
+//
+// The engine cache over the quota (phase-4.md 9.3, 9.4; T12): ruby.wasm is kept uncompressed, 30.6 MB
+// in place of 9.1 MB. A sw.js whose writes of it fail as over the quota (sw-rig
+// `quotaServiceWorker`) shows that the published file is kept instead and the app still opens
+// offline, and that a first install that cannot keep the engine at all says so (review L5).
+import type { Page } from '@playwright/test';
+import { strings } from '../../src/lib/strings';
 import { offlineCommitScenario, offlineScenario } from './lib/offline-scenario';
 import { skipOnWebKitIfAllowlisted } from './lib/webkit-allowlist';
-import { test } from './lib/sw-rig';
-import { READY_TIMEOUT_MS } from './lib/text-mode';
+import {
+	closeAppDetails,
+	engineBoots,
+	engineCacheEntry,
+	expect,
+	openAppDetails,
+	publishedInterpreter,
+	quotaServiceWorker,
+	readyOffline,
+	test,
+} from './lib/sw-rig';
+import { READY_TIMEOUT_MS, strip } from './lib/text-mode';
 
 test.setTimeout(READY_TIMEOUT_MS * 4);
 
@@ -29,4 +46,52 @@ test('a commit made offline is queued, and pushed back online (16.2 step 5)', as
 	// cannot answer there (webkit-allowlist.ts, 'webkit-sw').
 	skipOnWebKitIfAllowlisted(info);
 	await offlineCommitScenario({ context, page, site, github });
+});
+
+const START = 'app?sample=ui-basic&mode=visual';
+
+async function scheduled(page: Page): Promise<void> {
+	await expect(page.getByTestId('engine-status')).toHaveText('Engine: Ready', {
+		timeout: READY_TIMEOUT_MS,
+	});
+	await expect(strip(page)).toContainText('Scheduled', { timeout: READY_TIMEOUT_MS });
+}
+
+test('over the quota, the published engine file is kept and the app still opens offline (9.4)', async ({
+	context,
+	page,
+	site,
+}) => {
+	site.override('sw.js', quotaServiceWorker('uncompressed'));
+	const interp = publishedInterpreter(site.base);
+	await page.goto(START);
+	await scheduled(page);
+	await readyOffline(page);
+	expect(await engineCacheEntry(page, site.base, interp.url)).toEqual({
+		bytes: interp.bytes,
+		type: 'application/gzip',
+	});
+	await context.setOffline(true);
+	const offline = await context.newPage();
+	const boots = engineBoots(offline);
+	await offline.goto(START);
+	await scheduled(offline);
+	// The worker gunzipped the published file, as before T12.
+	await expect.poll(() => boots.length).toBeGreaterThan(0);
+	expect(boots.map((b) => b.streamed)).toEqual([false]);
+});
+
+test('a first install that cannot keep the engine says the app is not available offline (L5)', async ({
+	page,
+	site,
+}) => {
+	site.override('sw.js', quotaServiceWorker('every'));
+	await page.goto(START);
+	await scheduled(page);
+	await openAppDetails(page);
+	await expect(page.getByTestId('offline-state')).toHaveText(strings.update.offlineFailed, {
+		timeout: READY_TIMEOUT_MS,
+	});
+	await closeAppDetails(page);
+	expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull();
 });

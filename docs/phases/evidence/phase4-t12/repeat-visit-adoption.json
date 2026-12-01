@@ -1,0 +1,229 @@
+{
+  "desktop": {
+    "when": "2026-12-01T15:16:10.580Z",
+    "project": "desktop",
+    "device": "Desktop Chrome (1280x720, no throttle)",
+    "cpuThrottle": 1,
+    "browser": "chromium 156.0.8078.4",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.8078.4 Safari/537.36",
+    "build": "3dab8b1f-dirty",
+    "host": "Intel(R) Xeon(R) Processor @ 2.30GHz x4",
+    "loadAverageAtStart": [
+      8.99,
+      10.25,
+      7.72
+    ],
+    "sample": "gantt-200",
+    "note": "ms of page time from navigation; boot: the engine worker, bootEngine to ready; bootLongTasks: long tasks that start inside the boot",
+    "codeCacheHit": true,
+    "runs": [
+      {
+        "firstScheduleMs": 2630,
+        "boot": {
+          "manifestMs": 8.1,
+          "assetsMs": 210.8,
+          "compileMs": 0,
+          "streamed": true,
+          "instantiateMs": 176.6,
+          "requireMs": 338,
+          "totalMs": 733.5,
+          "endedAt": 1796138168382.2
+        },
+        "bootLongTasks": [],
+        "longestBootTaskMs": 0,
+        "load": 9.25
+      },
+      {
+        "firstScheduleMs": 3007,
+        "boot": {
+          "manifestMs": 4.9,
+          "assetsMs": 359.6,
+          "compileMs": 0,
+          "streamed": true,
+          "instantiateMs": 224.8,
+          "requireMs": 462.2,
+          "totalMs": 1051.5,
+          "endedAt": 1796138171976.5
+        },
+        "bootLongTasks": [],
+        "longestBootTaskMs": 0,
+        "load": 8.99
+      },
+      {
+        "firstScheduleMs": 2792,
+        "boot": {
+          "manifestMs": 18.5,
+          "assetsMs": 247.9,
+          "compileMs": 0,
+          "streamed": true,
+          "instantiateMs": 182.3,
+          "requireMs": 451.5,
+          "totalMs": 900.2,
+          "endedAt": 1796138174865.2998
+        },
+        "bootLongTasks": [],
+        "longestBootTaskMs": 0,
+        "load": 8.99
+      }
+    ]
+  },
+  "pixel-7": {
+    "when": "2026-12-01T15:19:03.818Z",
+    "project": "pixel-7",
+    "device": "Pixel 7 emulation (412x915, dpr 2.625, touch)",
+    "cpuThrottle": 1,
+    "browser": "chromium 156.0.8078.4",
+    "userAgent": "Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.8078.4 Mobile Safari/537.36",
+    "build": "3dab8b1f-dirty",
+    "host": "Intel(R) Xeon(R) Processor @ 2.30GHz x4",
+    "loadAverageAtStart": [
+      13.51,
+      10.7,
+      8.24
+    ],
+    "sample": "gantt-200",
+    "note": "ms of page time from navigation; boot: the engine worker, bootEngine to ready; bootLongTasks: long tasks that start inside the boot",
+    "codeCacheHit": true,
+    "runs": [
+      {
+        "firstScheduleMs": 7024,
+        "boot": {
+          "manifestMs": 21.6,
+          "assetsMs": 573.2,
+          "compileMs": 0.1,
+          "streamed": true,
+          "instantiateMs": 468.7,
+          "requireMs": 630.8,
+          "totalMs": 1694.4,
+          "endedAt": 1796138338303.3
+        },
+        "bootLongTasks": [
+          {
+            "start": 522,
+            "duration": 57
+          },
+          {
+            "start": 1665,
+            "duration": 52
+          }
+        ],
+        "longestBootTaskMs": 57,
+        "load": 12.69
+      },
+      {
+        "firstScheduleMs": 5136,
+        "boot": {
+          "manifestMs": 25.8,
+          "assetsMs": 583.9,
+          "compileMs": 0,
+          "streamed": true,
+          "instantiateMs": 384.1,
+          "requireMs": 784.7,
+          "totalMs": 1778.5,
+          "endedAt": 1796138346231.5
+        },
+        "bootLongTasks": [
+          {
+            "start": 470,
+            "duration": 88
+          }
+        ],
+        "longestBootTaskMs": 88,
+        "load": 13.51
+      },
+      {
+        "firstScheduleMs": 4949,
+        "boot": {
+          "manifestMs": 7.1,
+          "assetsMs": 472.4,
+          "compileMs": 0,
+          "streamed": true,
+          "instantiateMs": 483.1,
+          "requireMs": 681.8,
+          "totalMs": 1644.4,
+          "endedAt": 1796138352017.4
+        },
+        "bootLongTasks": [
+          {
+            "start": 620,
+            "duration": 133
+          },
+          {
+            "start": 1154,
+            "duration": 113
+          }
+        ],
+        "longestBootTaskMs": 133,
+        "load": 14.91
+      }
+    ]
+  },
+  "iphone-14": {
+    "when": "2026-12-01T15:24:40.258Z",
+    "project": "iphone-14",
+    "device": "iPhone 14 emulation (WebKit)",
+    "cpuThrottle": 1,
+    "browser": "webkit 27.2",
+    "userAgent": "Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Mobile/15E148 Safari/604.1",
+    "build": "3dab8b1f-dirty",
+    "host": "Intel(R) Xeon(R) Processor @ 2.30GHz x4",
+    "loadAverageAtStart": [
+      16.18,
+      17.38,
+      12.36
+    ],
+    "sample": "gantt-200",
+    "note": "ms of page time from navigation; boot: the engine worker, bootEngine to ready; bootLongTasks: long tasks that start inside the boot",
+    "codeCacheHit": null,
+    "runs": [
+      {
+        "firstScheduleMs": 31387,
+        "boot": {
+          "manifestMs": 7,
+          "assetsMs": 1194,
+          "compileMs": 1,
+          "streamed": true,
+          "instantiateMs": 1763,
+          "requireMs": 1095,
+          "totalMs": 4060,
+          "endedAt": 1796138653721
+        },
+        "bootLongTasks": [],
+        "longestBootTaskMs": 0,
+        "load": 17.17
+      },
+      {
+        "firstScheduleMs": 17127,
+        "boot": {
+          "manifestMs": 11,
+          "assetsMs": 779,
+          "compileMs": 0,
+          "streamed": true,
+          "instantiateMs": 804,
+          "requireMs": 1117,
+          "totalMs": 2711,
+          "endedAt": 1796138683821
+        },
+        "bootLongTasks": [],
+        "longestBootTaskMs": 0,
+        "load": 16.18
+      },
+      {
+        "firstScheduleMs": 19010,
+        "boot": {
+          "manifestMs": 5,
+          "assetsMs": 713,
+          "compileMs": 0,
+          "streamed": true,
+          "instantiateMs": 708,
+          "requireMs": 1153,
+          "totalMs": 2579,
+          "endedAt": 1796138701239
+        },
+        "bootLongTasks": [],
+        "longestBootTaskMs": 0,
+        "load": 14.94
+      }
+    ]
+  }
+}
