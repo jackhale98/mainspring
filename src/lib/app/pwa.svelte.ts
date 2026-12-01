@@ -56,8 +56,11 @@ export class AppPwa implements PwaState {
 	installable = $state(INITIAL_PWA_STATE.installable);
 	installed = $state(INITIAL_PWA_STATE.installed);
 	persisted = $state<boolean | null>(INITIAL_PWA_STATE.persisted);
-	/** A service worker can run here (module comment). */
-	readonly supported: boolean;
+	/**
+	 * A service worker can run here (module comment); false too once the browser refused to
+	 * register it (blocked, or a private window that allows none).
+	 */
+	supported = $state(false);
 	/** Plans were kept here before this page started: not a first visit (9.4). */
 	readonly returning: boolean;
 	readonly build: string;

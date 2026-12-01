@@ -254,9 +254,32 @@ describe('startPwa', () => {
 			await tick();
 			expect(errors).toEqual([]);
 			expect(host.updateWaiting).toBe(false);
+			// Nothing will make it ready: the offline line is not offered.
+			expect(host.supported).toBe(false);
 		} finally {
 			process.off('unhandledRejection', onError);
 		}
+	});
+
+	it('takes a refused registration as no service worker', async () => {
+		const c = new FakeContainer(null);
+		c.register = () => Promise.reject(new DOMException('blocked', 'SecurityError'));
+		const host: PwaHost = {
+			offlineReady: false,
+			updateWaiting: false,
+			persisted: null,
+			supported: true,
+			prefs: null,
+		};
+		startPwa(host, {
+			container: c as unknown as ServiceWorkerContainer,
+			storage: null,
+			reload: () => undefined,
+			setTimeout: () => 0,
+			clearTimeout: () => undefined,
+		});
+		await tick();
+		expect(host.supported).toBe(false);
 	});
 
 	it('does not keep Reload waiting on a registration that never settles', async () => {

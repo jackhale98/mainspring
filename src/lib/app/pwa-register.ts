@@ -45,7 +45,8 @@ export interface PwaHost {
 	offlineReady: boolean;
 	updateWaiting: boolean;
 	persisted: boolean | null;
-	readonly supported: boolean;
+	/** Set false here when the browser refuses the registration. */
+	supported: boolean;
 	readonly prefs: PrefStorage | null;
 }
 
@@ -110,6 +111,11 @@ export function startPwa(host: PwaHost, env: PwaEnv = browserEnv()): PwaWorker {
 	};
 
 	let ready: Promise<ServiceWorkerRegistration | null> = Promise.resolve(null);
+	/** The browser will not run the worker: nothing is offered as offline. */
+	const refused = (): null => {
+		host.supported = false;
+		return null;
+	};
 	if (c) {
 		on(c, 'message', (e) => {
 			const m = (e as MessageEvent).data;
@@ -122,19 +128,18 @@ export function startPwa(host: PwaHost, env: PwaEnv = browserEnv()): PwaWorker {
 			step({ type: 'controller', had: before });
 			ask();
 		});
-		ready = c.register(sitePath('sw.js'), { scope: sitePath('') }).then(
-			(r: ServiceWorkerRegistration | undefined) => {
+		ready = c
+			.register(sitePath('sw.js'), { scope: sitePath('') })
+			.then((r: ServiceWorkerRegistration | undefined) => {
 				// A browser that blocks service workers may answer with nothing (Playwright's block does).
-				if (!r) return null;
+				if (!r) return refused();
 				reg = r;
 				follow(r.waiting);
 				follow(r.installing);
 				on(r, 'updatefound', () => follow(r.installing));
 				ask();
 				return r;
-			},
-			() => null,
-		);
+			}, refused);
 	}
 	env.storage?.persisted().then(
 		(p) => (host.persisted = p),
