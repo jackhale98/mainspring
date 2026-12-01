@@ -26,6 +26,9 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
   Pixel 7 and under `/mainspring/`; on an iPhone it is covered by the real-device smoke before the release.
 - **Whole-app guard.** `TOTAL_CAP` in `scripts/js-sizes.mjs` is 720,000 bytes gzip (was 700,000). The growth
   from T11 and T14 part two is in lazy chunks with their own caps; the first-load caps are unchanged.
+- **Commit sheet and Ctrl/Cmd+S (phase-4.md section 29).** The desktop Commit window is the shared bottom
+  sheet, centred, not a separate dialog; Ctrl/Cmd+S opens the Sync panel when there is nothing to save or
+  commit directly. Both kept.
 
 ## Decisions waiting for the user
 
