@@ -229,6 +229,13 @@ export class AppState implements AppStorageState {
 	emptiedAt = $state(0);
 	/** The New plan sheet (NewPlanSheet.svelte). */
 	newPlanOpen = $state(false);
+	/**
+	 * The Commit sheet (components/sync/CommitSheet.svelte, T14): opened by the Sync panel's Commit,
+	 * by Ctrl or Cmd+S on a GitHub plan, and by T16's "Commit merge".
+	 */
+	commitOpen = $state(false);
+	/** The conflict view (T16 mounts it; T14's panel and Commit sheet only ask for it). */
+	conflictOpen = $state(false);
 	phase = $state<Phase>('loading');
 	loadError = $state<string | null>(null);
 	workspace = $state.raw<Workspace | null>(null);

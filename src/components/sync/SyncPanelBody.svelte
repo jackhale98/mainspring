@@ -1,16 +1,23 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
-	What the Sync panel says (phase-4.md 11.1; T14), in the popover and in the phone's sheet: what the
-	state means in one plain sentence, where the plan lives (the location line), when it was last
-	kept, and the actions that exist today (`actionsOf`, lib/sync/panel.ts): "Copy the text" for
-	changes the store refused, "Open here instead" for a tab that does not hold the plan (both T4's,
-	lib/state/plan-actions.ts, the notice's own handlers).
+	What the Sync panel says and offers (phase-4.md 11.1; T14), in the popover and in the bottom
+	sheet: what the state means in one plain sentence, where the plan lives (the location line), when
+	it was last kept, and the buttons the state calls for (`actionsOf`, lib/sync/panel.ts):
 
-	T15 added the file buttons: Save to folder… (a plan only in this browser, where folders exist) and
-	Export plan files. T14 part two (after T7) fills the marked slots below, from the same `app.sync`
-	controller that `statusOf` already reads: Commit (GitHub: the Commit sheet) or Save (a folder),
-	Sync and Reconnect, with the queue list under them. Nothing else here changes: the control's status and this
-	body's sentence and rows already cover every `SyncStatus`.
+	- T4's: "Copy the text" for changes the store refused, "Open here instead" for a tab that does not
+	  hold the plan (lib/state/plan-actions.ts);
+	- the provider's (T14 part two), from the same `app.sync` controller that `statusOf` reads: Save
+	  (a folder), Commit… (GitHub: the Commit sheet, `app.commitOpen`), Sync (a folder: check it),
+	  Reconnect (access), Resolve conflicts… (T16's view, `app.conflictOpen`) and, for a merge with
+	  new warnings, Accept and commit (one tap, 26). A merge with a new error lists the errors with
+	  "Show in text" and offers no commit (18.9);
+	- the queue of commits waiting to be sent, each with Discard, which asks first (SyncQueue.svelte);
+	- T15's file buttons: Save to folder… (a plan only in this browser, where folders exist) and
+	  Export plan files.
+
+	While the controller works the buttons stay, but ask nothing (`aria-disabled`, so that the focus
+	stays on the one pressed). What a tap came to is said under them in a polite live region. The
+	Settings dialog (T17) goes where marked at the end.
 -->
 <script lang="ts">
 	import type { AppState } from '../../lib/state/app.svelte';
@@ -23,23 +30,37 @@
 		formatKept,
 		keptOf,
 		locationLine,
+		reconnectLabel,
+		resultNote,
+		savingLine,
 		sentenceOf,
+		type PanelAction,
 	} from '../../lib/sync/panel';
+	import { bySeverity, rowsOf } from '../../lib/sync/review-view';
+	import { saveFolder } from '../../lib/sync/save-key';
 	import { locationOf, statusOf } from '../../lib/sync/shown';
 	import { viewOf } from '../../lib/sync/status-view';
+	import type { SyncOutcome } from '../../lib/sync/types';
+	import type { TjpDiagnostic } from '../../lib/tjp/diagnostics-types';
 	import { storageStrings } from '../../lib/strings-storage';
 	import { syncStrings as S } from '../../lib/strings-sync';
+	import ReviewEdits from './ReviewEdits.svelte';
+	import ReviewList from './ReviewList.svelte';
+	import SyncQueue from './SyncQueue.svelte';
 
 	interface Props {
 		app: AppState;
+		/** Closes the panel (the Commit sheet and "Show in text" uncover the page). */
+		close?: (() => void) | undefined;
 	}
-	let { app }: Props = $props();
+	let { app, close }: Props = $props();
 	const N = storageStrings.notice;
 
 	const s = $derived(statusOf(app));
 	const v = $derived(viewOf(s));
+	const place = $derived(locationOf(app).kind);
 	const kept = $derived(keptOf(s));
-	const actions = $derived(actionsOf(s, app.readOnly));
+	const actions = $derived(actionsOf(s, app.readOnly, place));
 	const caps = capabilities();
 	/** Save to… and Export (T15): the same two as the chooser's, their pickers open from the click. */
 	const files = $derived(fileActionsOf(locationOf(app), app.readOnly, caps));
@@ -47,6 +68,83 @@
 	onMount(() => app.warmFiles());
 	let copied = $state<Copied | null>(null);
 	let busy = $state(false);
+
+	// What the controller is doing; the buttons it had stay while it works.
+	let resting = $state.raw<readonly PanelAction[]>([]);
+	$effect(() => {
+		if (s.kind !== 'working') resting = actions;
+	});
+	let tapping = $state(false);
+	const working = $derived(s.kind === 'working' || tapping);
+	const shown = $derived(s.kind === 'working' ? resting : actions);
+	let note = $state('');
+
+	/** What Reconnect needs: the folder's permission or the account's sign-in. */
+	const access = $derived(
+		s.kind === 'needs-access' ? s.access : place === 'folder' ? 'prompt' : 'signed-out',
+	);
+
+	function labelOf(a: PanelAction): string {
+		switch (a) {
+			case 'save':
+				return S.actions.save;
+			case 'commit':
+				return S.actions.commit;
+			case 'sync':
+				return place === 'folder' ? S.actions.sync.folder : S.actions.sync.github;
+			case 'reconnect':
+				return reconnectLabel(access);
+			case 'resolve':
+				return S.actions.resolve(s.kind === 'conflict' ? s.conflicts : 1);
+			case 'accept-review':
+				return S.actions.acceptReview(s.kind === 'review' ? s.warnings : 1);
+			default:
+				return '';
+		}
+	}
+
+	/** One tap: runs `f` (called at once, inside the click), then says what it came to. */
+	async function tap(
+		kind: 'save' | 'sync' | 'reconnect',
+		f: () => Promise<SyncOutcome | null>,
+	): Promise<void> {
+		if (working) return;
+		tapping = true;
+		note = '';
+		try {
+			const o = await f();
+			note = (o && resultNote(o, place === 'folder' ? 'folder' : 'github', kind)) ?? '';
+		} finally {
+			tapping = false;
+		}
+	}
+
+	function act(a: PanelAction): void {
+		const c = app.sync;
+		if (!c) return;
+		switch (a) {
+			case 'save':
+				void tap('save', () => saveFolder(app));
+				break;
+			case 'sync':
+				void tap('sync', () => c.sync());
+				break;
+			case 'reconnect':
+				void tap('reconnect', () => c.reconnect());
+				break;
+			case 'accept-review':
+				void tap('save', () => c.save({ anyway: true }));
+				break;
+			case 'commit':
+				app.commitOpen = true;
+				close?.();
+				break;
+			case 'resolve':
+				app.conflictOpen = true;
+				close?.();
+				break;
+		}
+	}
 
 	async function take(): Promise<void> {
 		if (busy) return;
@@ -57,37 +155,85 @@
 			busy = false;
 		}
 	}
+
+	// A merge that does not schedule: its engine errors, as the Commit sheet would list them.
+	let errors = $state.raw<readonly TjpDiagnostic[]>([]);
+	$effect(() => {
+		const c = app.sync;
+		if (s.kind !== 'blocked' || !c) {
+			errors = [];
+			return;
+		}
+		const abort = new AbortController();
+		void c.draft(abort.signal).then((d) => {
+			if (!abort.signal.aborted) errors = d?.errors ?? [];
+		});
+		return () => abort.abort();
+	});
+	const review = $derived(app.sync?.review ?? null);
+	const warnings = $derived(review ? bySeverity(review.messages).warnings : []);
+	const edits = $derived(review ? rowsOf(review.edits) : []);
+	const other = $derived(place === 'folder' ? 'folder' : 'github');
 </script>
 
 <div class="body" data-testid="sync-panel-body" data-kind={s.kind} data-tone={v.tone}>
-	<p class="state">{sentenceOf(s)}</p>
+	<p class="state">{sentenceOf(s, place)}</p>
 	<dl>
 		<!-- A sample is not stored anywhere yet: the sentence says where its copy will be. -->
 		{#if s.kind !== 'sample'}
 			<dt>{S.where}</dt>
 			<dd data-testid="sync-location">{locationLine(locationOf(app))}</dd>
 		{/if}
+		{#if savingLine(locationOf(app))}
+			<dt>{S.saving}</dt>
+			<dd data-testid="sync-saving">{savingLine(locationOf(app))}</dd>
+		{/if}
 		{#if kept}
 			<dt>{S.lastKept}</dt>
 			<dd>{kept.at === null ? S.notYet : formatKept(kept.at, Date.now())}</dd>
 		{/if}
 	</dl>
-	{#if actions.length > 0}
-		<div class="actions">
-			{#if actions.includes('copy-text')}
-				<button type="button" onclick={async () => (copied = await copyOpenText(app))}
-					>{copied?.path !== app.activeFile
-						? N.copyText
-						: copied.ok
-							? N.copied
-							: N.copyFailed}</button
-				>
-			{/if}
-			{#if actions.includes('open-here')}
-				<button type="button" class="primary" disabled={busy} onclick={take}>{N.openHere}</button>
-			{/if}
+	{#if s.kind === 'blocked' && errors.length > 0}
+		<ReviewList {app} messages={errors} kind="errors" intro={S.review.errorsIntro} onshow={close} />
+	{:else if s.kind === 'review' && warnings.length > 0}
+		<ReviewList
+			{app}
+			messages={warnings}
+			kind="warnings"
+			intro={S.review.warningsIntro}
+			onshow={close}
+		/>
+	{/if}
+	{#if shown.length > 0}
+		<div class="actions" data-testid="sync-actions">
+			{#each shown as a, i (a)}
+				{#if a === 'copy-text'}
+					<button type="button" onclick={async () => (copied = await copyOpenText(app))}
+						>{copied?.path !== app.activeFile
+							? N.copyText
+							: copied.ok
+								? N.copied
+								: N.copyFailed}</button
+					>
+				{:else if a === 'open-here'}
+					<button type="button" class="primary" disabled={busy} onclick={take}>{N.openHere}</button>
+				{:else}
+					<button
+						type="button"
+						data-action={a}
+						class:primary={i === 0 && a !== 'sync'}
+						aria-disabled={working ? 'true' : undefined}
+						onclick={() => act(a)}>{labelOf(a)}</button
+					>
+				{/if}
+			{/each}
 		</div>
 	{/if}
+	<p class="note" role="status" data-testid="sync-note">{note}</p>
+	{#if (s.kind === 'blocked' || s.kind === 'review') && edits.length > 0}
+		<ReviewEdits rows={edits} place={other} />
+	{/if}
+	<SyncQueue {app} onnote={(t) => (note = t)} />
 	<div class="actions" data-testid="sync-files">
 		{#each files as f (f)}
 			<!-- Straight from the click: the folder picker or the share sheet needs the tap (plan-chooser.ts). -->
@@ -111,12 +257,7 @@
 			{app.filesLoad === 'failed' ? S.prepareFailed : S.preparing}
 		</p>
 	{/if}
-	<!-- T14 part two, slots (after T7; see the module comment). Each is a button of `.actions`:
-	     [slot: save]      a folder's Save (Ctrl/Cmd+S), `app.sync.save()`;
-	     [slot: commit]    GitHub's Commit, which opens the Commit sheet (`app.sync.draft()`);
-	     [slot: sync]      `app.sync.sync()`, and Reconnect when the status is `needs-access`;
-	     [slot: queue]     `app.sync.queue`, with Discard (asks first);
-	     [slot: settings]  the Settings dialog (T17). Save to… and Export are the buttons above (T15). -->
+	<!-- [slot: settings] the Settings dialog (T17). -->
 </div>
 
 <style>
@@ -165,7 +306,7 @@
 		background: var(--color-accent);
 		color: var(--color-accent-text);
 	}
-	button.primary:hover:not(:disabled) {
+	button.primary:hover:not(:disabled):not([aria-disabled='true']) {
 		background: var(--color-accent-hover);
 	}
 	.note {
@@ -173,11 +314,20 @@
 		color: var(--color-text-muted);
 		font-size: var(--text-xs);
 	}
+	/* Empty, it is still a live region, but takes no room. */
+	.note:empty {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
 	button.blocked {
 		opacity: 0.65;
 		cursor: progress;
 	}
-	button:disabled {
+	button:disabled,
+	button[aria-disabled='true'] {
 		opacity: 0.6;
 		cursor: progress;
 	}

@@ -33,9 +33,12 @@ import zlib from 'node:zlib';
  * The whole app, every script in dist/_astro (the build with the test pages in CI): a tripwire
  * against creep, not a budget (user, 2026-11-30; phase-4.md 27). Raised from 650,000 to 700,000
  * when the lazy GitHub provider (T8, 10,429 bytes) took the CI build to 651,147, with the rest of
- * Phase 4's lazy views still to come (the Pages build that ships was 638,035).
+ * Phase 4's lazy views still to come (the Pages build that ships was 638,035). Raised from 700,000
+ * to 720,000 with T14 part two (2026-12-01): its lazy Commit sheet, review views, queue and
+ * Ctrl+S module, and the panel's and the controller's copy, took the CI build from 694,440 to
+ * 705,728 (11,288 bytes, all in lazy chunks with caps of their own); T11, T15 and T16 are still to come.
  */
-export const TOTAL_CAP = 700_000;
+export const TOTAL_CAP = 720_000;
 export const VISUAL_FIRST_CAP = 350_000;
 export const TEXT_FIRST_CAP = 455_000;
 /**
@@ -104,9 +107,24 @@ export const CHUNK_CAPS = [
 	// The Sync panel behind the status control (T14, phase-4.md 11.1): a popover or a bottom sheet with
 	// the state's sentence, the location and the actions that exist, and its copy (strings-sync.ts), fetched
 	// by the first press of the control and by no first load (2,445 bytes on 2026-11-24; 2,897 on
-	// 2026-11-30 with T15's Export and Save to folder… buttons and their waiting state). T14 part two
-	// adds the Commit, Sync and Save actions to it, and raises this cap with them.
+	// 2026-11-30 with T15's Export and Save to folder… buttons and their waiting state; 3,326 on
+	// 2026-12-01 with T14 part two's provider buttons, the queue and the note under them, whose
+	// lists and review views are the chunks below).
 	{ name: 'sync-panel', pattern: /^SyncPanel\./, cap: 3_600, lazy: true },
+	// The Commit sheet (T14 part two): the message, the files, the check line, "Commit anyway", the
+	// question and the problem views, and its copy (strings-commit.ts); fetched by the panel's Commit or
+	// Ctrl or Cmd+S, never by a first load (4,049 bytes on 2026-12-01).
+	{ name: 'commit-sheet', pattern: /^CommitSheet\./, cap: 4_400, lazy: true },
+	// What the panel and the sheet share for a merge that needs a look (26): the messages with Show in text,
+	// what each side changed, the queue's list and its Discard question, and the diff of a side's lines
+	// (1,886 bytes on 2026-12-01).
+	{ name: 'sync-review', pattern: /^ReviewList\./, cap: 2_100, lazy: true },
+	// Ctrl or Cmd+S (save-key.ts): which of Save, Commit or the panel the key is for, and a folder's Save
+	// with its question; fetched by the first press of the key (1,668 bytes on 2026-12-01).
+	{ name: 'sync-save-key', pattern: /^save-key\./, cap: 1_900, lazy: true },
+	// The panel's and the controller's copy (strings-sync.ts), shared by their chunks (2,220 bytes on
+	// 2026-12-01 with the buttons, the queue and the review's words).
+	{ name: 'strings-sync', pattern: /^strings-sync\./, cap: 2_500, lazy: true },
 	// The plan chooser behind the plan chip (T15, phase-4.md 11.1): the popover or sheet, the list, the
 	// hidden file inputs; fetched by the first press of the chip, never by a first load (2,560 bytes
 	// on 2026-11-30).
@@ -191,19 +209,23 @@ const refs = (text, re) => [...text.matchAll(re)].map((m) => m[1]);
  */
 export function viewChunkSet(sources, html) {
 	const firstLoad = new Set();
-	const walk = (start, re, into) => {
+	// `stop`: chunks whose own imports are not followed. A chunk a first load fetches may be shared
+	// with the People views (a shared module is named after one of its members, such as the status
+	// control's chunk); what it imports lazily is the first load's own (the Sync panel, the Commit
+	// sheet), not a People view's.
+	const walk = (start, re, into, stop = new Set()) => {
 		const todo = [...start];
 		while (todo.length) {
 			const f = todo.pop();
 			if (into.has(f) || !(f in sources)) continue;
 			into.add(f);
-			todo.push(...refs(sources[f], re));
+			if (!stop.has(f)) todo.push(...refs(sources[f], re));
 		}
 	};
 	walk(refs(html, ENTRY_REF), STATIC_REF, firstLoad);
 	const shell = Object.keys(sources).filter((f) => /^(PeopleView|ResourcePanel)/.test(f));
 	const reach = new Set();
-	walk(shell, ANY_REF, reach);
+	walk(shell, ANY_REF, reach, firstLoad);
 	const shared = new Set();
 	walk(
 		Object.keys(sources).filter((f) => /^(compute|health-checks|WhyHere)\./.test(f)),
