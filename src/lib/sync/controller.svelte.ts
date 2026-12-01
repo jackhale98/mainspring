@@ -150,7 +150,11 @@ export class Controller implements SyncController {
 	}
 
 	resolve(r: readonly Resolution[]): Promise<SyncOutcome> {
-		return this.core.merges.resolve(r);
+		return this.core.merges.resolve(r).then((o) => {
+			// Keeping ours may change no text, yet leave changes to save (18.6; re-check).
+			if (o.kind === 'merged' && o.commit) this.#autoSaveSoon();
+			return o;
+		});
 	}
 
 	discardQueued(writeId: string): Promise<void> {
@@ -178,7 +182,11 @@ export class Controller implements SyncController {
 			this.#recount = null;
 			if (!this.core.disposed) this.core.recount();
 		}, RECOUNT_MS);
-		// 18.6: a folder saves itself only when the person turned that on (off by default).
+		this.#autoSaveSoon();
+	}
+
+	/** 18.6: a folder saves itself only when the person turned that on (off by default). */
+	#autoSaveSoon(): void {
 		if (this.location.kind !== 'folder' || this.location.autoSave !== true) return;
 		if (this.#autoSave !== null) clearTimeout(this.#autoSave);
 		this.#autoSave = setTimeout(() => {

@@ -95,7 +95,10 @@ export class MergeFlow {
 					c.live();
 					return await this.#again(next);
 				}
-				if (head === c.base.revision) return { kind: 'clean', pulled: false };
+				if (head === c.base.revision) {
+					await this.#unpend();
+					return { kind: 'clean', pulled: false };
+				}
 				const theirs = await this.readGitHub();
 				c.live();
 				if (await this.#landed(theirs, theirs.parents)) return { kind: 'clean', pulled: false };
@@ -109,8 +112,10 @@ export class MergeFlow {
 			);
 			c.live();
 			if (fc.kind === 'gone') return stop(c.failedRead(gone()));
-			if (fc.kind === 'same')
+			if (fc.kind === 'same') {
+				await this.#unpend();
 				return c.stored ? this.#again(null) : { kind: 'clean', pulled: false };
+			}
 			if (fc.kind === 'touched') {
 				await c.setBase({ ...c.base, revision: fc.revision });
 				return c.stored ? this.#again(null) : { kind: 'clean', pulled: false };
@@ -168,6 +173,20 @@ export class MergeFlow {
 			sent.map((w) => w.id),
 		);
 		return true;
+	}
+
+	/**
+	 * The head is the base: a pending merge of another revision is one the branch no longer reaches
+	 * (it was forced back), so there is nothing to take in again; it goes (T7 re-check P1), and with
+	 * it a merge record that held nothing else.
+	 */
+	async #unpend(): Promise<void> {
+		const c = this.#c;
+		const m = c.base.merge;
+		if (!m?.pending) return;
+		const { pending: _pending, ...rest } = m;
+		const empty = rest.chain === null && rest.over.size === 0 && rest.edits.length === 0;
+		await c.setBase({ ...c.base, merge: empty ? null : rest });
 	}
 
 	/** A conflict waits: a newer remote side replaces theirs (choices kept by id), else nothing. */
@@ -384,12 +403,15 @@ export class MergeFlow {
 		const c = this.#c;
 		const stopped = await this.waiting();
 		if (stopped) return stopped;
-		const auto = c.auto;
-		if (auto === null || c.d.workspace.snapshot().version !== auto) {
+		// "Commit merge" waits for the person; it is not waiting for the network (re-check).
+		const waits = (): SyncOutcome => {
+			c.wait = null;
 			return { kind: 'merged', commit: true };
-		}
+		};
+		const auto = c.auto;
+		if (auto === null || c.d.workspace.snapshot().version !== auto) return waits();
 		const check = await c.checked(auto);
-		if (check.version !== auto || c.auto !== auto) return { kind: 'merged', commit: true };
+		if (check.version !== auto || c.auto !== auto) return waits();
 		if (!check.ok) {
 			c.auto = null;
 			c.blocked = Math.max(check.errors.length, 1);
