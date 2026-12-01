@@ -172,23 +172,21 @@ export function* dedupeSteps(
 			// inside another resource): each choice must keep its side's copy where that side wrote
 			// it. Held at ours' copy alone, Take theirs put theirs' text at ours' place, outside the
 			// block whose `allocate` covered it (T6 review round 5). One conflict over both places,
-			// from the first copy to the last, when the text between is each side's own; else the
-			// whole file (rare; both orders decide alike).
+			// from the first copy to the last, whose text between stays merged three-way (both
+			// sides' edits there kept whichever is taken; `atOurs` null unless the region is ours'
+			// own text). Only when another conflict lies between is it the whole file, a `text`
+			// conflict (review round 6); both orders decide alike.
 			const span: Rng = { from: Math.min(cut.from, held.from), to: Math.max(cut.to, held.to) };
 			const without = (r: Rng): string =>
 				slice(text, { from: span.from, to: r.from }) + slice(text, { from: r.to, to: span.to });
 			const [mine, yours] = [without(cut), without(held)];
-			const tl = linesOf(d.texts[2], t[0] as SyntaxNode);
 			const first = held.from < cut.from;
 			const atOurs: Rng = first
 				? { from: ol.from, to: ol.from + mine.length }
 				: { from: ol.to - mine.length, to: ol.to };
-			const atTheirs: Rng = first
-				? { from: tl.to - yours.length, to: tl.to }
-				: { from: tl.from, to: tl.from + yours.length };
 			const own = (s: string, r: Rng, want: string): boolean =>
 				r.from >= 0 && r.to <= s.length && slice(s, r) === want;
-			if (own(d.texts[1], atOurs, mine) && own(d.texts[2], atTheirs, yours) && !busy(span)) {
+			if (!busy(span)) {
 				cuts.push({
 					cut,
 					conflict: {
@@ -197,7 +195,7 @@ export function* dedupeSteps(
 						ours: mine,
 						theirs: yours,
 						at: span,
-						atOurs,
+						atOurs: own(d.texts[1], atOurs, mine) ? atOurs : null,
 						atBase: bl ?? baseAt(ol.from),
 						both: false,
 					},
@@ -209,7 +207,7 @@ export function* dedupeSteps(
 				text: o0,
 				conflicts: [
 					{
-						subject,
+						subject: { kind: 'text' },
 						base: b0 || null,
 						ours: o0 || null,
 						theirs: t0 || null,

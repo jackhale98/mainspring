@@ -78,6 +78,14 @@ const CASES: Record<string, readonly [string, string, string]> = {
 		rev.replace('task t', 'resource joe "Joe"\ntask t'),
 		rev.replace('  resource a "A"\n', '  resource a "A"\n  resource joe "Joe K"\n'),
 	],
+	// Round 6: theirs also edits a resource between the two places; it stays merged.
+	rjBetween: [
+		rev.replace('task t', 'resource b "B"\ntask t'),
+		rev.replace('task t', 'resource b "B"\nresource joe "Joe"\ntask t'),
+		rev
+			.replace('  resource a "A"\n', '  resource a "A"\n  resource joe "Joe K"\n')
+			.replace('task t', 'resource b "Bee"\ntask t'),
+	],
 	alloc: [
 		`${H}resource a "A"\n${task('t', '  effort 1d\n  allocate dev\n')}${u}`,
 		`${H}resource a "A"\n${task('t2', '  effort 1d\n  allocate a\n')}resource r "R"\n${u}`,
