@@ -10,7 +10,7 @@
 import type { SyntaxNode } from '@lezer/common';
 import { at, independent, type BlockPlan } from './check';
 import type { Element } from './elements';
-import { blockKind } from './hints';
+import { attrName, blockKind, statementKey } from './hints';
 import { emit, SIDES, textOf, type Cx, type Parent, type SideIx, type Tri } from './emit';
 import type { Seq } from './keyed';
 import type { Rng } from './out';
@@ -23,6 +23,19 @@ export function only(e: Element | undefined): SyntaxNode | null {
 }
 
 /** An element's statement by side and start (check.ts `at`), '' when it is not one statement. */
+/**
+ * Whether an element declares something other than a task (a resource, account, shift, macro,
+ * flag …): statements after it may use it, so it is never moved behind them. A task keeps its
+ * place (task order shows in reports).
+ */
+export function declaresAhead(cx: Cx, s: SideIx, e: Element): boolean {
+	const st = only(e);
+	if (!st) return false;
+	const text = cx.sides[s].text;
+	const kind = blockKind(st);
+	return kind ? kind !== 'task' : statementKey(st, text) !== attrName(st, text);
+}
+
 export const key = (s: SideIx, e: Element): string => {
 	const st = only(e);
 	return st ? at(s, st) : '';
@@ -243,7 +256,9 @@ export function emitPlanned(
 		const standing = new Set(stands.values());
 		const firstRest = mid[yields].findIndex((e) => !standing.has(e));
 		const loose = [...stands].filter(([k]) => !here.has(k)).map(([, e]) => e);
-		const early = (e: Element): boolean => firstRest < 0 || mid[yields].indexOf(e) < firstRest;
+		// A declaration goes first: the taken side's run may use it (review round 5, alloc).
+		const early = (e: Element): boolean =>
+			firstRest < 0 || mid[yields].indexOf(e) < firstRest || declaresAhead(cx, yields, e);
 		for (const e of loose.filter(early)) one(yields, e);
 		const inMid = new Set(mid[taken]);
 		for (const e of gaps[taken]) {

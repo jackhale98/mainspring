@@ -9,7 +9,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { both, count, H, kinds } from './swap-testing';
-import { merge1 } from './testing';
+import { merge1, resolveEach } from './testing';
 import { resolutionProblems } from './resolution-testing';
 
 const T = (body: string): string => `${H}task t "T" {\n${body}}\n`;
@@ -90,8 +90,36 @@ describe('a kept copy of an identical addition in a run that conflicts, its twin
 	});
 });
 
+describe('a declaration taken off a run’s end (review round 5, alloc)', () => {
+	const head = `${H}flags a, f\nresource dev "Dev"\n`;
+	const task = (id: string, body: string): string => `task ${id} "${id}" {\n${body}}\n`;
+	const u = task('u', '  effort 1d\n  allocate dev\n');
+	const sides = [
+		`${head}resource a "A"\n${task('t', '  effort 1d\n  allocate dev\n')}${u}`,
+		`${head}resource a "A"\n${task('t2', '  effort 1d\n  allocate a\n')}resource r "R"\n${u}`,
+		`${head}resource r "R"\nresource a "A"\n${task('t', '  effort 3d\n  allocate r\n')}${u}`,
+	] as const;
+
+	it('goes before the run’s conflict, so no choice uses it before it is declared', () => {
+		const r = both(...sides);
+		expect(kinds(r.c)).toEqual(['text|']);
+		for (const [x, y] of [
+			[1, 2],
+			[2, 1],
+		] as const) {
+			const m = merge1(sides[0], sides[x], sides[y]);
+			for (const take of ['ours', 'theirs'] as const) {
+				const text = resolveEach(m, take).get('plan.tjp') ?? '';
+				expect(count(text, /resource r "R"/g)).toBe(1);
+				const use = text.indexOf('allocate r');
+				if (use >= 0) expect(text.indexOf('resource r "R"')).toBeLessThan(use);
+			}
+		}
+	});
+});
+
 describe('a held statement at a run’s end', () => {
-	it('is its own conflict after the run’s (review: the end of ours’ run)', () => {
+	it('is its own conflict beside the run’s, before it as it declares a resource (review: the end of ours’ run)', () => {
 		const top = `${H}resource ann "Ann"\n`;
 		const t = 'task t "T" {\n  effort 1d\n}\n';
 		const kim = (body: string): string => `resource kim "Kim" {\n  ${body}\n}\n`;

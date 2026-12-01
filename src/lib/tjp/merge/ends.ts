@@ -13,7 +13,7 @@ import { emit, SIDES, textOf, type Cx, type Parent, type SideIx, type Tri } from
 import type { Seq } from './keyed';
 import type { IxRange } from './lines';
 import type { Rng } from './out';
-import { emitOne, held, holesIn, key } from './planned';
+import { declaresAhead, emitOne, held, holesIn, key } from './planned';
 
 const whole = (e: Element): Rng => ({ from: e.from, to: e.to });
 
@@ -203,13 +203,22 @@ export function asUsual(
 				(e) => [s, e] as const,
 			),
 		);
-	for (const [s, e] of ends(0)) emitOne(cx, s, e, t.pos, parent, plan);
+	// What is taken off the end and declares something goes before the run: Take theirs of a run
+	// that uses it would otherwise hold the use before the declaration (review round 5, alloc).
+	const tail = ends(1);
+	const ahead = tail.filter(([s, e]) => declaresAhead(cx, s, e));
+	for (const [s, e] of [...ends(0), ...ahead]) emitOne(cx, s, e, t.pos, parent, plan);
 	const start = (s: 1 | 2): number => {
 		const [lo, hi] = cuts[s];
 		const last = taken[s][lo - 1];
 		return run[s][0]?.from ?? taken[s][hi]?.from ?? (last ? last.to : t.pos[s]);
 	};
-	return { run, pos: [t.pos[0], start(1), start(2)], gaps: t.gaps, post: [...ends(1), ...t.post] };
+	return {
+		run,
+		pos: [t.pos[0], start(1), start(2)],
+		gaps: t.gaps,
+		post: [...tail.filter((x) => !ahead.includes(x)), ...t.post],
+	};
 }
 
 /** Emits what follows a run (`Trimmed.post`): a held statement as its conflict. */
