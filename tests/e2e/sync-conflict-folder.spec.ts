@@ -122,3 +122,40 @@ test('Later leaves the folder and the text alone', async ({ page }) => {
 	await expect(group(page, 'X').getByRole('radio', { name: 'Take theirs' })).toBeChecked();
 	await expect(apply(page)).not.toHaveAttribute('aria-disabled', 'true');
 });
+
+test('a merge that does not schedule says so, lists the errors, and Save still writes it (18.9)', async ({
+	page,
+}) => {
+	const g = group(page, 'X');
+	await choose(g, 'Edit…');
+	await typeEdit(g, 'effort 6d\n  depends !nope');
+	const done = await applyToDone(page);
+	await expect(done.getByTestId('conflict-done-heading')).toHaveText('The merge is applied');
+	// Never "The plan schedules" when it does not.
+	await expect(done).not.toContainText('The plan schedules');
+	await expect(done.getByTestId('conflict-done-text')).toContainText(
+		'The merged plan has 1 error.',
+	);
+	await expect(done.getByTestId('review-errors')).toBeVisible();
+	await expect(done.getByRole('button', { name: 'Show in text' })).toBeVisible();
+	await expect(control(page)).toHaveAttribute('data-kind', 'changes');
+	await view(page).getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(view(page)).toBeHidden();
+	await expect(control(page)).toHaveAttribute('data-kind', 'saved', { timeout: 30_000 });
+	expect(await planOnDisk(page)).toContain('depends !nope');
+});
+
+test('a Save that finds the folder changed again goes back to choosing, with the new conflict', async ({
+	page,
+}) => {
+	await choose(group(page, 'X'), 'Keep mine');
+	await applyToDone(page);
+	// Another program writes the same line again before Save.
+	await writeOnDisk(page, 'plan.tjp', PLAN.replace('effort 3d', 'effort 11d'));
+	await view(page).getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(view(page).getByTestId('conflict-note')).toHaveAttribute('data-kind', 'again');
+	await expect(view(page).getByTestId('conflict-group')).toHaveCount(1);
+	await expect(group(page, 'X').getByTestId('conflict-theirs')).toHaveText('effort 11d');
+	expect(await planOnDisk(page)).toBe(PLAN.replace('effort 3d', 'effort 11d'));
+	await expect(control(page)).toHaveAttribute('data-kind', 'conflict');
+});

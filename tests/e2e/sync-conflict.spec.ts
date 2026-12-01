@@ -137,6 +137,8 @@ test.describe('one merge with a conflict of every kind', () => {
 				'Choose what to keep for 7 more conflicts.',
 			);
 			await expect(apply(page)).toHaveAttribute('aria-disabled', 'true');
+			// Apply says "Apply" until every conflict has a choice, then how many (N1).
+			await expect(apply(page)).toHaveText('Apply');
 			await expect(group(page, 'Alpha').getByTestId('conflict-effect')).toHaveText(
 				'Nothing chosen yet.',
 			);
@@ -208,6 +210,7 @@ test.describe('one merge with a conflict of every kind', () => {
 			await openView(page);
 			await pick(page, ALL(w));
 			await expect(view(page).getByTestId('conflict-left')).toHaveCount(0);
+			await expect(apply(page)).toHaveText('Apply 7 choices');
 			const done = await applyToDone(page);
 			await expect(done.getByTestId('conflict-done-heading')).toHaveText('The merge is applied');
 			await expect(done.getByTestId('conflict-done-heading')).toBeFocused();
@@ -392,6 +395,25 @@ test.describe('while a conflict waits', () => {
 		expect(onGitHub(github)['plan.tjp']).toBe(plan);
 	});
 
+	test('when editing made mine the same as theirs, nothing is left to choose and Apply takes theirs in', async ({
+		page,
+		github,
+	}) => {
+		await alphaConflict(page, github);
+		expect(await call(page, 'replaceText', 'plan.tjp', 'effort 5d', 'effort 8d')).toBe(true);
+		await openView(page);
+		await expect(view(page).getByTestId('conflict-header')).toHaveText(
+			'No conflicts are left. Apply takes in the other side’s changes.',
+		);
+		await expect(view(page).getByTestId('conflict-group')).toHaveCount(0);
+		await expect(apply(page)).toHaveText('Apply');
+		await expect(apply(page)).not.toHaveAttribute('aria-disabled', 'true');
+		// The status control and the panel do not say "0 conflicts" either.
+		await expect(control(page)).toHaveAccessibleName('Sync status: Conflict');
+		await applyToDone(page);
+		expect((await call(page, 'texts'))['plan.tjp']).toBe(ALPHA_THEIRS);
+	});
+
 	test('a conflict that appears meanwhile needs its own choice; the earlier one stays chosen', async ({
 		page,
 		github,
@@ -437,6 +459,43 @@ test.describe('while a conflict waits', () => {
 		expect((await call(page, 'texts'))['plan.tjp']).toBe(plan);
 		await commitMerge(page);
 		expect(onGitHub(github)['plan.tjp']).toBe(plan);
+	});
+});
+
+test.describe('a merge that needs a look (26)', () => {
+	test('Edit… that brings a new warning: Review and commit opens the Commit sheet, nothing is committed until accepted', async ({
+		page,
+		github,
+	}) => {
+		await openPlan(page, TOKEN_A);
+		pushTheirs(github, { 'plan.tjp': BASE['plan.tjp']!.replace('effort 3d', 'effort 8d') });
+		expect(await call(page, 'replaceText', 'plan.tjp', 'effort 3d', 'effort 5d')).toBe(true);
+		await syncToConflict(page, () => call(page, 'sync'));
+		const head = github.head(REPO);
+		await openView(page);
+		const g = group(page, 'Alpha');
+		await choose(g, 'Edit…');
+		// A statement said twice: neither side had that warning.
+		await typeEdit(g, 'effort 6d\n  priority 100\n  priority 200');
+		const done = await applyToDone(page);
+		await expect(done.getByTestId('conflict-done-heading')).toHaveText('The merge needs a look');
+		await expect(done.getByTestId('conflict-done-heading')).toBeFocused();
+		await expect(done.getByTestId('review-warnings')).toBeVisible();
+		await expect(done.getByTestId('review-message').first()).toContainText('Warning:');
+		await expect(control(page)).toHaveAttribute('data-kind', 'review');
+		expect(github.head(REPO)).toBe(head);
+		await done.getByTestId('conflict-commit').click();
+		await expect(view(page)).toBeHidden();
+		await expect(sheet(page)).toBeVisible();
+		await expect(sheet(page).getByTestId('review-warnings')).toBeVisible();
+		// Nothing is committed by looking.
+		expect(github.head(REPO)).toBe(head);
+		await sheet(page).getByRole('button', { name: 'Accept the warning and commit' }).click();
+		await expect(sheet(page)).toBeHidden();
+		await expect(control(page)).toHaveAttribute('data-kind', 'saved', { timeout: 60_000 });
+		expect(onGitHub(github)['plan.tjp']).toBe(
+			BASE['plan.tjp']!.replace('effort 3d', 'effort 6d\n  priority 100\n  priority 200'),
+		);
 	});
 });
 

@@ -11,9 +11,12 @@
 -->
 <script lang="ts">
 	import {
+		commentDropped,
 		editOf,
 		effectOf,
 		linesOf,
+		seedSide,
+		staleEdit,
 		startOf,
 		type ConflictGroup,
 	} from '../../lib/sync/conflict-view';
