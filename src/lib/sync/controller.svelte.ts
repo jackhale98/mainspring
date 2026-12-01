@@ -19,6 +19,7 @@
 import { onReturn } from '../storage/folder-changes';
 import type { Location } from '../storage/types';
 import type { CommitDraft, ConflictState, MergeReview, Resolution, SaveOptions } from './types';
+import type { ResolveOptions } from './types';
 import type { SyncController, SyncOutcome, SyncStatus } from './types';
 import { SyncCore, type CoreView, type SyncDeps } from './core';
 
@@ -149,8 +150,8 @@ export class Controller implements SyncController {
 		return this.core.sync();
 	}
 
-	resolve(r: readonly Resolution[]): Promise<SyncOutcome> {
-		return this.core.merges.resolve(r).then((o) => {
+	resolve(r: readonly Resolution[], opts?: ResolveOptions): Promise<SyncOutcome> {
+		return this.core.merges.resolve(r, opts).then((o) => {
 			// Keeping ours may change no text, yet leave changes to save (18.6; re-check).
 			if (o.kind === 'merged' && o.commit) this.#autoSaveSoon();
 			return o;

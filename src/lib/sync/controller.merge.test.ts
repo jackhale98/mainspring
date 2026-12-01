@@ -122,6 +122,58 @@ describe('a conflict (8.3)', () => {
 	});
 });
 
+describe('holding choices (T16: resolve with apply: false)', () => {
+	async function conflicted() {
+		const r = await rig();
+		const a = await r.device();
+		a.type('plan.tjp', 'effort 3d', 'effort 5d');
+		r.push({ 'plan.tjp': X_EFFORT('8d')['plan.tjp'] });
+		expect(await a.c.sync()).toEqual({ kind: 'conflict', conflicts: 1 });
+		return { r, a, id: a.c.conflict!.merge.conflicts[0]!.id };
+	}
+
+	it('stores a choice for every conflict and applies nothing', async () => {
+		const { a, id } = await conflicted();
+		const before = a.texts();
+		const o = await a.c.resolve([{ conflict: id, take: 'theirs' }], { apply: false });
+		expect(o).toEqual({ kind: 'conflict', conflicts: 0 });
+		expect(a.texts()).toEqual(before);
+		expect(a.c.status).toEqual({ kind: 'conflict', conflicts: 1 });
+		expect(a.c.conflict?.choices).toEqual([{ conflict: id, take: 'theirs' }]);
+		expect((await a.store.open(a.c.core.d.id))?.conflict?.choices).toEqual([
+			{ conflict: id, take: 'theirs' },
+		]);
+		// The kept choice is applied by the next resolve that applies.
+		expect(await a.c.resolve([])).toEqual({ kind: 'merged', commit: false });
+		expect(a.texts()['plan.tjp']).toContain('effort 8d');
+	});
+
+	it('shows the merge of the text now, so a view opened later is current', async () => {
+		const { a, id } = await conflicted();
+		expect(a.c.conflict?.merge.conflicts[0]?.ours).toBe('effort 5d');
+		a.type('plan.tjp', 'effort 5d', 'effort 6d');
+		// Still the last computation until it is asked for again.
+		expect(a.c.conflict?.merge.conflicts[0]?.ours).toBe('effort 5d');
+		expect(await a.c.resolve([], { apply: false })).toEqual({ kind: 'conflict', conflicts: 1 });
+		const now = a.c.conflict!.merge.conflicts;
+		expect(now.map((c) => c.ours)).toEqual(['effort 6d']);
+		// Only the side that changed the region gets a new id when it widens; this one keeps it.
+		expect(now[0]!.id).toBe(id);
+	});
+
+	it('does not apply when the text came to need no choice, and tells how many are open', async () => {
+		const { a } = await conflicted();
+		a.type('plan.tjp', 'effort 5d', 'effort 8d');
+		const o = await a.c.resolve([], { apply: false });
+		expect(o).toEqual({ kind: 'conflict', conflicts: 0 });
+		expect(a.c.conflict?.merge.conflicts).toEqual([]);
+		expect(a.c.status.kind).toBe('conflict');
+		// Applying merges the other side in as one clean merge.
+		expect(await a.c.resolve([])).toMatchObject({ kind: 'merged' });
+		expect(a.c.conflict).toBeNull();
+	});
+});
+
 describe('needs review (26)', () => {
 	// The engine's view of two edits that each schedule alone: one side's `end` with the other's
 	// `depends` on one task is overspecified (an error), a priority above the dependency's is a
