@@ -30,6 +30,8 @@ import { READY_TIMEOUT_MS, strip } from './lib/text-mode';
 test.setTimeout(READY_TIMEOUT_MS * 3);
 
 const NEXT = 'ffffffff-209912312359';
+/** A build no window runs (its cache made by hand). */
+const OLDER = '00000000-202001010000';
 const own = (JSON.parse(fs.readFileSync(path.join(DIST, 'version.json'), 'utf8')) as { id: string })
 	.id;
 
@@ -119,6 +121,15 @@ test('a second build’s worker waits; Reload activates it, asking first only wh
 	expect(await controllerBuild(page)).toBe(own);
 	const engine = await engineEntries(page, site.base);
 	expect(engine).toHaveLength(3);
+	// An older build no window runs any more, and another base's cache on the same origin.
+	const abandoned = appCacheName(OLDER, site.base);
+	const elsewhere = appCacheName(OLDER, site.base === '/' ? '/elsewhere/' : '/');
+	await page.evaluate(
+		async (names) => {
+			for (const n of names) await (await caches.open(n)).put('/x', new Response('x'));
+		},
+		[abandoned, elsewhere],
+	);
 
 	await test.step('the second build’s worker installs and waits', async () => {
 		const sw = fs.readFileSync(path.join(DIST, 'sw.js'), 'utf8');
@@ -177,9 +188,14 @@ test('a second build’s worker waits; Reload activates it, asking first only wh
 		await scheduled(page);
 		expect(dialogs).toHaveLength(asked);
 		expect(await controllerBuild(page)).toBe(NEXT);
-		// The first build's cache goes once this page, now of the second build, has said so.
-		await expect.poll(() => cacheNames(page)).not.toContain(appCacheName(own, site.base));
-		expect(await cacheNames(page)).toContain(appCacheName(NEXT, site.base));
+		// The tidy (review M1, L1): a build no window runs goes once the page has said its build;
+		// another base's cache stays. The second build here is its sw.js only, so the reloaded page
+		// still runs the first build's code and says so: that build's cache stays too.
+		await expect.poll(() => cacheNames(page)).not.toContain(abandoned);
+		const names = await cacheNames(page);
+		expect(names).toContain(appCacheName(NEXT, site.base));
+		expect(names).toContain(appCacheName(own, site.base));
+		expect(names).toContain(elsewhere);
 		// The engine the two builds share stays cached: nothing was fetched again.
 		expect(await engineEntries(page, site.base)).toEqual(engine);
 		await expect
@@ -265,10 +281,4 @@ test('a tab of the old build keeps its own files when another tab updates (revie
 		}
 	}, site.base + rel);
 	expect(loadedChunk).toBe('loaded');
-
-	// Once no page of the first build is left, its cache goes.
-	await b.close();
-	await page.reload();
-	await scheduled(page);
-	await expect.poll(async () => (await cacheNames(page)).some((n) => n.endsWith(own))).toBe(false);
 });
