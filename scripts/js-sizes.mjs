@@ -159,9 +159,11 @@ export const CHUNK_CAPS = [
 	{ name: 'merge', pattern: /^merge\./, cap: 18_000, lazy: true },
 	// The service worker's registration (T11, phase-4.md 9.1, 9.4): registering, its status, the
 	// update flow's effects and the persistence request. A first load fetches it in an idle task after
-	// the first result, so the measured first loads count it, as they count health-checks (1,196
-	// bytes on 2026-12-01). sw.js itself is not page JS: it is reported apart (`serviceWorker`).
-	{ name: 'pwa-register', pattern: /^pwa-register\./, cap: 1_300 },
+	// the first result, so the measured first loads count it, as they count health-checks. 1,196
+	// bytes on 2026-12-01; 1,404 after the T11 review (Reload kept offline, a worker of another
+	// build, the store before the reload, a failed install retried). sw.js itself is not page JS: it
+	// is reported apart (`serviceWorker`).
+	{ name: 'pwa-register', pattern: /^pwa-register\./, cap: 1_600 },
 ];
 
 /**
