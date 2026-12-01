@@ -2,7 +2,8 @@
 // What the conflict view shows and what its choices come to (conflict-view.ts; phase-4.md 8.3, 6.4
 // rule 3; T16), against the real merge and `resolve`: whatever a pick is, the text that comes out is
 // what `resolve` makes of exactly that choice, and no pick leaves the other side's text out unless
-// the person chose so.
+// the person chose so. Over 400 lines because the corpus of conflicts (built by the real merge) is
+// shared by the groups, the picks, Edit… and the words.
 import { describe, expect, it } from 'vitest';
 import { merge1, mergeAll } from '../tjp/merge/testing';
 import { isUnresolved, type MergeConflict, type WorkspaceMerge } from '../tjp/merge/types';

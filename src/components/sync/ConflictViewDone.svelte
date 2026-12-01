@@ -37,7 +37,7 @@
 		done.kind === 'ok'
 			? done.commit
 				? D.ok[place]
-				: D.ok.nothing
+				: D.ok.nothing[place]
 			: done.kind === 'blocked'
 				? D.blocked(done.errors.length)
 				: D.review(done.review.messages.length),

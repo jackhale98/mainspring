@@ -988,3 +988,27 @@ popovers. This amends 11.1, where the chooser was "as desktop" on a tablet and t
   is another one. A message the person edited is kept. Ctrl+Z and Ctrl+Y inside the Commit sheet do not act
   on the plan behind it (other sheets keep them: the Project sheet's buttons edit the plan). The errors or warnings are listed above the message (18.9). The panel's one-tap
   accept hands a file with bytes that are not UTF-8 to the sheet, which asks (`AppState.commitAsk`).
+
+## 30. Amendments from T16 (the conflict view, 2026-12-01)
+
+- **The view is the shared modal bottom `Sheet`, `large`** (a new optional prop: 64 rem wide, full height on a
+  tablet and a phone, up to 88% of the screen on a desktop), mounted by the status control beside the Commit
+  sheet and opened by `AppState.conflictOpen`. `AppState.conflictViewOpen` is now a getter on `conflictOpen`,
+  so T11's reload question reads it with no second flag.
+- **`SyncController.resolve(r, { apply: false })`** (new optional `ResolveOptions`, sync/types.ts "Contract
+  notes (T16)"): stores the choices and shows the merge of the text now, but applies nothing, even when every
+  conflict has a choice. The view uses it when it opens (so it shows the text as the editor holds it after
+  editing went on) and for Later (choices kept across a reload, never applied unasked).
+- **Edit… is an inline text field** in the conflict's group, with both versions in view, starting as your
+  text, with "Start from mine / theirs / both" and "Show mine in the text" (the editor at the conflict, the
+  view waiting as for Later). 8.3's "opens both texts in the editor" is read that way; the main editor
+  cannot show a second text. The typed text goes to `resolve` as the region's own unit (`conflict-view.ts`
+  `regionText`: whole lines for a block or text, the statement alone for an attribute, CRLF kept).
+- **Each pick says what it leaves out** (one sentence under the choices), and Apply is available only when
+  every conflict has a choice; pressed before, it takes the person to the first conflict without one.
+- **Download both versions** is `bothVersionsFile` in `storage/export-files.ts` (`yours/` and `theirs/` in one
+  zip, Export's delivery); the lossy files of theirs are named under the button.
+- **The test hook `?hooks=sync`** gains `addFile(path, text)`, to make a file added on both sides.
+- **Known, not changed:** two tasks appended at one place conflict only when nothing else at the top level of
+  that file changed on both sides; with other top-level edits they merge cleanly, ours first (decision 4 of the
+  gate file, the merge's). `conflict-rig.ts` therefore tests "added twice, Keep both" in a plan of its own.

@@ -29,11 +29,11 @@ const HEAD =
 	'project demo "Demo" 2027-01-04 +3m\ninclude "people/team.tji"\ninclude "work/more.tji"\n';
 export const task = (id: string, name: string, effort: string): string =>
 	`task ${id} "${name}" {\n  effort ${effort}\n  allocate dev\n}\n`;
-const EPSILON = 'task e "Epsilon" {\n  effort 1d\n}\n';
-const ZETA = 'task z "Zeta" {\n  effort 1d\n}\n';
-export const MORE = (effort: string): string => `task more "More" {\n  effort ${effort}\n}\n`;
-export const MINE_TASK = 'task mine "Mine" {\n  effort 1d\n}\n';
-export const THEIRS_TASK = 'task theirs "Theirs" {\n  effort 2d\n}\n';
+const EPSILON = task('e', 'Epsilon', '1d');
+const ZETA = task('z', 'Zeta', '1d');
+export const MORE = (effort: string): string => task('more', 'More', effort);
+export const MINE_TASK = task('mine', 'Mine', '1d');
+export const THEIRS_TASK = task('theirs', 'Theirs', '2d');
 
 /**
  * The parts of plan.tjp that the two sides change. `extra` is what each side appends at the end of the
@@ -170,7 +170,9 @@ function piece(w: Which, ours: string, theirs: string): string {
 
 /** The files the app must hold, and commit, after `picks` (module comment). */
 export function expected(p: Picks): Files {
-	const alpha = piece(p.alpha, MINE_PARTS.alpha, THEIRS_PARTS.alpha);
+	// Alpha's conflict is the statement `effort …` inside its block, not the block.
+	const stmt = piece(p.alpha, 'effort 5d', 'effort 8d');
+	const alpha = `task a "Alpha" {\n  ${stmt}\n  allocate dev\n}\n`;
 	const plan: PlanParts = {
 		top: piece(p.top, MINE_PARTS.top, THEIRS_PARTS.top),
 		alpha,

@@ -25,6 +25,7 @@ import {
 	committed,
 	pushTheirs,
 	seedConflict,
+	task,
 	typeAppended,
 	typeMine,
 	type Picks,
@@ -158,11 +159,23 @@ test.describe('one merge with a conflict of every kind', () => {
 			const done = await applyToDone(page);
 			await expect(done.getByTestId('conflict-done-heading')).toHaveText('The merge is applied');
 			await expect(done.getByTestId('conflict-done-heading')).toBeFocused();
+			// The merged text is in the plan as one text, not yet committed (26).
+			expect(await call(page, 'texts')).toEqual(committedTexts(ALL(w)));
+			if (w === 'theirs') {
+				// Theirs everywhere is what GitHub has: there is nothing to send, and nothing is lost.
+				await expect(done).toContainText('It is the same as GitHub, so there is nothing to send.');
+				await expect(done.getByTestId('conflict-commit')).toHaveCount(0);
+				await done.getByTestId('conflict-close').click();
+				await expect(control(page)).toHaveAttribute('data-kind', 'saved', { timeout: 60_000 });
+				const files = onGitHub(github);
+				expect(files['plan.tjp']).toBe(THEIRS['plan.tjp']);
+				expect(files['notes.tji']).toBe(NOTES.theirs);
+				expect(files['work/more.tji']).toBeUndefined();
+				return;
+			}
 			await expect(done).toContainText(
 				'The plan schedules. Commit the merge to send it to GitHub.',
 			);
-			// Applied as one text, not yet committed (26): GitHub still has theirs.
-			expect(await call(page, 'texts')).toEqual(committedTexts(ALL(w)));
 			await commitMerge(page);
 			expect(onGitHub(github)).toEqual(committed(ALL(w)));
 			// The merged text is a commit on top of theirs.
@@ -182,7 +195,7 @@ test.describe('one merge with a conflict of every kind', () => {
 			beta: { text: 'task b "Beta Merged" {\n  effort 2d\n  allocate dev\n}\n' },
 			gamma: 'ours',
 			delta: 'theirs',
-			more: { text: 'task more "More" {\n  effort 4d\n}\n' },
+			more: { text: task('more', 'More', '4d') },
 			notes: 'theirs',
 		};
 		await pick(page, picks);
@@ -232,7 +245,7 @@ test.describe('two tasks appended at one place', () => {
 		['Keep mine', 'ours'],
 		['Take theirs', 'theirs'],
 		['Keep both', 'both'],
-		['Edit…', { text: 'task merged "Merged" {\n  effort 3d\n}' }],
+		['Edit…', { text: 'task merged "Merged" {\n  effort 3d\n  allocate dev\n}' }],
 	];
 	for (const [name, w] of WAYS) {
 		test(`${name}: plan.tjp is exactly that`, async ({ page, github }) => {
@@ -254,10 +267,18 @@ test.describe('two tasks appended at one place', () => {
 			} else {
 				await choose(g, LABEL[w]);
 			}
-			await applyToDone(page);
+			const done = await applyToDone(page);
 			// A block typed without its last line end still ends its line (the text is the region's unit).
 			const want = typeof w === 'object' ? { text: `${w.text}\n` } : w;
 			expect((await call(page, 'texts'))['plan.tjp']).toBe(APPENDED.of(want));
+			if (w === 'theirs') {
+				// Theirs is what GitHub has: nothing to send.
+				await expect(done).toContainText('It is the same as GitHub, so there is nothing to send.');
+				await done.getByTestId('conflict-close').click();
+				await expect(control(page)).toHaveAttribute('data-kind', 'saved', { timeout: 60_000 });
+				expect(onGitHub(github)['plan.tjp']).toBe(APPENDED.theirs);
+				return;
+			}
 			await commitMerge(page);
 			expect(onGitHub(github)['plan.tjp']).toBe(APPENDED.of(want));
 			if (w === 'both') {
@@ -296,7 +317,7 @@ test.describe('while a conflict waits', () => {
 		// Focus is back on what a person can find: the status control, which still says Conflict.
 		await expect(control(page)).toBeFocused();
 		await expect(control(page)).toHaveAttribute('data-kind', 'conflict');
-		await expect(control(page)).toHaveAccessibleName('Sync status: Conflict');
+		await expect(control(page)).toHaveAccessibleName('Sync status: 1 conflict');
 		expect((await call(page, 'texts'))['plan.tjp']).toContain('effort 5d');
 		expect(github.head(REPO)).toBe(head);
 		// Another way to leave the view: Escape. Reopened, the choice is still there.
@@ -363,7 +384,8 @@ test.describe('while a conflict waits', () => {
 			'Choose what to keep for 1 more conflict.',
 		);
 		// Apply with one open does not apply: it takes the person to the first conflict that needs a choice.
-		await apply(page).click();
+		// aria-disabled, so Playwright's own enabled check would wait: the press is what is tested.
+		await apply(page).click({ force: true });
 		await expect(group(page, 'Beta').getByRole('radio', { name: 'Keep mine' })).toBeFocused();
 		await expect(view(page).getByTestId('conflict-done')).toHaveCount(0);
 		await choose(group(page, 'Beta'), 'Keep mine');

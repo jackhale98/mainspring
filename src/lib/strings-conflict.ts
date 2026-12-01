@@ -119,7 +119,10 @@ export const conflictStrings = {
 		ok: {
 			github: 'The plan schedules. Commit the merge to send it to GitHub.',
 			folder: 'The plan schedules. Save it to write it to the folder.',
-			nothing: 'The plan schedules. It is the same as the other side, so there is nothing to send.',
+			nothing: {
+				github: 'The plan schedules. It is the same as GitHub, so there is nothing to send.',
+				folder: 'The plan schedules. It is the same as the folder, so there is nothing to save.',
+			},
 		},
 		blocked: (n: number) =>
 			n === 0

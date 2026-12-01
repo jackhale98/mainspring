@@ -118,6 +118,11 @@ export const CHUNK_CAPS = [
 	// Ctrl or Cmd+S, never by a first load (4,049 bytes on 2026-12-01; 4,944 with the draft taken again when the text
 	// moves, the version check at Commit and the question the panel hands over, review B1 and M2).
 	{ name: 'commit-sheet', pattern: /^CommitSheet\./, cap: 5_100, lazy: true },
+	// The conflict view (T16, phase-4.md 8.3): the large sheet, the groups and choices, the result of Apply,
+	// what it does (choices, Apply, Later, the download) and its copy (strings-conflict.ts); fetched when
+	// `conflictOpen` is first set, never by a first load. Download both versions is in the export-files
+	// chunk, with fflate. 8,410 bytes on 2026-12-01.
+	{ name: 'conflict-view', pattern: /^ConflictView\./, cap: 9_000, lazy: true },
 	// What the panel and the sheet share for a merge that needs a look (26): the messages with Show in text,
 	// what each side changed, the queue's list and its Discard question, and the diff of a side's lines
 	// (1,886 bytes on 2026-12-01).
