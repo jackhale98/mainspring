@@ -260,6 +260,19 @@ describe('a resource added at the top level by one side and inside another by th
 			both(b2, ours, theirs);
 		});
 
+		it('two resources each side added at its own level are one conflict (review round 6, twoRes)', () => {
+			const ours = b2.replace('task t', 'resource joe "Joe"\nresource kim "Kim"\ntask t');
+			const theirs = b2.replace(
+				'  resource a "A"\n',
+				'  resource a "A"\n  resource joe "Joe K"\n  resource kim "Kim K"\n',
+			);
+			const m = merge1(b2, ours, theirs);
+			expect(m.conflicts).toHaveLength(1);
+			expect(resolveAll(m, 'ours').get('plan.tjp')).toBe(ours);
+			expect(resolveAll(m, 'theirs').get('plan.tjp')).toBe(theirs);
+			both(b2, ours, theirs);
+		});
+
 		it('is the whole file, a `text` conflict, only when another conflict lies between', () => {
 			const ours = oursJoe(b2).replace('resource b "B"', 'resource b "Bea"');
 			const theirs = theirsJoe(b2).replace('resource b "B"', 'resource b "Bee"');

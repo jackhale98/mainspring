@@ -128,6 +128,16 @@ export function* dedupeSteps(
 		return { from: at0, to: at0 };
 	};
 
+	const inConflict = (r: Rng): boolean =>
+		conflicts.some((c) => c.at.from < r.to && r.from < c.at.to);
+	/** Blocks added in two different blocks, one copy per side (handled after the loop). */
+	const pairs: Array<{
+		cut: Rng;
+		held: Rng;
+		subject: Pending['subject'];
+		base: string | null;
+		at: Rng;
+	}> = [];
 	for (const [p, copies] of merged.blocks) {
 		const o = ours.blocks.get(p);
 		const t = theirs.blocks.get(p);
@@ -155,7 +165,7 @@ export function* dedupeSteps(
 		const across = copies[0]?.parent?.from !== copies[1]?.parent?.from;
 		// A copy inside another conflict is that conflict's: left alone, whichever side is ours (the copy is
 		// in ours' text one way round and only in a choice the other).
-		if (busy(cut) || busy(held)) continue;
+		if (across ? inConflict(cut) || inConflict(held) : busy(cut) || busy(held)) continue;
 		if (oursText === theirsText && !had && !across) {
 			cuts.push({ cut, conflict: null });
 			continue;
@@ -166,58 +176,15 @@ export function* dedupeSteps(
 			owner: d.naming.owner(os, d.texts[1]),
 			change: had ? 'both-edited' : 'added-twice',
 		} as const;
-		const [c0, c1] = copies as [SyntaxNode, SyntaxNode];
-		if (c0.parent?.from !== c1.parent?.from) {
-			// Copies in different blocks (a resource one side added at the top level, the other
-			// inside another resource): each choice must keep its side's copy where that side wrote
-			// it. Held at ours' copy alone, Take theirs put theirs' text at ours' place, outside the
-			// block whose `allocate` covered it (T6 review round 5). One conflict over both places,
-			// from the first copy to the last, whose text between stays merged three-way (both
-			// sides' edits there kept whichever is taken; `atOurs` null unless the region is ours'
-			// own text). Only when another conflict lies between is it the whole file, a `text`
-			// conflict (review round 6); both orders decide alike.
-			const span: Rng = { from: Math.min(cut.from, held.from), to: Math.max(cut.to, held.to) };
-			const without = (r: Rng): string =>
-				slice(text, { from: span.from, to: r.from }) + slice(text, { from: r.to, to: span.to });
-			const [mine, yours] = [without(cut), without(held)];
-			const first = held.from < cut.from;
-			const atOurs: Rng = first
-				? { from: ol.from, to: ol.from + mine.length }
-				: { from: ol.to - mine.length, to: ol.to };
-			const own = (s: string, r: Rng, want: string): boolean =>
-				r.from >= 0 && r.to <= s.length && slice(s, r) === want;
-			if (!busy(span)) {
-				cuts.push({
-					cut,
-					conflict: {
-						subject,
-						base: bl ? slice(d.texts[0], bl) : null,
-						ours: mine,
-						theirs: yours,
-						at: span,
-						atOurs: own(d.texts[1], atOurs, mine) ? atOurs : null,
-						atBase: bl ?? baseAt(ol.from),
-						both: false,
-					},
-				});
-				continue;
-			}
-			const [b0, o0, t0] = d.texts;
-			return {
-				text: o0,
-				conflicts: [
-					{
-						subject: { kind: 'text' },
-						base: b0 || null,
-						ours: o0 || null,
-						theirs: t0 || null,
-						at: { from: 0, to: o0.length },
-						atOurs: { from: 0, to: o0.length },
-						atBase: { from: 0, to: b0.length },
-						both: false,
-					},
-				],
-			};
+		if (across) {
+			pairs.push({
+				cut,
+				held,
+				subject,
+				base: bl ? slice(d.texts[0], bl) : null,
+				at: bl ?? baseAt(ol.from),
+			});
+			continue;
 		}
 		cuts.push({
 			cut,
@@ -235,6 +202,86 @@ export function* dedupeSteps(
 				atBase: bl ?? baseAt(ol.from),
 				both: false,
 			},
+		});
+	}
+
+	// Copies in different blocks (a resource one side added at the top level, the other inside
+	// another resource): each choice must keep its side's copy where that side wrote it. Held at
+	// ours' copy alone, Take theirs put theirs' text at ours' place, outside the block whose
+	// `allocate` covered it (T6 review round 5). One conflict over both places, from the first
+	// copy to the last, whose text between stays merged three-way (both sides' edits there kept
+	// whichever is taken). Pairs whose spans overlap (two resources each side added at its own
+	// level) are one conflict over all their copies: alone, the second pair lay inside the first's
+	// span, was left as it was, and every choice declared it twice (review round 6, twoRes). Only
+	// another conflict inside the span makes it the whole file, a `text` conflict; both orders
+	// decide alike.
+	const spanOf = (x: { cut: Rng; held: Rng }): Rng => ({
+		from: Math.min(x.cut.from, x.held.from),
+		to: Math.max(x.cut.to, x.held.to),
+	});
+	const groups: Array<typeof pairs> = [];
+	for (const x of [...pairs].sort((a, b) => spanOf(a).from - spanOf(b).from)) {
+		const last = groups[groups.length - 1];
+		const end = last ? Math.max(...last.map((y) => spanOf(y).to)) : -1;
+		if (last && spanOf(x).from < end) last.push(x);
+		else groups.push([x]);
+	}
+	for (const g of groups) {
+		const span: Rng = {
+			from: Math.min(...g.map((x) => spanOf(x).from)),
+			to: Math.max(...g.map((x) => spanOf(x).to)),
+		};
+		if (busy(span)) {
+			const [b0, o0, t0] = d.texts;
+			return {
+				text: o0,
+				conflicts: [
+					{
+						subject: { kind: 'text' },
+						base: b0 || null,
+						ours: o0 || null,
+						theirs: t0 || null,
+						at: { from: 0, to: o0.length },
+						atOurs: { from: 0, to: o0.length },
+						atBase: { from: 0, to: b0.length },
+						both: false,
+					},
+				],
+			};
+		}
+		/** The span's merged text without the ranges `rs`. */
+		const without = (rs: readonly Rng[]): string => {
+			let out = '';
+			let at = span.from;
+			for (const r of [...rs].sort((a, b) => a.from - b.from)) {
+				out += slice(text, { from: at, to: r.from });
+				at = r.to;
+			}
+			return out + slice(text, { from: at, to: span.to });
+		};
+		const [mine, yours] = [without(g.map((x) => x.cut)), without(g.map((x) => x.held))];
+		// Where ours' text is the region (one place only): else the region is not ours' own text.
+		const i = d.texts[1].indexOf(mine);
+		const atOurs =
+			i >= 0 && d.texts[1].indexOf(mine, i + 1) < 0 ? { from: i, to: i + mine.length } : null;
+		const [head] = g as [(typeof pairs)[number]];
+		g.forEach((x, k) => {
+			cuts.push({
+				cut: x.cut,
+				conflict:
+					k === 0
+						? {
+								subject: head.subject,
+								base: head.base,
+								ours: mine,
+								theirs: yours,
+								at: span,
+								atOurs,
+								atBase: head.at,
+								both: false,
+							}
+						: null,
+			});
 		});
 	}
 

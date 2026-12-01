@@ -86,6 +86,18 @@ const CASES: Record<string, readonly [string, string, string]> = {
 			.replace('  resource a "A"\n', '  resource a "A"\n  resource joe "Joe K"\n')
 			.replace('task t', 'resource b "Bee"\ntask t'),
 	],
+	// Round 6 review: two resources each side added at its own level; every pick declared kim
+	// twice (`resource_exists`) when the second pair lay inside the first's span.
+	twoRes: [
+		rev.replace('task t', 'resource b "B"\ntask t'),
+		rev.replace('task t', 'resource b "B"\nresource joe "Joe"\nresource kim "Kim"\ntask t'),
+		rev
+			.replace(
+				'  resource a "A"\n',
+				'  resource a "A"\n  resource joe "Joe K"\n  resource kim "Kim K"\n',
+			)
+			.replace('task t', 'resource b "B"\ntask t'),
+	],
 	alloc: [
 		`${H}resource a "A"\n${task('t', '  effort 1d\n  allocate dev\n')}${u}`,
 		`${H}resource a "A"\n${task('t2', '  effort 1d\n  allocate a\n')}resource r "R"\n${u}`,

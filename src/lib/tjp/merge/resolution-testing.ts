@@ -127,8 +127,18 @@ export function resolutionProblems(
 		x.size === y.size && [...x].every((v) => y.has(v));
 	const more = (a: Map<string, number>, b: Map<string, number>, k: string): number =>
 		Math.max(a.get(k) ?? 0, b.get(k) ?? 0);
-	for (const [label, files] of outs) {
-		const cr = counts(entry, files);
+	const all = outs.map(([, files]) => counts(entry, files));
+	// A resource each side declares once, in different blocks, that every resolution declares
+	// twice: the person has no pick that avoids `resource_exists` (review round 6, twoRes). Where
+	// some pick keeps one copy, keeping both elsewhere is G3's (below).
+	const once = (c: Counts, id: string): boolean => (c.paths.get(id)?.size ?? 0) === 1;
+	for (const id of new Set(all.flatMap((c) => [...c.paths.keys()]))) {
+		if (once(ca, id) && once(cb, id) && all.every((c) => (c.paths.get(id)?.size ?? 0) > 1)) {
+			out.push(`every resolution declares ${id} twice`);
+		}
+	}
+	for (const [n, [label]] of outs.entries()) {
+		const cr = all[n] as Counts;
 		const lostIn = (by: 'full' | 'own'): Set<string> => {
 			const [a, b, r] = [ca[by], cb[by], cr[by]];
 			return new Set(
@@ -171,8 +181,9 @@ export function resolutionProblems(
 			const po = co.paths.get(id);
 			if (!pa || !pb || !want || same(pa, pb) || (po && (same(po, pa) || same(po, pb)))) continue;
 			// Both sides' copies kept (one inside another conflict's region, which the duplicate
-			// pass leaves alone): the engine refuses the plan with `resource_exists`, which the sync
-			// controller turns into "needs review" (types.ts G3). Loud, not silent.
+			// pass leaves alone) while another pick keeps one: the engine refuses the plan with
+			// `resource_exists`, which the sync controller turns into "needs review" (types.ts G3).
+			// Loud, not silent; with no such pick it is reported above.
 			if (same(at, new Set([...pa, ...pb]))) continue;
 			if (!same(at, want))
 				out.push(`${label}: ${id} in ${[...at].join(', ')}, not ${[...want].join(', ')}`);
