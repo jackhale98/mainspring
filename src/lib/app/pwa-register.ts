@@ -9,8 +9,13 @@
  *   registered and whenever the controller changes.
  * - Feeds the update flow (pwa-update.ts) with the registration's events and carries out its
  *   effects: `skip-waiting` to the waiting worker, a reload on `controllerchange` (or after
- *   `TAKEOVER_MS`), and for a newer build with no worker waiting, an unregister so the caller's
- *   plain reload reaches the network rather than the cached shell.
+ *   `TAKEOVER_MS`), each after one more store of what autosave holds. For a newer build with no
+ *   worker waiting, it unregisters only when the network just gave the page, so the caller's plain
+ *   reload reaches the newer build; offline the app and its worker stay (review B1).
+ * - Tells the worker this page's build with `status`; a worker of another build makes the page
+ *   stale, which offers the reload (review M1).
+ * - A first install that failed says so (`offlineFailed`), and `update` tries the registration
+ *   again (review L5).
  * - Reads `navigator.storage.persisted()`, and asks `persist()` when pwa.svelte.ts says it is time:
  *   once per browser after a plan is kept on a later visit, and again after an install.
  */
@@ -28,16 +33,32 @@ export const TAKEOVER_MS = 5_000;
  * settles (a browser that blocks service workers) must not keep the page from reloading.
  */
 export const REGISTRATION_WAIT_MS = 3_000;
+/** How long the reload waits for autosave's store before it goes ahead. */
+export const FLUSH_WAIT_MS = 2_000;
 
 /** What pwa.svelte.ts calls once this chunk is here. */
 export interface PwaWorker {
 	/** Asks the browser to look for a new service worker (the version check found a newer build). */
 	update(): void;
-	/** The update's Reload (pwa.svelte.ts `activateUpdate`): true when a reload follows. */
-	activate(newer: boolean): Promise<boolean>;
+	/** The update's Reload (pwa.svelte.ts `activateUpdate`): what became of it. */
+	activate(o: ActivateOptions): Promise<ActivateResult>;
 	/** Asks for persistent storage, if it is time (module comment); `installed` after an install. */
 	persist(installed: boolean): Promise<void>;
 	dispose(): void;
+}
+
+/**
+ * What the update's Reload came to: `reloading` (through the service worker, which reloads the
+ * page itself), `plain` (the caller reloads past the HTTP cache), or `kept` (nothing newer can
+ * come now, offline or unreachable: the page stays and still offers the reload).
+ */
+export type ActivateResult = 'reloading' | 'plain' | 'kept';
+
+export interface ActivateOptions {
+	/** The version check found a newer build deployed. */
+	readonly newer: boolean;
+	/** Fetches the page from the network past every cache: whether that worked, just now. */
+	readonly reachable: () => Promise<boolean>;
 }
 
 /** The state this chunk writes (an `AppPwa`). */
@@ -45,6 +66,12 @@ export interface PwaHost {
 	offlineReady: boolean;
 	updateWaiting: boolean;
 	persisted: boolean | null;
+	/** The first install failed: "Not available offline yet" (L5). */
+	offlineFailed: boolean;
+	/** This page's build (ADR-0012): told to the worker, and compared with its build (M1). */
+	readonly build: string;
+	/** Stores what autosave holds; called right before the update's reload (L2). */
+	readonly flush?: (() => Promise<unknown>) | undefined;
 	/** Set false here when the browser refuses the registration. */
 	supported: boolean;
 	readonly prefs: PrefStorage | null;
@@ -86,6 +113,17 @@ export function startPwa(host: PwaHost, env: PwaEnv = browserEnv()): PwaWorker {
 		offs.push(() => t.removeEventListener(type, f));
 	};
 
+	/** Stores what autosave holds, then reloads; a store that hangs does not keep the page (L2). */
+	const reload = (): void => {
+		let done = false;
+		const go = (): void => {
+			if (done) return;
+			done = true;
+			env.reload();
+		};
+		env.setTimeout(go, FLUSH_WAIT_MS);
+		Promise.resolve(host.flush?.()).then(go, go);
+	};
 	const step = (e: UpdateEvent): void => {
 		const s = updateStep(phase, e);
 		phase = s.phase;
@@ -95,16 +133,22 @@ export function startPwa(host: PwaHost, env: PwaEnv = browserEnv()): PwaWorker {
 			timer = env.setTimeout(() => step({ type: 'timeout' }), TAKEOVER_MS);
 		} else if (s.effect === 'reload') {
 			env.clearTimeout(timer);
-			env.reload();
+			reload();
 		}
 	};
-	const ask = (): void => post(c?.controller ?? reg?.active, { type: 'status' });
+	const ask = (): void => post(c?.controller ?? reg?.active, { type: 'status', build: host.build });
 	/** Follows an installing or waiting worker until it waits, or goes away. */
 	const follow = (w: ServiceWorker | null): void => {
 		if (!w) return;
+		let installed = w.state !== 'installing';
 		const check = (): void => {
+			if (w.state === 'installed') installed = true;
 			if (w.state === 'installed' && c?.controller) step({ type: 'waiting' });
-			else if (w.state === 'redundant' && !reg?.waiting) step({ type: 'gone' });
+			else if (w.state === 'redundant' && !reg?.waiting) {
+				step({ type: 'gone' });
+				// A first install that failed: nothing can open offline until a later try works (L5).
+				if (!installed && !reg?.active) host.offlineFailed = true;
+			} else if (w.state === 'activated') host.offlineFailed = false;
 		};
 		on(w, 'statechange', check);
 		check();
@@ -116,10 +160,30 @@ export function startPwa(host: PwaHost, env: PwaEnv = browserEnv()): PwaWorker {
 		host.supported = false;
 		return null;
 	};
+	const register = (): Promise<ServiceWorkerRegistration | null> =>
+		c!
+			.register(sitePath('sw.js'), { scope: sitePath('') })
+			.then((r: ServiceWorkerRegistration | undefined) => {
+				// A browser that blocks service workers may answer with nothing (Playwright's block does).
+				if (!r) return refused();
+				if (r !== reg) {
+					reg = r;
+					follow(r.waiting);
+					follow(r.installing);
+					on(r, 'updatefound', () => follow(r.installing));
+				}
+				ask();
+				return r;
+			}, refused);
 	if (c) {
 		on(c, 'message', (e) => {
 			const m = (e as MessageEvent).data;
-			if (isFromServiceWorker(m)) host.offlineReady = m.offlineReady;
+			if (!isFromServiceWorker(m)) return;
+			host.offlineReady = m.offlineReady;
+			if (m.offlineReady) host.offlineFailed = false;
+			// The worker serving this page is of another build (another tab took the update, or a
+			// deploy landed between this page's load and its registration): offer the reload (M1).
+			if (m.build !== host.build) step({ type: 'foreign' });
 		});
 		c.startMessages();
 		on(c, 'controllerchange', () => {
@@ -128,18 +192,7 @@ export function startPwa(host: PwaHost, env: PwaEnv = browserEnv()): PwaWorker {
 			step({ type: 'controller', had: before });
 			ask();
 		});
-		ready = c
-			.register(sitePath('sw.js'), { scope: sitePath('') })
-			.then((r: ServiceWorkerRegistration | undefined) => {
-				// A browser that blocks service workers may answer with nothing (Playwright's block does).
-				if (!r) return refused();
-				reg = r;
-				follow(r.waiting);
-				follow(r.installing);
-				on(r, 'updatefound', () => follow(r.installing));
-				ask();
-				return r;
-			}, refused);
+		ready = register();
 	}
 	env.storage?.persisted().then(
 		(p) => (host.persisted = p),
@@ -148,20 +201,35 @@ export function startPwa(host: PwaHost, env: PwaEnv = browserEnv()): PwaWorker {
 
 	return {
 		update() {
-			void ready.then((r) => r?.update()).catch(() => undefined);
+			if (!c) return;
+			void ready
+				.then((r) => {
+					// No worker installed yet (the first install failed): try the registration again.
+					if (!r || (!r.active && !r.installing && !r.waiting)) return (ready = register());
+					return r.update();
+				})
+				.catch(() => undefined);
 		},
-		async activate(newer) {
+		async activate({ newer, reachable }) {
 			// No worker serves this page and none waits: the plain reload reaches the network.
-			if (!c || (phase === 'current' && !c.controller)) return false;
+			if (!c || (phase === 'current' && !c.controller)) return 'plain';
 			const r = await Promise.race([
 				ready,
 				new Promise<null>((resolve) => env.setTimeout(() => resolve(null), REGISTRATION_WAIT_MS)),
 			]);
 			step({ type: 'reload' });
-			if (phase !== 'current') return true;
-			// Nothing waits: the cached shell would come back, so let the reload reach the network.
-			if (newer && c.controller && r) await r.unregister().catch(() => false);
-			return false;
+			if (phase !== 'current') return 'reloading';
+			// Nothing waits, and a plain reload would get this build's cached shell again. Only when the
+			// network just gave the page is the worker set aside so the reload reaches the newer build
+			// (B1); offline, or with no answer, the app and its worker stay, and the browser looks for
+			// the new worker again.
+			if (!newer) return 'plain';
+			if (r && (await reachable())) {
+				await r.unregister().catch(() => false);
+				return 'plain';
+			}
+			void r?.update().catch(() => undefined);
+			return 'kept';
 		},
 		async persist(installed) {
 			const s = env.storage;

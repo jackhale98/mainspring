@@ -106,17 +106,26 @@ export function watchForUpdates(o: WatchOptions): {
 }
 
 /**
+ * Fetches the page past the HTTP cache: whether the network answered with it just now. The fetch
+ * also replaces the HTTP cache's copy (`reloadToLatest`); a service worker lets it through.
+ */
+export async function pageReachable(href: string, fetchFn: Fetch): Promise<boolean> {
+	try {
+		return (await fetchFn(href, { cache: 'reload' })).ok;
+	} catch {
+		return false;
+	}
+}
+
+/**
  * Reloads onto the newest build. The page itself is fetched past the HTTP cache first, so the
- * reload cannot be answered with the cached copy; the other files have hashed names.
+ * reload cannot be answered with the cached copy; the other files have hashed names. Offline the
+ * plain reload still does its best.
  */
 export async function reloadToLatest(
 	loc: Pick<Location, 'href' | 'reload'>,
 	fetchFn: Fetch,
 ): Promise<void> {
-	try {
-		await fetchFn(loc.href, { cache: 'reload' });
-	} catch {
-		// Offline: the plain reload below still does its best.
-	}
+	await pageReachable(loc.href, fetchFn);
 	loc.reload();
 }

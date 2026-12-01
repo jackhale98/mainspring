@@ -409,7 +409,8 @@ export class AppState implements AppStorageState {
 		this.#idle = opts.idle;
 		this.#prefs = opts.prefs === undefined ? browserStorage() : opts.prefs;
 		// Before anything is kept: whether plans were kept on an earlier visit decides the persistence request.
-		this.pwa = opts.pwa ?? new AppPwa({ build: BUILD.id, prefs: this.#prefs });
+		this.pwa =
+			opts.pwa ?? new AppPwa({ build: BUILD.id, prefs: this.#prefs, flush: () => this.flush() });
 		this.keeping = new Keeping(
 			{
 				current: () => this.#current?.ws ?? null,

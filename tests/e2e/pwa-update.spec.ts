@@ -15,7 +15,16 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { strings } from '../../src/lib/strings';
 import { hasFolderApi, withPicker } from './lib/folder-rig';
-import { cacheNames, controllerBuild, DIST, expect, readyOffline, test } from './lib/sw-rig';
+import { appCacheName } from '../../src/pwa/messages';
+import {
+	cacheNames,
+	controllerBuild,
+	DIST,
+	engineEntries,
+	expect,
+	readyOffline,
+	test,
+} from './lib/sw-rig';
 import { READY_TIMEOUT_MS, strip } from './lib/text-mode';
 
 test.setTimeout(READY_TIMEOUT_MS * 3);
@@ -108,9 +117,7 @@ test('a second build’s worker waits; Reload activates it, asking first only wh
 	await scheduled(page);
 	await readyOffline(page);
 	expect(await controllerBuild(page)).toBe(own);
-	const engine = await page.evaluate(async () =>
-		(await (await caches.open('mainspring-engine')).keys()).map((r) => r.url).sort(),
-	);
+	const engine = await engineEntries(page, site.base);
 	expect(engine).toHaveLength(3);
 
 	await test.step('the second build’s worker installs and waits', async () => {
@@ -170,15 +177,11 @@ test('a second build’s worker waits; Reload activates it, asking first only wh
 		await scheduled(page);
 		expect(dialogs).toHaveLength(asked);
 		expect(await controllerBuild(page)).toBe(NEXT);
-		const names = await cacheNames(page);
-		expect(names).toContain(`mainspring-app-${NEXT}`);
-		expect(names).not.toContain(`mainspring-app-${own}`);
+		// The first build's cache goes once this page, now of the second build, has said so.
+		await expect.poll(() => cacheNames(page)).not.toContain(appCacheName(own, site.base));
+		expect(await cacheNames(page)).toContain(appCacheName(NEXT, site.base));
 		// The engine the two builds share stays cached: nothing was fetched again.
-		expect(
-			await page.evaluate(async () =>
-				(await (await caches.open('mainspring-engine')).keys()).map((r) => r.url).sort(),
-			),
-		).toEqual(engine);
+		expect(await engineEntries(page, site.base)).toEqual(engine);
 		await expect
 			.poll(() =>
 				page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting),

@@ -20,7 +20,7 @@ function fakeWorker(): PwaWorker & { calls: string[] } {
 	return {
 		calls,
 		update: () => void calls.push('update'),
-		activate: async (newer) => (calls.push(`activate ${newer}`), true),
+		activate: async ({ newer }) => (calls.push(`activate ${newer}`), 'reloading'),
 		persist: async (installed) => void calls.push(`persist ${installed}`),
 		dispose: () => void calls.push('dispose'),
 	};
@@ -46,6 +46,7 @@ function rig(o: { build?: string; returning?: boolean; standalone?: boolean } = 
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
+const UPDATE = { newer: true, reachable: async () => true };
 
 function promptEvent(outcome: 'accepted' | 'dismissed') {
 	const e = new Event('beforeinstallprompt', { cancelable: true }) as InstallPromptEvent;
@@ -130,7 +131,7 @@ describe('AppPwa', () => {
 		vi.stubGlobal('isSecureContext', true);
 		const dev = rig({ build: 'dev' });
 		expect(dev.pwa.supported).toBe(false);
-		expect(await dev.pwa.activateUpdate(true)).toBe(false);
+		expect(await dev.pwa.activateUpdate(UPDATE)).toBe('plain');
 		dev.pwa.checkForUpdate();
 		await tick();
 		expect(dev.load).not.toHaveBeenCalled();
@@ -143,9 +144,34 @@ describe('AppPwa', () => {
 		vi.stubGlobal('navigator', { serviceWorker: {} });
 		const { pwa, worker } = rig();
 		expect(pwa.supported).toBe(true);
+		pwa.start();
+		await tick();
+		await tick();
 		pwa.checkForUpdate();
-		expect(await pwa.activateUpdate(true)).toBe(true);
+		await tick();
+		expect(await pwa.activateUpdate(UPDATE)).toBe('reloading');
 		expect(worker.calls).toEqual(['update', 'activate true']);
+	});
+
+	it('does not look for the worker before the first result; start() does it then (review L3)', async () => {
+		vi.stubGlobal('isSecureContext', true);
+		vi.stubGlobal('navigator', { serviceWorker: {} });
+		const { pwa, worker, load } = rig();
+		pwa.checkForUpdate();
+		await tick();
+		expect(load).not.toHaveBeenCalled();
+		pwa.start();
+		await tick();
+		await tick();
+		expect(worker.calls).toEqual(['update']);
+	});
+
+	it('stores what autosave holds through the app (review L2)', async () => {
+		const flush = vi.fn(async () => true);
+		const pwa = new AppPwa({ build: 'b', prefs: prefs(), win: null, flush });
+		await pwa.flush();
+		expect(flush).toHaveBeenCalledTimes(1);
+		await new AppPwa({ build: 'b', prefs: prefs(), win: null }).flush();
 	});
 
 	it('tries a chunk that failed to load again next time', async () => {

@@ -18,6 +18,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type BrowserContext, type Page, type TestInfo } from '@playwright/test';
 import { precacheList } from '../../../scripts/astro-sw.mjs';
+import { engineCacheName } from '../../../src/pwa/messages';
 import { modKey } from './keys';
 import { DIST, readyOffline, timings, withTimings, type Site, type Timings } from './sw-rig';
 import { editor, READY_TIMEOUT_MS, strip } from './text-mode';
@@ -126,14 +127,14 @@ export async function offlineScenario(
 
 	await test.step('back online, a damaged engine file is fetched again', async () => {
 		await context.setOffline(false);
-		const wasm = await page.evaluate(async () => {
-			const c = await caches.open('mainspring-engine');
+		const wasm = await page.evaluate(async (name) => {
+			const c = await caches.open(name);
 			const key = (await c.keys()).find((r) => /\/[a-z]+\.[0-9a-f]{12}\.wasm\.gz$/.test(r.url));
 			if (!key) return null;
 			// The gzip magic and nothing after it: the worker's check fails.
 			await c.put(key, new Response(new Uint8Array([0x1f, 0x8b, 8, 0])));
 			return new URL(key.url).pathname;
-		});
+		}, engineCacheName(site.base));
 		expect(wasm).not.toBeNull();
 		const at = site.hits.length;
 		await page.reload();
@@ -142,10 +143,13 @@ export async function offlineScenario(
 		const size = (p: string) => fs.statSync(path.join(DIST, p.slice(site.base.length))).size;
 		await expect
 			.poll(() =>
-				page.evaluate(async (u) => {
-					const r = await (await caches.open('mainspring-engine')).match(u);
-					return r ? (await r.arrayBuffer()).byteLength : 0;
-				}, wasm!),
+				page.evaluate(
+					async ([u, name]) => {
+						const r = await (await caches.open(name)).match(u);
+						return r ? (await r.arrayBuffer()).byteLength : 0;
+					},
+					[wasm!, engineCacheName(site.base)] as const,
+				),
 			)
 			.toBe(size(wasm!));
 	});

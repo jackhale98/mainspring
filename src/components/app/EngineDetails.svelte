@@ -51,10 +51,12 @@
 		<dd>{buildLabel(updates.build)}</dd>
 		{#if updates.offline}
 			<dt>{strings.update.offline}</dt>
-			<dd data-testid="offline-state" data-ready={updates.offline === 'ready'}>
+			<dd data-testid="offline-state" data-state={updates.offline}>
 				{updates.offline === 'ready'
 					? strings.update.offlineReady
-					: strings.update.offlinePreparing}
+					: updates.offline === 'failed'
+						? strings.update.offlineFailed
+						: strings.update.offlinePreparing}
 			</dd>
 		{/if}
 	</dl>

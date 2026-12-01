@@ -9,8 +9,10 @@
  * - Reload sends `skip-waiting` to it (`activating`), then reloads on `controllerchange`, or after
  *   a timeout if that never comes.
  * - A controller that changes without this page asking (another tab activated the new worker)
- *   leaves this page on the old build: `stale`, and Reload reloads plainly. The first worker
- *   claiming a page that had none is not an update.
+ *   leaves this page on the old build: `stale`, and Reload reloads plainly. So does a worker that
+ *   says it is of another build (`foreign`: also a first visit claimed by a worker a deploy brought
+ *   between the page's load and its registration). The first worker claiming a page that had none
+ *   is not an update by itself.
  * - With nothing waiting, Reload is the plain reload of ADR-0012 (`fallback`): when the version
  *   check said a newer build is deployed, the service worker is unregistered first, so the reload
  *   reaches the network instead of the cached shell (pwa-register.ts).
@@ -28,6 +30,8 @@ export type UpdateEvent =
 	| { readonly type: 'reload' }
 	/** `controllerchange`; `had`: the page had a controller before. */
 	| { readonly type: 'controller'; readonly had: boolean }
+	/** The worker serving this page said it is of another build. */
+	| { readonly type: 'foreign' }
 	/** No `controllerchange` came in time after `skip-waiting`. */
 	| { readonly type: 'timeout' };
 
@@ -55,6 +59,8 @@ export function updateStep(phase: UpdatePhase, e: UpdateEvent): UpdateStep {
 			return e.had ? stay('stale') : stay(phase);
 		case 'timeout':
 			return phase === 'activating' ? { phase, effect: 'reload' } : stay(phase);
+		case 'foreign':
+			return phase === 'activating' ? stay(phase) : stay('stale');
 	}
 }
 

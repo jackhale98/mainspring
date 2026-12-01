@@ -25,7 +25,7 @@
 import { INITIAL_PWA_STATE, type PwaState } from '../../pwa/messages';
 import { MARKER_KEY } from '../storage/marker';
 import { readPref, type PrefStorage } from '../state/storage';
-import type { PwaWorker } from './pwa-register';
+import type { ActivateOptions, ActivateResult, PwaWorker } from './pwa-register';
 
 /** Chromium's install prompt event (not in the DOM types). */
 export interface InstallPromptEvent extends Event {
@@ -42,6 +42,8 @@ export interface AppPwaOptions {
 	readonly win?: Pick<Window, 'addEventListener' | 'removeEventListener' | 'matchMedia'> | null;
 	/** Loads the registration chunk; default `import('./pwa-register')`. */
 	readonly load?: () => Promise<typeof import('./pwa-register')>;
+	/** Stores what autosave holds; called right before the update's reload (review L2). */
+	readonly flush?: () => Promise<unknown>;
 }
 
 /** Runs `f` when the main thread is idle (Safari has no `requestIdleCallback`). */
@@ -56,6 +58,8 @@ export class AppPwa implements PwaState {
 	installable = $state(INITIAL_PWA_STATE.installable);
 	installed = $state(INITIAL_PWA_STATE.installed);
 	persisted = $state<boolean | null>(INITIAL_PWA_STATE.persisted);
+	/** The first install failed: offline is not available yet, and is tried again (review L5). */
+	offlineFailed = $state(false);
 	/**
 	 * A service worker can run here (module comment); false too once the browser refused to
 	 * register it (blocked, or a private window that allows none).
@@ -71,6 +75,8 @@ export class AppPwa implements PwaState {
 	#started = false;
 	/** A plan was kept on a later visit: persistence is asked for once the chunk is here. */
 	#kept = false;
+	/** `checkForUpdate` came before `start`: it runs with it (review L3). */
+	#updateAsked = false;
 	readonly #o: AppPwaOptions;
 	readonly #win: AppPwaOptions['win'];
 
@@ -108,7 +114,12 @@ export class AppPwa implements PwaState {
 	start(): void {
 		if (this.#started) return;
 		this.#started = true;
-		idle(() => this.#use((w) => this.#kept && w.persist(false)));
+		idle(() =>
+			this.#use((w) => {
+				if (this.#kept) void w.persist(false);
+				if (this.#updateAsked) w.update();
+			}),
+		);
 	}
 
 	/** Shows Chromium's install prompt; call it in a tap. */
@@ -131,19 +142,29 @@ export class AppPwa implements PwaState {
 		if (this.#started) this.#use((w) => w.persist(false));
 	}
 
-	/** The version check found a newer build: the browser looks for its service worker now. */
+	/**
+	 * The version check found a newer build, or a failed install should be tried again: the browser
+	 * looks for the service worker now, or once `start` has run (9.1: not before the first result).
+	 */
 	checkForUpdate(): void {
-		if (this.supported) this.#use((w) => w.update());
+		if (!this.supported) return;
+		if (this.#started) this.#use((w) => w.update());
+		else this.#updateAsked = true;
 	}
 
 	/**
-	 * Reloads onto the newer build through the service worker (ADR-0012 #6). False when the caller
-	 * should reload plainly: no worker waits, or none runs. `newer`: the version check found a newer
-	 * build deployed.
+	 * Reloads onto the newer build through the service worker (ADR-0012 #6): `reloading` when the
+	 * worker reloads the page, `plain` when the caller should reload plainly (no worker runs, or the
+	 * network just gave the page), `kept` when nothing newer can come now (offline): the page stays.
 	 */
-	async activateUpdate(newer: boolean): Promise<boolean> {
-		if (!this.supported) return false;
-		return (await this.#load()).activate(newer);
+	async activateUpdate(o: ActivateOptions): Promise<ActivateResult> {
+		if (!this.supported) return 'plain';
+		return (await this.#load()).activate(o);
+	}
+
+	/** Stores what autosave holds (the reload's last step, review L2). */
+	flush(): Promise<unknown> {
+		return this.#o.flush?.() ?? Promise.resolve();
 	}
 
 	/** Bytes used and available for this site (Settings, 9.4); null when the browser cannot say. */

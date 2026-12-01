@@ -62,13 +62,19 @@ describe('AppUpdates', () => {
 });
 
 describe('AppUpdates with a service worker (ADR-0012 #6)', () => {
-	function worker(o: { waiting?: boolean; takes?: boolean } = {}) {
+	function worker(
+		o: { waiting?: boolean; result?: 'reloading' | 'plain' | 'kept'; failed?: boolean } = {},
+	) {
 		return {
 			updateWaiting: o.waiting ?? false,
 			supported: true,
 			offlineReady: false,
+			offlineFailed: o.failed ?? false,
 			checkForUpdate: vi.fn(),
-			activateUpdate: vi.fn(async () => o.takes ?? false),
+			flush: vi.fn(async () => true),
+			activateUpdate: vi.fn(
+				async (_: { newer: boolean; reachable: () => Promise<boolean> }) => o.result ?? 'plain',
+			),
 		};
 	}
 
@@ -89,10 +95,19 @@ describe('AppUpdates with a service worker (ADR-0012 #6)', () => {
 		u.stop();
 	});
 
-	it('reloads through the waiting service worker, else plainly', async () => {
+	it('tries a failed install again on every check (review L5)', async () => {
+		const w = worker({ failed: true });
+		const u = new AppUpdates({ build, url: '/version.json', fetch: deployed('a-1'), worker: w });
+		await u.checkNow();
+		await u.checkNow();
+		expect(w.checkForUpdate).toHaveBeenCalledTimes(2);
+		u.stop();
+	});
+
+	it('reloads through the waiting service worker, else plainly after one more store', async () => {
 		const reload = vi.fn();
 		const loc = { href: 'https://x.test/app', reload };
-		const takes = worker({ waiting: true, takes: true });
+		const takes = worker({ waiting: true, result: 'reloading' });
 		const u = new AppUpdates({
 			build,
 			url: '/v',
@@ -101,7 +116,7 @@ describe('AppUpdates with a service worker (ADR-0012 #6)', () => {
 			location: loc,
 		});
 		expect(await u.reload(null, () => true)).toBe(true);
-		expect(takes.activateUpdate).toHaveBeenCalledWith(false);
+		expect(takes.activateUpdate).toHaveBeenCalledWith(expect.objectContaining({ newer: false }));
 		expect(reload).not.toHaveBeenCalled();
 		const plain = worker();
 		const v = new AppUpdates({
@@ -113,15 +128,53 @@ describe('AppUpdates with a service worker (ADR-0012 #6)', () => {
 		});
 		await v.checkNow();
 		expect(await v.reload(null, () => true)).toBe(true);
-		expect(plain.activateUpdate).toHaveBeenCalledWith(true);
+		expect(plain.activateUpdate).toHaveBeenCalledWith(expect.objectContaining({ newer: true }));
+		expect(plain.flush).toHaveBeenCalledTimes(1);
 		expect(reload).toHaveBeenCalledTimes(1);
 		v.stop();
+	});
+
+	it('keeps the page and the offer when nothing newer can come now (review B1)', async () => {
+		const reload = vi.fn();
+		const kept = worker({ result: 'kept' });
+		const u = new AppUpdates({
+			build,
+			url: '/v',
+			fetch: deployed('b-2'),
+			worker: kept,
+			location: { href: 'https://x.test/app', reload },
+		});
+		await u.checkNow();
+		expect(await u.reload(null, () => true)).toBe(false);
+		expect(reload).not.toHaveBeenCalled();
+		expect(u.status).toBe('available');
+		u.stop();
+	});
+
+	it('tells the worker whether the network gives the page just now', async () => {
+		const offline = vi.fn(async () => {
+			throw new TypeError('Failed to fetch');
+		});
+		const w = worker({ result: 'kept' });
+		const u = new AppUpdates({
+			build,
+			url: '/v',
+			fetch: offline,
+			worker: w,
+			location: { href: 'https://x.test/app', reload: vi.fn() },
+		});
+		await u.reload(null, () => true);
+		const reachable = w.activateUpdate.mock.calls[0]![0].reachable;
+		expect(await reachable()).toBe(false);
+		expect(offline).toHaveBeenCalledWith('https://x.test/app', { cache: 'reload' });
 	});
 
 	it('says whether the app is ready to work offline, where it can be', () => {
 		const w = worker();
 		const u = new AppUpdates({ build, url: '/v', worker: w });
 		expect(u.offline).toBe('preparing');
+		w.offlineFailed = true;
+		expect(u.offline).toBe('failed');
 		w.offlineReady = true;
 		expect(u.offline).toBe('ready');
 		w.supported = false;

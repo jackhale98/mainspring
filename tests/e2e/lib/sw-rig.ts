@@ -25,6 +25,7 @@ import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { expect, type BrowserContext, type Page } from '@playwright/test';
 import { createPagesServer } from '../../../scripts/serve-pages.mjs';
+import { engineCacheName } from '../../../src/pwa/messages';
 import { test as base } from './fixtures';
 import { READY_TIMEOUT_MS } from './text-mode';
 
@@ -188,7 +189,11 @@ export async function readyOffline(page: Page, shot?: string): Promise<void> {
 	await expect(page.getByTestId('offline-state')).toHaveText('Ready to work offline', {
 		timeout: READY_TIMEOUT_MS,
 	});
-	if (shot) await page.screenshot({ path: shot });
+	if (shot) {
+		// The line sits low in a phone's popover: bring it into view for the picture (review L4).
+		await page.getByTestId('offline-state').scrollIntoViewIfNeeded();
+		await page.screenshot({ path: shot });
+	}
 	await closeAppDetails(page);
 	await expect
 		.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
@@ -215,3 +220,10 @@ export function controllerBuild(page: Page): Promise<string | null> {
 
 /** The cache names on the page's origin. */
 export const cacheNames = (page: Page): Promise<string[]> => page.evaluate(() => caches.keys());
+
+/** The URLs in the engine cache of the site's base (messages.ts `engineCacheName`), sorted. */
+export const engineEntries = (page: Page, base: string): Promise<string[]> =>
+	page.evaluate(
+		async (name) => (await (await caches.open(name)).keys()).map((r) => r.url).sort(),
+		engineCacheName(base),
+	);

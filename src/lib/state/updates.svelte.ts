@@ -5,9 +5,11 @@
 // browser look for its worker, and Reload goes through the worker when one waits (`worker`,
 // lib/app/pwa.svelte.ts). Reload asks first only for what `reloadQuestion` names.
 import { BUILD } from '../app/build';
+import type { ActivateOptions, ActivateResult } from '../app/pwa-register';
 import type { ReloadQuestion } from '../app/reload-question';
 import { strings } from '../strings';
 import {
+	pageReachable,
 	reloadToLatest,
 	watchForUpdates,
 	type BuildInfo,
@@ -24,10 +26,14 @@ export interface UpdateWorker {
 	/** A service worker can run here; `offlineReady` once it has cached the app and the engine. */
 	readonly supported: boolean;
 	readonly offlineReady: boolean;
-	/** The version check found a newer build: the browser looks for its service worker now. */
+	/** The first install failed: offline is not available yet (review L5). */
+	readonly offlineFailed: boolean;
+	/** The browser looks for the service worker again (a newer build, or a failed install). */
 	checkForUpdate(): void;
-	/** Reloads through the service worker; false when the caller should reload plainly. */
-	activateUpdate(newer: boolean): Promise<boolean>;
+	/** Reloads through the service worker (pwa-register.ts `ActivateResult`). */
+	activateUpdate(o: ActivateOptions): Promise<ActivateResult>;
+	/** Stores what autosave holds, right before a reload (review L2). */
+	flush(): Promise<unknown>;
 }
 
 export interface AppUpdatesOptions {
@@ -72,9 +78,10 @@ export class AppUpdates {
 	}
 
 	/** The popover's offline line: null where nothing can work offline. */
-	get offline(): 'ready' | 'preparing' | null {
+	get offline(): 'ready' | 'preparing' | 'failed' | null {
 		const w = this.#worker;
-		return !w?.supported ? null : w.offlineReady ? 'ready' : 'preparing';
+		if (!w?.supported) return null;
+		return w.offlineReady ? 'ready' : w.offlineFailed ? 'failed' : 'preparing';
 	}
 
 	start(): void {
@@ -98,8 +105,8 @@ export class AppUpdates {
 		this.start();
 		this.checking = true;
 		try {
-			const r = (await this.#watch?.check()) ?? 'unknown';
-			this.#result(r);
+			// The check reports its result through `onResult` (#result).
+			await this.#watch?.check();
 			return this.status;
 		} finally {
 			this.checking = false;
@@ -107,22 +114,37 @@ export class AppUpdates {
 	}
 
 	#result(r: CheckResult): void {
-		if (r === 'available' && this.#checked !== 'available') this.#worker?.checkForUpdate();
+		const w = this.#worker;
+		// A newer build: its worker is looked for. A failed install is tried again (review L5).
+		if ((r === 'available' && this.#checked !== 'available') || w?.offlineFailed) {
+			w?.checkForUpdate();
+		}
 		this.#checked = r;
 	}
 
 	/**
 	 * Reloads onto the newest build: through the service worker when one waits, else plainly with
 	 * the page fetched past the HTTP cache. With a `question`, `confirm` is asked first, and a "no"
-	 * keeps the page. Returns whether it reloaded.
+	 * keeps the page. When nothing newer can come now (offline, no worker waiting; review B1) the
+	 * page stays and still offers the reload. Returns whether it reloaded.
 	 */
 	async reload(
 		question: ReloadQuestion | null,
 		confirm: (q: ReloadQuestion) => boolean,
 	): Promise<boolean> {
 		if (question !== null && !confirm(question)) return false;
-		if (await this.#worker?.activateUpdate(this.#checked === 'available')) return true;
-		await reloadToLatest(this.#opts.location ?? globalThis.location, this.#fetch);
+		const loc = this.#opts.location ?? globalThis.location;
+		const w = this.#worker;
+		const r = w
+			? await w.activateUpdate({
+					newer: this.#checked === 'available',
+					reachable: () => pageReachable(loc.href, this.#fetch),
+				})
+			: 'plain';
+		if (r === 'reloading') return true;
+		if (r === 'kept') return false;
+		await w?.flush();
+		await reloadToLatest(loc, this.#fetch);
 		return true;
 	}
 

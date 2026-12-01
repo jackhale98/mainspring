@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The registration chunk against a fake service worker container (phase-4.md 9.1, 9.4; ADR-0012
 // #6): registration under the base, readiness from the worker's status, the update flow's effects,
-// and the persistence request.
+// and the persistence request; with the T11 review's cases (B1 offline Reload, M1 a worker of
+// another build, L2 the store before the reload, L5 a failed first install).
 import { describe, expect, it, vi } from 'vitest';
 import {
+	FLUSH_WAIT_MS,
 	PERSIST_ASKED_KEY,
 	REGISTRATION_WAIT_MS,
 	startPwa,
@@ -11,6 +13,8 @@ import {
 	type PwaEnv,
 	type PwaHost,
 } from './pwa-register';
+
+const BUILD = 'b-1';
 
 class FakeWorker extends EventTarget {
 	state: ServiceWorkerState;
@@ -55,16 +59,16 @@ class FakeRegistration extends EventTarget {
 
 class FakeContainer extends EventTarget {
 	controller: FakeWorker | null;
-	readonly reg = new FakeRegistration();
+	reg = new FakeRegistration();
 	registered: [string, RegistrationOptions | undefined][] = [];
 	constructor(controller: FakeWorker | null) {
 		super();
 		this.controller = controller;
 	}
 	startMessages(): void {}
-	async register(url: string, o?: RegistrationOptions): Promise<FakeRegistration> {
+	register(url: string, o?: RegistrationOptions): Promise<FakeRegistration | undefined> {
 		this.registered.push([url, o]);
-		return this.reg;
+		return Promise.resolve(this.reg);
 	}
 	/** The worker `w` takes over the page. */
 	takeOver(w: FakeWorker): void {
@@ -79,31 +83,34 @@ class FakeContainer extends EventTarget {
 	}
 }
 
-function prefs(): Map<string, string> & {
-	getItem(k: string): string | null;
-	setItem(k: string, v: string): void;
-} {
-	const m = new Map<string, string>() as Map<string, string> & {
-		getItem(k: string): string | null;
-		setItem(k: string, v: string): void;
-	};
-	m.getItem = (k) => m.get(k) ?? null;
-	m.setItem = (k, v) => void m.set(k, v);
-	return m;
+function prefs(): { getItem(k: string): string | null; setItem(k: string, v: string): void } {
+	const m = new Map<string, string>();
+	return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v) };
 }
 
-function rig(o: { controlled?: boolean; supported?: boolean; persisted?: boolean } = {}) {
+interface RigOptions {
+	controlled?: boolean;
+	supported?: boolean;
+	persisted?: boolean;
+	container?: FakeContainer;
+	flush?: () => Promise<unknown>;
+}
+
+function rig(o: RigOptions = {}) {
 	const active = o.controlled === false ? null : new FakeWorker('activated');
-	const c = new FakeContainer(active);
-	c.reg.active = active;
+	const c = o.container ?? new FakeContainer(active);
+	if (!o.container) c.reg.active = active;
 	const reload = vi.fn();
 	const persist = vi.fn(async () => true);
 	const host: PwaHost = {
 		offlineReady: false,
 		updateWaiting: false,
 		persisted: null,
+		offlineFailed: false,
 		supported: o.supported ?? true,
 		prefs: prefs(),
+		build: BUILD,
+		flush: o.flush,
 	};
 	const timers: { f: () => void; ms: number }[] = [];
 	const env: PwaEnv = {
@@ -118,27 +125,36 @@ function rig(o: { controlled?: boolean; supported?: boolean; persisted?: boolean
 }
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
+const online = { newer: true, reachable: async () => true };
+const offline = { newer: true, reachable: async () => false };
+const status = (o: { build?: string; offlineReady?: boolean } = {}) => ({
+	type: 'status',
+	build: o.build ?? BUILD,
+	offlineReady: o.offlineReady ?? true,
+	engine: null,
+});
 
 describe('startPwa', () => {
-	it('registers sw.js with the base as its scope and asks the worker how ready it is', async () => {
+	it('registers sw.js with the base as its scope and tells the worker its build', async () => {
 		const { c, host, active } = rig();
 		await tick();
 		expect(c.registered).toEqual([['/sw.js', { scope: '/' }]]);
-		expect(active?.sent).toEqual([{ type: 'status' }]);
-		c.say({ type: 'status', build: 'b', offlineReady: true, engine: null });
+		expect(active?.sent).toEqual([{ type: 'status', build: BUILD }]);
+		c.say(status());
 		expect(host.offlineReady).toBe(true);
-		c.say({ type: 'status', build: 'b', offlineReady: 'yes', engine: null });
+		c.say({ ...status(), offlineReady: 'yes' });
 		c.say('ready');
 		expect(host.offlineReady).toBe(true);
-		c.say({ type: 'status', build: 'b', offlineReady: false, engine: null });
+		c.say(status({ offlineReady: false }));
 		expect(host.offlineReady).toBe(false);
+		expect(host.updateWaiting).toBe(false);
 	});
 
 	it('does nothing where no service worker can run', async () => {
 		const { c, w } = rig({ supported: false });
 		await tick();
 		expect(c.registered).toEqual([]);
-		expect(await w.activate(true)).toBe(false);
+		expect(await w.activate(online)).toBe('plain');
 	});
 
 	it('a new worker waits; Reload activates it, and the page reloads when it takes over', async () => {
@@ -146,13 +162,41 @@ describe('startPwa', () => {
 		await tick();
 		const next = c.reg.install();
 		expect(host.updateWaiting).toBe(true);
-		expect(await w.activate(true)).toBe(true);
+		expect(await w.activate(online)).toBe('reloading');
 		expect(next.sent).toEqual([{ type: 'skip-waiting' }]);
 		expect(reload).not.toHaveBeenCalled();
 		c.takeOver(next);
+		await tick();
 		expect(reload).toHaveBeenCalledTimes(1);
 		// The new controller is asked for its status.
-		expect(next.sent).toContainEqual({ type: 'status' });
+		expect(next.sent).toContainEqual({ type: 'status', build: BUILD });
+	});
+
+	it('stores what autosave holds right before the reload (L2)', async () => {
+		let stored: () => void = () => undefined;
+		const flush = vi.fn(() => new Promise<void>((r) => (stored = r)));
+		const { c, reload, w, timers } = rig({ flush });
+		await tick();
+		const next = c.reg.install();
+		await w.activate(online);
+		c.takeOver(next);
+		await tick();
+		expect(flush).toHaveBeenCalledTimes(1);
+		expect(reload).not.toHaveBeenCalled();
+		stored();
+		await tick();
+		expect(reload).toHaveBeenCalledTimes(1);
+		// A store that hangs does not keep the page: the reload goes ahead after FLUSH_WAIT_MS.
+		const hung = rig({ flush: () => new Promise(() => undefined) });
+		await tick();
+		const again = hung.c.reg.install();
+		await hung.w.activate(online);
+		hung.c.takeOver(again);
+		await tick();
+		expect(hung.reload).not.toHaveBeenCalled();
+		hung.timers.find((t) => t.ms === FLUSH_WAIT_MS)!.f();
+		expect(hung.reload).toHaveBeenCalledTimes(1);
+		expect(timers.some((t) => t.ms === TAKEOVER_MS)).toBe(true);
 	});
 
 	it('finds a worker that was already waiting when the chunk loaded', async () => {
@@ -160,20 +204,7 @@ describe('startPwa', () => {
 		const c = new FakeContainer(active);
 		c.reg.active = active;
 		c.reg.waiting = new FakeWorker('installed');
-		const host: PwaHost = {
-			offlineReady: false,
-			updateWaiting: false,
-			persisted: null,
-			supported: true,
-			prefs: null,
-		};
-		startPwa(host, {
-			container: c as unknown as ServiceWorkerContainer,
-			storage: null,
-			reload: () => undefined,
-			setTimeout: () => 0,
-			clearTimeout: () => undefined,
-		});
+		const { host } = rig({ container: c });
 		await tick();
 		expect(host.updateWaiting).toBe(true);
 	});
@@ -182,20 +213,35 @@ describe('startPwa', () => {
 		const { c, reload, w, timers } = rig();
 		await tick();
 		c.reg.install();
-		await w.activate(true);
+		await w.activate(online);
 		const takeover = timers.filter((t) => t.ms === TAKEOVER_MS);
 		expect(takeover).toHaveLength(1);
 		takeover[0]!.f();
+		await tick();
 		expect(reload).toHaveBeenCalledTimes(1);
 	});
 
-	it('the first worker claiming a fresh page is not an update', async () => {
+	it('the first worker claiming a fresh page of its own build is not an update', async () => {
 		const { c, host, reload } = rig({ controlled: false });
 		await tick();
 		const first = new FakeWorker('activating');
 		c.takeOver(first);
+		c.say(status());
 		expect(host.updateWaiting).toBe(false);
 		expect(reload).not.toHaveBeenCalled();
+	});
+
+	it('a worker of another build makes the page stale, and Reload reloads it (M1)', async () => {
+		// A deploy landed between this page's load and its registration: the worker that claims it
+		// is of the next build.
+		const { c, host, reload, w } = rig({ controlled: false });
+		await tick();
+		c.takeOver(new FakeWorker('activating'));
+		c.say(status({ build: 'b-2' }));
+		expect(host.updateWaiting).toBe(true);
+		expect(await w.activate(online)).toBe('reloading');
+		await tick();
+		expect(reload).toHaveBeenCalledTimes(1);
 	});
 
 	it('a worker another tab activated leaves this page stale, and Reload reloads it', async () => {
@@ -205,7 +251,8 @@ describe('startPwa', () => {
 		c.takeOver(next);
 		expect(host.updateWaiting).toBe(true);
 		expect(reload).not.toHaveBeenCalled();
-		expect(await w.activate(false)).toBe(true);
+		expect(await w.activate({ newer: false, reachable: async () => true })).toBe('reloading');
+		await tick();
 		expect(reload).toHaveBeenCalledTimes(1);
 	});
 
@@ -216,41 +263,45 @@ describe('startPwa', () => {
 		c.reg.waiting = null;
 		next.set('redundant');
 		expect(host.updateWaiting).toBe(false);
+		expect(host.offlineFailed).toBe(false);
 	});
 
-	it('with nothing waiting, Reload lets a newer build come from the network', async () => {
+	it('with nothing waiting and the page from the network just now, a newer build comes from it', async () => {
 		const { c, w } = rig();
 		await tick();
-		expect(await w.activate(false)).toBe(false);
+		expect(await w.activate({ newer: false, reachable: async () => true })).toBe('plain');
 		expect(c.reg.unregistered).toBe(false);
-		expect(await w.activate(true)).toBe(false);
+		expect(await w.activate(online)).toBe('plain');
 		expect(c.reg.unregistered).toBe(true);
+	});
+
+	it('offline, with nothing waiting, the page and its worker stay (B1)', async () => {
+		const { c, reload, w } = rig();
+		await tick();
+		const reachable = vi.fn(async () => false);
+		expect(await w.activate({ newer: true, reachable })).toBe('kept');
+		expect(reachable).toHaveBeenCalledTimes(1);
+		expect(c.reg.unregistered).toBe(false);
+		expect(reload).not.toHaveBeenCalled();
+		// The browser looks for the new worker again.
+		await tick();
+		expect(c.reg.updates).toBe(1);
+		// Not newer: the reload goes through the worker, which has this build cached.
+		expect(await w.activate({ ...offline, newer: false })).toBe('plain');
+		expect(c.reg.unregistered).toBe(false);
 	});
 
 	it('takes a registration that resolves with nothing (service workers blocked) as none', async () => {
 		const c = new FakeContainer(null);
-		c.register = async () => undefined as unknown as FakeRegistration;
-		const host: PwaHost = {
-			offlineReady: false,
-			updateWaiting: false,
-			persisted: null,
-			supported: true,
-			prefs: null,
-		};
+		c.register = async () => undefined;
 		const errors: unknown[] = [];
 		const onError = (e: unknown) => errors.push(e);
 		process.on('unhandledRejection', onError);
 		try {
-			const w = startPwa(host, {
-				container: c as unknown as ServiceWorkerContainer,
-				storage: null,
-				reload: () => undefined,
-				setTimeout: () => 0,
-				clearTimeout: () => undefined,
-			});
+			const { host, w } = rig({ container: c });
 			await tick();
 			w.update();
-			expect(await w.activate(true)).toBe(false);
+			expect(await w.activate(online)).toBe('plain');
 			await tick();
 			expect(errors).toEqual([]);
 			expect(host.updateWaiting).toBe(false);
@@ -264,20 +315,7 @@ describe('startPwa', () => {
 	it('takes a refused registration as no service worker', async () => {
 		const c = new FakeContainer(null);
 		c.register = () => Promise.reject(new DOMException('blocked', 'SecurityError'));
-		const host: PwaHost = {
-			offlineReady: false,
-			updateWaiting: false,
-			persisted: null,
-			supported: true,
-			prefs: null,
-		};
-		startPwa(host, {
-			container: c as unknown as ServiceWorkerContainer,
-			storage: null,
-			reload: () => undefined,
-			setTimeout: () => 0,
-			clearTimeout: () => undefined,
-		});
+		const { host } = rig({ container: c });
 		await tick();
 		expect(host.supported).toBe(false);
 	});
@@ -286,40 +324,36 @@ describe('startPwa', () => {
 		// A page no worker serves reloads plainly at once.
 		const fresh = new FakeContainer(null);
 		fresh.register = () => new Promise(() => undefined);
-		const plain = startPwa(
-			{ offlineReady: false, updateWaiting: false, persisted: null, supported: true, prefs: null },
-			{
-				container: fresh as unknown as ServiceWorkerContainer,
-				storage: null,
-				reload: () => undefined,
-				setTimeout: () => 0,
-				clearTimeout: () => undefined,
-			},
-		);
-		expect(await plain.activate(true)).toBe(false);
+		expect(await rig({ container: fresh }).w.activate(online)).toBe('plain');
 		// A served page waits for the registration, but not for ever.
 		const c = new FakeContainer(new FakeWorker('activated'));
 		c.register = () => new Promise(() => undefined);
-		const waits: [() => void, number][] = [];
-		const host: PwaHost = {
-			offlineReady: false,
-			updateWaiting: false,
-			persisted: null,
-			supported: true,
-			prefs: null,
-		};
-		const w = startPwa(host, {
-			container: c as unknown as ServiceWorkerContainer,
-			storage: null,
-			reload: () => undefined,
-			setTimeout: (f, ms) => waits.push([f, ms]),
-			clearTimeout: () => undefined,
-		});
-		const done = w.activate(true);
+		const { w, timers } = rig({ container: c });
+		const done = w.activate(online);
 		await tick();
-		expect(waits.map(([, ms]) => ms)).toEqual([REGISTRATION_WAIT_MS]);
-		waits[0]![0]();
-		expect(await done).toBe(false);
+		expect(timers.map((t) => t.ms)).toEqual([REGISTRATION_WAIT_MS]);
+		timers[0]!.f();
+		expect(await done).toBe('kept');
+	});
+
+	it('says when the first install failed, and tries the registration again (L5)', async () => {
+		const { c, host, w } = rig({ controlled: false });
+		await tick();
+		c.reg.active = null;
+		const first = new FakeWorker('installing');
+		c.reg.installing = first;
+		c.reg.dispatchEvent(new Event('updatefound'));
+		c.reg.installing = null;
+		first.set('redundant');
+		expect(host.offlineFailed).toBe(true);
+		const before = c.registered.length;
+		w.update();
+		await tick();
+		await tick();
+		expect(c.registered.length).toBe(before + 1);
+		// Once a worker is ready, the failure is forgotten.
+		c.say(status());
+		expect(host.offlineFailed).toBe(false);
 	});
 
 	it('looks for a new worker when the version check found a newer build', async () => {
@@ -356,7 +390,7 @@ describe('startPwa', () => {
 		const { c, host, w } = rig();
 		await tick();
 		w.dispose();
-		c.say({ type: 'status', build: 'b', offlineReady: true, engine: null });
+		c.say(status());
 		expect(host.offlineReady).toBe(false);
 	});
 });
