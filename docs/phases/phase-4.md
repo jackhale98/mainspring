@@ -855,7 +855,7 @@ repository that already had one.
 | # | Task | Owner | Files | Depends on |
 | --- | --- | --- | --- | --- |
 | T27a | `addInclude` intent, `Workspace.addFile`, name validation, fidelity family, engine test | `grammar-specialist`; `reviewer` with an engine reproduction | `src/lib/tjp/edit/include-add.ts`, `types.ts`, `src/lib/workspace/workspace.ts`, `tests/fidelity/families/**` | T3; before T7 in track C |
-| T27b | "New file…" in the file switcher, the sheet, the "Not included" mark, strings | `ui-builder` | `FileSwitcher.svelte`, `src/components/storage/NewFileSheet.svelte`, `strings*.ts` | T27a; with T15 |
+| T27b | "New file…" in the file switcher, the dialog (`NewFileDialog.svelte`, `NewFileForm.svelte`: a Popover on desktop, a Sheet on phones and tablets, section 28), the "Not included" mark on `.tji` files no include reads (other `.tjp` files are other plans, not listed), strings | `ui-builder` | `FileSwitcher.svelte`, `src/components/storage/NewFileSheet.svelte`, `strings*.ts` | T27a; with T15 |
 
 ## 22. Amendments from T3 (the interface PR, 2026-11-23)
 
@@ -935,7 +935,8 @@ cuts in the first loads.
 
 - **A merged plan with something new is "needs review" (amends 18.9).** When a merge is clean as text but
   the merged plan's schedule has an error or warning beyond what ours and theirs had (by level and id:
-  count(merged) > count(ours) + count(theirs) − count(base)), sync stops before committing and shows the
+  count(merged) > max(0, count(ours) + count(theirs) − count(base)); the floor keeps a warning both
+  sides fixed from reading as new; amended 2026-11-30 after the T7 review), sync stops before committing and shows the
   new messages with both sides' edits. A new error blocks the commit until the text is fixed; new warnings
   can be accepted with one tap. This is the caller's half of the merge contract (types.ts G3), built in T7
   and shown by T14 part two and T16.
