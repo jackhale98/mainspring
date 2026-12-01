@@ -8,10 +8,10 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
 
 | Item | Now |
 | --- | --- |
-| Last green commit on main | `36092224` (branch run 46664411061, 2026-12-01; T14 part two; main fast-forwarded) |
-| Merged on the branch, CI pending | The merge fixes (twin across runs, swap asymmetry) |
+| Last green commit on main | `9c1345ac` (branch run 46681175649, 2026-12-01; the merge twin-across-runs fixes; main fast-forwarded) |
+| Merged on the branch, CI pending | None |
 | Done and on main | T1 (ADR-0019, ADR-0020 and amendments), T3 (interfaces), T4 (plans kept in the browser), T5 (folder provider, import, export), T8 (GitHub provider and its fake), T15a (plan chooser, folder controls), T27a and T27b (New file), T7 (sync controller), T11 (service worker, offline, update flow), T14 part two (Commit sheet, queue, needs review, Ctrl/Cmd+S), T6 (merge), T13 wave 1 and its CI workflow (the OpenSSL-free ruby.wasm builds and keeps golden parity in CI; the app still ships the stock engine), T14 part one (sync status control and panel; polish 22), T18 (export of the Gantt as PNG and of tasks as CSV) |
-| In progress | T12 (code cache, adopted; finishing), T16 (conflict view) |
+| In progress | T12 (code cache, adopted; in review), T16 (conflict view), the merge follow-ups (watch list) |
 | Not started | T13 finish (switch the engine, notices), T15 GitHub part (sign-in, repo pick), T17 (settings, install), T19 (CSP), T20 (the rest of the fixtures), T21 to T24, T25, T26; polish 20 and 21 |
 | Waiting on the user | T10 (register the GitHub App, the worker's host); the decisions below |
 | First-load bytes | Visual-first 335,532 of 340,000; Text-first 442,750 of 445,000 (CI-style build, 2026-11-24). Phase 4 has added about 5,970 (Visual) and 6,100 (Text) of the 6,000 allowed (section 24): the allowance is used up with T11, T14 part two and T15 still to come |
@@ -81,6 +81,8 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
   are safe).
 - **`src/lib/tjp/merge/supplements.ts` has no unit test beside it** (CLAUDE.md); older than Phase 4's
   merge fixes. Add one with the next merge change.
+- **CI, 2026-12-01:** the clipboard export test (`export.spec.ts`) timed out twice at 5 s on one desktop
+  shard, no toast at all; it now waits 20 s for the drawing (it passed on the next run).
 - **Flaky under load, seen once each locally:** `folder.spec.ts` "asks which plan in a folder of
   several" (passed 16 of 16 when repeated); `src/lib/gantt/hit.test.ts` "does not allocate per call"
   (passed alone). The codec and autosave property tests got explicit 30 s timeouts.
