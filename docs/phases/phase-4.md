@@ -1027,3 +1027,9 @@ popovers. This amends 11.1, where the chooser was "as desktop" on a tablet and t
 - **Known, not changed:** two tasks appended at one place conflict only when nothing else at the top level of
   that file changed on both sides; with other top-level edits they merge cleanly, ours first (decision 4 of the
   gate file, the merge's). `conflict-rig.ts` therefore tests "added twice, Keep both" in a plan of its own.
+- **Review fixes (2026-12-01).**
+  - A folder's `resolve` now waits for the engine's check of the applied version: `merged` carries `errors` when the text does not schedule (never `blocked`: a folder's Save stays, 18.9), and the view lists them with Show in text and keeps Save.
+  - A folder Save's outcome is shown: a new conflict returns to choosing, a lost permission offers Reconnect, a failure is said.
+  - A view closed while Apply runs says how it went (a message), and its choices are cleared.
+  - "No conflicts are left" is said in the header, the status control reads "Conflict" and the panel button "Apply the merge…" when editing made yours the same as theirs.
+  - Edit… of an attribute keeps the file's line ends, leaves out a `#` or `//` comment where the statement shares its line, starts from theirs where yours is deleted, and says when your text changed since it was begun. Apply reads "Apply" until every conflict has a choice.

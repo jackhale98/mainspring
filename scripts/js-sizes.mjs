@@ -123,8 +123,8 @@ export const CHUNK_CAPS = [
 	// The conflict view (T16, phase-4.md 8.3): the large sheet, the groups and choices, the result of Apply,
 	// what it does (choices, Apply, Later, the download) and its copy (strings-conflict.ts); fetched when
 	// `conflictOpen` is first set, never by a first load. Download both versions is in the export-files
-	// chunk, with fflate. 8,421 bytes on 2026-12-01.
-	{ name: 'conflict-view', pattern: /^ConflictView\./, cap: 8_800, lazy: true },
+	// chunk, with fflate. 8,421 bytes on 2026-12-01; 9,679 after the review fixes (folder check and its errors, line shapes of Edit…, the outcomes of a folder Save, a view closed while it applies).
+	{ name: 'conflict-view', pattern: /^ConflictView\./, cap: 9_900, lazy: true },
 	// What the panel and the sheet share for a merge that needs a look (26): the messages with Show in text,
 	// what each side changed, the queue's list and its Discard question, and the diff of a side's lines
 	// (1,886 bytes on 2026-12-01).
