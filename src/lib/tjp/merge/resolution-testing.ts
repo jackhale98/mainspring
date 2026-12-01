@@ -6,6 +6,8 @@
 // - say no single-valued attribute twice in one block where neither side does (types.ts G1:
 //   TaskJuggler keeps the later value, at most with an `attr_overwrite` warning), whatever the
 //   two values are;
+// - parse with no more syntax issues than the two sides have together (a token glued to a line
+//   only one side holds);
 // - start on a line of its own each statement both sides start one with (no line joined to the
 //   one before it where a side's file ends without a line break);
 // - declare each resource where one side declares it, as that side wrote it: a resource one
@@ -15,7 +17,7 @@
 // Symmetry alone did not catch an addition both sides made that a conflict offered on one side
 // only, so "take theirs" lost what theirs wrote.
 import type { SyntaxNode } from '@lezer/common';
-import { parseTjp } from '../document';
+import { parseTjp, syntaxIssues, textOf } from '../document';
 import { statementsIn } from '../tree';
 import { attrName, blockKind, statementKey } from './hints';
 import { keywordOf, repeatable, slotOf } from './keywords';
@@ -56,6 +58,8 @@ export interface Counts {
 	 * start before them), not glued to it (`}task z`).
 	 */
 	readonly starts: Set<string>;
+	/** Syntax issues (document.ts `syntaxIssues`) over all files. */
+	readonly issues: number;
 }
 
 export function counts(entry: string, files: Texts): Counts {
@@ -67,6 +71,7 @@ export function counts(entry: string, files: Texts): Counts {
 	const places = new Set<string>();
 	const paths = new Map<string, Set<string>>();
 	const starts = new Set<string>();
+	let issues = 0;
 	const add = (m: Map<string, number>, k: string): void => {
 		m.set(k, (m.get(k) ?? 0) + 1);
 	};
@@ -97,9 +102,11 @@ export function counts(entry: string, files: Texts): Counts {
 				if (kind && body) walk(body, `${path}/${seg}`, seg);
 			}
 		};
-		walk(parseTjp(t, { top: tops.get(f) ?? 'global' }).topNode, f, f);
+		const tree = parseTjp(t, { top: tops.get(f) ?? 'global' });
+		issues += syntaxIssues(tree, textOf(t)).length;
+		walk(tree.topNode, f, f);
 	}
-	return { full, own, owner, slots, places, paths, starts };
+	return { full, own, owner, slots, places, paths, starts, issues };
 }
 
 export function mergeOf(entry: string, base: Texts, ours: Texts, theirs: Texts): WorkspaceMerge {
@@ -139,6 +146,11 @@ export function resolutionProblems(
 	}
 	for (const [n, [label]] of outs.entries()) {
 		const cr = all[n] as Counts;
+		// A line or a token glued to another that only one side holds (`flags a, ftask z`) is
+		// found by the parser: no resolution has syntax issues beyond the two sides' (round 6).
+		if (cr.issues > ca.issues + cb.issues) {
+			out.push(`${label}: ${cr.issues} syntax issues, the sides ${ca.issues} and ${cb.issues}`);
+		}
 		const lostIn = (by: 'full' | 'own'): Set<string> => {
 			const [a, b, r] = [ca[by], cb[by], cr[by]];
 			return new Set(

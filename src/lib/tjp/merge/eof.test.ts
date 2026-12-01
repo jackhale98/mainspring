@@ -60,3 +60,18 @@ describe('a side deletes the last block of a file without a final line break', (
 		for (const t of resolutions(o, a, b)) expect(glued(t), t).toBe(false);
 	});
 });
+
+describe('a choice in a one-line body is that side’s text exactly (review round 6, low)', () => {
+	it('Keep mine and Take theirs put no line break after the `{`', () => {
+		const H = 'project p "P" 2027-01-04 +1m\n';
+		const [o, a, b] = [
+			`${H}task t "T" {flags a}\n`,
+			`${H}task t "T" {task x "X" {effort 1d}}\n`,
+			`${H}task t "T" {task y "Y" {effort 2d}}\n`,
+		];
+		const m = merge1(o, a, b);
+		expect(m.conflicts.length).toBeGreaterThan(0);
+		expect(resolveEach(m, 'ours').get('plan.tjp')).toBe(a);
+		expect(resolveEach(m, 'theirs').get('plan.tjp')).toBe(b);
+	});
+});
