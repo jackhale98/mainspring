@@ -143,7 +143,9 @@ export function* dedupeSteps(
 		const held = ranges[keep] as Rng;
 		const had = base.blocks.get(p);
 		const across = copies[0]?.parent?.from !== copies[1]?.parent?.from;
-		if (!across && (busy(cut) || busy(held))) continue;
+		// A copy inside another conflict is that conflict's: left alone, whichever side is ours (the copy is
+		// in ours' text one way round and only in a choice the other).
+		if (busy(cut) || busy(held)) continue;
 		if (oursText === theirsText && !had && !across) {
 			cuts.push({ cut, conflict: null });
 			continue;

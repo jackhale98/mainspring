@@ -209,8 +209,14 @@ describe(
 					const [to, ta, tb] = [body(base), body(a), body(b)];
 					const f = (t: string): Record<string, string> => ({ 'plan.tjp': t });
 					const why = `${to}---\n${ta}---\n${tb}`;
-					expect(resolutionProblems('plan.tjp', f(ta), f(tb), merge1(to, ta, tb)), why).toEqual([]);
-					expect(resolutionProblems('plan.tjp', f(tb), f(ta), merge1(to, tb, ta)), why).toEqual([]);
+					expect(
+						resolutionProblems('plan.tjp', f(to), f(ta), f(tb), merge1(to, ta, tb)),
+						why,
+					).toEqual([]);
+					expect(
+						resolutionProblems('plan.tjp', f(to), f(tb), f(ta), merge1(to, tb, ta)),
+						why,
+					).toEqual([]);
 				}),
 				{ ...SEED, numRuns: Number(process.env['MERGE_RUNS'] ?? 60) * 5 },
 			);

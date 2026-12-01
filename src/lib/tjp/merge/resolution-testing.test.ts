@@ -14,9 +14,10 @@ const nest = (p: string, b: string): string =>
 	`task ${p} "${p}" {\n  task x "X" {\n    effort 1d\n    allocate dev\n${b}  }\n}\n`;
 
 /** The problems of a clean merge whose result is `merged`. */
-function clean(ours: string, theirs: string, merged: string): string[] {
+function clean(ours: string, theirs: string, merged: string, base = H): string[] {
 	const m: WorkspaceMerge = { files: new Map([['plan.tjp', merged]]), conflicts: [] };
-	return resolutionProblems('plan.tjp', { 'plan.tjp': ours }, { 'plan.tjp': theirs }, m);
+	const f = (text: string): Record<string, string> => ({ 'plan.tjp': text });
+	return resolutionProblems('plan.tjp', f(base), f(ours), f(theirs), m);
 }
 
 describe('what the resolution check reports', () => {
@@ -68,6 +69,21 @@ describe('what it does not report', () => {
 			`${H}task t2 "T" {\n  effort 1d\n  note "k"\n}\n`,
 		);
 		expect(p).toEqual([]);
+	});
+
+	it('a resource one side alone moved into another (seed 993733630)', () => {
+		const at = (team: string, dee: string): string =>
+			`${H}resource team "Team" {\n${team}}\nresource dee "Dee" {\n${dee}}\n`;
+		const cy = '  resource cy "Cy"\n';
+		const base = at(cy, '');
+		expect(
+			clean(
+				at('', cy),
+				base.replace('flags a, f', 'flags a'),
+				at('', cy).replace('flags a, f', 'flags a'),
+				base,
+			),
+		).toEqual([]);
 	});
 
 	it('two edits to different lines of one statement, merged', () => {

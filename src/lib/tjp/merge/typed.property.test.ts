@@ -68,8 +68,8 @@ describe(
 					if (want !== 'either') expect(got, why).toBe(want);
 					expect(ba.conflicts.length > 0, why).toBe(got === 'conflict');
 					// Take mine and Take theirs keep what both sides hold, double nothing.
-					expect(resolutionProblems(p.entry, t.a.files, t.b.files, ab), why).toEqual([]);
-					expect(resolutionProblems(p.entry, t.b.files, t.a.files, ba), why).toEqual([]);
+					expect(resolutionProblems(p.entry, p.files, t.a.files, t.b.files, ab), why).toEqual([]);
+					expect(resolutionProblems(p.entry, p.files, t.b.files, t.a.files, ba), why).toEqual([]);
 					if (got === 'conflict') return;
 					const text = ab.files.get(file) ?? '';
 					for (const s of [...t.typed[0], ...t.typed[1]]) {

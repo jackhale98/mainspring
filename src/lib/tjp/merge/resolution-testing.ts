@@ -98,11 +98,12 @@ export function mergeOf(entry: string, base: Texts, ours: Texts, theirs: Texts):
 /** What each resolution of a merge loses, doubles or misplaces (module comment); empty when none. */
 export function resolutionProblems(
 	entry: string,
+	base: Texts,
 	ours: Texts,
 	theirs: Texts,
 	m: WorkspaceMerge,
 ): string[] {
-	const [ca, cb] = [counts(entry, ours), counts(entry, theirs)];
+	const [co, ca, cb] = [counts(entry, base), counts(entry, ours), counts(entry, theirs)];
 	const outs: Array<[string, Texts]> =
 		m.conflicts.length === 0
 			? [['clean', Object.fromEntries(m.files)]]
@@ -139,13 +140,19 @@ export function resolutionProblems(
 		for (const p of cr.places) {
 			if (!ca.places.has(p) && !cb.places.has(p)) out.push(`${label}: misplaced ${p}`);
 		}
-		// A resource the two sides declare in different blocks: taking a side keeps it where that
-		// side has it (the same head at the other side's place is still the wrong block).
+		// A resource the two sides declare in different blocks, neither where the base has it:
+		// taking a side keeps it where that side has it (the same head at the other side's place is
+		// still the wrong block). One side's move alone is a clean change, whatever is taken.
 		const pick = label === 'take ours' ? ca : label === 'take theirs' ? cb : null;
 		for (const [id, at] of pick ? cr.paths : []) {
 			const [pa, pb] = [ca.paths.get(id), cb.paths.get(id)];
 			const want = pick?.paths.get(id);
-			if (!pa || !pb || !want || same(pa, pb)) continue;
+			const po = co.paths.get(id);
+			if (!pa || !pb || !want || same(pa, pb) || (po && (same(po, pa) || same(po, pb)))) continue;
+			// Both sides' copies kept (one inside another conflict's region, which the duplicate
+			// pass leaves alone): the engine refuses the plan with `resource_exists`, which the sync
+			// controller turns into "needs review" (types.ts G3). Loud, not silent.
+			if (same(at, new Set([...pa, ...pb]))) continue;
 			if (!same(at, want))
 				out.push(`${label}: ${id} in ${[...at].join(', ')}, not ${[...want].join(', ')}`);
 		}

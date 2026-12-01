@@ -163,7 +163,9 @@ describe('merge properties (13.1)', { timeout: 300_000 }, () => {
 					[s.a.files, s.b.files],
 					[s.b.files, s.a.files],
 				] as const) {
-					expect(resolutionProblems(s.p.entry, x, y, merge(s.p, s.p.files, x, y))).toEqual([]);
+					expect(
+						resolutionProblems(s.p.entry, s.p.files, x, y, merge(s.p, s.p.files, x, y)),
+					).toEqual([]);
 				}
 			}),
 			opts,
