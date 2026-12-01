@@ -28,24 +28,41 @@ interface WorkerScope {
 const scope = self as unknown as WorkerScope;
 const engineDir = engineDirUrl(import.meta.env.BASE_URL, scope.location.href);
 
-async function fetchAsset(path: string, again = false): Promise<Uint8Array> {
+async function fetchResponse(path: string, again = false): Promise<Response> {
 	// The manifest names this page's build: the service worker answers with that build's engine.
 	const url = path === 'manifest.json' ? engineManifestUrl(engineDir, BUILD.id) : new URL(path, engineDir);
 	const response = await fetch(url, {
 		cache: again ? 'reload' : path === 'manifest.json' ? 'no-cache' : 'default',
 	});
 	if (!response.ok) throw new Error(`HTTP ${response.status} for ${response.url}`);
-	return new Uint8Array(await response.arrayBuffer());
+	return response;
+}
+
+async function fetchAsset(path: string, again = false): Promise<Uint8Array> {
+	return new Uint8Array(await (await fetchResponse(path, again)).arrayBuffer());
 }
 
 const log = (stream: string, line: string): void => console.debug(`[engine ${stream}] ${line}`);
 
+/** Boots from the caches (`again`: past them); its timings go to the console for measurement. */
+const boot = (again: boolean) =>
+	bootEngine({
+		load: (p) => fetchAsset(p, again),
+		fetchWasm: (p) => fetchResponse(p, again),
+		log,
+	}).then((engine) => {
+		// `endedAt`: the epoch ms the boot ended, so a page can place it on its own clock.
+		const endedAt = performance.timeOrigin + performance.now();
+		console.debug(`[engine] boot ${JSON.stringify({ ...engine.bootTimings, endedAt })}`);
+		return engine;
+	});
+
 const handle = startDispatcher(
 	() =>
-		bootEngine({ load: (p) => fetchAsset(p), log }).catch((error: unknown) => {
+		boot(false).catch((error: unknown) => {
 			if (!isAssetCheckFailure(error)) throw error;
 			console.debug(`[engine] ${String(error)}: fetching the engine files again`);
-			return bootEngine({ load: (p) => fetchAsset(p, true), log });
+			return boot(true);
 		}),
 	(message) => scope.postMessage(message),
 );

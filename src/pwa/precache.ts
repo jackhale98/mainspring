@@ -266,3 +266,17 @@ export function isGzip(b: Uint8Array): boolean {
 export function expectedEngineSha(e: EngineEntry, fetched: Uint8Array): string {
 	return isGzip(fetched) ? e.sha256 : e.rawSha256;
 }
+
+/**
+ * Whether the engine cache keeps an asset uncompressed (phase-4.md 9.3): ruby.wasm, as
+ * `application/wasm` (`WASM_HEADERS`), which `WebAssembly.compileStreaming` takes and Chromium's
+ * code cache attaches to. The bundle and docs stay as published.
+ */
+export function storesUncompressed(e: Pick<EngineEntry, 'role'>): boolean {
+	return e.role === 'ruby';
+}
+
+/** The headers of an uncompressed ruby.wasm in the engine cache. */
+export const WASM_HEADERS: Readonly<Record<string, string>> = Object.freeze({
+	'Content-Type': 'application/wasm',
+});

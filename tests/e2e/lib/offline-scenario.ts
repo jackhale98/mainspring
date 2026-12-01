@@ -134,31 +134,49 @@ export async function offlineScenario(
 
 	await test.step('back online, a damaged engine file is fetched again', async () => {
 		await context.setOffline(false);
-		const wasm = await page.evaluate(async (name) => {
-			const c = await caches.open(name);
-			const key = (await c.keys()).find((r) => /\/[a-z]+\.[0-9a-f]{12}\.wasm\.gz$/.test(r.url));
-			if (!key) return null;
-			// The gzip magic and nothing after it: the worker's check fails.
-			await c.put(key, new Response(new Uint8Array([0x1f, 0x8b, 8, 0])));
-			return new URL(key.url).pathname;
-		}, engineCacheName(site.base));
-		expect(wasm).not.toBeNull();
-		const at = site.hits.length;
-		await page.reload();
-		await scheduled(page);
-		expect(site.hits.slice(at)).toContain(wasm);
-		const size = (p: string) => fs.statSync(path.join(DIST, p.slice(site.base.length))).size;
-		await expect
-			.poll(() =>
-				page.evaluate(
-					async ([u, name]) => {
-						const r = await (await caches.open(name)).match(u);
-						return r ? (await r.arrayBuffer()).byteLength : 0;
-					},
-					[wasm!, engineCacheName(site.base)] as const,
-				),
-			)
-			.toBe(size(wasm!));
+		const raw = (
+			JSON.parse(fs.readFileSync(path.join(DIST, 'engine', 'manifest.json'), 'utf8')) as {
+				ruby: { rawBytes: number };
+			}
+		).ruby.rawBytes;
+		/** What the engine cache holds under `u`: ruby.wasm uncompressed, as application/wasm (9.3). */
+		const cached = (u: string) =>
+			page.evaluate(
+				async ([key, name]) => {
+					const r = await (await caches.open(name)).match(key);
+					return r
+						? { bytes: (await r.arrayBuffer()).byteLength, type: r.headers.get('content-type') }
+						: null;
+				},
+				[u, engineCacheName(site.base)] as const,
+			);
+		// Two damages: gzip that does not unpack (the bytes path), and wasm of the wrong size served as
+		// application/wasm (the streamed compile, whose tee fails the check before anything runs).
+		for (const damage of ['gzip', 'wasm'] as const) {
+			const wasm = await page.evaluate(
+				async ([name, kind]) => {
+					const c = await caches.open(name);
+					const key = (await c.keys()).find((r) => /\/[a-z]+\.[0-9a-f]{12}\.wasm\.gz$/.test(r.url));
+					if (!key) return null;
+					await c.put(
+						key,
+						kind === 'gzip'
+							? new Response(new Uint8Array([0x1f, 0x8b, 8, 0]))
+							: new Response(new Uint8Array([0, 0x61, 0x73, 0x6d, 1, 0, 0, 0]), {
+									headers: { 'Content-Type': 'application/wasm' },
+								}),
+					);
+					return new URL(key.url).pathname;
+				},
+				[engineCacheName(site.base), damage] as const,
+			);
+			expect(wasm, damage).not.toBeNull();
+			const at = site.hits.length;
+			await page.reload();
+			await scheduled(page);
+			expect(site.hits.slice(at), damage).toContain(wasm);
+			await expect.poll(() => cached(wasm!)).toEqual({ bytes: raw, type: 'application/wasm' });
+		}
 	});
 
 	const id = JSON.parse(fs.readFileSync(path.join(DIST, 'version.json'), 'utf8')) as { id: string };
