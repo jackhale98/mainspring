@@ -27,6 +27,9 @@ const said = (text: string, st: SyntaxNode): string =>
  * priority 3`) and by its owning block only (`task:b|priority 3`). A statement counts as lost or
  * doubled only when both counts say so: a side whose block nests under another (a misindented
  * `}` in a generated plan) gives other paths for the same statements, which is not the merge's.
+ * A resource declaration counts by its id alone (TaskJuggler's resource ids are global): one
+ * side's `resource joe` inside `rev` and the other's at the top level are one resource, and
+ * Take theirs puts theirs' at ours' place.
  */
 export interface Counts {
 	readonly full: Map<string, number>;
@@ -53,11 +56,12 @@ export function counts(entry: string, files: Texts): Counts {
 			for (const st of statementsIn(node)) {
 				const body = st.getChild('Body');
 				const kind = blockKind(st);
-				if (kind && body) {
-					const seg = `${kind}:${statementKey(st, t) ?? '?'}`;
-					both(`${path}/${seg}`, `${by}/${seg}`);
-					walk(body, `${path}/${seg}`, seg);
-				} else both(`${path}|${said(t, st)}`, `${by}|${said(t, st)}`);
+				const seg = `${kind}:${statementKey(st, t) ?? '?'}`;
+				// A resource's id is global, wherever it is declared: counted by id alone.
+				if (kind === 'resource') both(seg, seg);
+				else if (kind && body) both(`${path}/${seg}`, `${by}/${seg}`);
+				else both(`${path}|${said(t, st)}`, `${by}|${said(t, st)}`);
+				if (kind && body) walk(body, `${path}/${seg}`, seg);
 			}
 		};
 		walk(parseTjp(t, { top: tops.get(f) ?? 'global' }).topNode, f, f);
