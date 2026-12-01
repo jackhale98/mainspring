@@ -3,12 +3,15 @@
 // function from a request to a strategy, the caches and engine entries an activate deletes, and the
 // status it reports. sw.ts does only the I/O around these.
 import { describe, expect, it } from 'vitest';
-import { appCacheName, ENGINE_CACHE } from './messages';
+import { appCacheName, engineCacheName } from './messages';
 import {
 	appKeys,
+	cacheBuild,
 	engineState,
+	engineUrls,
 	expectedEngineSha,
 	hash12,
+	keptBuilds,
 	missing,
 	route,
 	routeTable,
@@ -89,13 +92,29 @@ describe.each(['/', '/mainspring/'])('route under base %s', (base) => {
 		for (const p of [
 			'_astro/App.wsZCr6Bm.js',
 			'_astro/inter-latin.Dx4kXJAl.woff2',
-			'engine/manifest.json',
 			'icons/icon-192.png',
 		]) {
 			expect(route(get(base + p), t), p).toEqual({ kind: 'app', key: base + p });
 		}
-		// The engine worker revalidates the manifest; the page still boots its own build's engine.
-		expect(route(get(`${base}engine/manifest.json`, { cache: 'no-cache' }), t).kind).toBe('app');
+	});
+
+	it('looks for any hashed _astro file in every app cache (a tab still on an older build)', () => {
+		const old = `${base}_astro/ResourcesView.ivAoWFEc.js`;
+		expect(route(get(old), t)).toEqual({ kind: 'app', key: old });
+	});
+
+	it('serves the engine manifest of the build that asks, its own by default', () => {
+		const key = `${base}engine/manifest.json`;
+		expect(route(get(key, { cache: 'no-cache' }), t)).toEqual({
+			kind: 'manifest',
+			key,
+			build: null,
+		});
+		expect(route(get(`${key}?build=3f2a91bc-202611131402`), t)).toEqual({
+			kind: 'manifest',
+			key,
+			build: '3f2a91bc-202611131402',
+		});
 	});
 
 	it('serves engine assets cache-first, and from the network after a failed check', () => {
@@ -122,7 +141,6 @@ describe.each(['/', '/mainspring/'])('route under base %s', (base) => {
 		const pass = { kind: 'pass' };
 		expect(route(get(`${base}version.json?t=1700000000000`), t)).toEqual(pass);
 		expect(route(get(`${base}sw.js`), t)).toEqual(pass);
-		expect(route(get(`${base}_astro/not-in-the-build.js`), t)).toEqual(pass);
 		expect(route(get(`${base}engine/NOTICES.txt`), t)).toEqual(pass);
 		expect(route(get(`${base}app/`), t), 'a page fetched, not navigated').toEqual(pass);
 		expect(route(get(`${base}_astro/App.wsZCr6Bm.js`, { method: 'POST' }), t)).toEqual(pass);
@@ -149,33 +167,64 @@ describe('outside the base', () => {
 	});
 });
 
-describe('versioning (9.1)', () => {
-	it('deletes every other build’s app cache and nothing else', () => {
-		const p = precache('/');
-		const names = [
-			appCacheName(p.build),
-			appCacheName('00000000-202601010000'),
-			appCacheName('dev'),
-			ENGINE_CACHE,
-			'someone-else',
-		];
-		expect(staleCaches(names, p.build)).toEqual([
-			appCacheName('00000000-202601010000'),
-			appCacheName('dev'),
+describe('versioning (9.1; review M1, L1)', () => {
+	it('keeps this build and the builds of the open windows, and everything while one is unknown', () => {
+		const reported = new Map([
+			['a', 'new-1'],
+			['b', 'old-0'],
 		]);
+		expect(keptBuilds('new-1', ['a', 'b'], reported)).toEqual(new Set(['new-1', 'old-0']));
+		expect(keptBuilds('new-1', ['a'], reported)).toEqual(new Set(['new-1']));
+		expect(keptBuilds('new-1', [], reported)).toEqual(new Set(['new-1']));
+		expect(keptBuilds('new-1', ['a', 'c'], reported)).toBeNull();
 	});
 
-	it('deletes the engine entries this build does not name', () => {
-		const p = precache('/');
-		const old = '/engine/ruby.000000000000.wasm.gz';
-		const cached = [old, ...p.engine.map((e) => e.url), '/engine/tj-docs.111111111111.json.gz'];
-		expect(staleEngineEntries(cached, p)).toEqual([old, '/engine/tj-docs.111111111111.json.gz']);
-		expect(
-			staleEngineEntries(
-				p.engine.map((e) => e.url),
-				p,
-			),
-		).toEqual([]);
+	it('deletes the app caches of builds not kept, under this base only', () => {
+		const names = [
+			appCacheName('new-1', '/'),
+			appCacheName('old-0', '/'),
+			appCacheName('older', '/'),
+			appCacheName('old-0', '/mainspring/'),
+			appCacheName('x', '/other/'),
+			engineCacheName('/'),
+			'someone-else',
+		];
+		expect(staleCaches(names, new Set(['new-1', 'old-0']), '/')).toEqual([
+			appCacheName('older', '/'),
+		]);
+		expect(staleCaches(names, new Set(['new-1']), '/mainspring/')).toEqual([
+			appCacheName('old-0', '/mainspring/'),
+		]);
+		expect(cacheBuild(appCacheName('b-1', '/'), '/')).toBe('b-1');
+		expect(cacheBuild(appCacheName('b-1', '/mainspring/'), '/')).toBeNull();
+		expect(cacheBuild(engineCacheName('/'), '/')).toBeNull();
+	});
+
+	it('deletes the engine entries under this base that no kept build names', () => {
+		const p = precache('/mainspring/');
+		const old = '/mainspring/engine/ruby.000000000000.wasm.gz';
+		const elsewhere = '/engine/ruby.000000000000.wasm.gz';
+		const named = new Set(p.engine.map((e) => e.url));
+		const cached = [old, elsewhere, ...named];
+		expect(staleEngineEntries(cached, named, '/mainspring/')).toEqual([old]);
+		expect(staleEngineEntries(cached, new Set([...named, old]), '/mainspring/')).toEqual([]);
+	});
+
+	it('reads what a kept build’s engine manifest names', () => {
+		const m = {
+			schemaVersion: 1,
+			ruby: { path: 'ruby.000000000000.wasm.gz' },
+			bundle: { path: 'tj-bundle.111111111111.json.gz' },
+		};
+		expect(engineUrls(m, '/m/')).toEqual([
+			'/m/engine/ruby.000000000000.wasm.gz',
+			'/m/engine/tj-bundle.111111111111.json.gz',
+		]);
+		expect(engineUrls({ ...m, docs: { path: 'tj-docs.222222222222.json.gz' } }, '/')).toHaveLength(
+			3,
+		);
+		expect(engineUrls({ ruby: m.ruby }, '/')).toBeNull();
+		expect(engineUrls(null, '/')).toBeNull();
 	});
 
 	it('is complete only when every key is cached', () => {

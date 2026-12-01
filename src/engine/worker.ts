@@ -8,10 +8,12 @@
  * manifest.json is revalidated on every boot; the hashed assets never change under their names,
  * so the HTTP cache or the service worker (src/pwa/sw.ts) may serve them. A served copy that fails
  * the check (manifest.ts) makes the boot fetch the files once more with `cache: 'reload'`, which the
- * service worker answers from the network and stores again (phase-4.md 9.1).
+ * service worker answers from the network and stores again (phase-4.md 9.1). The manifest is asked
+ * for with this build's id (`?build=`), so the service worker never gives it another build's engine.
  */
 import { startDispatcher } from './dispatch.ts';
-import { engineDirUrl } from './engine-url.ts';
+import { BUILD } from '../lib/app/build';
+import { engineDirUrl, engineManifestUrl } from './engine-url.ts';
 import { isAssetCheckFailure } from './manifest.ts';
 import type { FromWorker } from './protocol';
 import { bootEngine } from './runtime.ts';
@@ -27,7 +29,9 @@ const scope = self as unknown as WorkerScope;
 const engineDir = engineDirUrl(import.meta.env.BASE_URL, scope.location.href);
 
 async function fetchAsset(path: string, again = false): Promise<Uint8Array> {
-	const response = await fetch(new URL(path, engineDir), {
+	// The manifest names this page's build: the service worker answers with that build's engine.
+	const url = path === 'manifest.json' ? engineManifestUrl(engineDir, BUILD.id) : new URL(path, engineDir);
+	const response = await fetch(url, {
 		cache: again ? 'reload' : path === 'manifest.json' ? 'no-cache' : 'default',
 	});
 	if (!response.ok) throw new Error(`HTTP ${response.status} for ${response.url}`);

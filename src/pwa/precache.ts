@@ -8,19 +8,25 @@
  *   their URL ending in a slash), every `_astro` chunk and font (their names carry their content
  *   hash), icons, the web manifest, the engine `manifest.json` and the notices (no hash in their
  *   names, so each is checked against its SHA-256 when it is cached). The engine assets the
- *   engine manifest names (ruby, bundle, docs; ADR-0017) go to `ENGINE_CACHE` under their hashed
+ *   engine manifest names (ruby, bundle, docs; ADR-0017) go to `engineCacheName(base)` by hashed
  *   names, checked by SHA-256 of the file as published (or of the uncompressed bytes when a server
  *   removed the gzip layer). Every URL holds the base path (ADR-0006).
  * - **Routing** (`route`). Same-origin GET under the base only. Navigations to a page get the
  *   cached page with the search ignored (`/app?sample=…` opens the shell); this build's files are
- *   cache-first, the engine `manifest.json` included, so a page always boots the engine of its own
- *   build; engine assets are cache-first, and a request with `cache: 'reload'` (the engine worker's
- *   retry after a failed SHA-256 check, worker.ts) goes to the network and replaces the entry; the
- *   web manifest is network-first. `version.json`, `sw.js`, other origins (`api.github.com`, the
- *   sign-in relay), other methods and anything else pass through untouched and are never cached.
- * - **Versioning** (`staleCaches`, `staleEngineEntries`). On activate every app cache but this
- *   build's goes; engine entries this build does not name go, after this build's were verified
- *   (the install checks each one, and an activate only follows a complete install).
+ *   cache-first, and any `_astro` file (its name is its content) is looked for in every app cache
+ *   of the base, so a tab still on an older build finds its own chunks; the engine
+ *   `manifest.json` comes from the cache of the build that asks (`?build=`, worker.ts), so a page
+ *   never boots another build's engine; engine assets are cache-first, and a request with
+ *   `cache: 'reload'` (the engine worker's retry after a failed SHA-256 check) goes to the network
+ *   and replaces the entry; the web manifest is network-first. `version.json`, `sw.js`, other
+ *   origins (`api.github.com`, the sign-in relay), other methods and anything else pass through
+ *   untouched and are never cached.
+ * - **Versioning** (`keptBuilds`, `staleCaches`, `staleEngineEntries`; review M1, L1). The builds
+ *   kept are this one and those of the open windows; while a window's build is unknown (it has not
+ *   said, messages.ts), nothing is deleted. Other app caches of this base go, and engine entries
+ *   under this base that no kept build names. Another base's caches on the same origin are never
+ *   touched. This runs on activate (after a complete install verified this build's files) and
+ *   whenever a page says its build.
  */
 import { APP_CACHE_PREFIX, type EngineCacheState } from './messages';
 
@@ -58,9 +64,11 @@ export type Route =
 	| { readonly kind: 'pass' }
 	/** A navigation to a page: the cached page, else the network. */
 	| { readonly kind: 'page'; readonly key: string }
-	/** A file of this build: the app cache, else the network. */
+	/** A file of this build, or a hashed `_astro` file: the app caches, else the network. */
 	| { readonly kind: 'app'; readonly key: string }
-	/** An engine asset: `ENGINE_CACHE`, else the network; `fresh`: the network first, then replace. */
+	/** The engine manifest of `build` (null: this worker's build): that build's app cache. */
+	| { readonly kind: 'manifest'; readonly key: string; readonly build: string | null }
+	/** An engine asset: the engine cache, else the network; `fresh`: the network first, then replace. */
 	| { readonly kind: 'engine'; readonly key: string; readonly fresh: boolean }
 	/** The web manifest: the network, else the cache. */
 	| { readonly kind: 'network-first'; readonly key: string };
@@ -126,7 +134,10 @@ export function route(req: RouteRequest, t: RouteTable): Route {
 	if (rel === 'version.json' || rel === 'sw.js') return PASS;
 	if (ENGINE_FILE.test(rel)) return { kind: 'engine', key: path, fresh: req.cache === 'reload' };
 	if (rel === 'manifest.webmanifest') return { kind: 'network-first', key: path };
-	if (t.files.has(path)) return { kind: 'app', key: path };
+	if (rel === 'engine/manifest.json') {
+		return { kind: 'manifest', key: path, build: u.searchParams.get('build') };
+	}
+	if (t.files.has(path) || rel.startsWith('_astro/')) return { kind: 'app', key: path };
 	return PASS;
 }
 
@@ -137,16 +148,64 @@ export function appKeys(p: Precache): string[] {
 	return [...p.hashed, ...p.checked.map(([url]) => url)];
 }
 
-/** The caches to delete on activate: every app cache that is not this build's. */
-export function staleCaches(names: readonly string[], build: string): string[] {
-	const own = APP_CACHE_PREFIX + build;
-	return names.filter((n) => n.startsWith(APP_CACHE_PREFIX) && n !== own);
+/**
+ * The builds whose caches stay: this worker's and those of the open windows (`reported`: window
+ * client id to the build it said). Null while a window has not said its build: keep everything.
+ */
+export function keptBuilds(
+	own: string,
+	windows: readonly string[],
+	reported: ReadonlyMap<string, string>,
+): Set<string> | null {
+	const keep = new Set([own]);
+	for (const id of windows) {
+		const b = reported.get(id);
+		if (b === undefined) return null;
+		keep.add(b);
+	}
+	return keep;
 }
 
-/** The engine cache entries (URL paths) to delete on activate: those this build does not name. */
-export function staleEngineEntries(cached: readonly string[], p: Precache): string[] {
-	const keep = new Set(p.engine.map((e) => e.url));
-	return cached.filter((url) => !keep.has(url));
+/** The build of an app cache of this base, or null for any other cache. */
+export function cacheBuild(name: string, base: string): string | null {
+	const prefix = APP_CACHE_PREFIX + base;
+	if (!name.startsWith(prefix)) return null;
+	const build = name.slice(prefix.length);
+	return build === '' || build.includes('/') ? null : build;
+}
+
+/** The app caches of this base to delete: those of builds not kept. Other bases' are left. */
+export function staleCaches(
+	names: readonly string[],
+	keep: ReadonlySet<string>,
+	base: string,
+): string[] {
+	return names.filter((n) => {
+		const b = cacheBuild(n, base);
+		return b !== null && !keep.has(b);
+	});
+}
+
+/** The engine entries (URL paths) to delete: under this base and named by no kept build. */
+export function staleEngineEntries(
+	cached: readonly string[],
+	named: ReadonlySet<string>,
+	base: string,
+): string[] {
+	return cached.filter((url) => url.startsWith(`${base}engine/`) && !named.has(url));
+}
+
+/** The engine asset URL paths a cached engine `manifest.json` names, or null when it cannot be read. */
+export function engineUrls(json: unknown, base: string): string[] | null {
+	if (typeof json !== 'object' || json === null) return null;
+	const m = json as Record<string, { path?: unknown } | undefined>;
+	const urls: string[] = [];
+	for (const role of ['ruby', 'bundle', 'docs']) {
+		const path = m[role]?.path;
+		if (typeof path === 'string') urls.push(`${base}engine/${path}`);
+		else if (role !== 'docs') return null;
+	}
+	return urls;
 }
 
 /** The keys of `want` that `have` lacks. */

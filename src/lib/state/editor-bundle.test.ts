@@ -72,8 +72,10 @@ describe('engineDocsLoader', () => {
 		const loader = engineDocsLoader();
 		expect(fetch).not.toHaveBeenCalled();
 		expect(await loader.load()).toBeNull();
+		// The manifest names this page's build ("dev" in tests): the service worker answers with its
+		// engine (T11 review M1).
 		expect(fetch.mock.calls.map((c) => String(c[0]))).toEqual([
-			new URL('/engine/manifest.json', location.href).href,
+			new URL('/engine/manifest.json?build=dev', location.href).href,
 		]);
 	});
 });

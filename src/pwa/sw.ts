@@ -6,23 +6,34 @@
  * schedule result (lib/app/pwa-register.ts). The decisions are precache.ts's pure functions; this
  * file is their I/O.
  *
- * - **Install.** Fills `appCacheName(build)` with every page and file of the build and
- *   `ENGINE_CACHE` with the engine assets this build names. A file another build cached already
+ * - **Install.** Fills `appCacheName(build, base)` with every page and file of the build and
+ *   `engineCacheName(base)` with the engine assets this build names. A file another build cached already
  *   (same hashed name) is copied, not fetched. Files without a hash in their name and the engine
  *   assets are checked by SHA-256 against the list, so a cache never holds another build's page
  *   or a damaged download: a mismatch fails the install, and the worker that serves now stays.
  *   A new worker then waits: the page shows "New version · Reload" and sends `skip-waiting`.
- * - **Activate.** Deletes the other builds' app caches and the engine entries this build does
- *   not name (its own were verified by the install), claims the open pages and tells them its
- *   `status`.
- * - **Fetch.** As `route` says. Nothing cross-origin, nothing but GET, never `version.json`.
+ * - **Activate.** Claims the open pages, tidies (below) and tells the pages its `status`.
+ * - **Tidy** (review M1). Each page says its build with `status`; a build's app cache, and the
+ *   engine entries its manifest names, stay while a window of that build is open, so a tab still on
+ *   an older build keeps its own files. While a window's build is unknown (it has not said, or this
+ *   worker restarted and forgot), nothing is deleted. Only this base's caches are touched (L1).
+ * - **Fetch.** As `route` says. Nothing cross-origin, nothing but GET, never `version.json`. An
+ *   engine `manifest.json` asked for another build than this one, and not cached, is refused (503):
+ *   a page never boots another build's engine.
  * - **Messages** (messages.ts). `skip-waiting`; `status`, answered to the asking page.
  */
-import { appCacheName, ENGINE_CACHE, isToServiceWorker, type FromServiceWorker } from './messages';
+import {
+	appCacheName,
+	engineCacheName,
+	isToServiceWorker,
+	type FromServiceWorker,
+} from './messages';
 import {
 	appKeys,
 	engineState,
+	engineUrls,
 	expectedEngineSha,
+	keptBuilds,
 	missing,
 	route,
 	routeTable,
@@ -42,18 +53,19 @@ interface FetchEvent extends ExtendableEvent {
 	readonly request: Request;
 	respondWith(r: Promise<Response>): void;
 }
-interface MessagePort {
+interface Client {
+	readonly id: string;
 	postMessage(m: FromServiceWorker): void;
 }
 interface ExtendableMessageEvent extends ExtendableEvent {
 	readonly data: unknown;
-	readonly source: MessagePort | null;
+	readonly source: Client | null;
 }
 interface Scope {
 	readonly location: Location;
 	readonly clients: {
 		claim(): Promise<void>;
-		matchAll(o: { includeUncontrolled: boolean; type: 'window' }): Promise<MessagePort[]>;
+		matchAll(o: { includeUncontrolled: boolean; type: 'window' }): Promise<Client[]>;
 	};
 	skipWaiting(): Promise<void>;
 	addEventListener(type: 'install' | 'activate', f: (e: ExtendableEvent) => void): void;
@@ -63,11 +75,14 @@ interface Scope {
 
 const sw = self as unknown as Scope;
 const P = __SW_PRECACHE__;
-const APP = appCacheName(P.build);
+const APP = appCacheName(P.build, P.base);
+const ENGINE = engineCacheName(P.base);
 const table = routeTable(P, sw.location.origin);
 const engineByUrl = new Map(P.engine.map((e) => [e.url, e]));
 /** Files that may be put back from the network: their name is their content. */
 const hashed = new Set(P.hashed);
+/** The build each window said it runs; forgotten when the worker stops, which keeps everything. */
+const reported = new Map<string, string>();
 
 async function sha256(b: ArrayBuffer | Uint8Array): Promise<string> {
 	const d = await crypto.subtle.digest('SHA-256', b as BufferSource);
@@ -110,7 +125,7 @@ async function verifiedEngine(e: EngineEntry, cache: RequestCache): Promise<Resp
 
 async function install(): Promise<void> {
 	const app = await caches.open(APP);
-	const engine = await caches.open(ENGINE_CACHE);
+	const engine = await caches.open(ENGINE);
 	await pool(P.hashed, 6, async (url) => {
 		const old = await caches.match(url);
 		await app.put(url, old ?? (await fetchOk(url, 'default')));
@@ -133,22 +148,44 @@ async function install(): Promise<void> {
 const pathOf = (r: Request): string => new URL(r.url).pathname;
 
 async function activate(): Promise<void> {
-	await Promise.all(staleCaches(await caches.keys(), P.build).map((n) => caches.delete(n)));
-	const engine = await caches.open(ENGINE_CACHE);
-	const entries = new Map((await engine.keys()).map((r) => [pathOf(r), r]));
-	for (const url of staleEngineEntries([...entries.keys()], P))
-		await engine.delete(entries.get(url)!);
 	await sw.clients.claim();
+	await tidy();
 	const s = await status();
 	for (const c of await sw.clients.matchAll({ includeUncontrolled: true, type: 'window' })) {
 		c.postMessage(s);
 	}
 }
 
+/** Deletes what no open page needs (module comment, "Tidy"). */
+async function tidy(): Promise<void> {
+	const windows = (await sw.clients.matchAll({ includeUncontrolled: true, type: 'window' })).map(
+		(c) => c.id,
+	);
+	for (const id of [...reported.keys()]) if (!windows.includes(id)) reported.delete(id);
+	const keep = keptBuilds(P.build, windows, reported);
+	if (!keep) return;
+	const named = new Set(P.engine.map((e) => e.url));
+	for (const b of keep) {
+		if (b === P.build) continue;
+		const m = await (
+			await caches.open(appCacheName(b, P.base))
+		).match(`${P.base}engine/manifest.json`);
+		const urls = m ? engineUrls(await m.json().catch(() => null), P.base) : null;
+		// What that build's engine needs is not known: keep every engine entry.
+		if (!urls) return;
+		for (const u of urls) named.add(u);
+	}
+	await Promise.all(staleCaches(await caches.keys(), keep, P.base).map((n) => caches.delete(n)));
+	const engine = await caches.open(ENGINE);
+	for (const r of await engine.keys()) {
+		if (staleEngineEntries([pathOf(r)], named, P.base).length > 0) await engine.delete(r);
+	}
+}
+
 /** Both caches complete: "Ready to work offline" (messages.ts). */
 async function status(): Promise<FromServiceWorker> {
 	const app = (await (await caches.open(APP)).keys()).map(pathOf);
-	const engine = (await (await caches.open(ENGINE_CACHE)).keys()).map(pathOf);
+	const engine = (await (await caches.open(ENGINE)).keys()).map(pathOf);
 	const appDone = missing(appKeys(P), app).length === 0;
 	const engineDone =
 		missing(
@@ -163,25 +200,37 @@ async function status(): Promise<FromServiceWorker> {
 	};
 }
 
-/** Cache, else network; a network answer for a key of this build is put back. */
-async function cacheFirst(
-	name: string,
-	key: string,
-	req: Request,
-	keep: boolean,
-): Promise<Response> {
-	const cache = await caches.open(name);
-	const hit = await cache.match(key);
+/**
+ * This build's cache, then (for a hashed `_astro` file, whose name is its content) any cache, else
+ * the network; a network answer for a hashed file of this build is put back.
+ */
+async function cacheFirst(key: string, req: Request): Promise<Response> {
+	const cache = await caches.open(APP);
+	const hit =
+		(await cache.match(key)) ??
+		(key.startsWith(`${P.base}_astro/`) ? await caches.match(key) : undefined);
 	if (hit) return hit;
 	const r = await fetch(req);
-	if (keep && r.ok) await cache.put(key, r.clone());
+	if (hashed.has(key) && r.ok) await cache.put(key, r.clone());
 	return r;
+}
+
+/** The engine manifest of the asking page's build (module comment, "Fetch"). */
+async function engineManifest(key: string, build: string | null, req: Request): Promise<Response> {
+	const b = build ?? P.build;
+	const hit = await (await caches.open(appCacheName(b, P.base))).match(key);
+	if (hit) return hit;
+	if (b === P.build) return fetch(req);
+	return new Response(`This page runs build ${b}, which is not cached here: reload it.`, {
+		status: 503,
+		headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+	});
 }
 
 /** An engine asset: the cache first, or the network first after a failed check (`fresh`). */
 async function engineAsset(e: FetchEvent, key: string, fresh: boolean): Promise<Response> {
 	const entry = engineByUrl.get(key);
-	const cache = await caches.open(ENGINE_CACHE);
+	const cache = await caches.open(ENGINE);
 	if (!fresh) {
 		const hit = await cache.match(key);
 		if (hit) return hit;
@@ -227,9 +276,10 @@ sw.addEventListener('fetch', (e) => {
 		case 'pass':
 			return;
 		case 'page':
-			return e.respondWith(cacheFirst(APP, r.key, e.request, false));
 		case 'app':
-			return e.respondWith(cacheFirst(APP, r.key, e.request, hashed.has(r.key)));
+			return e.respondWith(cacheFirst(r.key, e.request));
+		case 'manifest':
+			return e.respondWith(engineManifest(r.key, r.build, e.request));
 		case 'engine':
 			return e.respondWith(engineAsset(e, r.key, r.fresh));
 		case 'network-first':
@@ -245,5 +295,7 @@ sw.addEventListener('message', (e) => {
 		return;
 	}
 	const to = e.source;
-	if (to) e.waitUntil(status().then((s) => to.postMessage(s)));
+	if (!to) return;
+	if (m.build !== undefined && typeof to.id === 'string') reported.set(to.id, m.build);
+	e.waitUntil(Promise.all([tidy(), status().then((s) => to.postMessage(s))]));
 });

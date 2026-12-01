@@ -5,7 +5,7 @@ import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
 	APP_CACHE_PREFIX,
 	appCacheName,
-	ENGINE_CACHE,
+	engineCacheName,
 	INITIAL_PWA_STATE,
 	isFromServiceWorker,
 	isToServiceWorker,
@@ -17,10 +17,13 @@ import {
 
 describe('caches (9.1)', () => {
 	it('names one app cache per build and one engine cache', () => {
-		expect(appCacheName('3f2a91bc-202611131402')).toBe('mainspring-app-3f2a91bc-202611131402');
-		expect(appCacheName('dev').startsWith(APP_CACHE_PREFIX)).toBe(true);
-		expect(ENGINE_CACHE).toBe('mainspring-engine');
-		expect(ENGINE_CACHE.startsWith(APP_CACHE_PREFIX)).toBe(false);
+		expect(appCacheName('3f2a91bc-202611131402', '/mainspring/')).toBe(
+			'mainspring-app-/mainspring/3f2a91bc-202611131402',
+		);
+		expect(appCacheName('dev', '/').startsWith(APP_CACHE_PREFIX)).toBe(true);
+		expect(engineCacheName('/')).toBe('mainspring-engine/');
+		expect(engineCacheName('/mainspring/')).toBe('mainspring-engine/mainspring/');
+		expect(engineCacheName('/').startsWith(APP_CACHE_PREFIX)).toBe(false);
 	});
 });
 
@@ -42,6 +45,8 @@ describe('messages (6.6)', () => {
 	it('accepts the two messages to the service worker, and nothing else', () => {
 		expect(isToServiceWorker({ type: 'skip-waiting' })).toBe(true);
 		expect(isToServiceWorker({ type: 'status' })).toBe(true);
+		expect(isToServiceWorker({ type: 'status', build: '3f2a91bc-202611131402' })).toBe(true);
+		expect(isToServiceWorker({ type: 'status', build: 1 })).toBe(false);
 		for (const bad of [{ type: 'skipWaiting' }, 'skip-waiting', null, [], { kind: 'status' }]) {
 			expect(isToServiceWorker(bad)).toBe(false);
 		}

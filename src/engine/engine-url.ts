@@ -11,3 +11,14 @@ export function engineDirUrl(base: string, href: string): URL {
 	const prefix = base.endsWith('/') ? base : `${base}/`;
 	return new URL(`${prefix}engine/`, href);
 }
+
+/**
+ * The engine's `manifest.json` as a page of build `build` asks for it (ADR-0012 build id): the
+ * service worker answers from that build's cache, so a page never boots another build's engine
+ * (src/pwa/precache.ts, T11 review M1). A server without the service worker ignores the query.
+ */
+export function engineManifestUrl(dir: URL, build: string): URL {
+	const url = new URL('manifest.json', dir);
+	url.searchParams.set('build', build);
+	return url;
+}
