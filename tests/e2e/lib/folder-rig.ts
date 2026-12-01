@@ -45,8 +45,12 @@ export const fixturePath = (...parts: string[]): string => path.join(FIXTURES, .
  * Opens the app on a sample with the files hook (`?hooks=files`, src/lib/state/files-hook.ts): the
  * app's own open-folder, Save to… and export, for seeding, and the plan's location.
  */
-export async function openWithHooks(page: Page, sample = 'ui-basic'): Promise<void> {
-	await page.goto(`/app?sample=${sample}&mode=text&hooks=files`);
+export async function openWithHooks(
+	page: Page,
+	sample = 'ui-basic',
+	hooks = 'files',
+): Promise<void> {
+	await page.goto(`/app?sample=${sample}&mode=text&hooks=${hooks}`);
 	await expect(page.getByTestId('engine-status')).toHaveText('Engine: Ready', {
 		timeout: READY_TIMEOUT_MS,
 	});

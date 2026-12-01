@@ -155,7 +155,12 @@ export class SaveFlow {
 		if (c.conflict) return { kind: 'conflict', conflicts: c.conflict.merge.conflicts.length };
 		c.setWorking('committing');
 		if (!(await c.flushed())) return failed(c.storeFailure!);
-		const check = await c.checked(c.d.workspace.snapshot().version);
+		const at = c.d.workspace.snapshot().version;
+		if (o.version !== undefined && at !== o.version) return { kind: 'changed', version: at };
+		const check = await c.checked(at);
+		if (o.version !== undefined && check.version !== o.version) {
+			return { kind: 'changed', version: check.version };
+		}
 		const p = c.prepare(check);
 		const m = c.base.merge;
 		let reviewed = 0;

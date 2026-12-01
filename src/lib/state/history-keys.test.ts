@@ -62,6 +62,34 @@ describe('bindHistoryKeys', () => {
 		expect(h.undo).toHaveBeenCalledOnce();
 	});
 
+	it('leaves a modal sheet alone, and a sheet that is not modal (T14 part two review B1)', () => {
+		const h = { undo: vi.fn(() => true), redo: vi.fn(() => true) };
+		const off = bindHistoryKeys(window, h);
+		const modal = document.createElement('dialog');
+		modal.dataset['modal'] = 'true';
+		const button = document.createElement('button');
+		modal.append(button);
+		const open = document.createElement('dialog');
+		open.dataset['modal'] = 'false';
+		const inner = document.createElement('button');
+		open.append(inner);
+		document.body.append(modal, open);
+		const press = (t: HTMLElement) =>
+			t.dispatchEvent(
+				new KeyboardEvent('keydown', {
+					key: 'z',
+					bubbles: true,
+					cancelable: true,
+					...(ctrl ? { ctrlKey: true } : { metaKey: true }),
+				}),
+			);
+		press(button);
+		expect(h.undo).not.toHaveBeenCalled();
+		press(inner);
+		expect(h.undo).toHaveBeenCalledOnce();
+		off();
+	});
+
 	it('leaves text fields and handled keys alone', () => {
 		const h = { undo: vi.fn(() => true), redo: vi.fn(() => true) };
 		const off = bindHistoryKeys(window, h);

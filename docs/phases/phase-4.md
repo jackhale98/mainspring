@@ -960,3 +960,31 @@ chunks keep their caps. Phase 6 measures real start-up time on phones and trims 
 
 On a tablet both the plan chooser and the Sync panel are bottom sheets, as on phones; desktop keeps
 popovers. This amends 11.1, where the chooser was "as desktop" on a tablet and the Sync panel a sheet.
+
+## 29. Amendments from T14 part two (2026-12-01)
+
+- **The Commit sheet is the shared modal bottom `Sheet` on every layout** (full height on a phone), as the
+  New plan sheet is. 11.1's desktop "Dialog" is this sheet, centred at 40 rem; there is no separate dialog
+  primitive. It is opened by `AppState.commitOpen` (the panel's Commit…, Ctrl or Cmd+S on a GitHub plan, and
+  T16's "Commit merge"). The conflict view is asked for through `AppState.conflictOpen`; T16 mounts it.
+- **"Commit anyway" (18.9).** An ordinary commit of a plan with engine errors lists the errors in the sheet and
+  its button reads "Commit anyway"; that press is the confirmation (the controller's `confirm` is answered at
+  once with `anyway` when it names only what the sheet showed). Files with bytes that are not UTF-8 always
+  ask in the sheet (18.11). A merge that does not schedule has no commit button.
+- **Needs review (26)** is shown in the panel (the new messages, what each side changed under a disclosure,
+  and "Accept the warning and commit") and in the Commit sheet; a new error lists the errors with "Show in
+  text" and offers no commit. Once the text is fixed the merge is committed as an ordinary commit on top of the
+  remote head (a merge commit with two parents only when commits were queued, 18.10).
+- **Discarding a queued commit** asks in its row, with "Keep it" focused and "Export plan files" offered (8.1 #6).
+- **Reconnect** calls the controller's `reconnect()` (a folder's permission, or a GitHub token refresh). Signing in
+  again after a revoked token is T15's; until then the panel says "Still not connected".
+- **Ctrl or Cmd+S** saves a folder, opens Commit on GitHub, and opens the Sync panel otherwise (a plan only in
+  this browser, a sample, a read-only tab, and every state that needs the person first).
+- **The Saving row** of the panel says how the plan reaches its place, including a folder's "Automatically" when
+  its `autoSave` is on (the setting itself is T17's).
+- **The Commit sheet commits what it shows (review B1).** Its draft is for one workspace version; when the text
+  moves while it is open (a field applied, an undo, a sync's merge) a new draft is taken, and at Commit the
+  version is checked and passed to `save({ version })`, which answers `changed` and writes nothing when the text
+  is another one. A message the person edited is kept. Ctrl+Z and Ctrl+Y inside a modal sheet no longer act
+  on the plan behind it. The errors or warnings are listed above the message (18.9). The panel's one-tap
+  accept hands a file with bytes that are not UTF-8 to the sheet, which asks (`AppState.commitAsk`).
