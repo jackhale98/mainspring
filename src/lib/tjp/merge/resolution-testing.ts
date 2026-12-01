@@ -29,7 +29,9 @@ const said = (text: string, st: SyntaxNode): string =>
  * `}` in a generated plan) gives other paths for the same statements, which is not the merge's.
  * A resource declaration counts by its id alone (TaskJuggler's resource ids are global): one
  * side's `resource joe` inside `rev` and the other's at the top level are one resource, and
- * Take theirs puts theirs' at ours' place. A resource both sides declare in different blocks is
+ * Take theirs puts theirs' at ours' place. A statement is doubled only when its count by its text
+ * alone rose too: one side renaming a task while the other edits a statement in it gives that
+ * statement under a name neither side has, once. A resource both sides declare in different blocks is
  * not counted as doubled: that is an interaction across blocks the merge leaves to the engine
  * (types.ts G3, `resource_exists`, which the sync controller turns into "needs review").
  */
@@ -38,6 +40,9 @@ export interface Counts {
 	readonly own: Map<string, number>;
 	/** Each full key's key by owning block. */
 	readonly owner: Map<string, string>;
+	/** By the statement's text (or block's kind and id) alone, and each full key's such key. */
+	readonly bare: Map<string, number>;
+	readonly bareOf: Map<string, string>;
 	/** The blocks each resource is declared in (paths). */
 	readonly where: Map<string, Set<string>>;
 }
@@ -47,15 +52,19 @@ export function counts(entry: string, files: Texts): Counts {
 	const full = new Map<string, number>();
 	const own = new Map<string, number>();
 	const owner = new Map<string, string>();
+	const bare = new Map<string, number>();
+	const bareOf = new Map<string, string>();
 	const where = new Map<string, Set<string>>();
 	const add = (m: Map<string, number>, k: string): void => {
 		m.set(k, (m.get(k) ?? 0) + 1);
 	};
 	for (const [f, t] of Object.entries(files)) {
-		const both = (k: string, o: string): void => {
+		const both = (k: string, o: string, x: string): void => {
 			add(full, k);
 			add(own, o);
+			add(bare, x);
 			owner.set(k, o);
+			bareOf.set(k, x);
 		};
 		const walk = (node: SyntaxNode, path: string, by: string): void => {
 			for (const st of statementsIn(node)) {
@@ -64,16 +73,16 @@ export function counts(entry: string, files: Texts): Counts {
 				const seg = `${kind}:${statementKey(st, t) ?? '?'}`;
 				// A resource's id is global, wherever it is declared: counted by id alone.
 				if (kind === 'resource') {
-					both(seg, seg);
+					both(seg, seg, seg);
 					where.set(seg, (where.get(seg) ?? new Set()).add(path));
-				} else if (kind && body) both(`${path}/${seg}`, `${by}/${seg}`);
-				else both(`${path}|${said(t, st)}`, `${by}|${said(t, st)}`);
+				} else if (kind && body) both(`${path}/${seg}`, `${by}/${seg}`, `/${seg}`);
+				else both(`${path}|${said(t, st)}`, `${by}|${said(t, st)}`, `|${said(t, st)}`);
 				if (kind && body) walk(body, `${path}/${seg}`, seg);
 			}
 		};
 		walk(parseTjp(t, { top: tops.get(f) ?? 'global' }).topNode, f, f);
 	}
-	return { full, own, owner, where };
+	return { full, own, owner, bare, bareOf, where };
 }
 
 export function mergeOf(entry: string, base: Texts, ours: Texts, theirs: Texts): WorkspaceMerge {
@@ -98,7 +107,7 @@ export function resolutionProblems(
 	const out: string[] = [];
 	for (const [label, files] of outs) {
 		const cr = counts(entry, files);
-		const flagged = (by: 'full' | 'own'): { lost: Set<string>; doubled: Set<string> } => {
+		const flagged = (by: 'full' | 'own' | 'bare'): { lost: Set<string>; doubled: Set<string> } => {
 			const [a, b, r] = [ca[by], cb[by], cr[by]];
 			const lost = new Set<string>();
 			const doubled = new Set<string>();
@@ -106,7 +115,9 @@ export function resolutionProblems(
 			for (const [k, n] of r) if (n > Math.max(a.get(k) ?? 0, b.get(k) ?? 0)) doubled.add(k);
 			return { lost, doubled };
 		};
-		const [f, o] = [flagged('full'), flagged('own')];
+		const [f, o, x] = [flagged('full'), flagged('own'), flagged('bare')];
+		const bareOf = (k: string): string =>
+			ca.bareOf.get(k) ?? cb.bareOf.get(k) ?? cr.bareOf.get(k) ?? k;
 		const by = (k: string): string => ca.owner.get(k) ?? cb.owner.get(k) ?? cr.owner.get(k) ?? k;
 		for (const k of f.lost) if (o.lost.has(by(k))) out.push(`${label}: lost ${k}`);
 		const across = (k: string): boolean => {
@@ -114,7 +125,8 @@ export function resolutionProblems(
 			return !!wa && !!wb && [...wb].some((w) => !wa.has(w));
 		};
 		for (const k of f.doubled)
-			if (o.doubled.has(by(k)) && !across(k)) out.push(`${label}: doubled ${k}`);
+			if (o.doubled.has(by(k)) && x.doubled.has(bareOf(k)) && !across(k))
+				out.push(`${label}: doubled ${k}`);
 	}
 	return out;
 }
