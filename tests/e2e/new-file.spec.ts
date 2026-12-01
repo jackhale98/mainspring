@@ -28,10 +28,13 @@ import {
 	plus,
 	press,
 	problem,
+	problemsSeen,
 	show,
 	text,
 	typeInto,
+	watchProblems,
 } from './lib/new-file-rig';
+import { fixturePath, openFilesVia } from './lib/folder-rig';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const status = (page: Page) => page.getByRole('group', { name: 'Plan status' });
@@ -96,7 +99,7 @@ test.describe('New file…', () => {
 		await openDialog(page, info);
 		// Empty: nothing to say yet, and nothing to create.
 		await expect(createButton(page)).toBeDisabled();
-		await expect(problem(page)).toHaveText('');
+		await expect(problem(page)).toHaveCount(0);
 		const cases: Array<[string, string]> = [
 			['notes.txt', N.nameProblems['bad-suffix']],
 			['plan.tjp', N.nameProblems['bad-suffix']],
@@ -114,7 +117,7 @@ test.describe('New file…', () => {
 		}
 		// A good name takes the sentence away and enables Create.
 		await nameField(page).fill('more');
-		await expect(problem(page)).toHaveText('');
+		await expect(problem(page)).toHaveCount(0);
 		await expect(createButton(page)).toBeEnabled();
 		await nameField(page).fill('lib/people');
 		await expect(createButton(page)).toBeDisabled();
@@ -261,6 +264,83 @@ test.describe('New file…', () => {
 		await page.keyboard.press('Enter');
 		await expect(dialog(page)).toBeHidden();
 		await expectOpen(page, info, 'quick.tji');
+	});
+
+	test('Escape and then Enter at once opens a fresh dialog, with the focus in the name', async ({
+		page,
+	}, info) => {
+		test.skip(phone(info), 'the desktop popover: a sheet takes 180 ms to slide away');
+		await openPlan(page);
+		await plus(page).focus();
+		await page.keyboard.press('Enter');
+		for (let i = 0; i < 8; i++) {
+			await expect(nameField(page), `round ${i}`).toBeFocused();
+			await page.keyboard.type(`x${i}`);
+			await expect(nameField(page)).toHaveValue(`x${i}`);
+			await page.keyboard.press('Escape');
+			await page.keyboard.press('Enter');
+			await expect(dialog(page), `round ${i}`).toBeVisible();
+			await expect(nameField(page), `round ${i}`).toHaveValue('');
+		}
+	});
+
+	test('Create never flashes a problem while the file is made', async ({ page }, info) => {
+		await openPlan(page);
+		await openDialog(page, info);
+		await nameField(page).fill('team');
+		await watchProblems(page);
+		await press(info, createButton(page));
+		await expect(dialog(page)).toBeHidden();
+		await expectOpen(page, info, 'team.tji');
+		expect(await problemsSeen(page)).toEqual([]);
+	});
+
+	test('a name is not called wrong while it is being typed, only after a pause or on leaving the field', async ({
+		page,
+	}, info) => {
+		await openPlan(page);
+		await openDialog(page, info);
+		await watchProblems(page);
+		await nameField(page).pressSequentially('people.tji', { delay: 60 });
+		await expect(createButton(page)).toBeEnabled();
+		expect(await problemsSeen(page)).toEqual([]);
+		// A name that stays wrong gets its sentence after a pause...
+		await nameField(page).fill('notes.txt');
+		await expect(problem(page)).toHaveText(N.nameProblems['bad-suffix']);
+		// ...or at once when the field is left; one that is wrong in another way does not wait.
+		await nameField(page).pressSequentially('x', { delay: 10 });
+		await nameField(page).blur();
+		await expect(problem(page)).toHaveText(N.nameProblems['bad-suffix'], { timeout: 250 });
+		await nameField(page).fill('LIB');
+		await nameField(page).fill('plan.tjp');
+		await nameField(page).fill('a/../b.tji');
+		await expect(problem(page)).toHaveText(N.nameProblems.invalid);
+	});
+
+	test('a folder of files lists the plan and the .tji nothing includes, marked, not another plan', async ({
+		page,
+	}, info) => {
+		await openPlan(page);
+		await openFilesVia(page, [
+			fixturePath('unused', 'plan.tjp'),
+			fixturePath('unused', 'other.tjp'),
+			fixturePath('unused', 'old.tji'),
+		]);
+		await page.getByTestId('plan-question').getByRole('button', { name: 'plan.tjp' }).click();
+		await expect(page.getByTestId('plan-chip').locator('.name')).toHaveText('plan');
+		await expect.poll(() => listed(page, info)).toEqual(['plan.tjp', 'old.tji']);
+		const old = fileEntry(page, info, 'old.tji');
+		if (phone(info)) {
+			// The native list says it for the files that are not open; the open one has the pill.
+			await expect(old).toHaveText(`old.tji (${strings.editor.notIncluded})`);
+			await page.getByRole('combobox', { name: 'File' }).selectOption('old.tji');
+			await expect(old).toHaveText('old.tji');
+			await expect(page.getByText(strings.editor.notIncluded, { exact: true })).toBeVisible();
+		} else {
+			await expect(old).toContainText(strings.editor.notIncluded);
+			await expect(old).toHaveAttribute('title', new RegExp(strings.editor.notIncludedHint));
+		}
+		expect(strings.editor.notIncludedHint).not.toContain('Undo');
 	});
 
 	test('the dialog has nothing axe can find, light and dark, with a sentence showing', async ({

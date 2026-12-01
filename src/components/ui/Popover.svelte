@@ -46,6 +46,13 @@
 		width?: string;
 		open?: boolean;
 		popover?: HTMLElement | undefined;
+		/**
+		 * Called each time the card is shown, from `beforetoggle`, which the browser fires once per
+		 * showing. `open` cannot say it: a card hidden and shown again before its `toggle` event is
+		 * delivered (Escape, then Enter on the same button) gets one merged open-to-open `toggle`, so
+		 * `open` never turns false and an owner that resets on `open` would miss the second showing.
+		 */
+		onopen?: () => void;
 		children: Snippet;
 	}
 	let {
@@ -60,6 +67,7 @@
 		width = '26rem',
 		open = $bindable(false),
 		popover = $bindable(),
+		onopen,
 		children,
 	}: Props = $props();
 
@@ -97,6 +105,7 @@
 
 	function onbeforetoggle(e: ToggleEvent): void {
 		if (e.newState === 'closed') focusInside = !!popover?.contains(document.activeElement);
+		else onopen?.();
 	}
 	function ontoggle(e: ToggleEvent): void {
 		open = e.newState === 'open';

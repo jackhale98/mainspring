@@ -47,7 +47,7 @@ for (const scheme of ['light', 'dark'] as const) {
 			await pictureReady(page);
 			await page.screenshot({ path: file('dialog', info, scheme, device) });
 			await nameField(page).fill('lib/people');
-			await expect(problem(page)).not.toHaveText('');
+			await expect(problem(page)).toBeVisible();
 			await expect(createButton(page)).toBeDisabled();
 			await pictureReady(page);
 			await page.screenshot({ path: file('dialog-problem', info, scheme, device) });

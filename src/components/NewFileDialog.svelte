@@ -28,6 +28,8 @@
 		panel.ready = true;
 		return () => (panel.ready = false);
 	});
+	/** Counts the popover's showings, so that the form starts again for each (Popover `onopen`). */
+	let showings = $state(0);
 	const close = (): void => {
 		panel.open = false;
 	};
@@ -35,7 +37,7 @@
 
 {#if sheet}
 	<Sheet open={panel.open} side="bottom" title={N.title} testid="new-file" onclose={close}>
-		<NewFileForm {app} open={panel.open} onclose={close} />
+		<NewFileForm {app} open={panel.open} {showings} onclose={close} />
 	</Sheet>
 {:else}
 	<Popover
@@ -47,7 +49,8 @@
 		width="26rem"
 		testid="new-file"
 		bind:open={panel.open}
+		onopen={() => showings++}
 	>
-		<NewFileForm {app} open={panel.open} onclose={close} />
+		<NewFileForm {app} open={panel.open} {showings} onclose={close} />
 	</Popover>
 {/if}

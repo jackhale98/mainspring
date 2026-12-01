@@ -101,7 +101,9 @@
 				aria-describedby={app.unlinked.has(app.activeFile) ? hintId : undefined}
 				options={app.files.map((path) => ({
 					value: path,
-					label: app.unlinked.has(path) ? `${path} (${E.notIncluded})` : path,
+					// The open file has the pill beside the select, so its own label stays short (and whole).
+					label:
+						app.unlinked.has(path) && path !== app.activeFile ? `${path} (${E.notIncluded})` : path,
 				}))}
 			/>
 		</label>

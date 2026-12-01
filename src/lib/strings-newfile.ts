@@ -59,5 +59,5 @@ export const newFileStrings = {
 		includeProblems[reason] ?? 'The include line cannot be added to the main file.',
 	noPlan: 'Open a plan first.',
 	/** The toast and the undo entry's name for the include line. */
-	included: (name: string) => `Included ${name}`,
+	included: (name: string) => `Include ${name}`,
 } as const;

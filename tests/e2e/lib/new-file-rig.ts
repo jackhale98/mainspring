@@ -127,3 +127,22 @@ export async function show(
 	if (await radio.isVisible()) await radio.click();
 	else await page.getByRole('combobox', { name: 'Views' }).selectOption({ label: name });
 }
+
+/**
+ * Starts recording every sentence the dialog shows under the name (`new-file-problem`), in the page,
+ * so that a test can tell that none was ever shown, even for a frame. Read it with `problemsSeen`.
+ */
+export async function watchProblems(page: Page): Promise<void> {
+	await page.evaluate(() => {
+		const w = window as unknown as { __problems?: string[] };
+		w.__problems = [];
+		new MutationObserver(() => {
+			for (const el of document.querySelectorAll('[data-testid="new-file-problem"]')) {
+				w.__problems?.push(el.textContent?.trim() ?? '');
+			}
+		}).observe(document.body, { subtree: true, childList: true, characterData: true });
+	});
+}
+
+export const problemsSeen = (page: Page): Promise<string[]> =>
+	page.evaluate(() => (window as unknown as { __problems?: string[] }).__problems ?? []);

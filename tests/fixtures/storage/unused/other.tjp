@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+project other "Other" 2026-02-02 +1m
+task b "B" { duration 3d }

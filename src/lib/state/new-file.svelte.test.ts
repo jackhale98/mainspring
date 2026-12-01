@@ -9,7 +9,7 @@ import { newFileStrings as N } from '../strings-newfile';
 import type { Sample } from '../workspace/samples';
 import { FakeEngineClient, flush } from '../workspace/testing/fake-engine-client';
 import { AppState } from './app.svelte';
-import { completeName, createNewFile, newFileIssue } from './new-file';
+import { completeName, createNewFile, newFileIssue, type NewFileHost } from './new-file';
 
 const PLAN = [
 	'project p "P" 2026-01-05 +1m',
@@ -165,5 +165,72 @@ describe('createNewFile', () => {
 		await a.openSample('two');
 		expect(a.files).toEqual(['plan.tjp']);
 		expect(a.unlinked.size).toBe(0);
+	});
+
+	it('names its undo step "Include <file>"', async () => {
+		const a = await open();
+		await createNewFile(a, 'people.tji', 'people');
+		expect(a.history.items().at(-1)?.label).toBe('Include people.tji');
+	});
+});
+
+describe('a check that passed, then the text changed', () => {
+	it('refuses Create, and no file exists', async () => {
+		const a = await open();
+		expect(newFileIssue(a, 'late.tji', 'tasks')).toBeNull();
+		const ws = a.workspace;
+		if (!ws) throw new Error('no workspace');
+		// A syntax error typed at the end, after the check passed.
+		ws.commit(
+			'plan.tjp',
+			ws.state('plan.tjp').update({
+				changes: { from: ws.state('plan.tjp').doc.length, insert: 'task {{ {\n' },
+			}),
+			'typing',
+		);
+		const files = a.files;
+		const r = await createNewFile(a, 'late.tji', 'tasks');
+		expect(r.status).toBe('refused');
+		expect(ws.snapshot().files.has('late.tji')).toBe(false);
+		expect(a.files).toBe(files);
+	});
+
+	it('keeps the file, marked, when the include is refused after all', async () => {
+		const a = await open();
+		const host: NewFileHost = {
+			workspace: a.workspace,
+			readOnly: false,
+			edits: { dispatch: () => Promise.resolve({ status: 'cancelled' as const }) },
+			ensureIndex: () => a.ensureIndex(),
+			openFile: (p) => a.openFile(p),
+		};
+		const r = await createNewFile(host, 'orphan.tji', 'people');
+		expect(r).toEqual({ status: 'created', included: false });
+		expect(a.workspace?.snapshot().files.has('orphan.tji')).toBe(true);
+		expect(a.activeFile).toBe('orphan.tji');
+		expect([...a.unlinked]).toEqual(['orphan.tji']);
+	});
+});
+
+describe('which files the switcher lists', () => {
+	it('lists the included files, then the .tji files nothing includes, and no other .tjp file', async () => {
+		const client = new FakeEngineClient();
+		app = new AppState({
+			client,
+			samples: [
+				sample('one', {
+					'plan.tjp': PLAN,
+					'lib/a.tji': 'task x "X" { effort 1d }\n',
+					'other.tjp': 'project o "O" 2026-01-05 +1m\n',
+					'old.tji': 'resource r "R"\n',
+				}),
+			],
+			initial: 'one',
+			keyTarget: null,
+		});
+		await flush();
+		await vi.waitFor(() => expect(app?.run?.index).toBeTruthy());
+		expect(app.files).toEqual(['plan.tjp', 'lib/a.tji', 'old.tji']);
+		expect([...app.unlinked]).toEqual(['old.tji']);
 	});
 });

@@ -361,12 +361,13 @@ export interface HiddenInclude {
 }
 
 /** What `hiddenIncludes` and `notIncluded` read of a workspace (a `WorkspaceSnapshot` is one). */
+export interface IncludeViewFile {
+	readonly tree: Tree;
+	readonly text: { sliceString(from: number, to: number): string };
+}
 export interface IncludeView {
 	readonly includes: IncludeGraph;
-	readonly files: ReadonlyMap<
-		WorkspacePath,
-		{ readonly tree: Tree; readonly text: { sliceString(from: number, to: number): string } }
-	>;
+	readonly files: ReadonlyMap<WorkspacePath, IncludeViewFile>;
 }
 
 const INCLUDE_WORD = /\binclude\b/;
@@ -380,17 +381,33 @@ export function hiddenIncludes(ws: IncludeView): HiddenInclude[] {
 		}
 	}
 	for (const [path, f] of ws.files) {
-		f.tree.iterate({
-			enter(n) {
-				if (n.name !== 'MacroBody') return;
-				if (INCLUDE_WORD.test(f.text.sliceString(n.from, n.to))) {
-					out.push({ reason: 'macro-body', at: { file: path, from: n.from, to: n.to } });
-				}
-				return false;
-			},
-		});
+		for (const r of macroBodiesWithInclude(f)) {
+			out.push({ reason: 'macro-body', at: { file: path, from: r.from, to: r.to } });
+		}
 	}
 	return out;
+}
+
+/**
+ * The macro bodies of a file that mention `include`, found by one walk of its tree and kept for as
+ * long as that tree is the file's: an edit elsewhere (a keystroke in another file) does not walk this
+ * one again, which the file switcher's "Not included" check would otherwise do on every change.
+ */
+const macroBodyCache = new WeakMap<Tree, ReadonlyArray<{ from: number; to: number }>>();
+function macroBodiesWithInclude(f: IncludeViewFile): ReadonlyArray<{ from: number; to: number }> {
+	const known = macroBodyCache.get(f.tree);
+	if (known) return known;
+	const found: Array<{ from: number; to: number }> = [];
+	f.tree.iterate({
+		enter(n) {
+			if (n.name !== 'MacroBody') return;
+			if (INCLUDE_WORD.test(f.text.sliceString(n.from, n.to)))
+				found.push({ from: n.from, to: n.to });
+			return false;
+		},
+	});
+	macroBodyCache.set(f.tree, found);
+	return found;
 }
 
 /**

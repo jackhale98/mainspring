@@ -277,8 +277,8 @@ export class AppState implements AppStorageState {
 
 	/**
 	 * The plan's files: those the include graph reaches, entry first then in include order, and then
-	 * the files it does not reach (a file "New file…" made whose include Undo took out), in path
-	 * order. Follows the include graph and the files added to the workspace (`#syncFiles`).
+	 * the .tji files it does not reach (one "New file…" made whose include Undo took out, an unused file of a folder), in path
+	 * order (.tji only: another .tjp file is another plan). Follows the include graph and the files added to the workspace (`#syncFiles`).
 	 */
 	files = $state.raw<readonly WorkspacePath[]>([]);
 	/**
@@ -853,14 +853,18 @@ export class AppState implements AppStorageState {
 		const snap = ws?.snapshot() ?? null;
 		const order = snap ? snap.includes.order : [];
 		const reached = new Set(order);
-		const rest = snap ? [...snap.files.keys()].filter((p) => !reached.has(p)).sort() : [];
+		// A .tji nothing includes may be part of this plan; another .tjp file is another plan (reached
+		// through the chooser's "which plan?"), so it is not listed.
+		const rest = snap
+			? [...snap.files.keys()].filter((p) => !reached.has(p) && p.endsWith('.tji')).sort()
+			: [];
 		const list = [...order, ...rest];
 		const same = list.length === this.files.length && list.every((p, i) => p === this.files[i]);
 		if (!same) this.files = list;
 		if (snap && snap.version !== this.#unlinkedAt) {
 			this.#unlinkedAt = snap.version;
 			const out = rest.length === 0 ? null : notIncluded(snap);
-			const marked = out === null || out.uncertain ? [] : out.files;
+			const marked = out === null || out.uncertain ? [] : out.files.filter((p) => rest.includes(p));
 			const now = this.unlinked;
 			if (marked.length !== now.size || marked.some((p) => !now.has(p))) {
 				this.unlinked = new Set(marked);

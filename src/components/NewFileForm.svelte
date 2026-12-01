@@ -6,10 +6,12 @@
 	and Create.
 
 	It checks as the name is typed (state/new-file.ts: the name against the plan's files, then the
-	edit API's own answer for the include line), says the problem in one sentence under the field
-	(a polite status, tied to the field with aria-describedby), and keeps Create disabled while there
-	is one, so that nothing is created for a name or a place the plan would refuse. Enter in the name
-	creates. `open` is true while the dialog is shown: each time it turns true the form starts again
+	edit API's own answer for the include line), says the problem in one sentence under the field,
+	in the place of the hint (one polite status line, tied to the field with aria-describedby), and
+	keeps Create disabled while there is one, so that nothing is created for a name or a place the
+	plan would refuse. A name that is only unfinished ("people." on its way to "people.tji": a wrong
+	suffix, an invalid path) is called wrong after a pause of 400 ms or when the field is left, not
+	while it is typed; the other problems are said at once. Enter in the name creates. `open` is true while the dialog is shown: each time it turns true the form starts again
 	and the name field takes the focus.
 -->
 <script lang="ts">
@@ -27,57 +29,89 @@
 	interface Props {
 		app: AppState;
 		open: boolean;
+		/** Counts the times the popover was shown: a showing starts the form again as `open` does. */
+		showings?: number;
 		onclose: () => void;
 	}
-	let { app, open, onclose }: Props = $props();
+	let { app, open, showings = 0, onclose }: Props = $props();
 
 	const uid = $props.id();
-	const ids = {
-		name: `${uid}-name`,
-		hint: `${uid}-hint`,
-		problem: `${uid}-problem`,
-		kind: `${uid}-kind`,
-	};
+	const ids = { name: `${uid}-name`, note: `${uid}-note`, kind: `${uid}-kind` };
 	const KINDS: readonly IncludeKind[] = ['people', 'tasks'];
+	/** How long a name that is not finished yet may stay quiet (module comment). */
+	const PAUSE_MS = 400;
+	/** The problems of a name that is still being typed: "people." is on its way to "people.tji". */
+	const UNFINISHED = new Set(['bad-suffix', 'invalid']);
 
 	let raw = $state('');
 	let kind = $state<IncludeKind>('people');
 	/** An answer Create got after the checks passed (the plan changed under the dialog). */
 	let late = $state<NewFileIssue | null>(null);
+	/** Create is under way, or has made the file: the checks stop (the new file would be "taken"). */
 	let busy = $state(false);
+	/** The person paused or left the field: an unfinished name may be called wrong now. */
+	let paused = $state(true);
+	let timer: ReturnType<typeof setTimeout> | undefined;
 	let field: HTMLInputElement | undefined = $state();
 
 	const empty = $derived(raw.trim() === '');
 	const name = $derived(completeName(raw));
 	const issue = $derived.by((): NewFileIssue | null => {
-		if (empty) return null;
+		if (empty || busy) return null;
 		// The files of the plan are read here so that a change of them checks the name again.
 		void app.files;
 		return newFileIssue(app, name, kind);
 	});
-	const shown = $derived(issue ?? late);
+	/** What is said: an unfinished name stays quiet until the pause, but Create waits for it. */
+	const shown = $derived(
+		issue !== null && UNFINISHED.has(issue.code) && !paused ? null : (issue ?? late),
+	);
+
+	function typed(): void {
+		late = null;
+		paused = false;
+		clearTimeout(timer);
+		timer = setTimeout(() => (paused = true), PAUSE_MS);
+	}
+	function settle(): void {
+		clearTimeout(timer);
+		paused = true;
+	}
+	$effect(() => () => clearTimeout(timer));
 
 	$effect(() => {
+		void showings;
 		if (!open) return;
 		raw = '';
 		kind = 'people';
 		late = null;
 		busy = false;
+		settle();
 		void tick().then(() => requestAnimationFrame(() => field?.focus({ preventScroll: true })));
 	});
 
 	async function submit(event: SubmitEvent): Promise<void> {
 		event.preventDefault();
-		if (busy || empty || issue !== null) return;
+		// A dialog that is sliding away (Escape, then Enter) makes nothing.
+		if (busy || !open || empty) return;
+		settle();
+		if (issue !== null) return;
 		busy = true;
-		const result = await createNewFile(app, name, kind);
-		busy = false;
-		if (result.status === 'refused') {
-			late = result.issue;
-			field?.focus();
-			return;
+		let made = false;
+		try {
+			const result = await createNewFile(app, name, kind);
+			if (result.status === 'refused') {
+				late = result.issue;
+				field?.focus();
+				return;
+			}
+			made = true;
+			onclose();
+		} finally {
+			// Once made, `busy` stays until the dialog opens again, so that the name does not
+			// meet the file it just made while the dialog slides away.
+			if (!made) busy = false;
 		}
-		onclose();
 	}
 </script>
 
@@ -94,19 +128,28 @@
 			required
 			aria-required="true"
 			aria-invalid={shown !== null}
-			aria-describedby="{ids.hint} {ids.problem}"
+			aria-describedby={ids.note}
 			autocomplete="off"
 			autocapitalize="none"
 			autocorrect="off"
 			spellcheck="false"
 			placeholder={N.namePlaceholder}
-			oninput={() => (late = null)}
+			oninput={typed}
+			onblur={settle}
 		/>
-		<p class="hint" id={ids.hint}>
-			{!empty && name !== raw.trim() && shown === null ? N.createdAs(name) : N.nameHint}
-		</p>
-		<p class="problem" id={ids.problem} role="status" data-testid="new-file-problem">
-			{shown?.message ?? ''}
+		<!-- One line in one place: the sentence takes the hint's, so that nothing moves. -->
+		<p
+			class="note"
+			class:problem={shown !== null}
+			id={ids.note}
+			role="status"
+			data-testid={shown !== null ? 'new-file-problem' : 'new-file-hint'}
+		>
+			{shown !== null
+				? shown.message
+				: !empty && name !== raw.trim()
+					? N.createdAs(name)
+					: N.nameHint}
 		</p>
 	</div>
 	<fieldset class="kinds">
@@ -141,14 +184,18 @@
 		display: grid;
 		gap: var(--space-4);
 	}
-	.lead,
-	.hint {
+	.lead {
 		margin: 0;
 		color: var(--color-text-muted);
 		font-size: var(--text-sm);
 	}
-	.hint {
+	.note {
+		margin: 0;
+		color: var(--color-text-muted);
 		font-size: var(--text-xs);
+	}
+	.note.problem {
+		color: var(--color-ruby-ink);
 	}
 	.field {
 		display: flex;
@@ -182,13 +229,6 @@
 	}
 	.input[aria-invalid='true'] {
 		border-color: var(--color-ruby);
-	}
-	/* The status line keeps its room, so the dialog does not jump as a sentence comes and goes. */
-	.problem {
-		margin: 0;
-		min-block-size: 2.4em;
-		color: var(--color-ruby-ink);
-		font-size: var(--text-xs);
 	}
 	.kinds {
 		display: grid;

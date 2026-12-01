@@ -1171,7 +1171,7 @@ export const strings = {
 		notIncluded: 'Not included',
 		/** Its explanation (a tooltip and the tab's description). */
 		notIncludedHint:
-			'No include line reads this file, so the schedule ignores it. Undo removed its include line; it is kept, nothing is deleted.',
+			'No include line reads this file, so the schedule ignores it. Nothing is deleted.',
 		format: 'Format',
 		docs: 'Docs',
 		docsTitle: 'Documentation',
