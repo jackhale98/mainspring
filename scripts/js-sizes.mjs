@@ -39,8 +39,10 @@ import zlib from 'node:zlib';
  * to 720,000 with T14 part two (2026-12-01): its lazy Commit sheet, review views, queue and
  * Ctrl+S module, and the panel's and the controller's copy, took the CI build from 694,440 to
  * 705,728 (11,288 bytes, all in lazy chunks with caps of their own); T11, T15 and T16 are still to come.
+ * Raised from 720,000 to 780,000 by the user (2026-12-01) when the conflict view (T16, its chunk and
+ * the zip writer for "Download both versions") measured 719,805, with T15 and T17 still to come.
  */
-export const TOTAL_CAP = 720_000;
+export const TOTAL_CAP = 780_000;
 export const VISUAL_FIRST_CAP = 350_000;
 export const TEXT_FIRST_CAP = 455_000;
 /**

@@ -31,6 +31,8 @@ import {
 	DIST,
 	engineBoots,
 	engineCacheEntry,
+	keepsUncompressed,
+	keptEntry,
 	publishedInterpreter,
 	readyOffline,
 	timings,
@@ -85,6 +87,7 @@ export async function offlineScenario(
 	const { context, site } = o;
 	let page = o.page;
 	const interp = publishedInterpreter(site.base);
+	const uncompressed = keepsUncompressed(page);
 	// The gate's pictures (16.2), light, from the run at the root base only.
 	const device = site.base === '/' ? SHOT_NAMES[info.project.name] : undefined;
 	const shot = (name: string) =>
@@ -103,12 +106,12 @@ export async function offlineScenario(
 		// The copy is stored: the address drops the sample (App.svelte), so `app/` opens it.
 		await expect(page).not.toHaveURL(/[?&]sample=/, { timeout: 10_000 });
 		await readyOffline(page, shot('ready'));
-		// The site serves the engine as Pages does (application/gzip): this first visit gunzipped it,
-		// and the service worker keeps it uncompressed for the next (phase-4.md 9.3).
-		expect(await engineCacheEntry(page, site.base, interp.url)).toEqual({
-			bytes: interp.rawBytes,
-			type: 'application/wasm',
-		});
+		// The site serves the engine as Pages does (application/gzip): this first visit gunzipped it.
+		// Chromium's service worker keeps it uncompressed for the next, which the code cache then
+		// serves; WebKit's keeps the published file (phase-4.md 9.3, 9.4).
+		expect(await engineCacheEntry(page, site.base, interp.url)).toEqual(
+			keptEntry(interp, uncompressed),
+		);
 	});
 
 	const before = site.hits.length;
@@ -121,11 +124,11 @@ export async function offlineScenario(
 		await page.goto('app/');
 		await scheduled(page);
 		fromCache = await timings(page);
-		// The engine compiled ruby.wasm as it streamed from the cache (Chromium: from its code cache).
+		// Chromium compiled ruby.wasm as it streamed from the cache (from its code cache); WebKit
+		// gunzipped the published file. Every boot did; a watchdog restart on a loaded runner may add
+		// one (T12 review L2).
 		await expect.poll(() => boots.length).toBeGreaterThan(0);
-		// Every boot streamed; a watchdog restart on a loaded runner may add one (T12 review L2).
-		expect(boots.length).toBeGreaterThan(0);
-		expect(boots.every((b) => b.streamed)).toBe(true);
+		expect(boots.every((b) => b.streamed === uncompressed)).toBe(true);
 		const opened = shot('open');
 		if (opened) await page.screenshot({ path: opened });
 		await expect(finishAttr(page)).toHaveAttribute('datetime', /^2026-06-0[34]/);
@@ -177,10 +180,10 @@ export async function offlineScenario(
 			await scheduled(page);
 			// The worker's check failed, and its second fetch went to the network (`?recheck`).
 			expect(site.hits.slice(at), damage).toContain(`${interp.url}?${RECHECK_PARAM}=1`);
-			// Checked and kept again uncompressed (9.3).
+			// Checked and kept again in this browser's form (9.3).
 			await expect
 				.poll(() => engineCacheEntry(page, site.base, interp.url))
-				.toEqual({ bytes: interp.rawBytes, type: 'application/wasm' });
+				.toEqual(keptEntry(interp, uncompressed));
 		}
 	});
 

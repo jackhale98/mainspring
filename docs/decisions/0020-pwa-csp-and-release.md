@@ -152,14 +152,26 @@ the service worker. There were 14 interleaved runs of each form, at load 2 to 5.
 
 **What changes in decision 4.**
 
-- `mainspring-engine` keeps ruby.wasm uncompressed, as `application/wasm`, under its published URL.
+- In Chromium, `mainspring-engine` keeps ruby.wasm uncompressed, as `application/wasm`, under its
+  published URL.
+- **WebKit keeps the published file** (the user, 2026-12-01, on review item L1). WebKit has no wasm
+  code cache, so there the larger entry (about 21 MB more) would buy nothing. The service worker tells
+  the engines apart with `hasWasmCodeCache` (`src/pwa/precache.ts`):
+  - first, the User-Agent Client Hints brands, which only Chromium has, naming "Chromium";
+  - otherwise, `Chrome/` in the user agent string, but never on iOS, where every browser is WebKit
+    (`CriOS`, `FxiOS`, `EdgiOS`), and not the old EdgeHTML Edge.
+  A wrong answer costs only the code cache or the larger entry: the engine boots from either form.
 - The engine worker compiles it with `WebAssembly.compileStreaming`. A tee of the same bytes is checked
   against the manifest's size and SHA-256, and the module is used only once the check passes.
 - When the larger write is over the quota, the published file is kept, and the worker gunzips it as
   before. The app still opens offline. A first install that cannot keep the engine at all says so
   (review L5).
-- An engine cache that T11 filled (ruby.wasm as published) is put in again uncompressed at the next
-  install.
+- **An entry in the other form is put in again** in this browser's form at the next install, best
+  effort:
+  - in Chromium, a cache that T11 filled (ruby.wasm as published) is converted from its own checked
+    bytes;
+  - in WebKit, an uncompressed copy that a T12 build kept goes back to the published file, fetched
+    again and checked. Offline, it stays until a later install.
 - The worker's second fetch after a failed check is marked with `?recheck`, not with
   `cache: 'reload'`. Chromium gives a worker's requests that mode whenever its cache is off (DevTools,
   Playwright's request routing). That sent every engine fetch to the network and kept the Chromium e2e
@@ -172,5 +184,5 @@ the service worker. There were 14 interleaved runs of each form, at load 2 to 5.
 - The timing tier records the repeat visit and asserts that no long task falls in a desktop repeat boot
   (`tests/e2e/engine-repeat-visit.spec.ts`, `test-results/repeat-visit.json`, judged by
   `scripts/ci/timing-check.mjs`).
-- Settings shows the larger usage. The engine cache is about 31 MB plus the code cache, where 9.4 had
-  estimated about 40 MB.
+- **Settings shows the larger usage in Chromium.** The engine cache is about 31 MB plus the code cache,
+  where 9.4 had estimated about 40 MB. In WebKit it stays about 9.5 MB.

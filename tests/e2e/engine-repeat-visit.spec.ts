@@ -4,14 +4,16 @@
  * timing tier (ADR-0016 section 1: `@timing`, one worker, a failed assertion is a signal). With the
  * service worker on (lib/sw-rig.ts, the site served as Pages serves it), on `gantt-200`:
  *
- * 1. a first visit, until "Ready to work offline": the engine cache keeps ruby.wasm uncompressed;
- * 2. a warm-up visit, the first streamed compile: Chromium writes its code cache beside the entry
- *    (the wait is for the origin's storage to grow, not a fixed time);
+ * 1. a first visit, until "Ready to work offline": Chromium's engine cache keeps ruby.wasm
+ *    uncompressed, WebKit's keeps the published file (no code cache there; the user, 2026-12-01);
+ * 2. a warm-up visit, in Chromium the first streamed compile: it writes its code cache beside the
+ *    entry (the wait is for the origin's storage to grow, not a fixed time);
  * 3. three repeat visits, each a new page: the first schedule, the worker's boot, and the page's
  *    long tasks that start inside the boot. The first is traced on Chromium.
  *
- * Asserted: every repeat boot compiled ruby.wasm as it streamed; on Chromium the module came from
- * the code cache (`wasm.Deserialize` in the trace); on desktop, no long task starts inside the boot
+ * Asserted: on Chromium every repeat boot compiled ruby.wasm as it streamed and the module came from
+ * the code cache (`wasm.Deserialize` in the trace), on WebKit every boot gunzipped the published
+ * file; on desktop, no long task starts inside the boot
  * (phase-0 deviation 2: before T12 every repeat visit had one to three, 123 to 226 ms). That one is
  * timing-sensitive: on a busy machine the page's own start-up tasks run late enough to start inside
  * the boot (one run at load 27 had three), so it lives here, where the job waits for a quiet
@@ -27,6 +29,7 @@ import {
 	engineBoots,
 	engineCacheEntry,
 	expect,
+	keptEntry,
 	publishedInterpreter,
 	readyOffline,
 	test,
@@ -107,10 +110,9 @@ test.describe('engine on a repeat visit', { tag: '@timing' }, () => {
 			await page.goto(START);
 			await marks(page);
 			await readyOffline(page);
-			expect(await engineCacheEntry(page, site.base, interp.url)).toEqual({
-				bytes: interp.rawBytes,
-				type: 'application/wasm',
-			});
+			expect(await engineCacheEntry(page, site.base, interp.url)).toEqual(
+				keptEntry(interp, chromium),
+			);
 		});
 
 		await test.step('a warm-up visit: the first streamed compile writes the code cache', async () => {
@@ -179,7 +181,7 @@ test.describe('engine on a repeat visit', { tag: '@timing' }, () => {
 			runs,
 		});
 
-		expect(runs.map((r) => r.boot.streamed)).toEqual(runs.map(() => true));
+		expect(runs.map((r) => r.boot.streamed)).toEqual(runs.map(() => chromium));
 		if (chromium) expect(codeCacheHit, 'wasm.Deserialize in the trace').toBe(true);
 		if (info.project.name === 'desktop')
 			expect(runs.map((r) => r.bootLongTasks)).toEqual(runs.map(() => []));
