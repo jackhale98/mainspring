@@ -8,7 +8,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHistory } from '../workspace/history';
 import { PLAN } from './merge-testing';
-import { remoteTexts, syncRig, type Device } from './sync-testing';
+import { engineMessage, remoteTexts, syncRig, type Device } from './sync-testing';
 
 const opened: Device[] = [];
 afterEach(() => {
@@ -90,6 +90,43 @@ describe('"Save to the folder automatically" (18.6)', () => {
 		on.type('plan.tjp', 'effort 3d', 'effort 6d');
 		await vi.waitFor(() => expect(remoteTexts(r)['plan.tjp']).toContain('effort 6d'));
 		await vi.waitFor(() => expect(on.c.status.kind).toBe('saved'));
+	});
+});
+
+describe('a resolved conflict (8.3; T16 review M1)', () => {
+	it('is checked by the engine: a merge that does not schedule says so, and Save is not blocked (18.9)', async () => {
+		const { fs, d } = await rig();
+		d.runner.judge = (f) =>
+			(f['plan.tjp'] ?? '').includes('depends !nope')
+				? { messages: [engineMessage('error', 'task_depends_unknown', 4)] }
+				: {};
+		d.type('plan.tjp', 'effort 3d', 'effort 5d');
+		fs.advance(5000);
+		fs.put('plan.tjp', PLAN['plan.tjp'].replace('effort 3d', 'effort 9d'));
+		expect(await d.c.sync()).toEqual({ kind: 'conflict', conflicts: 1 });
+		const id = d.c.conflict!.merge.conflicts[0]!.id;
+		const o = await d.c.resolve([{ conflict: id, take: { text: 'effort 6d\n  depends !nope' } }]);
+		expect(o).toMatchObject({ kind: 'merged', commit: true });
+		if (o.kind !== 'merged') throw new Error('unreachable');
+		expect(o.errors?.map((e) => e.messageId)).toEqual(['task_depends_unknown']);
+		// Never `blocked`: a folder saves what it has.
+		expect(d.c.status.kind).toBe('changes');
+		expect(await d.c.save()).toMatchObject({ kind: 'synced', pushed: 1 });
+		expect(new TextDecoder().decode(fs.bytes('plan.tjp')!)).toContain('depends !nope');
+	});
+
+	it('answers plainly (no errors) when the merged text schedules', async () => {
+		const { fs, d } = await rig();
+		d.runner.judge = () => ({});
+		d.type('plan.tjp', 'effort 3d', 'effort 5d');
+		fs.advance(5000);
+		fs.put('plan.tjp', PLAN['plan.tjp'].replace('effort 3d', 'effort 9d'));
+		await d.c.sync();
+		const id = d.c.conflict!.merge.conflicts[0]!.id;
+		expect(await d.c.resolve([{ conflict: id, take: 'ours' }])).toEqual({
+			kind: 'merged',
+			commit: true,
+		});
 	});
 });
 

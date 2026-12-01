@@ -123,6 +123,11 @@
  *   text (the base moves). A folder never reviews or blocks (18.9: saving to a folder is never
  *   blocked); its merges are applied and saved as they are.
  *
+ * Contract notes (T16):
+ * - `SyncController.resolve` takes `ResolveOptions` (`apply: false`): the conflict view stores choices
+ *   and shows the merge of the text now without ever applying it from "Later" or on opening, which
+ *   `resolve` alone cannot do once every conflict has a choice.
+ *
  * Contract notes (T7):
  * - `SyncStatus` and `SyncOutcome` gain `review`, `SyncController` gains `review` and `unsent`
  *   (what `AppState.dirty` widens to: the provider lacks some of the text), and `TaskSummary`
@@ -207,7 +212,16 @@ export type SyncOutcome =
 	 * head, so the next `save()` writes it ("Commit merge"; GitHub: the merge commit when the queue
 	 * had commits, 18.10; blocking, 18.9). False: the text equals the remote head; nothing to send.
 	 */
-	| { readonly kind: 'merged'; readonly commit: boolean }
+	| {
+			readonly kind: 'merged';
+			readonly commit: boolean;
+			/**
+			 * A folder's merge (never blocked, 18.9) whose text does not schedule: the engine's errors
+			 * for the applied version (possibly none, when the check did not finish). Absent when it
+			 * schedules, and always for GitHub, where that is `blocked` (T16 review M1).
+			 */
+			readonly errors?: readonly TjpDiagnostic[];
+	  }
 	/** The merge has conflicts: the conflict state is set and stored (8.3). Also `save()` meanwhile. */
 	| { readonly kind: 'conflict'; readonly conflicts: number }
 	/** The text to commit does not schedule: a merge cannot be committed (18.9, no override). */
@@ -310,6 +324,18 @@ export interface MergeReview {
 	readonly edits: readonly ReviewEdit[];
 }
 
+/** What `SyncController.resolve` may be asked besides the choices (T16, contract notes). */
+export interface ResolveOptions {
+	/**
+	 * False: store the choices and compute the merge again from the text now (so `conflict` shows
+	 * it), but apply nothing, even when every conflict has a choice. It answers `conflict` with the
+	 * number of conflicts that have no choice (0 when none lacks one, or the merge is clean now).
+	 * The conflict view uses it when it opens (a view of the text now) and on "Later" (the choices
+	 * are kept, never applied unasked). Default true.
+	 */
+	readonly apply?: boolean;
+}
+
 /** One per stored plan (6.3). Reactive members are Svelte runes state. */
 export interface SyncController {
 	readonly location: Location;
@@ -343,7 +369,7 @@ export interface SyncController {
 	 * text") and waits for its check (8.3 "Apply and check"): `merged`, or `blocked`. `conflict`
 	 * again while some remain, with nothing applied (8.1 #3).
 	 */
-	resolve(r: readonly Resolution[]): Promise<SyncOutcome>;
+	resolve(r: readonly Resolution[], o?: ResolveOptions): Promise<SyncOutcome>;
 	/** Drops one queued write; the caller has asked first (8.1 #6). The text stays in the workspace. */
 	discardQueued(writeId: string): Promise<void>;
 	/** The Commit sheet's content for the current version, once checked; null when aborted. */

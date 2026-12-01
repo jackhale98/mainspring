@@ -92,7 +92,8 @@ export const syncStrings = {
 			'signed-out': 'Reconnect',
 			denied: 'Try again',
 		},
-		resolve: (n: number) => (n === 1 ? 'Resolve 1 conflict…' : `Resolve ${n} conflicts…`),
+		resolve: (n: number) =>
+			n === 0 ? 'Apply the merge…' : n === 1 ? 'Resolve 1 conflict…' : `Resolve ${n} conflicts…`,
 		acceptReview: (n: number) =>
 			n === 1 ? 'Accept the warning and commit' : `Accept the ${n} warnings and commit`,
 	},

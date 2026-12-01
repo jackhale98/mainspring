@@ -943,7 +943,8 @@ export const strings = {
 				'needs-access': (n: number) => `Sign in · ${n} waiting`,
 				retrying: (n: number) => `Retrying · ${n} waiting`,
 			},
-			conflict: (n: number) => plural(n, 'conflict', 'conflicts'),
+			/** 0: editing made yours the same as theirs; the conflict only waits for Apply. */
+			conflict: (n: number) => (n === 0 ? 'Conflict' : plural(n, 'conflict', 'conflicts')),
 			blocked: 'Fix errors',
 			/** A merge brought new warnings (phase-4.md 26): one tap accepts them. */
 			review: 'Review merge',

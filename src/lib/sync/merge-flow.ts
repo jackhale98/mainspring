@@ -39,7 +39,7 @@ import type { WorkspaceSnapshot } from '../workspace/workspace';
 import type { SyncCore } from './core';
 import { oursCounts, pendingMerge, reviewMerge, summarizeBase } from './merge-review';
 import { baseAfter, CANCELLED, changedPaths, splitChain, textsOf, type Texts } from './queue';
-import type { SyncOutcome } from './types';
+import type { ResolveOptions, SyncOutcome } from './types';
 
 /** The provider's side: decoded text with the header data (`StoredConflict.theirs`). */
 export type Theirs = StoredConflict['theirs'];
@@ -424,8 +424,9 @@ export class MergeFlow {
 	}
 
 	/** `resolve` (sync/types.ts; 8.3 "Apply and check"). */
-	resolve(r: readonly Resolution[]): Promise<SyncOutcome> {
+	resolve(r: readonly Resolution[], o?: ResolveOptions): Promise<SyncOutcome> {
 		const c = this.#c;
+		const apply = o?.apply !== false;
 		return c.run(async () => {
 			const s = c.stored;
 			if (!s) return CANCELLED;
@@ -434,7 +435,8 @@ export class MergeFlow {
 				if (!(await c.flushed())) return { kind: 'failed', error: c.storeFailure! };
 				const from = c.d.workspace.snapshot();
 				const ours = textsOf(from);
-				const before = c.github ? await c.checked(from.version) : null;
+				// Holding (`apply: false`) applies nothing, so it needs no check of ours' schedule.
+				const before = c.github && apply ? await c.checked(from.version) : null;
 				if (before && before.version !== from.version) continue;
 				const m = await this.#merge(from, s.theirs.files);
 				if (c.d.workspace.snapshot().version !== from.version) continue;
@@ -446,6 +448,9 @@ export class MergeFlow {
 				const { isUnresolved, resolve } = await import('./merge');
 				c.live();
 				const files = m.conflicts.length === 0 ? m.files : resolve(m, kept);
+				if (!apply) {
+					return { kind: 'conflict', conflicts: isUnresolved(files) ? files.unresolved.length : 0 };
+				}
 				if (isUnresolved(files)) return { kind: 'conflict', conflicts: files.unresolved.length };
 				const mine = c.github ? oursCounts(c.base, s.theirs.revision, before) : null;
 				await pendingMerge(c, s.theirs, mine ?? new Map());
@@ -462,7 +467,15 @@ export class MergeFlow {
 				c.conflict = null;
 				c.auto = null;
 				this.#done();
-				if (!c.github) return { kind: 'merged', commit: c.changes > 0 };
+				if (!c.github) {
+					// A folder's Save is never blocked (18.9), but the person is told whether the merged
+					// text schedules: the engine's check of exactly the applied version (T16 review M1).
+					const check = await c.checked(version);
+					const commit = c.changes > 0;
+					return check.ok
+						? { kind: 'merged', commit }
+						: { kind: 'merged', commit, errors: check.errors };
+				}
 				const stopped = await this.waiting();
 				if (stopped) return stopped;
 				return { kind: 'merged', commit: c.changes > 0 || c.queue.length > 0 };

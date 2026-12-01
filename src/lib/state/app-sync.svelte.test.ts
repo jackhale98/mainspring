@@ -63,6 +63,13 @@ describe('the app and its sync controller (T7)', () => {
 		// The update's Reload (T11, ADR-0012 amendment): unsent changes are stored, so nothing asks;
 		// a commit in flight does.
 		expect(a.reloadQuestion).toBeNull();
+		// The conflict view (T16) is open exactly while `conflictOpen` is set: Reload asks first.
+		a.conflictOpen = true;
+		expect(a.conflictViewOpen).toBe(true);
+		expect(a.reloadQuestion).toBe('conflict');
+		a.conflictOpen = false;
+		expect(a.conflictViewOpen).toBe(false);
+		expect(a.reloadQuestion).toBeNull();
 		let done = false;
 		const seen = new Set<string | null>();
 		const saving = a.sync!.save().finally(() => (done = true));

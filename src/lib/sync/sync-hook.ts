@@ -50,6 +50,8 @@ export interface SyncHook {
 	edit(intent: EditIntent): Promise<string>;
 	/** Replaces the first `find` in `file` as typing in the editor would; false when not there. */
 	replaceText(file: string, find: string, insert: string): boolean;
+	/** Adds a file as "New file…" does (T27); the workspace's answer: `added`, `exists`, or a problem. */
+	addFile(path: string, text: string): string;
 	texts(): Record<string, string>;
 	/** The runner's check of the text now: what a commit would write, and its result. */
 	checked(): Promise<{
@@ -140,6 +142,7 @@ export function installSyncHook(app: AppState, doc: Document = document): () => 
 			ws.commit(file, tr, 'typing');
 			return true;
 		},
+		addFile: (path, text) => app.workspace?.addFile(path, text) ?? 'no-workspace',
 		texts: () => app.workspace?.texts() ?? {},
 		async checked() {
 			const ch = await app.checkNow();
