@@ -3,6 +3,7 @@
  * When the update's Reload asks first (ADR-0012 #5 and its amendment; phase-4.md 9.1). A module of
  * its own, so a first load has it without the update flow (pwa-update.ts, a lazy chunk's).
  */
+import { strings } from '../strings';
 import type { SyncController } from '../sync/types';
 
 /** Why a reload asks first, or null when nothing would be lost or cut short. */
@@ -29,4 +30,13 @@ export function reloadQuestion(r: ReloadRisk): ReloadQuestion | null {
 	if (r.saving || r.sync?.status.kind === 'working') return 'saving';
 	if (r.conflictViewOpen) return 'conflict';
 	return null;
+}
+
+/** What a reload asks, in words (strings.ts `update`). */
+export function reloadQuestionText(q: ReloadQuestion): string {
+	return q === 'unsaved'
+		? strings.update.confirmReload
+		: q === 'saving'
+			? strings.update.confirmSaving
+			: strings.update.confirmConflict;
 }

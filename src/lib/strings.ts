@@ -801,6 +801,8 @@ export const strings = {
 		offline: 'Offline',
 		offlineReady: 'Ready to work offline',
 		offlinePreparing: 'Getting ready to work offline',
+		/** Reload with a newer build announced, offline and with nothing waiting (T11 re-review). */
+		offlineLater: 'You are offline: the new version loads the next time you are online.',
 		/** The first install of the service worker failed (review L5); it is tried again later. */
 		offlineFailed: 'Not available offline yet; Mainspring tries again later',
 	},

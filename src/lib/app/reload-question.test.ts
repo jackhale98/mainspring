@@ -2,7 +2,8 @@
 // When the update's Reload asks first (ADR-0012 amendment).
 import { describe, expect, it } from 'vitest';
 import type { SyncStatus } from '../sync/types';
-import { reloadQuestion } from './reload-question';
+import { strings } from '../strings';
+import { reloadQuestion, reloadQuestionText } from './reload-question';
 
 describe('reloadQuestion (ADR-0012 amendment)', () => {
 	const calm = { unkept: false, saving: false, sync: null, conflictViewOpen: false };
@@ -35,5 +36,13 @@ describe('reloadQuestion (ADR-0012 amendment)', () => {
 		expect(reloadQuestion({ unkept: true, saving: true, sync: null, conflictViewOpen: true })).toBe(
 			'unsaved',
 		);
+	});
+});
+
+describe('reloadQuestionText', () => {
+	it("puts each question in the app's words", () => {
+		expect(reloadQuestionText('unsaved')).toBe(strings.update.confirmReload);
+		expect(reloadQuestionText('saving')).toBe(strings.update.confirmSaving);
+		expect(reloadQuestionText('conflict')).toBe(strings.update.confirmConflict);
 	});
 });

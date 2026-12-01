@@ -44,6 +44,8 @@ export interface AppPwaOptions {
 	readonly load?: () => Promise<typeof import('./pwa-register')>;
 	/** Stores what autosave holds; called right before the update's reload (review L2). */
 	readonly flush?: () => Promise<unknown>;
+	/** Asked right before the update's reload, after the wait for the new worker; false keeps the page. */
+	readonly ask?: () => boolean;
 }
 
 /** Runs `f` when the main thread is idle (Safari has no `requestIdleCallback`). */
@@ -166,6 +168,9 @@ export class AppPwa implements PwaState {
 	flush(): Promise<unknown> {
 		return this.#o.flush?.() ?? Promise.resolve();
 	}
+
+	/** Whether the reload may go ahead now (asked once more after the wait; re-review nit). */
+	readonly ask = (): boolean => this.#o.ask?.() ?? true;
 
 	/** Bytes used and available for this site (Settings, 9.4); null when the browser cannot say. */
 	async estimate(): Promise<{ usage: number; quota: number } | null> {

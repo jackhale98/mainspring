@@ -94,6 +94,7 @@ interface RigOptions {
 	persisted?: boolean;
 	container?: FakeContainer;
 	flush?: () => Promise<unknown>;
+	ask?: () => boolean;
 }
 
 function rig(o: RigOptions = {}) {
@@ -111,6 +112,7 @@ function rig(o: RigOptions = {}) {
 		prefs: prefs(),
 		build: BUILD,
 		flush: o.flush,
+		ask: o.ask,
 	};
 	const timers: { f: () => void; ms: number }[] = [];
 	const env: PwaEnv = {
@@ -197,6 +199,24 @@ describe('startPwa', () => {
 		hung.timers.find((t) => t.ms === FLUSH_WAIT_MS)!.f();
 		expect(hung.reload).toHaveBeenCalledTimes(1);
 		expect(timers.some((t) => t.ms === TAKEOVER_MS)).toBe(true);
+	});
+
+	it('asks once more right before the reload; a "no" keeps the page, still offering it', async () => {
+		let yes = false;
+		const ask = vi.fn(() => yes);
+		const { c, host, reload, w } = rig({ ask });
+		await tick();
+		const next = c.reg.install();
+		await w.activate(online);
+		c.takeOver(next);
+		await tick();
+		expect(ask).toHaveBeenCalledTimes(1);
+		expect(reload).not.toHaveBeenCalled();
+		expect(host.updateWaiting).toBe(true);
+		yes = true;
+		expect(await w.activate(online)).toBe('reloading');
+		await tick();
+		expect(reload).toHaveBeenCalledTimes(1);
 	});
 
 	it('finds a worker that was already waiting when the chunk loaded', async () => {

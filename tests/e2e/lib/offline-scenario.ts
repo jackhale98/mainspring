@@ -25,7 +25,7 @@ import type { GitHubLocation } from '../../../src/lib/storage/types';
 import type { SyncHook } from '../../../src/lib/sync/sync-hook';
 import type { FakeGitHub } from '../../fakes/github/fake-github';
 import { precacheList } from '../../../scripts/astro-sw.mjs';
-import { engineCacheName } from '../../../src/pwa/messages';
+import { appCacheName, engineCacheName } from '../../../src/pwa/messages';
 import { modKey } from './keys';
 import { DIST, readyOffline, timings, withTimings, type Site, type Timings } from './sw-rig';
 import { editor, READY_TIMEOUT_MS, strip } from './text-mode';
@@ -162,6 +162,24 @@ export async function offlineScenario(
 	});
 
 	const id = JSON.parse(fs.readFileSync(path.join(DIST, 'version.json'), 'utf8')) as { id: string };
+
+	await test.step('a page lost from the cache is cached again (re-review B1)', async () => {
+		const name = appCacheName(id.id, site.base);
+		const key = `${site.base}app/`;
+		const has = () =>
+			page.evaluate(async ([n, k]) => !!(await (await caches.open(n)).match(k)), [
+				name,
+				key,
+			] as const);
+		expect(
+			await page.evaluate(async ([n, k]) => (await caches.open(n)).delete(k), [name, key] as const),
+		).toBe(true);
+		await page.reload();
+		await scheduled(page);
+		// The page's status finds the build's cache incomplete; the worker fills it again.
+		await expect.poll(has, { timeout: READY_TIMEOUT_MS }).toBe(true);
+		await readyOffline(page);
+	});
 	const { precache } = precacheList(DIST, site.base, id.id);
 	record(`${info.project.name}${site.base === '/' ? '' : ` ${site.base}`}`, {
 		base: site.base,

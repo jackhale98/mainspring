@@ -13,10 +13,14 @@
  *   or a damaged download: a mismatch fails the install, and the worker that serves now stays.
  *   A new worker then waits: the page shows "New version · Reload" and sends `skip-waiting`.
  * - **Activate.** Claims the open pages, tidies (below) and tells the pages its `status`.
- * - **Tidy** (review M1). Each page says its build with `status`; a build's app cache, and the
- *   engine entries its manifest names, stay while a window of that build is open, so a tab still on
- *   an older build keeps its own files. While a window's build is unknown (it has not said, or this
- *   worker restarted and forgot), nothing is deleted. Only this base's caches are touched (L1).
+ * - **Tidy** (review M1; re-review B1, L1). Each app page says its build with `status`; a build's
+ *   app cache, and the engine entries its manifest names, stay while a window of that build is open,
+ *   so a tab still on an older build keeps its own files. While an app window's build is unknown
+ *   (it has not said, or this worker restarted and forgot), nothing is deleted. Only the active
+ *   worker tidies, and not while a newer one installs or waits; a newer build is never deleted.
+ *   Only this base's caches are touched (L1).
+ * - **Repair** (re-review B1). A `status` that finds this build's caches incomplete fills them again
+ *   as the install did, then tells the windows.
  * - **Fetch.** As `route` says. Nothing cross-origin, nothing but GET, never `version.json`. An
  *   engine `manifest.json` asked for another build than this one, and not cached, is refused (503):
  *   a page never boots another build's engine.
@@ -30,11 +34,14 @@ import {
 } from './messages';
 import {
 	appKeys,
+	cacheBuild,
 	engineState,
 	engineUrls,
 	expectedEngineSha,
+	isAppPage,
 	keptBuilds,
 	missing,
+	olderThan,
 	route,
 	routeTable,
 	staleCaches,
@@ -55,6 +62,7 @@ interface FetchEvent extends ExtendableEvent {
 }
 interface Client {
 	readonly id: string;
+	readonly url: string;
 	postMessage(m: FromServiceWorker): void;
 }
 interface ExtendableMessageEvent extends ExtendableEvent {
@@ -63,6 +71,7 @@ interface ExtendableMessageEvent extends ExtendableEvent {
 }
 interface Scope {
 	readonly location: Location;
+	readonly registration: { readonly installing: unknown; readonly waiting: unknown };
 	readonly clients: {
 		claim(): Promise<void>;
 		matchAll(o: { includeUncontrolled: boolean; type: 'window' }): Promise<Client[]>;
@@ -150,32 +159,71 @@ const pathOf = (r: Request): string => new URL(r.url).pathname;
 async function activate(): Promise<void> {
 	await sw.clients.claim();
 	await tidy();
+	await broadcast();
+}
+
+const urlPath = (c: Client): string => new URL(c.url).pathname;
+
+/** The windows under this base (another project's pages on the origin are none of its business). */
+async function windows(): Promise<Client[]> {
+	const all = await sw.clients.matchAll({ includeUncontrolled: true, type: 'window' });
+	return all.filter((c) => urlPath(c).startsWith(P.base));
+}
+
+/** Tells every window under this base the status (re-review L2). */
+async function broadcast(): Promise<void> {
 	const s = await status();
-	for (const c of await sw.clients.matchAll({ includeUncontrolled: true, type: 'window' })) {
-		c.postMessage(s);
-	}
+	for (const c of await windows()) c.postMessage(s);
+}
+
+/** A worker installs or waits: it is filling caches, which nothing may tidy away (re-review B1). */
+const settled = (): boolean => !sw.registration.installing && !sw.registration.waiting;
+
+let repairing: Promise<void> | null = null;
+
+/**
+ * This build's caches lost something (cleared, or deleted by another worker): fill them again as
+ * the install did, then tell the windows. One at a time; a failure leaves them as they are.
+ */
+function repair(): Promise<void> {
+	if (repairing || !settled()) return repairing ?? Promise.resolve();
+	repairing = install()
+		.then(broadcast, () => undefined)
+		.finally(() => (repairing = null));
+	return repairing;
 }
 
 /** Deletes what no open page needs (module comment, "Tidy"). */
 async function tidy(): Promise<void> {
-	const windows = (await sw.clients.matchAll({ includeUncontrolled: true, type: 'window' })).map(
-		(c) => c.id,
-	);
-	for (const id of [...reported.keys()]) if (!windows.includes(id)) reported.delete(id);
-	const keep = keptBuilds(P.build, windows, reported);
+	if (!settled()) return;
+	const all = await windows();
+	const ids = all.map((c) => c.id);
+	for (const id of [...reported.keys()]) if (!ids.includes(id)) reported.delete(id);
+	// Only app pages say their build; the landing page and the like hold nothing back (re-review L1).
+	const apps = all.filter((c) => isAppPage(urlPath(c), P.base)).map((c) => c.id);
+	const keep = keptBuilds(P.build, apps, reported);
 	if (!keep) return;
-	const named = new Set(P.engine.map((e) => e.url));
-	for (const b of keep) {
-		if (b === P.build) continue;
+	const names = await caches.keys();
+	const manifestOf = async (b: string): Promise<string[] | null> => {
 		const m = await (
 			await caches.open(appCacheName(b, P.base))
 		).match(`${P.base}engine/manifest.json`);
-		const urls = m ? engineUrls(await m.json().catch(() => null), P.base) : null;
+		return m ? engineUrls(await m.json().catch(() => null), P.base) : null;
+	};
+	const named = new Set(P.engine.map((e) => e.url));
+	for (const b of keep) {
+		if (b === P.build) continue;
+		const urls = await manifestOf(b);
 		// What that build's engine needs is not known: keep every engine entry.
 		if (!urls) return;
 		for (const u of urls) named.add(u);
 	}
-	await Promise.all(staleCaches(await caches.keys(), keep, P.base).map((n) => caches.delete(n)));
+	// A newer build's engine stays too (a later install fetches what a partial one lacks).
+	for (const b of names.map((n) => cacheBuild(n, P.base))) {
+		if (b !== null && olderThan(P.build, b))
+			for (const u of (await manifestOf(b)) ?? []) named.add(u);
+	}
+	await Promise.all(staleCaches(names, keep, P.base, P.build).map((n) => caches.delete(n)));
 	const engine = await caches.open(ENGINE);
 	for (const r of await engine.keys()) {
 		if (staleEngineEntries([pathOf(r)], named, P.base).length > 0) await engine.delete(r);
@@ -297,5 +345,14 @@ sw.addEventListener('message', (e) => {
 	const to = e.source;
 	if (!to) return;
 	if (m.build !== undefined && typeof to.id === 'string') reported.set(to.id, m.build);
-	e.waitUntil(Promise.all([tidy(), status().then((s) => to.postMessage(s))]));
+	// Answered after the tidy, so the status is what the caches hold; an incomplete own cache is
+	// filled again (re-review B1: a cache lost any other way recovers).
+	e.waitUntil(
+		(async () => {
+			await tidy();
+			const s = await status();
+			to.postMessage(s);
+			if (!s.offlineReady) await repair();
+		})(),
+	);
 });

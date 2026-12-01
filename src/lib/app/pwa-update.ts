@@ -32,6 +32,8 @@ export type UpdateEvent =
 	| { readonly type: 'controller'; readonly had: boolean }
 	/** The worker serving this page said it is of another build. */
 	| { readonly type: 'foreign' }
+	/** Asked once more right before the reload, the user kept the page (the new worker is in). */
+	| { readonly type: 'declined' }
 	/** No `controllerchange` came in time after `skip-waiting`. */
 	| { readonly type: 'timeout' };
 
@@ -61,6 +63,8 @@ export function updateStep(phase: UpdatePhase, e: UpdateEvent): UpdateStep {
 			return phase === 'activating' ? { phase, effect: 'reload' } : stay(phase);
 		case 'foreign':
 			return phase === 'activating' ? stay(phase) : stay('stale');
+		case 'declined':
+			return phase === 'activating' ? stay('stale') : stay(phase);
 	}
 }
 

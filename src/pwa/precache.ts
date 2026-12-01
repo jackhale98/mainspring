@@ -21,12 +21,15 @@
  *   and replaces the entry; the web manifest is network-first. `version.json`, `sw.js`, other
  *   origins (`api.github.com`, the sign-in relay), other methods and anything else pass through
  *   untouched and are never cached.
- * - **Versioning** (`keptBuilds`, `staleCaches`, `staleEngineEntries`; review M1, L1). The builds
- *   kept are this one and those of the open windows; while a window's build is unknown (it has not
- *   said, messages.ts), nothing is deleted. Other app caches of this base go, and engine entries
- *   under this base that no kept build names. Another base's caches on the same origin are never
- *   touched. This runs on activate (after a complete install verified this build's files) and
- *   whenever a page says its build.
+ * - **Versioning** (`keptBuilds`, `staleCaches`, `staleEngineEntries`; review M1, L1; re-review
+ *   B1, L1). Only the active worker tidies, and only while no newer worker installs or waits. The
+ *   builds kept are this one and those of the open app windows under this base (`isAppPage`: the
+ *   landing page and other projects' pages run no app code and say no build); while such a
+ *   window's build is unknown (it has not said, messages.ts), nothing is deleted. A build newer
+ *   than this one (`olderThan`, by the minute that ends a build id) is never deleted. Older app
+ *   caches of this base go, and engine entries under this base that no kept or newer build names.
+ *   Another base's caches on the same origin are never touched. This runs on activate (after a
+ *   complete install verified this build's files) and whenever a page says its build.
  */
 import { APP_CACHE_PREFIX, type EngineCacheState } from './messages';
 
@@ -174,15 +177,36 @@ export function cacheBuild(name: string, base: string): string | null {
 	return build === '' || build.includes('/') ? null : build;
 }
 
-/** The app caches of this base to delete: those of builds not kept. Other bases' are left. */
+/** The minute a build was made: its id ends in `yyyymmddhhmm` (ADR-0012); null for `dev`. */
+export function buildTime(id: string): string | null {
+	return /-(\d{12})$/.exec(id)?.[1] ?? null;
+}
+
+/** Whether build `a` is known to be older than build `b`. */
+export function olderThan(a: string, b: string): boolean {
+	const x = buildTime(a);
+	const y = buildTime(b);
+	return x !== null && y !== null && x < y;
+}
+
+/** Whether a window at `path` runs the app: an app page under `base`, which says its build. */
+export function isAppPage(path: string, base: string): boolean {
+	return path === `${base}app` || path.startsWith(`${base}app/`);
+}
+
+/**
+ * The app caches of this base to delete: those of builds not kept and older than `own`. A newer
+ * build's cache may be one a worker installs or waits with. Other bases' caches are left.
+ */
 export function staleCaches(
 	names: readonly string[],
 	keep: ReadonlySet<string>,
 	base: string,
+	own: string,
 ): string[] {
 	return names.filter((n) => {
 		const b = cacheBuild(n, base);
-		return b !== null && !keep.has(b);
+		return b !== null && !keep.has(b) && olderThan(b, own);
 	});
 }
 

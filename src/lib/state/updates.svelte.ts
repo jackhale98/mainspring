@@ -6,7 +6,7 @@
 // lib/app/pwa.svelte.ts). Reload asks first only for what `reloadQuestion` names.
 import { BUILD } from '../app/build';
 import type { ActivateOptions, ActivateResult } from '../app/pwa-register';
-import type { ReloadQuestion } from '../app/reload-question';
+import { reloadQuestionText, type ReloadQuestion } from '../app/reload-question';
 import { strings } from '../strings';
 import {
 	pageReachable,
@@ -44,13 +44,9 @@ export interface AppUpdatesOptions {
 	readonly location?: Pick<Location, 'href' | 'reload'>;
 	readonly firstDelayMs?: number;
 	readonly worker?: UpdateWorker;
+	/** Says a sentence in the app's message line (the edit toasts'), e.g. why Reload did nothing. */
+	readonly say?: (message: string) => void;
 }
-
-const QUESTIONS: Record<ReloadQuestion, string> = {
-	unsaved: strings.update.confirmReload,
-	saving: strings.update.confirmSaving,
-	conflict: strings.update.confirmConflict,
-};
 
 export class AppUpdates {
 	checking = $state(false);
@@ -142,7 +138,10 @@ export class AppUpdates {
 				})
 			: 'plain';
 		if (r === 'reloading') return true;
-		if (r === 'kept') return false;
+		if (r === 'kept') {
+			this.#opts.say?.(strings.update.offlineLater);
+			return false;
+		}
 		await w?.flush();
 		await reloadToLatest(loc, this.#fetch);
 		return true;
@@ -150,6 +149,6 @@ export class AppUpdates {
 
 	/** `reload` with the app's own question; every Reload button calls this. */
 	reloadAsking(question: ReloadQuestion | null): Promise<boolean> {
-		return this.reload(question, (q) => globalThis.confirm(QUESTIONS[q]));
+		return this.reload(question, (q) => globalThis.confirm(reloadQuestionText(q)));
 	}
 }

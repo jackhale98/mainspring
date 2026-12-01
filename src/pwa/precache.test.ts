@@ -6,13 +6,16 @@ import { describe, expect, it } from 'vitest';
 import { appCacheName, engineCacheName } from './messages';
 import {
 	appKeys,
+	buildTime,
 	cacheBuild,
 	engineState,
 	engineUrls,
 	expectedEngineSha,
 	hash12,
+	isAppPage,
 	keptBuilds,
 	missing,
+	olderThan,
 	route,
 	routeTable,
 	staleCaches,
@@ -179,25 +182,52 @@ describe('versioning (9.1; review M1, L1)', () => {
 		expect(keptBuilds('new-1', ['a', 'c'], reported)).toBeNull();
 	});
 
-	it('deletes the app caches of builds not kept, under this base only', () => {
+	it('deletes the older app caches of builds not kept, under this base only', () => {
+		const NEW = 'abcdef01-202612011200';
+		const OLD = 'abcdef00-202611011200';
+		const OLDER = '00000000-202001010000';
+		const NEWER = 'ffffffff-209912312359';
 		const names = [
-			appCacheName('new-1', '/'),
-			appCacheName('old-0', '/'),
-			appCacheName('older', '/'),
-			appCacheName('old-0', '/mainspring/'),
+			appCacheName(NEW, '/'),
+			appCacheName(OLD, '/'),
+			appCacheName(OLDER, '/'),
+			appCacheName(NEWER, '/'),
+			appCacheName('dev', '/'),
+			appCacheName(OLD, '/mainspring/'),
 			appCacheName('x', '/other/'),
 			engineCacheName('/'),
 			'someone-else',
 		];
-		expect(staleCaches(names, new Set(['new-1', 'old-0']), '/')).toEqual([
-			appCacheName('older', '/'),
+		expect(staleCaches(names, new Set([NEW, OLD]), '/', NEW)).toEqual([appCacheName(OLDER, '/')]);
+		expect(staleCaches(names, new Set([NEW]), '/mainspring/', NEW)).toEqual([
+			appCacheName(OLD, '/mainspring/'),
 		]);
-		expect(staleCaches(names, new Set(['new-1']), '/mainspring/')).toEqual([
-			appCacheName('old-0', '/mainspring/'),
-		]);
+		// A newer build (one that installs or waits) and a build of unknown age are never deleted.
+		expect(staleCaches(names, new Set([OLD]), '/', OLD)).toEqual([appCacheName(OLDER, '/')]);
 		expect(cacheBuild(appCacheName('b-1', '/'), '/')).toBe('b-1');
 		expect(cacheBuild(appCacheName('b-1', '/mainspring/'), '/')).toBeNull();
 		expect(cacheBuild(engineCacheName('/'), '/')).toBeNull();
+	});
+
+	it('orders builds by the minute that ends their id (re-review B1)', () => {
+		expect(buildTime('3f2a91bc-202611131402')).toBe('202611131402');
+		expect(buildTime('unknown-202611131402')).toBe('202611131402');
+		expect(buildTime('dev')).toBeNull();
+		expect(olderThan('a-202611131402', 'b-202611131403')).toBe(true);
+		expect(olderThan('b-202611131403', 'a-202611131402')).toBe(false);
+		expect(olderThan('a-202611131402', 'b-202611131402')).toBe(false);
+		expect(olderThan('dev', 'b-202611131403')).toBe(false);
+	});
+
+	it('counts only app pages under this base as windows that say a build (re-review L1)', () => {
+		expect(isAppPage('/app/', '/')).toBe(true);
+		expect(isAppPage('/app', '/')).toBe(true);
+		expect(isAppPage('/mainspring/app/', '/mainspring/')).toBe(true);
+		expect(isAppPage('/', '/')).toBe(false);
+		expect(isAppPage('/mainspring/', '/mainspring/')).toBe(false);
+		expect(isAppPage('/other/app/', '/')).toBe(false);
+		expect(isAppPage('/apple/', '/')).toBe(false);
+		expect(isAppPage('/dev/engine', '/')).toBe(false);
 	});
 
 	it('deletes the engine entries under this base that no kept build names', () => {

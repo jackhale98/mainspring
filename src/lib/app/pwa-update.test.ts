@@ -63,6 +63,14 @@ describe('updateStep', () => {
 		expect(run([{ type: 'waiting' }], 'stale').phase).toBe('stale');
 	});
 
+	it('a "no" asked once more after the wait leaves the page stale, still offering the reload', () => {
+		expect(run([{ type: 'waiting' }, { type: 'reload' }, { type: 'declined' }])).toEqual({
+			phase: 'stale',
+			effects: ['skip-waiting'],
+		});
+		expect(run([{ type: 'declined' }]).phase).toBe('current');
+	});
+
 	it('shows "New version · Reload" from waiting until the reload', () => {
 		for (const p of ['waiting', 'activating', 'stale'] as const)
 			expect(updatePending(p)).toBe(true);

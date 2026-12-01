@@ -83,6 +83,7 @@
 		url: sitePath('version.json'),
 		visibility: document,
 		worker: app.pwa,
+		say: (m) => app.edits?.say(m),
 	});
 	updates.start();
 	// End-to-end tests only, with ?hooks=edits: the hook's module is fetched only then (edit-hooks.ts).

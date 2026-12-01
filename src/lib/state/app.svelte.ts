@@ -120,7 +120,7 @@ import { MARKER_KEY } from '../storage/marker';
 import type { ListedStorage } from './storage';
 import { BUILD } from '../app/build';
 import { AppPwa } from '../app/pwa.svelte';
-import { reloadQuestion, type ReloadQuestion } from '../app/reload-question';
+import { reloadQuestion, reloadQuestionText, type ReloadQuestion } from '../app/reload-question';
 import type { LocalStore } from '../storage/store-types';
 import { storageError, type WorkspaceId } from '../storage/types';
 import type { SyncController, SyncOutcome } from '../sync/types';
@@ -410,7 +410,17 @@ export class AppState implements AppStorageState {
 		this.#prefs = opts.prefs === undefined ? browserStorage() : opts.prefs;
 		// Before anything is kept: whether plans were kept on an earlier visit decides the persistence request.
 		this.pwa =
-			opts.pwa ?? new AppPwa({ build: BUILD.id, prefs: this.#prefs, flush: () => this.flush() });
+			opts.pwa ??
+			new AppPwa({
+				build: BUILD.id,
+				prefs: this.#prefs,
+				flush: () => this.flush(),
+				// Asked again right before the update's reload: a save may have begun meanwhile.
+				ask: () => {
+					const q = this.reloadQuestion;
+					return q === null || this.#confirm(reloadQuestionText(q));
+				},
+			});
 		this.keeping = new Keeping(
 			{
 				current: () => this.#current?.ws ?? null,

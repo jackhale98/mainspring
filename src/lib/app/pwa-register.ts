@@ -72,6 +72,11 @@ export interface PwaHost {
 	readonly build: string;
 	/** Stores what autosave holds; called right before the update's reload (L2). */
 	readonly flush?: (() => Promise<unknown>) | undefined;
+	/**
+	 * Asked once more right before the reload, after the wait for the new worker: false keeps the
+	 * page (a save began meanwhile, and the user said no).
+	 */
+	readonly ask?: (() => boolean) | undefined;
 	/** Set false here when the browser refuses the registration. */
 	supported: boolean;
 	readonly prefs: PrefStorage | null;
@@ -113,13 +118,17 @@ export function startPwa(host: PwaHost, env: PwaEnv = browserEnv()): PwaWorker {
 		offs.push(() => t.removeEventListener(type, f));
 	};
 
-	/** Stores what autosave holds, then reloads; a store that hangs does not keep the page (L2). */
+	/**
+	 * Stores what autosave holds, asks once more, then reloads; a store that hangs does not keep the
+	 * page (L2). A "no" leaves the page stale: it still offers the reload.
+	 */
 	const reload = (): void => {
 		let done = false;
 		const go = (): void => {
 			if (done) return;
 			done = true;
-			env.reload();
+			if (host.ask && !host.ask()) step({ type: 'declined' });
+			else env.reload();
 		};
 		env.setTimeout(go, FLUSH_WAIT_MS);
 		Promise.resolve(host.flush?.()).then(go, go);

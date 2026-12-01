@@ -134,8 +134,9 @@ describe('AppUpdates with a service worker (ADR-0012 #6)', () => {
 		v.stop();
 	});
 
-	it('keeps the page and the offer when nothing newer can come now (review B1)', async () => {
+	it('keeps the page and the offer when nothing newer can come now, and says why (review B1)', async () => {
 		const reload = vi.fn();
+		const say = vi.fn();
 		const kept = worker({ result: 'kept' });
 		const u = new AppUpdates({
 			build,
@@ -143,11 +144,13 @@ describe('AppUpdates with a service worker (ADR-0012 #6)', () => {
 			fetch: deployed('b-2'),
 			worker: kept,
 			location: { href: 'https://x.test/app', reload },
+			say,
 		});
 		await u.checkNow();
 		expect(await u.reload(null, () => true)).toBe(false);
 		expect(reload).not.toHaveBeenCalled();
 		expect(u.status).toBe('available');
+		expect(say).toHaveBeenCalledWith(expect.stringMatching(/offline: the new version loads/));
 		u.stop();
 	});
 
