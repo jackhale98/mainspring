@@ -22,6 +22,7 @@ export default defineConfig({
 			'tests/fidelity/schedule.property.test.ts',
 			'tests/fidelity/open-ended.engine.test.ts',
 			'tests/fidelity/merge.property.test.ts',
+			'tests/fidelity/merge-cases.test.ts',
 		],
 	},
 });

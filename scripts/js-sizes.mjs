@@ -176,8 +176,9 @@ export const CHUNK_CAPS = [
 	// A browser-only plan's controller (T7): its status only (388 bytes on 2026-11-30).
 	{ name: 'sync-browser', pattern: /^browser-only\./, cap: 600, lazy: true },
 	// The three-way merge (T6, phase-4.md 6.4): fetched by the sync controller when a pull meets local
-	// text, or a conflict is shown (16,338 bytes on 2026-11-30).
-	{ name: 'merge', pattern: /^merge\./, cap: 18_000, lazy: true },
+	// text, or a conflict is shown (16,338 bytes on 2026-11-30; 18,256 on 2026-12-01 after the review
+	// round 5 fixes: move detection, resources at two levels, declarations kept ahead).
+	{ name: 'merge', pattern: /^merge\./, cap: 19_500, lazy: true },
 	// The service worker's registration (T11, phase-4.md 9.1, 9.4): registering, its status, the
 	// update flow's effects and the persistence request. A first load fetches it in an idle task after
 	// the first result, so the measured first loads count it, as they count health-checks. 1,196
