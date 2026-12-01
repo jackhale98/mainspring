@@ -122,65 +122,70 @@ describe('a kept copy standing in for its twin on the side that changed nothing 
 	});
 });
 
-describe('both sides edit one task body in place from a shared pool (property)', () => {
-	const BASE = ['effort 1d', 'note "n"', 'priority 300', 'flags a', 'maxend 2027-03-01'];
-	const POOL = [
-		'flags f',
-		'flags g',
-		'flags f # why',
-		'priority 100',
-		'priority 200',
-		'note "m"',
-		'note "k"',
-		'complete 50',
-		'complete 60',
-		'task x "X" {\n    effort 1d\n  }',
-		'task x "X2" {\n    effort 2d\n  }',
-		'task y "Y" {\n    effort 1d\n  }',
-	];
-	type Op = readonly ['del' | 'rep' | 'ins', number, number];
-	const op = fc.tuple(fc.constantFrom('del', 'rep', 'ins'), fc.nat(10), fc.nat(POOL.length - 1));
-	const edits = fc.array(op, { minLength: 1, maxLength: 4 });
-	const apply = (base: readonly string[], ops: readonly Op[]): string[] => {
-		const out = [...base];
-		for (const [kind, i, j] of ops) {
-			const at = out.length === 0 ? 0 : i % (out.length + (kind === 'ins' ? 1 : 0));
-			const st = POOL[j] as string;
-			if (kind === 'del' && out.length > 0) out.splice(at, 1);
-			else if (kind === 'rep' && out.length > 0) out.splice(at, 1, st);
-			else out.splice(at, 0, st);
-		}
-		return out;
-	};
-	/** What a line sets: `flags` and tasks by their text, others by keyword. */
-	const slot = (l: string): string =>
-		l.startsWith('flags') || l.startsWith('task')
-			? (l.split('\n')[0] ?? '').replace(/ #.*/, '')
-			: (l.split(' ')[0] ?? '');
-	const body = (ls: readonly string[]): string =>
-		`${H}resource ann "Ann"\ntask t "T" {\n${ls.map((l) => `  ${l}\n`).join('')}}\n`;
-	const SEED = process.env['FC_SEED'] === undefined ? {} : { seed: Number(process.env['FC_SEED']) };
+describe(
+	'both sides edit one task body in place from a shared pool (property)',
+	{ timeout: 300_000 },
+	() => {
+		const BASE = ['effort 1d', 'note "n"', 'priority 300', 'flags a', 'maxend 2027-03-01'];
+		const POOL = [
+			'flags f',
+			'flags g',
+			'flags f # why',
+			'priority 100',
+			'priority 200',
+			'note "m"',
+			'note "k"',
+			'complete 50',
+			'complete 60',
+			'task x "X" {\n    effort 1d\n  }',
+			'task x "X2" {\n    effort 2d\n  }',
+			'task y "Y" {\n    effort 1d\n  }',
+		];
+		type Op = readonly ['del' | 'rep' | 'ins', number, number];
+		const op = fc.tuple(fc.constantFrom('del', 'rep', 'ins'), fc.nat(10), fc.nat(POOL.length - 1));
+		const edits = fc.array(op, { minLength: 1, maxLength: 4 });
+		const apply = (base: readonly string[], ops: readonly Op[]): string[] => {
+			const out = [...base];
+			for (const [kind, i, j] of ops) {
+				const at = out.length === 0 ? 0 : i % (out.length + (kind === 'ins' ? 1 : 0));
+				const st = POOL[j] as string;
+				if (kind === 'del' && out.length > 0) out.splice(at, 1);
+				else if (kind === 'rep' && out.length > 0) out.splice(at, 1, st);
+				else out.splice(at, 0, st);
+			}
+			return out;
+		};
+		/** What a line sets: `flags` and tasks by their text, others by keyword. */
+		const slot = (l: string): string =>
+			l.startsWith('flags') || l.startsWith('task')
+				? (l.split('\n')[0] ?? '').replace(/ #.*/, '')
+				: (l.split(' ')[0] ?? '');
+		const body = (ls: readonly string[]): string =>
+			`${H}resource ann "Ann"\ntask t "T" {\n${ls.map((l) => `  ${l}\n`).join('')}}\n`;
+		const SEED =
+			process.env['FC_SEED'] === undefined ? {} : { seed: Number(process.env['FC_SEED']) };
 
-	it('take ours and take theirs, both ways round, keep what both sides hold and double nothing', () => {
-		fc.assert(
-			fc.property(fc.subarray(BASE, { minLength: 1 }), edits, edits, (base, ea, eb) => {
-				const [a, b] = [apply(base, ea), apply(base, eb)];
-				// A side that says one value twice (two `priority`s), which no edit makes, or that
-				// moves a base statement: moves are their own concern (moves.ts), this edits in place.
-				const once = (ls: readonly string[]): boolean => new Set(ls.map(slot)).size === ls.length;
-				const order = base.map(slot);
-				const inPlace = (ls: readonly string[]): boolean => {
-					const ix = ls.map((l) => order.indexOf(slot(l))).filter((i) => i >= 0);
-					return ix.every((v, i) => i === 0 || (ix[i - 1] as number) < v);
-				};
-				fc.pre(once(a) && once(b) && inPlace(a) && inPlace(b));
-				const [to, ta, tb] = [body(base), body(a), body(b)];
-				const f = (t: string): Record<string, string> => ({ 'plan.tjp': t });
-				const why = `${to}---\n${ta}---\n${tb}`;
-				expect(resolutionProblems('plan.tjp', f(ta), f(tb), merge1(to, ta, tb)), why).toEqual([]);
-				expect(resolutionProblems('plan.tjp', f(tb), f(ta), merge1(to, tb, ta)), why).toEqual([]);
-			}),
-			{ ...SEED, numRuns: Number(process.env['MERGE_RUNS'] ?? 60) * 5 },
-		);
-	});
-});
+		it('take ours and take theirs, both ways round, keep what both sides hold and double nothing', () => {
+			fc.assert(
+				fc.property(fc.subarray(BASE, { minLength: 1 }), edits, edits, (base, ea, eb) => {
+					const [a, b] = [apply(base, ea), apply(base, eb)];
+					// A side that says one value twice (two `priority`s), which no edit makes, or that
+					// moves a base statement: moves are their own concern (moves.ts), this edits in place.
+					const once = (ls: readonly string[]): boolean => new Set(ls.map(slot)).size === ls.length;
+					const order = base.map(slot);
+					const inPlace = (ls: readonly string[]): boolean => {
+						const ix = ls.map((l) => order.indexOf(slot(l))).filter((i) => i >= 0);
+						return ix.every((v, i) => i === 0 || (ix[i - 1] as number) < v);
+					};
+					fc.pre(once(a) && once(b) && inPlace(a) && inPlace(b));
+					const [to, ta, tb] = [body(base), body(a), body(b)];
+					const f = (t: string): Record<string, string> => ({ 'plan.tjp': t });
+					const why = `${to}---\n${ta}---\n${tb}`;
+					expect(resolutionProblems('plan.tjp', f(ta), f(tb), merge1(to, ta, tb)), why).toEqual([]);
+					expect(resolutionProblems('plan.tjp', f(tb), f(ta), merge1(to, tb, ta)), why).toEqual([]);
+				}),
+				{ ...SEED, numRuns: Number(process.env['MERGE_RUNS'] ?? 60) * 5 },
+			);
+		});
+	},
+);

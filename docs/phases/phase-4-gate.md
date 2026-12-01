@@ -9,9 +9,9 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
 | Item | Now |
 | --- | --- |
 | Last green commit on main | `36092224` (branch run 46664411061, 2026-12-01; T14 part two; main fast-forwarded) |
-| Merged on the branch, CI pending | None |
+| Merged on the branch, CI pending | The merge fixes (twin across runs, swap asymmetry) |
 | Done and on main | T1 (ADR-0019, ADR-0020 and amendments), T3 (interfaces), T4 (plans kept in the browser), T5 (folder provider, import, export), T8 (GitHub provider and its fake), T15a (plan chooser, folder controls), T27a and T27b (New file), T7 (sync controller), T11 (service worker, offline, update flow), T14 part two (Commit sheet, queue, needs review, Ctrl/Cmd+S), T6 (merge), T13 wave 1 and its CI workflow (the OpenSSL-free ruby.wasm builds and keeps golden parity in CI; the app still ships the stock engine), T14 part one (sync status control and panel; polish 22), T18 (export of the Gantt as PNG and of tasks as CSV) |
-| In progress | The merge fixes (twin across runs, swap asymmetry), T12 (code-cache spike), T16 (conflict view) |
+| In progress | T12 (code cache, adopted; finishing), T16 (conflict view) |
 | Not started | T13 finish (switch the engine, notices), T15 GitHub part (sign-in, repo pick), T17 (settings, install), T19 (CSP), T20 (the rest of the fixtures), T21 to T24, T25, T26; polish 20 and 21 |
 | Waiting on the user | T10 (register the GitHub App, the worker's host); the decisions below |
 | First-load bytes | Visual-first 335,532 of 340,000; Text-first 442,750 of 445,000 (CI-style build, 2026-11-24). Phase 4 has added about 5,970 (Visual) and 6,100 (Text) of the 6,000 allowed (section 24): the allowance is used up with T11, T14 part two and T15 still to come |
@@ -63,13 +63,22 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
   empty by a failed write; `MergeContext.files` wants ours' parsed files.
 - **T7 known limit.** A pending merge followed by a later conflict, where the newer remote head
   reverted the pending change, can merge wrongly. Rare; recorded rather than fixed in T7.
-- **Merge: a twin across runs (on main, being fixed).** When both sides add the same statement and it
-  ends up in different stretches of the two sides, a conflict can show one side without it, so taking
-  that side drops the statement (review of the swap fixes, 2026-12-01: four reproduced shapes, a project
-  attribute, top-level tasks, an added run, crossed additions). The rare swap asymmetry (about 1 in 1,000
-  random runs; CI's fixed seed passes) has the same roots. No conflict view exists yet (T16), so nobody
-  resolves conflicts in the app today; the fix and a property that resolves every conflict both ways are
-  in progress and land before T16.
+- **Merge: twin across runs fixed (2026-12-01).** A statement both sides added, kept once, could be left out
+  of one side of a conflict, so taking that side dropped it. Fixed with a property that resolves every
+  conflict both ways (`resolution-testing.ts`) and deterministic cases (`ends.test.ts`, `swap.test.ts`).
+  Follow-ups from its review, all older than the fix, to do before T16 ships to people:
+  1. **A moved single-valued statement** (one side moves `note`/`priority` past a statement that is not
+     unique, the other edits it in place): one resolution holds both values; the plan schedules with one
+     `attr_overwrite` warning and the later value wins, so "Keep mine" can silently become theirs.
+     `moves.ts` does not see the move.
+  2. **A resource added at two levels** (top level on one side, inside a group on the other): "Take
+     theirs" puts it at ours' place, so `allocate <group>` silently stops covering it.
+  3. **A declaration emitted after a conflict** (`ends.ts` `post`): "Take theirs" can put a `resource`
+     after a task that allocates it; the engine reports `resource_id_expected` (an error, not silent).
+  4. **The resolution oracle's "doubled" rule** counts text across the whole file, so a real doubling
+     in one block hides behind a deletion elsewhere; count within the owning block.
+  The swap law still fails for adjacent independent deletions grouped in one region (both resolutions
+  are safe).
 - **`src/lib/tjp/merge/supplements.ts` has no unit test beside it** (CLAUDE.md); older than Phase 4's
   merge fixes. Add one with the next merge change.
 - **Flaky under load, seen once each locally:** `folder.spec.ts` "asks which plan in a folder of
