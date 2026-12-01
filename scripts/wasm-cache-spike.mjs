@@ -7,12 +7,11 @@
 // each in a browser profile of its own:
 //
 // - `gzip`: the file as published (application/gzip), which the engine worker gunzips, checks and
-//   compiles with `WebAssembly.compile` (the shipped path);
-// - `wasm`: the uncompressed bytes as `application/wasm`. With the spike's streamed loader (commit
-//   decfac44, reverted: `git cherry-pick decfac44` to measure again) the worker compiles them with
-//   `WebAssembly.compileStreaming` while a tee is checked, so Chromium's code cache can serve them.
-//   That commit also logs the worker's boot timings (`[engine] boot` in its console); without it
-//   `boot` is null and long tasks cannot be placed in the boot.
+//   compiles with `WebAssembly.compile` (the path before T12, and the fallback over the quota);
+// - `wasm`: the uncompressed bytes as `application/wasm` (what the service worker keeps since T12,
+//   adopted 2026-12-01), which the worker compiles with `WebAssembly.compileStreaming` while a tee
+//   is checked, so Chromium's code cache can serve them. The worker logs its boot timings
+//   (`[engine] boot` in its console).
 //
 // Each profile gets an online visit (the service worker installs), its form set in the engine
 // cache, and a warm-up visit (Chromium writes its code cache). Repeat visits then alternate (ABBA),

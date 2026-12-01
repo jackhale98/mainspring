@@ -3,21 +3,22 @@
 Written 2026-12-01 by `engine-specialist` (T12; spec `docs/phases/phase-4.md` 9.3; ADR-0020 #4;
 phase-0 gate deviation 2). The main session copies the result into the gate.
 
-## Result: not adopted
+## Result: adopted (user, 2026-12-01)
 
-Two of the three criteria hold. The first misses by about 2 points on a quiet desktop, so the shipped
-engine path is unchanged.
+Two of the three criteria hold. The first misses by about 2 points on a quiet desktop. The spike was
+first left out on that rule (commit `12d44222` reverted it). The user then adopted it at the measured
+23% ("Adopt it", 2026-12-01; the ADR-0020 amendment of that date). The adoption is in
+"Adoption" below.
 
 | Criterion (9.3) | Measured | Verdict |
 | --- | --- | --- |
-| The repeat-visit first schedule of `gantt-200` gains at least 25% on desktop | **23.3%** on a quiet machine: 3,333 to 2,558 ms, medians of 14 interleaved runs each, over two sessions (24.1% and 22.9%). On a busy machine (load about 20) it gains 37.8% | **Not met** |
+| The repeat-visit first schedule of `gantt-200` gains at least 25% on desktop | **23.3%** on a quiet machine: 3,333 to 2,558 ms, medians of 14 interleaved runs each, over two sessions (24.1% and 22.9%). On a busy machine (load about 20) it gains 37.8% | **Not met**; accepted by the user at 23% |
 | The boot long task disappears | No long task during the boot in 19 of 19 quiet visits; today's path had 1 to 3 in every visit (123 to 226 ms). In the trace, the main thread's longest task falls from 138 ms (3 ms of CPU: blocked) to 37 ms. On the busy machine 0 to 2 remain (up to 109 ms), against 5 to 12 (up to 467 ms) today | **Met** (quiet) |
 | The extra storage is acceptable on Pixel 7 emulation | **+24 to 25 MB** (13.4 MB to 37.5 MB after the warm-up, 38.7 MB after three more visits), against a quota of 10.75 GB | **Met** |
 
-The spike's code is commit `decfac44`, and `12d44222` reverts it. To measure again (on the OpenSSL-free
-engine, a newer Chromium or a real phone), cherry-pick `decfac44`, build, and run
-`scripts/wasm-cache-spike.mjs`. If the user accepts 23% (see "For the user" below), adoption is that
-commit plus the follow-ups listed there.
+To measure again (on the OpenSSL-free engine, a newer Chromium or a real phone), build and run
+`scripts/wasm-cache-spike.mjs`. The timing tier also records the repeat visit on every run on `main`
+(`engine-repeat-visit.spec.ts`).
 
 ## What changed since the spec was written
 
@@ -196,7 +197,7 @@ Fedora, one code-cache visit had one of 58 ms, in the page's handling of the res
     module.
   - On Pages, `.gz` is `application/gzip`, so a first visit there takes the old path.
 
-## Checks (final tree: the base `a6bc35db` plus the harness and this note)
+## Checks when the spike was left out (the base `a6bc35db` plus the harness and this note)
 
 | Check | Result |
 | --- | --- |
@@ -208,16 +209,108 @@ Fedora, one code-cache visit had one of 58 ms, in the page's handling of the res
 | Build, `node scripts/js-sizes.mjs --serve` (`PORT=4852`) | Pass. Visual-first 341,861 of 350,000; Text-first 450,040 of 455,000; total 685,850 of 700,000 (unchanged: no app code changed) |
 | `offline.spec.ts`, `pwa-update.spec.ts` (`E2E_PORT=4850`) | Desktop: 6 of 6 pass. iPhone 14: 5 pass, 1 skips (allowlisted `webkit-sw`) |
 
-## For the user
+## Adoption (user, 2026-12-01)
 
-- **The near miss.** The criterion misses by about 2 points on a quiet 4-core desktop. A desktop with
-  more idle cores would likely gain less, and a busy machine or a phone more: 38% at load 20.
-- **The boot long task (deviation 2)** is gone in every quiet visit. On the busy machine, 0 to 2
-  remain, up to 109 ms, against 5 to 12 of up to 467 ms today.
-- **If you accept 23% on desktop**, adopting is `git cherry-pick decfac44`, plus four follow-ups:
-  - ADR-0020 #4 and spec 9.4 record the cache size: 31 MB of entries and about 4 MB of code cache;
-  - `responsiveness` can then assert zero boot long tasks on repeat visits;
-  - a `@timing` record of the repeat visit;
-  - a reviewer pass with the offline reproduction.
-- **Otherwise deviation 2 stays as the user approved it in Phase 0.** P3 and B2 are about the first
-  open, and the spike does not change those.
+The spike's code came back (`decfac44`, cherry-picked onto the branch after T14 part two), with these
+additions.
+
+**Service worker** (`sw.ts`, `precache.ts`):
+
+- **Over the quota.** When the uncompressed write fails as over the quota (`isQuotaError`), the
+  published file goes in instead. The worker then gunzips it as before: no code cache, but the app
+  still opens offline.
+- **A failed first install.** If even that does not fit, the first install fails, and the popover says
+  "Not available offline yet" (review L5). That path is unchanged.
+- **An engine cache from before T12.** T11 kept ruby.wasm as published. The next install puts it in
+  again uncompressed, from its own checked bytes (`upgradable`). This is best effort: the entry as it
+  is still boots the engine.
+- **The recheck marker.** The worker's second fetch after a failed check is marked with `?recheck`
+  (`RECHECK_PARAM`, `engine-url.ts`), no longer with `cache: 'reload'`.
+  - Chromium gives every request of a worker `cache: 'reload'` while its cache is off: DevTools'
+    "Disable cache", and Playwright's request routing (the network guard).
+  - So in the Chromium e2e tests every engine fetch went to the network. The engine cache's
+    cache-first path, and with it the streamed compile, was only ever exercised offline.
+  - Engine assets are now cache-first whatever the request's cache mode. Only `?recheck` goes to the
+    network.
+
+**Tests:**
+
+- **Unit:** `precache.test.ts` (`isWasmType`, `upgradable`, `isQuotaError`, and the route of
+  `?recheck` against a bare `cache: 'reload'`); `engine-url.test.ts` (`engineAssetUrl`);
+  `manifest.test.ts` (the streamed loader, from the spike).
+- **The Pages first visit** (`offline-scenario.ts`, so also `tests/base-path/offline.spec.ts` under
+  `/mainspring/`).
+  - The site serves the engine as Pages does (`application/gzip`, no `Content-Encoding`). After the
+    first visit, the engine cache holds ruby.wasm uncompressed, as `application/wasm`.
+  - The next page's worker logs `streamed: true`.
+  - A damaged entry (broken gzip, or wrong wasm served as `application/wasm`) is fetched again with
+    `?recheck` and stored uncompressed again.
+- **`offline.spec.ts`**, with a `sw.js` whose writes of ruby.wasm fail as over the quota (sw-rig
+  `quotaServiceWorker`).
+  - Over the quota for the uncompressed form only: the published file is kept, `offlineReady` holds,
+    and the offline page boots by the old path.
+  - Over the quota for every form: the popover says "Not available offline yet".
+- **`pwa-update.spec.ts`.** An engine cache in T11's form is put in again uncompressed by the next
+  build's install, and the reloaded page boots streamed.
+- **`engine-repeat-visit.spec.ts`** (`@timing`, the timing tier):
+  - the run: a first visit, a warm-up (the wait is for the origin's storage to grow by the code
+    cache), then three repeat visits, the first traced on Chromium;
+  - asserted on every project: every repeat boot streamed;
+  - asserted on Chromium: the module came from the code cache (`wasm.Deserialize`);
+  - asserted on desktop: no long task starts inside the boot;
+  - recorded in `test-results/repeat-visit.json`. `scripts/ci/timing-check.mjs` judges it: the first
+    schedule against the 4 s of P3, and the longest boot task against 50 ms. `ci.yml` uploads it.
+
+### Evidence for the adoption (2026-12-01, load 9 to 25)
+
+**The Pages first visit.**
+
+- `npm run test:base-path` (under `/mainspring/`, served as Pages serves it) passes 3 of 3. The
+  offline scenario's new checks are part of it:
+  - after the first visit, the engine cache holds ruby.wasm as 30,635,497 bytes of `application/wasm`;
+  - the next page's boot streamed.
+- The same checks pass at the root base on desktop, Pixel 7 and iPhone 14 (`offline.spec.ts`).
+
+**A real quota** (Chromium, `Storage.overrideQuotaForOrigin`; a probe, not committed):
+
+| Quota | Engine cache after the first visit | Popover | Offline page |
+| --- | --- | --- | --- |
+| 60 MB | ruby.wasm as `application/wasm`, usage 34.0 MB | "Ready to work offline" | schedules |
+| 20 MB | ruby.wasm as `application/gzip` (the fallback), usage 12.5 MB | "Ready to work offline" | schedules, by the gunzip path |
+| 5 MB | no ruby.wasm; the install failed | "Not available offline yet; Mainspring tries again later" | not tried |
+
+**`engine-repeat-visit.spec.ts`** (`test-results/repeat-visit.json`, kept as
+`evidence/phase4-t12/repeat-visit-adoption.json`):
+
+| Project | Load | Code cache (`wasm.Deserialize`) | Streamed | First schedule, ms | Boot, ms | Long tasks in the boot |
+| --- | --- | --- | --- | --- | --- | --- |
+| desktop | 9 to 10 | yes | 3 of 3 | 2,630, 3,007, 2,792 | 734, 1,052, 900 | none in 3 of 3 |
+| Pixel 7 (recorded only) | 13 to 15 | yes | 3 of 3 | 7,024, 5,136, 4,949 | 1,694, 1,779, 1,644 | 1 to 2 per visit, 52 to 133 ms |
+| iPhone 14 (WebKit) | 15 to 17 | no code cache | 3 of 3 | 31,387, 17,127, 19,010 | 4,060, 2,711, 2,579 | no Long Tasks API |
+
+- **Pixel 7.** The run had long tasks at load 13 to 15, which is why the assertion is on desktop only.
+- **Desktop under load.** A later desktop rerun at load 27 failed the desktop assertion: three runs had
+  one to three long tasks of 67 to 163 ms starting inside the boot, still with the code cache and the
+  streamed compile. On a busy machine the page's own start-up runs late enough to fall inside the
+  boot. That is why the assertion is in the timing tier, whose job waits for load 2.5 (PERF_MAX_LOAD).
+
+**The `?recheck` marker.** Before it, a Chromium e2e page's engine worker sent every request with
+`cache: 'reload'` (a debug service worker logged it). That held for a new navigation as well as a
+reload, because Playwright's routing turns Chromium's cache off. WebKit sent the worker's own modes
+(`default`, `no-cache`). Since the marker, the update test boots streamed online on all three projects.
+
+### Checks for the adoption (the branch after the merge of `b0f07ea0`)
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck` (astro check, svelte-check, tsc) | 0 errors, 0 warnings |
+| `npm run format:check` | Clean |
+| Touched unit tests (`src/pwa`, `src/engine` manifest, engine-url and runtime, `src/lib/app`, `tests/scripts/timing-check`, `tests/scripts/astro-sw`) | 186 of 186 pass |
+| `npm run test:golden` (`GOLDEN_PORT=4851`, load 15) | 4 of 4 tests pass, so all 34 plans match. Fedora worker ms: 8,192 (fresh page and client), 1,886 (shuffled); `gantt-200` 1,145 |
+| `node scripts/ci/licenses.mjs`, `node scripts/ci/no-ruby.mjs` | ok, ok. The tests name the asset by its role (`INTERP`), as `astro-sw.test.ts` does: the bare word is banned under `tests/` |
+| Build, `node scripts/js-sizes.mjs --serve` (`PORT=4852`) | Pass. Visual-first 343,185 of 350,000; Text-first 451,381 of 455,000; total 698,602 of 720,000; `sw.js` 6,435 gzip |
+| `offline.spec.ts` and `pwa-update.spec.ts` (`E2E_PORT=4850`) | Desktop 9 of 9 and Pixel 7 9 of 9 pass. iPhone 14: 8 pass and 1 skips (the allowlisted `webkit-sw`) |
+| `npm run test:base-path` (`BASE_PATH_PORT=4854`) | 3 of 3 pass |
+| `engine-repeat-visit.spec.ts` (`@timing`) | Pixel 7 and iPhone 14 pass. Desktop failed its long-task signal at load 27 (above). On the final code with `PERF_MAX_LOAD=5` (load 4.3 to 4.9) it passes: code cache, streamed, no long task in the boot; first schedule 2,439, 2,418 and 2,555 ms; boot 762, 721 and 752 ms (`evidence/phase4-t12/repeat-visit-desktop-final.json`) |
+| `fixed-waits`, `webkit-skips`, `shard-plan check` | ok (no fixed wait in the new spec) |
+

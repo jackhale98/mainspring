@@ -1,0 +1,70 @@
+{
+  "desktop": {
+    "when": "2026-12-01T15:44:03.056Z",
+    "project": "desktop",
+    "device": "Desktop Chrome (1280x720, no throttle)",
+    "cpuThrottle": 1,
+    "browser": "chromium 156.0.8078.4",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.8078.4 Safari/537.36",
+    "build": "8e87b004-dirty",
+    "host": "Intel(R) Xeon(R) Processor @ 2.30GHz x4",
+    "loadAverageAtStart": [
+      4.62,
+      17.66,
+      18.06
+    ],
+    "sample": "gantt-200",
+    "note": "ms of page time from navigation; boot: the engine worker, bootEngine to ready; bootLongTasks: long tasks that start inside the boot",
+    "codeCacheHit": true,
+    "runs": [
+      {
+        "firstScheduleMs": 2439,
+        "boot": {
+          "manifestMs": 8.8,
+          "assetsMs": 241.1,
+          "compileMs": 0,
+          "streamed": true,
+          "instantiateMs": 180.4,
+          "requireMs": 332.1,
+          "totalMs": 762.4,
+          "endedAt": 1796139840865
+        },
+        "bootLongTasks": [],
+        "longestBootTaskMs": 0,
+        "load": 4.94
+      },
+      {
+        "firstScheduleMs": 2418,
+        "boot": {
+          "manifestMs": 5.8,
+          "assetsMs": 219.6,
+          "compileMs": 0,
+          "streamed": true,
+          "instantiateMs": 159.7,
+          "requireMs": 335.4,
+          "totalMs": 720.5,
+          "endedAt": 1796139844045.4001
+        },
+        "bootLongTasks": [],
+        "longestBootTaskMs": 0,
+        "load": 4.62
+      },
+      {
+        "firstScheduleMs": 2555,
+        "boot": {
+          "manifestMs": 5.5,
+          "assetsMs": 230.8,
+          "compileMs": 0,
+          "streamed": true,
+          "instantiateMs": 153.8,
+          "requireMs": 362.3,
+          "totalMs": 752.4,
+          "endedAt": 1796139847027.4
+        },
+        "bootLongTasks": [],
+        "longestBootTaskMs": 0,
+        "load": 4.25
+      }
+    ]
+  }
+}
