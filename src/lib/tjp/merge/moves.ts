@@ -9,15 +9,23 @@ import { declsOf, elementAt } from './elements';
 import { textOf, type Cx, type SideIx, type Tri } from './emit';
 import type { Seq } from './keyed';
 
-/** Keys (unique ones) of side `s` that sit elsewhere among the keys it shares with the base. */
+/**
+ * Statement tokens of side `x` that sit elsewhere among those it shares with the base: tokens
+ * that occur once in each. Besides a value slot that is unique (`\u0003`), that is a statement
+ * known by its text (`\u0002`, a repeatable one such as `flags a`, or any where a slot occurs
+ * twice): a single-valued statement moved past one (`note` after `flags a`) while the other side
+ * changed it in place left the old copy and the moved one in "Take mine" (T6 review round 5).
+ */
 export function movedOn(o: readonly string[], x: readonly string[]): Set<string> {
-	const keyed = (t: readonly string[], other: ReadonlySet<string>): string[] =>
-		t.filter((k) => k.startsWith('\u0003') && other.has(k));
-	const so = new Set(o);
-	const sx = new Set(x);
+	const once = (t: readonly string[]): Set<string> => {
+		const n = new Map<string, number>();
+		for (const k of t) n.set(k, (n.get(k) ?? 0) + 1);
+		return new Set([...n].filter(([k, c]) => c === 1 && /^[\u0002\u0003]/.test(k)).map(([k]) => k));
+	};
+	const [so, sx] = [once(o), once(x)];
+	const shared = (t: readonly string[]): string[] => t.filter((k) => so.has(k) && sx.has(k));
 	const out = new Set<string>();
-	for (const h of diffIndices(keyed(o, sx), keyed(x, so)))
-		for (const k of h.buffer2Content) out.add(k);
+	for (const h of diffIndices(shared(o), shared(x))) for (const k of h.buffer2Content) out.add(k);
 	return out;
 }
 

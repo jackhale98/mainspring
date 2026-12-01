@@ -29,8 +29,8 @@ export function both(base: string, a: string, b: string): { ab: string; ba: stri
 	const c = ab.conflicts.map((x) => said(x, false)).sort();
 	expect(ba.conflicts.map((x) => said(x, true)).sort()).toEqual(c);
 	const f = (t: string): Record<string, string> => ({ 'plan.tjp': t });
-	expect(resolutionProblems('plan.tjp', f(a), f(b), ab)).toEqual([]);
-	expect(resolutionProblems('plan.tjp', f(b), f(a), ba)).toEqual([]);
+	expect(resolutionProblems('plan.tjp', f(base), f(a), f(b), ab)).toEqual([]);
+	expect(resolutionProblems('plan.tjp', f(base), f(b), f(a), ba)).toEqual([]);
 	return { ab: ab.files.get('plan.tjp') ?? '', ba: ba.files.get('plan.tjp') ?? '', c };
 }
 

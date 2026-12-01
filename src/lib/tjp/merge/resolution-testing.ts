@@ -1,13 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The resolution check for the merge tests (T6 review of the swap fixes): taking ours everywhere
-// and taking theirs everywhere must each keep every statement both sides hold (as often as the
-// side with fewer copies), and hold none more often than either side does. A clean merge is
-// checked the same way. Symmetry alone did not catch an addition both sides made that a
-// conflict offered on one side only, so "take theirs" lost what theirs wrote.
+// The resolution check for the merge tests (T6 reviews of the swap fixes): taking ours everywhere
+// and taking theirs everywhere (or the clean merge) must each
+// - keep every statement both sides hold (as often as the side with fewer copies);
+// - hold no statement more often, in its block, than a side does (a doubling);
+// - say no single-valued attribute twice in one block where neither side does (types.ts G1:
+//   TaskJuggler keeps the later value, at most with an `attr_overwrite` warning), whatever the
+//   two values are;
+// - declare each resource where one side declares it, as that side wrote it: a resource one
+//   side added at the top level and the other inside another resource is one resource (its id is
+//   global), and a choice that moves the other side's declaration to ours' place changes what
+//   `allocate` of the enclosing resource covers.
+// Symmetry alone did not catch an addition both sides made that a conflict offered on one side
+// only, so "take theirs" lost what theirs wrote.
 import type { SyntaxNode } from '@lezer/common';
 import { parseTjp } from '../document';
 import { statementsIn } from '../tree';
-import { blockKind, statementKey } from './hints';
+import { attrName, blockKind, statementKey } from './hints';
+import { keywordOf, repeatable, slotOf } from './keywords';
 import { contextOf, filesOf, resolveEach } from './testing';
 import { mergeWorkspace } from '../../sync/merge';
 import type { WorkspaceMerge } from './types';
@@ -15,7 +24,7 @@ import type { WorkspaceMerge } from './types';
 export type Texts = Readonly<Record<string, string>>;
 
 /** A statement's text without spacing or a trailing comment. */
-const said = (text: string, st: SyntaxNode): string =>
+const said = (text: string, st: { from: number; to: number }): string =>
 	text
 		.slice(st.from, st.to)
 		.replace(/\s+/g, ' ')
@@ -23,30 +32,23 @@ const said = (text: string, st: SyntaxNode): string =>
 		.trim();
 
 /**
- * How often each statement occurs, twice over: by its full path of blocks (`file/task:a/task:b|
- * priority 3`) and by its owning block only (`task:b|priority 3`). A statement counts as lost or
- * doubled only when both counts say so: a side whose block nests under another (a misindented
- * `}` in a generated plan) gives other paths for the same statements, which is not the merge's.
- * A resource declaration counts by its id alone (TaskJuggler's resource ids are global): one
- * side's `resource joe` inside `rev` and the other's at the top level are one resource, and
- * Take theirs puts theirs' at ours' place. A statement is doubled only when a side holds it and
- * its count by its text alone rose too: one side renaming a task while the other edits a
- * statement in it gives that statement under a name neither side has, once, and a statement
- * merge of two edits to different lines of one statement (a `leaves` list) gives a statement
- * neither side has. A resource both sides declare in different blocks is
- * not counted as doubled: that is an interaction across blocks the merge leaves to the engine
- * (types.ts G3, `resource_exists`, which the sync controller turns into "needs review").
+ * What a side's (or a resolution's) files hold.
+ * - `full`: each statement and block by its path of blocks (`file/task:a/task:b|priority 3`).
+ * - `own`: the same by its owning block only (`task:b|priority 3`). A statement counts as lost
+ *   only when both say so: a side whose block nests under another (a misindented `}` in a
+ *   generated plan) gives other paths for the same statements, which is not the merge's.
+ * - `slots`: single-valued attributes by block path and value slot (keywords.ts `slotOf`).
+ * - `places`: each resource declaration by its block path and its head (`resource joe "Joe"`).
+ * - `paths`: the block paths each resource id is declared in.
  */
 export interface Counts {
 	readonly full: Map<string, number>;
 	readonly own: Map<string, number>;
 	/** Each full key's key by owning block. */
 	readonly owner: Map<string, string>;
-	/** By the statement's text (or block's kind and id) alone, and each full key's such key. */
-	readonly bare: Map<string, number>;
-	readonly bareOf: Map<string, string>;
-	/** The blocks each resource is declared in (paths). */
-	readonly where: Map<string, Set<string>>;
+	readonly slots: Map<string, number>;
+	readonly places: Set<string>;
+	readonly paths: Map<string, Set<string>>;
 }
 
 export function counts(entry: string, files: Texts): Counts {
@@ -54,51 +56,54 @@ export function counts(entry: string, files: Texts): Counts {
 	const full = new Map<string, number>();
 	const own = new Map<string, number>();
 	const owner = new Map<string, string>();
-	const bare = new Map<string, number>();
-	const bareOf = new Map<string, string>();
-	const where = new Map<string, Set<string>>();
+	const slots = new Map<string, number>();
+	const places = new Set<string>();
+	const paths = new Map<string, Set<string>>();
 	const add = (m: Map<string, number>, k: string): void => {
 		m.set(k, (m.get(k) ?? 0) + 1);
 	};
 	for (const [f, t] of Object.entries(files)) {
-		const both = (k: string, o: string, x: string): void => {
+		const both = (k: string, o: string): void => {
 			add(full, k);
 			add(own, o);
-			add(bare, x);
 			owner.set(k, o);
-			bareOf.set(k, x);
 		};
 		const walk = (node: SyntaxNode, path: string, by: string): void => {
 			for (const st of statementsIn(node)) {
 				const body = st.getChild('Body');
 				const kind = blockKind(st);
 				const seg = `${kind}:${statementKey(st, t) ?? '?'}`;
-				// A resource's id is global, wherever it is declared: counted by id alone.
 				if (kind === 'resource') {
-					both(seg, seg, seg);
-					where.set(seg, (where.get(seg) ?? new Set()).add(path));
-				} else if (kind && body) both(`${path}/${seg}`, `${by}/${seg}`, `/${seg}`);
-				else both(`${path}|${said(t, st)}`, `${by}|${said(t, st)}`, `|${said(t, st)}`);
+					places.add(`${path}|${said(t, { from: st.from, to: body ? body.from : st.to })}`);
+					paths.set(seg, (paths.get(seg) ?? new Set()).add(path));
+				}
+				if (kind && body) both(`${path}/${seg}`, `${by}/${seg}`);
+				else both(`${path}|${said(t, st)}`, `${by}|${said(t, st)}`);
+				const key = statementKey(st, t);
+				if (!kind && key !== null && key === attrName(st, t) && !repeatable(keywordOf(st, t))) {
+					add(slots, `${path}|${slotOf(st, t) ?? key}`);
+				}
 				if (kind && body) walk(body, `${path}/${seg}`, seg);
 			}
 		};
 		walk(parseTjp(t, { top: tops.get(f) ?? 'global' }).topNode, f, f);
 	}
-	return { full, own, owner, bare, bareOf, where };
+	return { full, own, owner, slots, places, paths };
 }
 
 export function mergeOf(entry: string, base: Texts, ours: Texts, theirs: Texts): WorkspaceMerge {
 	return mergeWorkspace(filesOf(base), filesOf(ours), filesOf(theirs), contextOf(entry, ours));
 }
 
-/** What each resolution of a merge loses or doubles (module comment); empty when none. */
+/** What each resolution of a merge loses, doubles or misplaces (module comment); empty when none. */
 export function resolutionProblems(
 	entry: string,
+	base: Texts,
 	ours: Texts,
 	theirs: Texts,
 	m: WorkspaceMerge,
 ): string[] {
-	const [ca, cb] = [counts(entry, ours), counts(entry, theirs)];
+	const [co, ca, cb] = [counts(entry, base), counts(entry, ours), counts(entry, theirs)];
 	const outs: Array<[string, Texts]> =
 		m.conflicts.length === 0
 			? [['clean', Object.fromEntries(m.files)]]
@@ -107,31 +112,50 @@ export function resolutionProblems(
 					Object.fromEntries(resolveEach(m, take)),
 				]);
 	const out: string[] = [];
+	const same = (x: ReadonlySet<string>, y: ReadonlySet<string>): boolean =>
+		x.size === y.size && [...x].every((v) => y.has(v));
+	const more = (a: Map<string, number>, b: Map<string, number>, k: string): number =>
+		Math.max(a.get(k) ?? 0, b.get(k) ?? 0);
 	for (const [label, files] of outs) {
 		const cr = counts(entry, files);
-		const flagged = (by: 'full' | 'own' | 'bare'): { lost: Set<string>; doubled: Set<string> } => {
+		const lostIn = (by: 'full' | 'own'): Set<string> => {
 			const [a, b, r] = [ca[by], cb[by], cr[by]];
-			const lost = new Set<string>();
-			const doubled = new Set<string>();
-			for (const [k, n] of a) if ((r.get(k) ?? 0) < Math.min(n, b.get(k) ?? 0)) lost.add(k);
-			for (const [k, n] of r) {
-				const most = Math.max(a.get(k) ?? 0, b.get(k) ?? 0);
-				if (most > 0 && n > most) doubled.add(k);
-			}
-			return { lost, doubled };
+			return new Set(
+				[...a].filter(([k, n]) => (r.get(k) ?? 0) < Math.min(n, b.get(k) ?? 0)).map(([k]) => k),
+			);
 		};
-		const [f, o, x] = [flagged('full'), flagged('own'), flagged('bare')];
-		const bareOf = (k: string): string =>
-			ca.bareOf.get(k) ?? cb.bareOf.get(k) ?? cr.bareOf.get(k) ?? k;
+		const ownLost = lostIn('own');
 		const by = (k: string): string => ca.owner.get(k) ?? cb.owner.get(k) ?? cr.owner.get(k) ?? k;
-		for (const k of f.lost) if (o.lost.has(by(k))) out.push(`${label}: lost ${k}`);
-		const across = (k: string): boolean => {
-			const [wa, wb] = [ca.where.get(k), cb.where.get(k)];
-			return !!wa && !!wb && [...wb].some((w) => !wa.has(w));
-		};
-		for (const k of f.doubled)
-			if (o.doubled.has(by(k)) && x.doubled.has(bareOf(k)) && !across(k))
-				out.push(`${label}: doubled ${k}`);
+		for (const k of lostIn('full')) if (ownLost.has(by(k))) out.push(`${label}: lost ${k}`);
+		// A doubling repeats, in one block, what a side holds there: a statement neither side has
+		// (a task renamed by one side holding the other's edit, two edits to one `leaves` list
+		// merged) is not one.
+		for (const [k, n] of cr.full) {
+			const most = more(ca.full, cb.full, k);
+			if (most > 0 && n > most) out.push(`${label}: doubled ${k}`);
+		}
+		for (const [k, n] of cr.slots) {
+			if (n > 1 && n > more(ca.slots, cb.slots, k)) out.push(`${label}: said twice ${k}`);
+		}
+		for (const p of cr.places) {
+			if (!ca.places.has(p) && !cb.places.has(p)) out.push(`${label}: misplaced ${p}`);
+		}
+		// A resource the two sides declare in different blocks, neither where the base has it:
+		// taking a side keeps it where that side has it (the same head at the other side's place is
+		// still the wrong block). One side's move alone is a clean change, whatever is taken.
+		const pick = label === 'take ours' ? ca : label === 'take theirs' ? cb : null;
+		for (const [id, at] of pick ? cr.paths : []) {
+			const [pa, pb] = [ca.paths.get(id), cb.paths.get(id)];
+			const want = pick?.paths.get(id);
+			const po = co.paths.get(id);
+			if (!pa || !pb || !want || same(pa, pb) || (po && (same(po, pa) || same(po, pb)))) continue;
+			// Both sides' copies kept (one inside another conflict's region, which the duplicate
+			// pass leaves alone): the engine refuses the plan with `resource_exists`, which the sync
+			// controller turns into "needs review" (types.ts G3). Loud, not silent.
+			if (same(at, new Set([...pa, ...pb]))) continue;
+			if (!same(at, want))
+				out.push(`${label}: ${id} in ${[...at].join(', ')}, not ${[...want].join(', ')}`);
+		}
 	}
 	return out;
 }

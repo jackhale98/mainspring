@@ -9,7 +9,7 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { both, count, H, kinds } from './swap-testing';
-import { merge1 } from './testing';
+import { merge1, resolveEach } from './testing';
 import { resolutionProblems } from './resolution-testing';
 
 const T = (body: string): string => `${H}task t "T" {\n${body}}\n`;
@@ -90,8 +90,36 @@ describe('a kept copy of an identical addition in a run that conflicts, its twin
 	});
 });
 
+describe('a declaration taken off a run’s end (review round 5, alloc)', () => {
+	const head = `${H}flags a, f\nresource dev "Dev"\n`;
+	const task = (id: string, body: string): string => `task ${id} "${id}" {\n${body}}\n`;
+	const u = task('u', '  effort 1d\n  allocate dev\n');
+	const sides = [
+		`${head}resource a "A"\n${task('t', '  effort 1d\n  allocate dev\n')}${u}`,
+		`${head}resource a "A"\n${task('t2', '  effort 1d\n  allocate a\n')}resource r "R"\n${u}`,
+		`${head}resource r "R"\nresource a "A"\n${task('t', '  effort 3d\n  allocate r\n')}${u}`,
+	] as const;
+
+	it('goes before the run’s conflict, so no choice uses it before it is declared', () => {
+		const r = both(...sides);
+		expect(kinds(r.c)).toEqual(['text|']);
+		for (const [x, y] of [
+			[1, 2],
+			[2, 1],
+		] as const) {
+			const m = merge1(sides[0], sides[x], sides[y]);
+			for (const take of ['ours', 'theirs'] as const) {
+				const text = resolveEach(m, take).get('plan.tjp') ?? '';
+				expect(count(text, /resource r "R"/g)).toBe(1);
+				const use = text.indexOf('allocate r');
+				if (use >= 0) expect(text.indexOf('resource r "R"')).toBeLessThan(use);
+			}
+		}
+	});
+});
+
 describe('a held statement at a run’s end', () => {
-	it('is its own conflict after the run’s (review: the end of ours’ run)', () => {
+	it('is its own conflict beside the run’s, before it as it declares a resource (review: the end of ours’ run)', () => {
 		const top = `${H}resource ann "Ann"\n`;
 		const t = 'task t "T" {\n  effort 1d\n}\n';
 		const kim = (body: string): string => `resource kim "Kim" {\n  ${body}\n}\n`;
@@ -123,7 +151,7 @@ describe('a kept copy standing in for its twin on the side that changed nothing 
 });
 
 describe(
-	'both sides edit one task body in place from a shared pool (property)',
+	'both sides edit and move statements of one task body from a shared pool (property)',
 	{ timeout: 300_000 },
 	() => {
 		const BASE = ['effort 1d', 'note "n"', 'priority 300', 'flags a', 'maxend 2027-03-01'];
@@ -140,24 +168,37 @@ describe(
 			'task x "X" {\n    effort 1d\n  }',
 			'task x "X2" {\n    effort 2d\n  }',
 			'task y "Y" {\n    effort 1d\n  }',
+			'depends !x',
+			'allocate ann',
+			'workinghours mon 9:00 - 12:00',
+			'workinghours mon, tue 13:00 - 17:00',
 		];
-		type Op = readonly ['del' | 'rep' | 'ins', number, number];
-		const op = fc.tuple(fc.constantFrom('del', 'rep', 'ins'), fc.nat(10), fc.nat(POOL.length - 1));
+		type Op = readonly ['del' | 'rep' | 'ins' | 'mov', number, number];
+		const op = fc.tuple(
+			fc.constantFrom('del', 'rep', 'ins', 'mov'),
+			fc.nat(10),
+			fc.nat(POOL.length - 1),
+		);
 		const edits = fc.array(op, { minLength: 1, maxLength: 4 });
 		const apply = (base: readonly string[], ops: readonly Op[]): string[] => {
 			const out = [...base];
 			for (const [kind, i, j] of ops) {
 				const at = out.length === 0 ? 0 : i % (out.length + (kind === 'ins' ? 1 : 0));
 				const st = POOL[j] as string;
-				if (kind === 'del' && out.length > 0) out.splice(at, 1);
+				if (kind === 'mov' && out.length > 1) {
+					// A statement moved elsewhere (review round 5: moves past repeatable statements).
+					const [moved] = out.splice(i % out.length, 1);
+					out.splice(j % (out.length + 1), 0, moved as string);
+				} else if (kind === 'mov') continue;
+				else if (kind === 'del' && out.length > 0) out.splice(at, 1);
 				else if (kind === 'rep' && out.length > 0) out.splice(at, 1, st);
 				else out.splice(at, 0, st);
 			}
 			return out;
 		};
-		/** What a line sets: `flags` and tasks by their text, others by keyword. */
+		/** What a line sets: repeatable ones and tasks by their text, others by keyword. */
 		const slot = (l: string): string =>
-			l.startsWith('flags') || l.startsWith('task')
+			/^(flags|task|depends|allocate|workinghours)\b/.test(l)
 				? (l.split('\n')[0] ?? '').replace(/ #.*/, '')
 				: (l.split(' ')[0] ?? '');
 		const body = (ls: readonly string[]): string =>
@@ -169,20 +210,20 @@ describe(
 			fc.assert(
 				fc.property(fc.subarray(BASE, { minLength: 1 }), edits, edits, (base, ea, eb) => {
 					const [a, b] = [apply(base, ea), apply(base, eb)];
-					// A side that says one value twice (two `priority`s), which no edit makes, or that
-					// moves a base statement: moves are their own concern (moves.ts), this edits in place.
+					// A side that says one value twice (two `priority`s), which no edit makes.
 					const once = (ls: readonly string[]): boolean => new Set(ls.map(slot)).size === ls.length;
-					const order = base.map(slot);
-					const inPlace = (ls: readonly string[]): boolean => {
-						const ix = ls.map((l) => order.indexOf(slot(l))).filter((i) => i >= 0);
-						return ix.every((v, i) => i === 0 || (ix[i - 1] as number) < v);
-					};
-					fc.pre(once(a) && once(b) && inPlace(a) && inPlace(b));
+					fc.pre(once(a) && once(b));
 					const [to, ta, tb] = [body(base), body(a), body(b)];
 					const f = (t: string): Record<string, string> => ({ 'plan.tjp': t });
 					const why = `${to}---\n${ta}---\n${tb}`;
-					expect(resolutionProblems('plan.tjp', f(ta), f(tb), merge1(to, ta, tb)), why).toEqual([]);
-					expect(resolutionProblems('plan.tjp', f(tb), f(ta), merge1(to, tb, ta)), why).toEqual([]);
+					expect(
+						resolutionProblems('plan.tjp', f(to), f(ta), f(tb), merge1(to, ta, tb)),
+						why,
+					).toEqual([]);
+					expect(
+						resolutionProblems('plan.tjp', f(to), f(tb), f(ta), merge1(to, tb, ta)),
+						why,
+					).toEqual([]);
 				}),
 				{ ...SEED, numRuns: Number(process.env['MERGE_RUNS'] ?? 60) * 5 },
 			);
