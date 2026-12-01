@@ -145,7 +145,18 @@ export interface TwoSides {
 
 /** A plan and two intents that both edit it, or null. */
 export function twoSides(seed: number, types = ENFORCED, more = 0): TwoSides | null {
-	const p = planOf(seed);
+	// A quarter of the plans end without a final line break (review round 6: a side deleting the
+	// file's last block left its line before joined to the other side's block).
+	const p0 = planOf(seed);
+	const p: Plan =
+		seed % 4 === 1
+			? {
+					...p0,
+					files: Object.fromEntries(
+						Object.entries(p0.files).map(([f, t]) => [f, t.replace(/\r?\n$/, '')]),
+					),
+				}
+			: p0;
 	const ia = drawIntent(p, seed * 2 + 1, types);
 	const ib = drawIntent(p, seed * 2 + 2, types);
 	if (!ia || !ib) return null;

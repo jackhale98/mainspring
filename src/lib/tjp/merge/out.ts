@@ -18,8 +18,8 @@ export interface Pending {
 	readonly theirs: string | null;
 	/** In the merged text. */
 	readonly at: Rng;
-	/** In ours' text. */
-	readonly atOurs: Rng;
+	/** In ours' text; null when the region is not one range of it (types.ts `atOurs`). */
+	readonly atOurs: Rng | null;
 	/** In the base text: what the id is computed from. */
 	readonly atBase: Rng;
 	readonly both: boolean;

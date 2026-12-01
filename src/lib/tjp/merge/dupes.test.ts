@@ -242,16 +242,45 @@ describe('a resource added at the top level by one side and inside another by th
 		expect(resolveAll(m, 'theirs').get('plan.tjp')).toBe(theirs);
 	});
 
-	it('is the whole file when a side also changed the text between the two places', () => {
-		const b2 = base.replace('  resource a "A"\n', '  resource a "A"\n  resource b "B"\n');
-		const ours = b2
-			.replace('resource b "B"', 'resource b "Bea"')
-			.replace('task t', 'resource joe "Joe"\ntask t');
-		const theirs = b2.replace('  resource a "A"\n', '  resource a "A"\n  resource joe "Joe K"\n');
-		const m = merge1(b2, ours, theirs);
-		expect(m.conflicts).toHaveLength(1);
-		expect(resolveAll(m, 'ours').get('plan.tjp')).toBe(ours);
-		expect(resolveAll(m, 'theirs').get('plan.tjp')).toBe(theirs);
-		both(b2, ours, theirs);
+	describe('with other edits between the two places (review round 6, rjBetween)', () => {
+		const b2 = `${H}resource rev "Rev" {\n  resource a "A"\n}\nresource b "B"\ntask t "T" {\n  effort 1d\n  allocate rev\n}\ntask u "U" {\n  effort 1d\n  allocate b\n}\n`;
+		const oursJoe = (t: string): string => t.replace('task t', 'resource joe "Joe"\ntask t');
+		const theirsJoe = (t: string): string =>
+			t.replace('  resource a "A"\n', '  resource a "A"\n  resource joe "Joe K"\n');
+
+		it('merges the text between three-way: each choice keeps that side’s copy and both edits', () => {
+			const ours = oursJoe(b2);
+			const theirs = theirsJoe(b2).replace('resource b "B"', 'resource b "Bee"');
+			const m = merge1(b2, ours, theirs);
+			expect(m.conflicts.map((c) => c.subject)).toEqual([
+				{ kind: 'block', owner: expect.anything(), change: 'added-twice' },
+			]);
+			expect(resolveAll(m, 'ours').get('plan.tjp')).toBe(ours.replace('"B"', '"Bee"'));
+			expect(resolveAll(m, 'theirs').get('plan.tjp')).toBe(theirs);
+			both(b2, ours, theirs);
+		});
+
+		it('two resources each side added at its own level are one conflict (review round 6, twoRes)', () => {
+			const ours = b2.replace('task t', 'resource joe "Joe"\nresource kim "Kim"\ntask t');
+			const theirs = b2.replace(
+				'  resource a "A"\n',
+				'  resource a "A"\n  resource joe "Joe K"\n  resource kim "Kim K"\n',
+			);
+			const m = merge1(b2, ours, theirs);
+			expect(m.conflicts).toHaveLength(1);
+			expect(resolveAll(m, 'ours').get('plan.tjp')).toBe(ours);
+			expect(resolveAll(m, 'theirs').get('plan.tjp')).toBe(theirs);
+			both(b2, ours, theirs);
+		});
+
+		it('is the whole file, a `text` conflict, only when another conflict lies between', () => {
+			const ours = oursJoe(b2).replace('resource b "B"', 'resource b "Bea"');
+			const theirs = theirsJoe(b2).replace('resource b "B"', 'resource b "Bee"');
+			const m = merge1(b2, ours, theirs);
+			expect(m.conflicts.map((c) => c.subject.kind)).toEqual(['text']);
+			expect(resolveAll(m, 'ours').get('plan.tjp')).toBe(ours);
+			expect(resolveAll(m, 'theirs').get('plan.tjp')).toBe(theirs);
+			both(b2, ours, theirs);
+		});
 	});
 });

@@ -79,6 +79,28 @@ function joinBoth(ours: string, theirs: string): string {
 	return `${ours}\n${theirs}`;
 }
 
+/**
+ * `before + chosen + after` for a region that held `held`, with a line break only where the chosen
+ * text would otherwise run into what is around it, so a choice is that side's text exactly
+ * wherever that text stands on its own (review round 6):
+ * - before it: the region was empty at the file's end, after a last line without a line break
+ *   (the other side's block went onto that line: `}task z`, `+1mtask a`); or two word characters
+ *   would meet;
+ * - after it: the region's text ended its line and the chosen text does not (a side's last line,
+ *   without a line break, followed by more of the file); or two word characters would meet.
+ */
+function joined(before: string, held: string, chosen: string, after: string): string {
+	if (chosen === '') return before + after;
+	const eol = /\r\n/.test(before + chosen + after) ? '\r\n' : '\n';
+	const word = (x: string | undefined, y: string | undefined): boolean =>
+		!!x && !!y && /[\w$.+-]/.test(x) && /[\w$.+-]/.test(y);
+	const lastLine = before !== '' && !before.endsWith('\n') && held === '' && after.trim() === '';
+	const head = lastLine || word(before[before.length - 1], chosen[0]) ? eol : '';
+	const ended = held.endsWith('\n') && !chosen.endsWith('\n') && after !== '';
+	const tail = ended || word(chosen[chosen.length - 1], after[0]) ? eol : '';
+	return before + head + chosen + tail + after;
+}
+
 function apply(text: string, c: MergeConflict, take: Take): string {
 	const { from, to } = c.at;
 	const s = c.subject;
@@ -92,7 +114,9 @@ function apply(text: string, c: MergeConflict, take: Take): string {
 			: take === 'both'
 				? joinBoth(c.ours ?? '', c.theirs ?? '')
 				: ((take === 'ours' ? c.ours : c.theirs) ?? '');
-	if (s.kind !== 'attribute') return text.slice(0, from) + chosen + text.slice(to);
+	if (s.kind !== 'attribute') {
+		return joined(text.slice(0, from), text.slice(from, to), chosen, text.slice(to));
+	}
 	if (chosen === '') return removeStatement(text, from, to);
 	if (from === to) return insertStatement(text, from, chosen);
 	return text.slice(0, from) + chosen + text.slice(to);
