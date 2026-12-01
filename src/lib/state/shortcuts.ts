@@ -25,3 +25,13 @@ export function modeForKey(e: KeyLike): ViewMode | null {
 		? (VIEW_MODES[n - 1] ?? null)
 		: null;
 }
+
+/**
+ * Ctrl or Cmd with S (phase-4.md 11.1): Save, Commit, or where the plan lives. Shift and Alt are
+ * other keys, left alone as above.
+ */
+export function isSaveKey(e: KeyLike): boolean {
+	if (e.isComposing) return false;
+	if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return false;
+	return !(e.ctrlKey && e.metaKey) && e.key.toLowerCase() === 's';
+}

@@ -4,7 +4,7 @@
 	its panel in every state, with no engine, so that the states T7 and T14 part two will reach (a
 	folder or GitHub plan, queued writes, a conflict) can be seen, tested with axe and photographed
 	before they exist in the app. Each row is the real control on a fake app whose `sync` is a
-	controller stand-in (`status` and `location` only, what `statusOf` reads). `?wide=1` makes the bar 1400 px so that labels show; `?phone=1` draws the
+	controller stand-in (`status` and `location`, what `statusOf` reads, and the queue, review and draft the panel reads). `?wide=1` makes the bar 1400 px so that labels show; `?phone=1` draws the
 	sheet (a tablet's and a phone's). Plain text is fine on this page: it is not user-facing.
 -->
 <script lang="ts">
@@ -87,7 +87,27 @@
 			storedId: 'w1',
 			activeFile: 'plan.tjp',
 			workspace: { texts: () => ({ 'plan.tjp': 'project p "P" 2026-01-05 +1m\n' }) },
-			sync: r.status ? { status: r.status, location: r.location ?? GITHUB } : null,
+			sync: r.status
+				? {
+						status: r.status,
+						location: r.location ?? GITHUB,
+						// What the panel reads of the rest of a controller (T14 part two): the queue the
+						// state names, no review, no draft.
+						queue: Array.from(
+							{ length: r.status.kind === 'queued' ? r.status.writes : 0 },
+							(_, i) => ({
+								id: `w${i}`,
+								createdAt: NOW - 60_000 * (i + 1),
+								message: `Commit ${i + 1}`,
+								changed: new Set(['plan.tjp']),
+							}),
+						),
+						review: null,
+						conflict: null,
+						draft: () => Promise.resolve(null),
+						discardQueued: () => Promise.resolve(),
+					}
+				: null,
 			openStored: () => Promise.resolve(true),
 			filesLoad: 'ready',
 			warmFiles: () => Promise.resolve(),

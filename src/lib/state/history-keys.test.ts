@@ -62,6 +62,37 @@ describe('bindHistoryKeys', () => {
 		expect(h.undo).toHaveBeenCalledOnce();
 	});
 
+	it('leaves the Commit sheet alone, and undoes from any other sheet (T14 part two B1, re-check M1)', () => {
+		const h = { undo: vi.fn(() => true), redo: vi.fn(() => true) };
+		const off = bindHistoryKeys(window, h);
+		const modal = document.createElement('dialog');
+		modal.dataset['modal'] = 'true';
+		modal.dataset['testid'] = 'commit-sheet';
+		const button = document.createElement('button');
+		modal.append(button);
+		// The Project sheet is modal too, and its buttons edit the plan.
+		const open = document.createElement('dialog');
+		open.dataset['modal'] = 'true';
+		open.dataset['testid'] = 'project-sheet';
+		const inner = document.createElement('button');
+		open.append(inner);
+		document.body.append(modal, open);
+		const press = (t: HTMLElement) =>
+			t.dispatchEvent(
+				new KeyboardEvent('keydown', {
+					key: 'z',
+					bubbles: true,
+					cancelable: true,
+					...(ctrl ? { ctrlKey: true } : { metaKey: true }),
+				}),
+			);
+		press(button);
+		expect(h.undo).not.toHaveBeenCalled();
+		press(inner);
+		expect(h.undo).toHaveBeenCalledOnce();
+		off();
+	});
+
 	it('leaves text fields and handled keys alone', () => {
 		const h = { undo: vi.fn(() => true), redo: vi.fn(() => true) };
 		const off = bindHistoryKeys(window, h);

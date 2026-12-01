@@ -4,20 +4,39 @@
  * tested without a page, and the panel (components/sync/SyncPanelBody.svelte) only draws it. Part
  * of the panel's lazy chunk.
  *
- * T14 part two adds the provider actions to `PanelAction` and `actionsOf`: Save (a folder), Commit
- * (GitHub, which opens the Commit sheet), Sync, Reconnect and Export. Their buttons go where
- * SyncPanelBody.svelte marks the slots.
+ * T14 part two added the provider actions to `PanelAction` and `actionsOf`: Save (a folder), Commit
+ * (GitHub, which opens the Commit sheet), Sync, Reconnect, Resolve (T16's view) and Accept (a merge
+ * with new warnings, phase-4.md 26), and the rows of the queue, the sentences that name the
+ * provider and the note a tap leaves. The buttons are SyncPanelBody.svelte's.
  */
-import type { Location } from '../storage/types';
+import type { PendingWrite } from '../storage/store-types';
+import type { Access, Location, StorageErrorKind } from '../storage/types';
 import { canSaveTo, type Capabilities } from '../state/plan-chooser';
 import { strings } from '../strings';
 import { syncStrings } from '../strings-sync';
 import type { Shown } from './shown';
+import type { SyncOutcome } from './types';
 
 const T = syncStrings.state;
 
-/** The buttons the panel can offer; `copy-text` and `open-here` are T4's (plan-actions.ts). */
-export type PanelAction = 'copy-text' | 'open-here';
+/**
+ * The buttons the panel can offer; `copy-text` and `open-here` are T4's (plan-actions.ts). The rest
+ * are the provider's (T14 part two), in the order the panel draws them, the first being primary:
+ * `reconnect` (access), `resolve` (the conflict view, T16), `accept-review` (one tap, 26), `save`
+ * (a folder), `commit` (GitHub: the Commit sheet) and `sync`.
+ */
+export type PanelAction =
+	| 'copy-text'
+	| 'open-here'
+	| 'reconnect'
+	| 'resolve'
+	| 'accept-review'
+	| 'save'
+	| 'commit'
+	| 'sync';
+
+/** The place kinds that have a provider (not this browser). */
+export type PlaceKind = Location['kind'];
 
 /** The location line (strings.ts `sync.location`, 11.2). */
 export function locationLine(loc: Location): string {
@@ -32,8 +51,30 @@ export function locationLine(loc: Location): string {
 	}
 }
 
-/** What the state means, in one plain sentence. */
-export function sentenceOf(s: Shown): string {
+/**
+ * How the plan reaches its place (the Saving row): a folder when the person presses Save or, with
+ * "Save to the folder automatically" on (18.6, the location's `autoSave`), a moment after each
+ * change; GitHub when the person commits. Null for a plan only in this browser, which keeps itself.
+ */
+export function savingLine(loc: Location): string | null {
+	switch (loc.kind) {
+		case 'browser':
+			return null;
+		case 'folder':
+			return loc.autoSave === true
+				? syncStrings.savingHow.folderAuto
+				: syncStrings.savingHow.folder;
+		case 'github':
+			return syncStrings.savingHow.github;
+	}
+}
+
+/** What the state means, in one plain sentence; `place` says which provider the words name. */
+export function sentenceOf(
+	s: Shown,
+	place: PlaceKind = 'github',
+	now: number = Date.now(),
+): string {
 	switch (s.kind) {
 		case 'sample':
 			return T.sample;
@@ -46,9 +87,13 @@ export function sentenceOf(s: Shown): string {
 		case 'working':
 			return T.working[s.what];
 		case 'queued':
-			return s.why === 'offline' ? T.queued.offline(s.writes) : T.queued[s.why];
+			if (s.why === 'offline') return T.queued.offline(s.writes);
+			if (s.why === 'retrying' && s.retryAt !== null && s.retryAt > now) {
+				return T.queued.retryingAt(formatTime(s.retryAt));
+			}
+			return T.queued[s.why];
 		case 'conflict':
-			return T.conflict;
+			return place === 'folder' ? T.conflict.folder : T.conflict.github;
 		case 'blocked':
 			return T.blocked;
 		case 'review':
@@ -56,13 +101,19 @@ export function sentenceOf(s: Shown): string {
 		case 'needs-access':
 			return T.access[s.access];
 		case 'failed':
-			if (s.where === 'provider') return T.failedProvider;
+			if (s.where === 'provider') return failedSentence(s.error.kind);
 			return s.error.kind === 'quota' || s.error.kind === 'not-owner'
 				? T.failedStore[s.error.kind]
 				: T.failedStore.default;
 		case 'read-only':
 			return T.readOnly;
 	}
+}
+
+/** Why a provider failed, in a sentence: the kinds worth saying, else the general one. */
+export function failedSentence(kind: StorageErrorKind): string {
+	const k = T.failedKind as Readonly<Record<string, string>>;
+	return k[kind] ?? T.failedProvider;
 }
 
 /**
@@ -84,16 +135,136 @@ export function formatKept(at: number, now: number, locale?: string): string {
 	}).format(at);
 }
 
+/** The time alone, as a person reads the clock. */
+export function formatTime(at: number, locale?: string): string {
+	return new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(at);
+}
+
 /**
- * The actions the state offers today. Changes this tab could not keep can be copied out as text;
- * a tab that does not hold the plan can take it ("Open here instead", which asks first when it
- * holds changes the store refused). `readOnly` is separate because a refused tab is both.
+ * The actions the state offers. Changes this tab could not keep can be copied out as text; a tab
+ * that does not hold the plan can take it ("Open here instead", which asks first when it holds
+ * changes the store refused); `readOnly` is separate because a refused tab is both, and it has no
+ * provider actions (its controller is disposed, nothing is written or synced from it).
+ *
+ * For a plan at a provider (`place` a folder or GitHub, T14 part two), in the order of
+ * `PanelAction`: Reconnect where access is needed, Resolve in a conflict, Accept for a merge with
+ * new warnings, Save (a folder) or Commit (GitHub) where there may be something to send, and Sync
+ * (a folder: check it for changes) always but while a conflict, a blocked merge or a review waits
+ * for the person. Nothing while it works: the panel keeps the buttons it had, disabled.
  */
-export function actionsOf(s: Shown, readOnly: boolean): readonly PanelAction[] {
+export function actionsOf(
+	s: Shown,
+	readOnly: boolean,
+	place: PlaceKind = 'browser',
+): readonly PanelAction[] {
 	const out: PanelAction[] = [];
 	if (s.kind === 'failed' && s.where === 'store') out.push('copy-text');
 	if (readOnly) out.push('open-here');
+	if (readOnly || place === 'browser') return out;
+	const github = place === 'github';
+	switch (s.kind) {
+		case 'needs-access':
+			out.push('reconnect');
+			break;
+		case 'conflict':
+			out.push('resolve');
+			break;
+		case 'review':
+			out.push('accept-review', 'sync');
+			break;
+		case 'blocked':
+			out.push('sync');
+			break;
+		case 'queued':
+			if (s.why === 'needs-access') out.push('reconnect');
+			out.push(...(github ? (['commit', 'sync'] as const) : (['save', 'sync'] as const)));
+			break;
+		case 'changes':
+		case 'failed':
+			if (s.kind === 'failed' && s.where === 'store') break;
+			out.push(github ? 'commit' : 'save', 'sync');
+			break;
+		case 'saved':
+			out.push('sync');
+			break;
+		case 'working':
+		case 'browser-only':
+		case 'sample':
+		case 'read-only':
+			break;
+	}
 	return out;
+}
+
+/** The label of `reconnect`: what the place needs. */
+export function reconnectLabel(access: Access): string {
+	return syncStrings.actions.reconnect[access];
+}
+
+/** One queued commit as the panel lists it. */
+export interface QueueRow {
+	readonly id: string;
+	/** The commit's first line. */
+	readonly subject: string;
+	/** "10:42 · 2 files". */
+	readonly meta: string;
+}
+
+/** The queue as rows, oldest first (the order it goes out in). */
+export function queueRows(
+	queue: readonly Pick<PendingWrite, 'id' | 'createdAt' | 'message' | 'changed'>[],
+	now: number = Date.now(),
+	locale?: string,
+): readonly QueueRow[] {
+	return queue.map((w) => ({
+		id: w.id,
+		subject: (w.message ?? '').split('\n', 1)[0]?.trim() || syncStrings.queue.heading,
+		meta: syncStrings.queue.meta(formatKept(w.createdAt, now, locale), w.changed.size),
+	}));
+}
+
+/**
+ * What a tap on Save, Sync or Reconnect leaves as a note under the buttons; null when the state
+ * already says it (a conflict, a failure, a wait: the sentence above and the status).
+ */
+export function resultNote(
+	o: SyncOutcome,
+	place: PlaceKind,
+	tap: 'save' | 'sync' | 'reconnect',
+): string | null {
+	const R = syncStrings.result;
+	switch (o.kind) {
+		case 'synced':
+			if (tap === 'save')
+				return place === 'github'
+					? o.pushed > 0
+						? R.committed
+						: R.upToDate
+					: o.pushed > 0
+						? R.saved
+						: R.upToDate;
+			if (tap === 'reconnect') return R.reconnected;
+			return o.pulled ? R.pulled : o.pushed > 0 ? R.committed : R.upToDate;
+		case 'queued':
+			return R.queued[o.why];
+		case 'merged':
+			return R.merged;
+		case 'conflict':
+			return R.conflict;
+		case 'needs-access':
+			return tap === 'reconnect' ? R.stillNeedsAccess : null;
+		case 'changed':
+			return null;
+		case 'failed':
+			return R.failed;
+		case 'browser-only':
+		case 'blocked':
+		case 'review':
+		case 'confirm':
+		case 'exists':
+		case 'cancelled':
+			return null;
+	}
 }
 
 /** The file buttons of the panel (T15): Export for every plan, Save to… for one only in this browser. */

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { describe, expect, it } from 'vitest';
-import { modeForKey, type KeyLike } from './shortcuts';
+import { isSaveKey, modeForKey, type KeyLike } from './shortcuts';
 
 const key = (k: string, mods: Partial<KeyLike> = {}): KeyLike => ({
 	key: k,
@@ -27,5 +27,21 @@ describe('modeForKey', () => {
 		expect(modeForKey(key('1', { ctrlKey: true, metaKey: true }))).toBeNull();
 		expect(modeForKey(key('a', { ctrlKey: true }))).toBeNull();
 		expect(modeForKey(key('1', { ctrlKey: true, isComposing: true }))).toBeNull();
+	});
+});
+
+describe('isSaveKey', () => {
+	it('is Ctrl or Cmd with S, in either case', () => {
+		expect(isSaveKey(key('s', { ctrlKey: true }))).toBe(true);
+		expect(isSaveKey(key('S', { metaKey: true }))).toBe(true);
+	});
+
+	it('leaves other keys and extra modifiers alone', () => {
+		expect(isSaveKey(key('s'))).toBe(false);
+		expect(isSaveKey(key('a', { ctrlKey: true }))).toBe(false);
+		expect(isSaveKey(key('s', { ctrlKey: true, shiftKey: true }))).toBe(false);
+		expect(isSaveKey(key('s', { ctrlKey: true, altKey: true }))).toBe(false);
+		expect(isSaveKey(key('s', { ctrlKey: true, metaKey: true }))).toBe(false);
+		expect(isSaveKey(key('s', { ctrlKey: true, isComposing: true }))).toBe(false);
 	});
 });

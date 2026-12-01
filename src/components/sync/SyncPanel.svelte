@@ -44,7 +44,7 @@
 		ondetent={(d) => (detent = d)}
 		onclose={() => (panel.open = false)}
 	>
-		<SyncPanelBody {app} />
+		<SyncPanelBody {app} close={() => (panel.open = false)} />
 	</Sheet>
 {:else}
 	<Popover
@@ -56,6 +56,6 @@
 		testid="sync-panel"
 		bind:open={panel.open}
 	>
-		<SyncPanelBody {app} />
+		<SyncPanelBody {app} close={() => (panel.open = false)} />
 	</Popover>
 {/if}

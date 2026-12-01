@@ -72,6 +72,26 @@ describe('save on GitHub (6.5, 18.9)', () => {
 		]);
 	});
 
+	it('commits only the version the caller showed (T14 part two review B1)', async () => {
+		const r = await rig();
+		const a = await r.device();
+		const before = r.head();
+		a.type('plan.tjp', 'effort 3d', 'effort 5d');
+		recount(a);
+		const shown = a.ws.snapshot().version;
+		// The text moved on after the sheet took its draft (a field applied, an undo, a merge).
+		a.type('people.tji', '"QA"', '"Quality"');
+		const o = await a.c.save({ version: shown });
+		expect(o).toEqual({ kind: 'changed', version: a.ws.snapshot().version });
+		expect(r.head()).toBe(before);
+		expect(a.c.status.kind).toBe('changes');
+		// Asked again with the version now, it commits both changes, as one commit of that version.
+		const now = a.ws.snapshot().version;
+		expect(await a.c.save({ version: now })).toMatchObject({ kind: 'synced', pushed: 1 });
+		expect(remoteTexts(r)['plan.tjp']).toContain('effort 5d');
+		expect(remoteTexts(r)['people.tji']).toContain('Quality');
+	});
+
 	it('asks "Commit anyway" for engine errors on an ordinary commit, for that version only', async () => {
 		const r = await rig();
 		const a = await r.device({

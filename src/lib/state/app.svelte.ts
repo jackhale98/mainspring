@@ -123,6 +123,7 @@ import { AppPwa } from '../app/pwa.svelte';
 import { reloadQuestion, reloadQuestionText, type ReloadQuestion } from '../app/reload-question';
 import type { LocalStore } from '../storage/store-types';
 import { storageError, type WorkspaceId } from '../storage/types';
+import type { TjpDiagnostic } from '../tjp/diagnostics-types';
 import type { SyncController, SyncOutcome } from '../sync/types';
 import type { AppStorageState } from './app-storage';
 import { Keeping } from './keeping.svelte';
@@ -241,6 +242,21 @@ export class AppState implements AppStorageState {
 	emptiedAt = $state(0);
 	/** The New plan sheet (NewPlanSheet.svelte). */
 	newPlanOpen = $state(false);
+	/**
+	 * The Commit sheet (components/sync/CommitSheet.svelte, T14): opened by the Sync panel's Commit,
+	 * by Ctrl or Cmd+S on a GitHub plan, and by T16's "Commit merge".
+	 */
+	commitOpen = $state(false);
+	/**
+	 * A question the Sync panel's one-tap accept got from the controller (files with bytes that are
+	 * not UTF-8, 18.11): the Commit sheet it opens shows it first (T14 part two review M2).
+	 */
+	commitAsk = $state.raw<{
+		readonly errors: readonly TjpDiagnostic[];
+		readonly lossy: readonly string[];
+	} | null>(null);
+	/** The conflict view (T16 mounts it; T14's panel and Commit sheet only ask for it). */
+	conflictOpen = $state(false);
 	phase = $state<Phase>('loading');
 	loadError = $state<string | null>(null);
 	workspace = $state.raw<Workspace | null>(null);
@@ -779,10 +795,19 @@ export class AppState implements AppStorageState {
 			.catch((e: unknown) => console.error('sync controller failed to load', e));
 	}
 
-	#detachSync(): void {
+	/**
+	 * The plan's controller goes (another plan opens, the page is torn down, this tab lost the plan).
+	 * What was asked of it goes too, so that a stale flag cannot open T16's conflict view or the
+	 * Commit sheet on another plan later (T14 part two review M3). `keepCommit`: a tab that lost the
+	 * plan keeps an open Commit sheet, which says so (L2); its Cancel closes it.
+	 */
+	#detachSync(keepCommit = false): void {
 		this.#syncToken++;
 		this.sync?.dispose();
 		this.sync = null;
+		this.conflictOpen = false;
+		this.commitAsk = null;
+		if (!keepCommit) this.commitOpen = false;
 	}
 
 	/**
@@ -805,7 +830,7 @@ export class AppState implements AppStorageState {
 		if (this.readOnly) return;
 		this.keeping.stop();
 		this.readOnly = true;
-		this.#detachSync();
+		this.#detachSync(true);
 		this.edits?.dispose();
 		this.edits = null;
 		this.history.attach(null);

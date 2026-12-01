@@ -230,6 +230,12 @@ export type SyncOutcome =
 	/** Save to…: a file of that name exists at the target; nothing was written (7.3, never overwrites). */
 	| { readonly kind: 'exists'; readonly files: readonly WorkspacePath[] }
 	| { readonly kind: 'needs-access'; readonly access: Access }
+	/**
+	 * `SaveOptions.version` was given and the text is not that version any more (typed, undone, or
+	 * a merge applied meanwhile): nothing was committed. `version` is the one the text is at now; the
+	 * caller shows a new draft and asks again (T14 part two review B1).
+	 */
+	| { readonly kind: 'changed'; readonly version: number }
 	/** The plan was closed, or the controller disposed, before the call finished. */
 	| { readonly kind: 'cancelled' }
 	| { readonly kind: 'failed'; readonly error: StorageError };
@@ -239,6 +245,13 @@ export interface SaveOptions {
 	readonly message?: string;
 	/** The user answered the last `confirm` outcome with "Commit anyway" (contract notes). */
 	readonly anyway?: boolean;
+	/**
+	 * GitHub: the workspace version the caller showed (`CommitDraft.version`). The commit writes
+	 * exactly the version it checks (6.5), so when that is another one nothing is committed and the
+	 * outcome is `changed`: a sheet never commits files and a message other than the ones it showed.
+	 * Ignored for a folder and in the browser: their Save writes the text as it stands (18.9).
+	 */
+	readonly version?: number;
 }
 
 /** What the Commit sheet shows before Commit (11.1). */

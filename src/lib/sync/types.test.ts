@@ -62,6 +62,7 @@ describe('sync status and outcomes (6.3)', () => {
 			| 'confirm'
 			| 'exists'
 			| 'needs-access'
+			| 'changed'
 			| 'cancelled'
 			| 'failed'
 		>();
@@ -83,10 +84,11 @@ describe('sync status and outcomes (6.3)', () => {
 		expect(outcomes.map((o) => o.kind)).toEqual(['synced', 'queued', 'merged', 'exists']);
 	});
 
-	it('takes a message and the "anyway" answer when saving', () => {
+	it('takes a message, the "anyway" answer and the version shown when saving', () => {
 		expectTypeOf<SaveOptions>().toEqualTypeOf<{
 			readonly message?: string;
 			readonly anyway?: boolean;
+			readonly version?: number;
 		}>();
 	});
 });

@@ -20,6 +20,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import type { AppState } from '../../lib/state/app.svelte';
+	import { isSaveKey } from '../../lib/state/shortcuts';
 	import { strings } from '../../lib/strings';
 	import { statusOf } from '../../lib/sync/shown';
 	import { viewOf } from '../../lib/sync/status-view';
@@ -43,12 +44,43 @@
 	/** Shared with the panel: it opens on the first press and tells when it is mounted. */
 	const panel = $state({ open: false, ready: false });
 	let asked = $state(false);
+	let button: HTMLButtonElement | undefined = $state();
 
 	function press(): void {
 		if (sheet || !panel.ready) {
 			panel.open = true;
 			asked = true;
 		}
+	}
+
+	/**
+	 * Ctrl or Cmd+S (phase-4.md 11.1): the browser's own Save is stopped at once; what the key does
+	 * for this plan (a folder's Save, GitHub's Commit sheet, or the panel, which says where the
+	 * plan is) is in a lazy module, fetched by the first press.
+	 */
+	function onkeydown(e: KeyboardEvent): void {
+		if (!isSaveKey(e) || e.defaultPrevented) return;
+		e.preventDefault();
+		// A Task details field still being edited applies its change on blur: let it, so that what is
+		// saved or listed in the Commit sheet includes it (T14 part two review B1).
+		// Not a field inside a modal sheet (the commit message, a dialog's own field): the key does not
+		// save from there, and the focus would fall to the page (re-check L1). The task details are a
+		// sheet that is not modal, so their fields still apply on blur.
+		const field = document.activeElement;
+		if (
+			field instanceof HTMLElement &&
+			field.matches('input, textarea, select') &&
+			!field.closest('dialog[data-modal="true"]')
+		)
+			field.blur();
+		void import('../../lib/sync/save-key').then((m) =>
+			m.saveKey(app, {
+				openPanel() {
+					if (!panel.open) press();
+					if (!sheet && panel.ready) panel.open = true;
+				},
+			}),
+		);
 	}
 
 	/** What a screen reader hears; the key of the state before this one decides, not the counts. */
@@ -62,7 +94,9 @@
 	});
 </script>
 
+<svelte:window {onkeydown} />
 <button
+	bind:this={button}
 	type="button"
 	class="sync"
 	data-testid="sync-status"
@@ -84,6 +118,19 @@
 	when={asked}
 	load={() => import('./SyncPanel.svelte')}
 	props={{ app, sheet, id: popoverId, panel }}
+/>
+<!-- The Commit sheet (T14 part two): opened by the panel's Commit and by Ctrl or Cmd+S on a GitHub plan. -->
+<LazyMount
+	when={app.commitOpen === true}
+	load={() => import('./CommitSheet.svelte')}
+	props={{
+		app,
+		restore: () => button && document.activeElement === document.body && button.focus(),
+	}}
+	onfail={() => {
+		app.commitOpen = false;
+		app.edits?.say(strings.keep.loadFailed);
+	}}
 />
 
 <style>
