@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The ends of a run inside a block's plan (ends.ts), through whole merges both ways round: each
+// case must give the same conflicts in both orders, and take ours and take theirs must each keep
+// what both sides hold and double nothing (swap-testing.ts `both`). The T6 review of the swap
+// fixes found a copy the plan kept of an identical addition, or ours' held statement, inside a
+// conflict whose other side lacked it, so taking that side lost what both sides wrote.
+// The property at the end edits one task body in place on both sides from a small shared pool, so
+// identical and clashing additions are frequent; FC_SEED fixes its seed, MERGE_RUNS sizes it.
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { both, count, H, kinds } from './swap-testing';
+import { merge1 } from './testing';
+import { resolutionProblems } from './resolution-testing';
+
+const T = (body: string): string => `${H}task t "T" {\n${body}}\n`;
+const P = (body: string): string => `project p "P" 2027-01-04 +3m {\n${body}}\n`;
+const sub = (id: string): string => `  task ${id} "${id}" {\n    effort 1d\n  }\n`;
+
+describe('a kept copy of an identical addition in a run that conflicts, its twin elsewhere', () => {
+	it('stays outside the conflicts beside held and changed statements (review blocker)', () => {
+		const r = both(
+			T('  effort 1d\n  note "n"\n'),
+			T('  priority 100\n  flags f\n  note "m"\n'),
+			T('  note "k"\n  flags f\n  priority 200\n'),
+		);
+		expect(kinds(r.c)).toEqual(['attribute|note', 'attribute|priority']);
+		for (const text of [r.ab, r.ba]) expect(count(text, /flags f/g)).toBe(1);
+	});
+
+	it('stays outside a conflict on the statement it replaced on one side (review C1)', () => {
+		const r = both(
+			P('  now 2027-01-04\n  timezone "UTC"\n  weekstartsmonday\n'),
+			P('  now 2027-01-04\n  currency "EUR"\n  weekstartsmonday\n'),
+			P('  currency "EUR"\n  now 2027-01-04\n  timezone "Europe/Berlin"\n  weekstartsmonday\n'),
+		);
+		expect(kinds(r.c)).toEqual(['attribute|timezone']);
+		for (const text of [r.ab, r.ba]) expect(count(text, /currency "EUR"/g)).toBe(1);
+	});
+
+	it('stays outside the deletion conflict of the block beside it (review t2)', () => {
+		const review = (e: string): string =>
+			`task review "Review" {\n  task a "A" {\n    effort ${e}\n  }\n}\n`;
+		const zed = 'task zed "New task" {\n  duration 9h\n}\n';
+		const demo = 'task demo "Demo" {\n  duration 6h\n}\n';
+		const r = both(
+			`${H}${review('1d')}${demo}`,
+			`${H}${zed}${review('2d')}${demo}`,
+			`${H}${demo}${zed}`,
+		);
+		expect(kinds(r.c)).toEqual(['block|deleted-theirs']);
+		for (const text of [r.ab, r.ba]) expect(count(text, /task zed/g)).toBe(1);
+	});
+
+	it('inside a run both sides added, is offered on both sides of its conflict (review A1)', () => {
+		const at = (add: string): string => T(`  effort 1d\n${add}`);
+		const r = both(at(''), at(`${sub('x1')}  flags f\n${sub('x2')}`), at(`  flags f\n${sub('y')}`));
+		expect(kinds(r.c)).toEqual(['block|both-edited']);
+		for (const text of [r.ab, r.ba]) expect(count(text, /flags f/g)).toBe(1);
+	});
+
+	it('with a comment on one copy only, is still never lost or doubled', () => {
+		const at = (add: string): string => T(`  effort 1d\n${add}`);
+		const r = both(
+			at(''),
+			at(`${sub('x1')}  flags f # why\n${sub('x2')}`),
+			at(`  flags f\n${sub('y')}`),
+		);
+		for (const text of [r.ab, r.ba]) expect(count(text, /flags f/g)).toBe(1);
+	});
+
+	it('added at the top level in crossed order with other additions (seed 1619760066)', () => {
+		const top = `${H}resource ann "Ann"\n`;
+		const t = 'task t "T" {\n  effort 1d\n}\n';
+		const r = both(
+			`${top}${t}`,
+			`${top}leaves holiday "Retreat" 2027-02-03 +3d\nflags extra\n${t}`,
+			`${top}flags extra\nleaves holiday "Offsite" 2027-01-20 - 2027-01-22\n${t}`,
+		);
+		expect(kinds(r.c)).toEqual(['text|']);
+		for (const text of [r.ab, r.ba]) expect(count(text, /flags extra/g)).toBe(1);
+	});
+
+	it('inside a conflicting run with its twin in another run fails the plan both ways round', () => {
+		const r = both(
+			T(`  effort 1d\n${sub('a')}`),
+			T(`  effort 1d\n${sub('x1')}  flags f\n${sub('x2')}${sub('a')}`),
+			T(`  effort 1d\n${sub('y')}${sub('a')}  flags f\n`),
+		);
+		expect(kinds(r.c)).toEqual(['block|both-edited']);
+	});
+});
+
+describe('a held statement at a run’s end', () => {
+	it('is its own conflict after the run’s (review: the end of ours’ run)', () => {
+		const top = `${H}resource ann "Ann"\n`;
+		const t = 'task t "T" {\n  effort 1d\n}\n';
+		const kim = (body: string): string => `resource kim "Kim" {\n  ${body}\n}\n`;
+		const r = both(
+			`${top}${t}`,
+			`${top}resource gus "Gus"\n${kim('email "k@example.org"')}${t}`,
+			`${top}leaves holiday "Offsite" 2027-02-08\n${t}${kim('efficiency 1.2')}`,
+		);
+		expect(kinds(r.c)).toEqual(['block|added-twice', 'text|']);
+		for (const text of [r.ab, r.ba]) expect(count(text, /resource kim/g)).toBe(1);
+	});
+});
+
+describe('a kept copy standing in for its twin on the side that changed nothing else', () => {
+	it('theirs keeps its commented copy and the base, ours deletes a statement there (standIn yields ours)', () => {
+		// Ours' copy is elsewhere (at the top), so twinEnds cannot pair it with theirs at the run.
+		const r = both(
+			T('  effort 1d\n  note "n"\n'),
+			T('  flags f\n  effort 1d\n'),
+			T('  effort 1d\n  flags f # why\n  note "n"\n'),
+		);
+		expect(r.c).toEqual([]);
+		for (const text of [r.ab, r.ba]) {
+			expect(count(text, /flags f # why/g)).toBe(1);
+			expect(count(text, /flags f/g)).toBe(1);
+			expect(text).not.toContain('note');
+		}
+	});
+});
+
+describe('both sides edit one task body in place from a shared pool (property)', () => {
+	const BASE = ['effort 1d', 'note "n"', 'priority 300', 'flags a', 'maxend 2027-03-01'];
+	const POOL = [
+		'flags f',
+		'flags g',
+		'flags f # why',
+		'priority 100',
+		'priority 200',
+		'note "m"',
+		'note "k"',
+		'complete 50',
+		'complete 60',
+		'task x "X" {\n    effort 1d\n  }',
+		'task x "X2" {\n    effort 2d\n  }',
+		'task y "Y" {\n    effort 1d\n  }',
+	];
+	type Op = readonly ['del' | 'rep' | 'ins', number, number];
+	const op = fc.tuple(fc.constantFrom('del', 'rep', 'ins'), fc.nat(10), fc.nat(POOL.length - 1));
+	const edits = fc.array(op, { minLength: 1, maxLength: 4 });
+	const apply = (base: readonly string[], ops: readonly Op[]): string[] => {
+		const out = [...base];
+		for (const [kind, i, j] of ops) {
+			const at = out.length === 0 ? 0 : i % (out.length + (kind === 'ins' ? 1 : 0));
+			const st = POOL[j] as string;
+			if (kind === 'del' && out.length > 0) out.splice(at, 1);
+			else if (kind === 'rep' && out.length > 0) out.splice(at, 1, st);
+			else out.splice(at, 0, st);
+		}
+		return out;
+	};
+	/** What a line sets: `flags` and tasks by their text, others by keyword. */
+	const slot = (l: string): string =>
+		l.startsWith('flags') || l.startsWith('task')
+			? (l.split('\n')[0] ?? '').replace(/ #.*/, '')
+			: (l.split(' ')[0] ?? '');
+	const body = (ls: readonly string[]): string =>
+		`${H}resource ann "Ann"\ntask t "T" {\n${ls.map((l) => `  ${l}\n`).join('')}}\n`;
+	const SEED = process.env['FC_SEED'] === undefined ? {} : { seed: Number(process.env['FC_SEED']) };
+
+	it('take ours and take theirs, both ways round, keep what both sides hold and double nothing', () => {
+		fc.assert(
+			fc.property(fc.subarray(BASE, { minLength: 1 }), edits, edits, (base, ea, eb) => {
+				const [a, b] = [apply(base, ea), apply(base, eb)];
+				// A side that says one value twice (two `priority`s), which no edit makes, or that
+				// moves a base statement: moves are their own concern (moves.ts), this edits in place.
+				const once = (ls: readonly string[]): boolean => new Set(ls.map(slot)).size === ls.length;
+				const order = base.map(slot);
+				const inPlace = (ls: readonly string[]): boolean => {
+					const ix = ls.map((l) => order.indexOf(slot(l))).filter((i) => i >= 0);
+					return ix.every((v, i) => i === 0 || (ix[i - 1] as number) < v);
+				};
+				fc.pre(once(a) && once(b) && inPlace(a) && inPlace(b));
+				const [to, ta, tb] = [body(base), body(a), body(b)];
+				const f = (t: string): Record<string, string> => ({ 'plan.tjp': t });
+				const why = `${to}---\n${ta}---\n${tb}`;
+				expect(resolutionProblems('plan.tjp', f(ta), f(tb), merge1(to, ta, tb)), why).toEqual([]);
+				expect(resolutionProblems('plan.tjp', f(tb), f(ta), merge1(to, tb, ta)), why).toEqual([]);
+			}),
+			{ ...SEED, numRuns: Number(process.env['MERGE_RUNS'] ?? 60) * 5 },
+		);
+	});
+});
