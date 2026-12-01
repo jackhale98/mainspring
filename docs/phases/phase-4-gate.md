@@ -31,6 +31,10 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
   Spike note: `docs/phases/phase-4-spike-t12.md` (with the T12 merge). The uncompressed engine is
   stored on Chromium only; Safari and other WebKit browsers keep the compressed one (about 9 MB), since
   WebKit has no wasm code cache (user, 2026-12-01).
+- **Whole-app guard raised to 780,000** bytes gzip (from 720,000) for T16, T15 and T17; every lazy
+  chunk keeps its own cap.
+- **Conflict view Edit… is an inline field** (phase-4.md section 30), not the main editor: both sides
+  and the original are shown above it; the engine checks the result on Apply. Accepted.
 - **Commit sheet and Ctrl/Cmd+S (phase-4.md section 29).** The desktop Commit window is the shared bottom
   sheet, centred, not a separate dialog; Ctrl/Cmd+S opens the Sync panel when there is nothing to save or
   commit directly. Both kept.
