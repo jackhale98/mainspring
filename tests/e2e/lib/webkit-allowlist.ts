@@ -6,11 +6,15 @@
 //     cannot be sent with Playwright's `tap()` or with events dispatched in the page.
 //   - 'chromium-performance-api': it reads an API only Chromium has (a trace, `performance.memory`).
 //   - 'android-editcontext': it tests Android's EditContext keyboard path.
+//   - 'webkit-sw': with service workers allowed, Playwright's WebKit does not route a request that the
+//     service worker passes on to the network, so a routed fake (GitHub) cannot answer and the
+//     request would leave for the real host (phase-4.md 13.4).
 // At most 6 entries across the suite. `scripts/ci/webkit-skips.mjs` fails the `check` job on any
 // `iphone-14`, `isIphone` or `webkit` skip in a spec that does not go through this list.
 import { test, type TestInfo } from '@playwright/test';
 
-export type WebKitSkipReason = 'cdp-touch' | 'chromium-performance-api' | 'android-editcontext';
+export type WebKitSkipReason =
+	'cdp-touch' | 'chromium-performance-api' | 'android-editcontext' | 'webkit-sw';
 
 export interface WebKitAllowEntry {
 	/** The spec file name, e.g. `gantt-gestures-edge.spec.ts`. */
@@ -63,6 +67,13 @@ export const WEBKIT_ALLOWLIST: readonly WebKitAllowEntry[] = [
 		reason: 'chromium-performance-api',
 		detail:
 			"records the frame times of the browser's own touch scroll and pinch with Chromium's trace (browser.startTracing) and its CPU throttle (Emulation.setCPUThrottlingRate); WebKit has neither and Playwright has no touch scroll there. The mounted-DOM cap of the same view runs on the iPhone (the DOM-node test above it)",
+	},
+	{
+		file: 'offline.spec.ts',
+		title: 'a commit made offline is queued, and pushed back online (16.2 step 5)',
+		reason: 'webkit-sw',
+		detail:
+			"with service workers allowed, Playwright's WebKit does not route a request the service worker passes on to the network (found in T11): the fake GitHub cannot answer and the request would go to the real api.github.com. The offline open, schedule, edit and reload run on WebKit (the first test); the queue itself is the controller's, unit-tested and run on WebKit by sync-two-devices.spec.ts without a service worker",
 	},
 ];
 

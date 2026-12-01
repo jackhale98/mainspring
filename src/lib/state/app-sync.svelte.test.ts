@@ -60,7 +60,19 @@ describe('the app and its sync controller (T7)', () => {
 		await vi.waitFor(() => expect(a.sync?.status).toEqual({ kind: 'changes', files: 1 }));
 		expect(a.dirty).toBe(true);
 		expect(a.unkept).toBe(false);
-		const o = await a.sync!.save();
+		// The update's Reload (T11, ADR-0012 amendment): unsent changes are stored, so nothing asks;
+		// a commit in flight does.
+		expect(a.reloadQuestion).toBeNull();
+		let done = false;
+		const seen = new Set<string | null>();
+		const saving = a.sync!.save().finally(() => (done = true));
+		while (!done) {
+			seen.add(a.reloadQuestion);
+			await new Promise((r) => setTimeout(r, 0));
+		}
+		expect(seen).toContain('saving');
+		const o = await saving;
+		expect(a.reloadQuestion).toBeNull();
 		expect(o).toMatchObject({ kind: 'synced', pushed: 1 });
 		expect(gh.gh.text('octo/plans', 'demo/plan.tjp')).toContain('effort 2d');
 		expect(a.dirty).toBe(false);

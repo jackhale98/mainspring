@@ -137,6 +137,24 @@ export async function sha256Hex(bytes: Uint8Array): Promise<string> {
 	return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** The failures of `openAsset`: fetched bytes that are not the ones the manifest names. */
+const checkFailures = new WeakSet<object>();
+
+function checkFailure(message: string, detail: string): EngineFailure {
+	const e = bootError(message, detail);
+	checkFailures.add(e);
+	return e;
+}
+
+/**
+ * Whether `error` says that fetched bytes failed the manifest's check (gzip, size, SHA-256), as a
+ * damaged copy in a cache does: the worker then fetches the files once more past every cache
+ * (worker.ts; phase-4.md 9.1). A download that failed is not such a failure.
+ */
+export function isAssetCheckFailure(error: unknown): boolean {
+	return typeof error === 'object' && error !== null && checkFailures.has(error);
+}
+
 /**
  * The uncompressed bytes of an asset as fetched: gunzipped if they start with the gzip magic,
  * then checked against the manifest's length and SHA-256.
@@ -147,18 +165,18 @@ export async function openAsset(ref: AssetRef, fetched: Uint8Array): Promise<Uin
 		try {
 			raw = await gunzip(fetched);
 		} catch (error) {
-			throw bootError(`The engine file ${ref.path} is not valid gzip.`, String(error));
+			throw checkFailure(`The engine file ${ref.path} is not valid gzip.`, String(error));
 		}
 	}
 	if (raw.length !== ref.rawBytes) {
-		throw bootError(
+		throw checkFailure(
 			`The engine file ${ref.path} has the wrong size.`,
 			`${raw.length} bytes after decompression, manifest says ${ref.rawBytes}`,
 		);
 	}
 	const sha256 = await sha256Hex(raw);
 	if (sha256 !== ref.sha256) {
-		throw bootError(
+		throw checkFailure(
 			`The engine file ${ref.path} failed its integrity check.`,
 			`sha256 ${sha256}, manifest says ${ref.sha256}`,
 		);

@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
 	What the engine popover lists (phase-2.md 9.4; ADR-0012): the last run's timings with the note
-	that the round trip is not all scheduling, "This app" (the build, Check for updates, Reload),
+	that the round trip is not all scheduling, "This app" (the build, whether it is ready to work
+	offline, phase-4.md 9.1; Check for updates, Reload),
 	and the versions the bundle is made of. Desktop's EngineInfo and the phone's StatusButton
 	both show exactly this, in their own popover. The buttons are 44 px tall where the pointer is
 	coarse, and wherever the owner sets `--details-tap` (the phone's popover always does).
@@ -48,6 +49,16 @@
 	<dl>
 		<dt>{strings.update.build}</dt>
 		<dd>{buildLabel(updates.build)}</dd>
+		{#if updates.offline}
+			<dt>{strings.update.offline}</dt>
+			<dd data-testid="offline-state" data-state={updates.offline}>
+				{updates.offline === 'ready'
+					? strings.update.offlineReady
+					: updates.offline === 'failed'
+						? strings.update.offlineFailed
+						: strings.update.offlinePreparing}
+			</dd>
+		{/if}
 	</dl>
 	<div class="app-actions">
 		<button type="button" onclick={() => void updates.checkNow()} disabled={updates.checking}>

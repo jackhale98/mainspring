@@ -33,6 +33,10 @@ export default defineConfig({
 	use: {
 		baseURL: `http://localhost:${PORT}/`,
 		trace: 'retain-on-failure',
+		// The app registers its service worker after the first result (phase-4.md 9.1): blocked here,
+		// so caching and routing never reach a spec. Only the service worker specs allow it
+		// (tests/e2e/lib/sw-rig.ts: offline.spec.ts, pwa-update.spec.ts; 13.4).
+		serviceWorkers: 'block',
 	},
 	projects: [
 		{ name: 'desktop', use: { ...devices['Desktop Chrome'], launchOptions } },

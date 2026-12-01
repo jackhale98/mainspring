@@ -78,8 +78,13 @@
 	const layout = new LayoutState();
 	// The chart panel's view (desktop, tablet) and the People tab's segment (phone), per plan.
 	const people = new PeopleViewState({ linked: params.get('view') });
-	// A newer deployed build offers a reload (ADR-0012).
-	const updates = new AppUpdates({ url: sitePath('version.json'), visibility: document });
+	// A newer deployed build offers a reload (ADR-0012); so does a service worker that waits (#6).
+	const updates = new AppUpdates({
+		url: sitePath('version.json'),
+		visibility: document,
+		worker: app.pwa,
+		say: (m) => app.edits?.say(m),
+	});
 	updates.start();
 	// End-to-end tests only, with ?hooks=edits: the hook's module is fetched only then (edit-hooks.ts).
 	const offHooks = installHookLazily(params, 'edits', () =>
@@ -148,6 +153,16 @@
 		const key = app.planKey;
 		if (key === '') return;
 		untrack(() => followPrefs(serial, key));
+	});
+
+	// The service worker registers after the first schedule result, in an idle task, so a first open
+	// is not slowed and the engine files come from the HTTP cache (phase-4.md 9.1, 12.2).
+	$effect(() => {
+		if (app.run?.latest) untrack(() => app.pwa.start());
+	});
+	// A plan kept in this browser: persistent storage is asked for, but never on a first visit (9.4).
+	$effect(() => {
+		if (app.keeping.keep.kind === 'stored') untrack(() => app.pwa.planKept());
 	});
 
 	// The address names a sample only while that sample is open unstored (`?sample=` opens it, the

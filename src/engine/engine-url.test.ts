@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { describe, expect, it } from 'vitest';
-import { engineDirUrl } from './engine-url.ts';
+import { engineDirUrl, engineManifestUrl } from './engine-url.ts';
 
 const WORKER = 'https://example.test/mainspring/_astro/worker.abc123.js';
 
@@ -28,5 +28,17 @@ describe('engineDirUrl', () => {
 	it('resolves the asset names of the manifest inside the directory', () => {
 		const dir = engineDirUrl('/mainspring/', WORKER);
 		expect(new URL('manifest.json', dir).pathname).toBe('/mainspring/engine/manifest.json');
+	});
+});
+
+describe('engineManifestUrl', () => {
+	it('names the build that asks, and the assets still resolve beside it', () => {
+		const url = engineManifestUrl(engineDirUrl('/mainspring/', WORKER), '3f2a91bc-202611131402');
+		expect(url.href).toBe(
+			'https://example.test/mainspring/engine/manifest.json?build=3f2a91bc-202611131402',
+		);
+		expect(new URL('ruby.4b814fc9d135.wasm.gz', url).href).toBe(
+			'https://example.test/mainspring/engine/ruby.4b814fc9d135.wasm.gz',
+		);
 	});
 });

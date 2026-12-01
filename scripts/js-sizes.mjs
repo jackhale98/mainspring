@@ -13,7 +13,9 @@
 //      load does, after the editor mounts; that is reported, not enforced);
 //   2. the total gzip of every script in dist/_astro: a guard of 700,000 bytes against accidents,
 //      enforced;
-//   3. each named lazy chunk (CHUNK_CAPS, matched by file name): its own cap, enforced.
+//   3. each named lazy chunk (CHUNK_CAPS, matched by file name): its own cap, enforced;
+//   4. reported only: the service worker script, dist/sw.js (phase-4.md 12.1), which no page load
+//      counts.
 //
 //   npm run build
 //   node scripts/js-sizes.mjs --serve [--out file.json]      serves dist itself, as Pages does
@@ -155,7 +157,26 @@ export const CHUNK_CAPS = [
 	// The three-way merge (T6, phase-4.md 6.4): fetched by the sync controller when a pull meets local
 	// text, or a conflict is shown (16,338 bytes on 2026-11-30).
 	{ name: 'merge', pattern: /^merge\./, cap: 18_000, lazy: true },
+	// The service worker's registration (T11, phase-4.md 9.1, 9.4): registering, its status, the
+	// update flow's effects and the persistence request. A first load fetches it in an idle task after
+	// the first result, so the measured first loads count it, as they count health-checks. 1,196
+	// bytes on 2026-12-01; 1,435 after the T11 reviews (Reload kept offline and said, a worker of another
+	// build, the store before the reload, a failed install retried). sw.js itself is not page JS: it
+	// is reported apart (`serviceWorker`).
+	{ name: 'pwa-register', pattern: /^pwa-register\./, cap: 1_600 },
 ];
+
+/**
+ * The service worker script (phase-4.md 12.1: reported separately, not counted in a first load):
+ * the browser fetches it when the page registers it and on each update check, past the HTTP cache.
+ * Null when the build has none.
+ */
+export function serviceWorkerSize(dir) {
+	const file = path.join(dir, 'sw.js');
+	if (!fs.existsSync(file)) return null;
+	const buf = fs.readFileSync(file);
+	return { file: 'sw.js', raw: buf.length, gzip: gzip(buf) };
+}
 
 /** The caps whose pattern matches no built file: the split moved, and the cap guards nothing. */
 export function unmatchedCaps(files) {
@@ -292,6 +313,8 @@ async function measurePage(page, base, query, viewChunks) {
 	page.on('response', async (res) => {
 		const url = res.url();
 		if (!/\.js(\?|$)/.test(url) || !url.startsWith(base)) return;
+		// The service worker script is not page JS (serviceWorkerSize).
+		if (/\/sw\.js(\?|$)/.test(url)) return;
 		try {
 			const body = await res.body();
 			seen.set(url, { raw: body.length, gzip: gzip(body) });
@@ -408,6 +431,7 @@ async function main() {
 	const total = files.reduce((n, f) => n + f.gzip, 0);
 	const result = {
 		distTotal: { files: files.length, gzipBytes: total, cap: TOTAL_CAP },
+		serviceWorker: serviceWorkerSize(path.join(process.cwd(), 'dist')),
 		biggest: files.slice(0, 6),
 		chunkCaps: CHUNK_CAPS.map((c) => ({
 			name: c.name,
@@ -452,6 +476,10 @@ async function main() {
 			`Returning visit (a stored plan restored, not capped), Visual: **${kb(result.returningVisual.gzipBytes)}**; Text: **${kb(result.returningText.gzipBytes)}**.`,
 		);
 	}
+	if (result.serviceWorker)
+		lines.push(
+			`Service worker \`sw.js\` (not in a first load): **${kb(result.serviceWorker.gzip)}** (${result.serviceWorker.raw} bytes raw).`,
+		);
 	if (result.peopleViews)
 		lines.push(
 			`People views, all ${result.peopleViews.files} lazy chunks together: **${kb(result.peopleViews.gzipBytes)}** of ${kb(PEOPLE_VIEWS_CAP)}.`,

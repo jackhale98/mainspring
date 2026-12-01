@@ -49,9 +49,10 @@
  * A stored plan that cannot be opened (the store or the keeper chunk failed, or it is damaged)
  * leaves the last-plan pointer alone: a sample opens meanwhile and the notice offers Retry. Opening
  * a folder or files, Save to… a folder and Export (T5) are plan-files.ts, a lazy chunk; "which
- * plan?" waits in `planQuestion` unless the caller asks it itself. GitHub, the sync controller and
- * the service worker's state are T7, T8, T11 and T15's: until then those members answer that
- * nothing is available.
+ * plan?" waits in `planQuestion` unless the caller asks it itself. GitHub and the sync controller
+ * are T7, T8 and T15's: until then those members answer that nothing is available. The service
+ * worker, install and persistence are `pwa` (lib/app/pwa.svelte.ts); the update's Reload asks first
+ * only for what `reloadQuestion` names (ADR-0012 amendment).
  *
  * The editor packages are not imported here: `ensureEditor` loads them (editor-bundle.ts) when an
  * editor first mounts and then gives each workspace its editor support, so a Visual-first load
@@ -117,7 +118,9 @@ import { statusView, type StatusView } from './status';
 import { browserStorage, LAST_PLAN_KEY, readPref, writePref } from './storage';
 import { MARKER_KEY } from '../storage/marker';
 import type { ListedStorage } from './storage';
-import { INITIAL_PWA_STATE, type PwaState } from '../../pwa/messages';
+import { BUILD } from '../app/build';
+import { AppPwa } from '../app/pwa.svelte';
+import { reloadQuestion, reloadQuestionText, type ReloadQuestion } from '../app/reload-question';
 import type { LocalStore } from '../storage/store-types';
 import { storageError, type WorkspaceId } from '../storage/types';
 import type { SyncController, SyncOutcome } from '../sync/types';
@@ -188,6 +191,8 @@ export interface AppStateOptions {
 	keeper?: () => Promise<typeof import('./plan-keeper')>;
 	/** Loads the plan-files chunk; default `import('./plan-files')` (tests hold it back or fail it). */
 	files?: () => Promise<typeof import('./plan-files')>;
+	/** The PWA's state (pwa.svelte.ts); default one for this build and `prefs`. */
+	pwa?: AppPwa;
 }
 
 /** How long a format message stays in the toolbar. */
@@ -219,8 +224,15 @@ export class AppState implements AppStorageState {
 	 */
 	sync = $state.raw<SyncController | null>(null);
 	#syncToken = 0;
-	/** The service worker's state is T11's. */
-	readonly pwa: PwaState = INITIAL_PWA_STATE;
+	/** The service worker, install and persistence (lib/app/pwa.svelte.ts, T11). */
+	readonly pwa: AppPwa;
+	/**
+	 * The conflict view is open: the update's Reload asks first (ADR-0012 amendment). The conflict
+	 * view (T16) sets it while it is open.
+	 */
+	conflictViewOpen = $state(false);
+	/** Save to… calls writing files now (`saveTo`, `saveToFolder`): the update's Reload asks first. */
+	#saving = $state(0);
 	#label = $state('');
 	/**
 	 * When an edit last deleted the plan's last task (ms), or 0. The empty state that appears then
@@ -396,6 +408,19 @@ export class AppState implements AppStorageState {
 		this.#docsOption = opts.docs ?? null;
 		this.#idle = opts.idle;
 		this.#prefs = opts.prefs === undefined ? browserStorage() : opts.prefs;
+		// Before anything is kept: whether plans were kept on an earlier visit decides the persistence request.
+		this.pwa =
+			opts.pwa ??
+			new AppPwa({
+				build: BUILD.id,
+				prefs: this.#prefs,
+				flush: () => this.flush(),
+				// Asked again right before the update's reload: a save may have begun meanwhile.
+				ask: () => {
+					const q = this.reloadQuestion;
+					return q === null || this.#confirm(reloadQuestionText(q));
+				},
+			});
 		this.keeping = new Keeping(
 			{
 				current: () => this.#current?.ws ?? null,
@@ -527,10 +552,12 @@ export class AppState implements AppStorageState {
 
 	/** Save to… a folder (plan-files.ts); GitHub is T8's. */
 	saveTo(target: Location): Promise<SyncOutcome> {
-		return this.#files((m, h) => m.saveTo(h, target), {
-			kind: 'failed',
-			error: storageError('server', 'plan-files: chunk'),
-		});
+		return this.#writing(() =>
+			this.#files((m, h) => m.saveTo(h, target), {
+				kind: 'failed',
+				error: storageError('server', 'plan-files: chunk'),
+			}),
+		);
 	}
 
 	/** The folder picker for Save to… (inside a user gesture); null when closed or refused. */
@@ -548,7 +575,32 @@ export class AppState implements AppStorageState {
 	 * is said in the toasts' line (plan-files.ts `saveToFolder`). Null when the picker was closed.
 	 */
 	saveToFolder(): Promise<SyncOutcome | null> {
-		return this.#files((m, h) => m.saveToFolder(h), null);
+		return this.#writing(() => this.#files((m, h) => m.saveToFolder(h), null));
+	}
+
+	/** Counts a Save to… while it writes (`reloadQuestion`). */
+	async #writing<T>(f: () => Promise<T>): Promise<T> {
+		this.#saving++;
+		try {
+			return await f();
+		} finally {
+			this.#saving--;
+		}
+	}
+
+	/**
+	 * Why the update's Reload asks first, or null (ADR-0012 amendment; lib/app/pwa-update.ts): stored
+	 * plans survive a reload, so only changes that are only in this tab, a save or commit in flight
+	 * and an open conflict view ask. Read it after `flush()`.
+	 */
+	get reloadQuestion(): ReloadQuestion | null {
+		return reloadQuestion({
+			// Not `dirty`: unsent changes are stored and survive the reload (T7).
+			unkept: this.unkept,
+			saving: this.#saving > 0,
+			sync: this.sync,
+			conflictViewOpen: this.conflictViewOpen,
+		});
 	}
 
 	/**
@@ -1409,6 +1461,7 @@ export class AppState implements AppStorageState {
 		this.#token++;
 		this.#teardown();
 		this.health.dispose();
+		this.pwa.dispose();
 		this.#offKeys();
 		this.#offEffects();
 		this.#offClient();

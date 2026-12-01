@@ -6,6 +6,7 @@ import { EngineFailure } from './failure';
 import {
 	docsRef,
 	gunzip,
+	isAssetCheckFailure,
 	isGzip,
 	loadAsset,
 	loadManifest,
@@ -148,6 +149,28 @@ describe('openAsset', () => {
 		expect(wrong.message).toContain('integrity');
 		const broken = await rejection(openAsset(ref, new Uint8Array([0x1f, 0x8b, 8, 0, 1, 2])));
 		expect(broken.message).toContain('gzip');
+	});
+
+	it('marks the failed checks, so the worker fetches the files again past the caches', async () => {
+		const ref: AssetRef = {
+			path: 'x.json.gz',
+			sha256: await sha256Hex(enc.encode('abc')),
+			bytes: 3,
+			rawBytes: 3,
+		};
+		for (const bytes of [
+			enc.encode('abcd'),
+			enc.encode('abd'),
+			new Uint8Array([0x1f, 0x8b, 8, 0, 1, 2]),
+		]) {
+			expect(isAssetCheckFailure(await rejection(openAsset(ref, bytes)))).toBe(true);
+		}
+		// A download that failed, a bad manifest or anything else is not a failed check.
+		const asset = await rejection(loadAsset(loaderFor(new Map()), ref));
+		expect(isAssetCheckFailure(asset)).toBe(false);
+		expect(isAssetCheckFailure(new EngineFailure('boot', 'x'))).toBe(false);
+		expect(isAssetCheckFailure(null)).toBe(false);
+		expect(isAssetCheckFailure('integrity')).toBe(false);
 	});
 });
 

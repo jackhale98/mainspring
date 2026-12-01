@@ -120,8 +120,9 @@ describe('AppState and the keyword docs (ADR-0017)', () => {
 		expect(fetch).not.toHaveBeenCalled();
 		await app.ensureEditor();
 		await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+		// The manifest names this page's build ("dev" in tests), T11 review M1.
 		expect(String(fetch.mock.calls[0]?.[0])).toBe(
-			new URL('/engine/manifest.json', location.href).href,
+			new URL('/engine/manifest.json?build=dev', location.href).href,
 		);
 		expect(client.syntaxCalls).toBe(0);
 	});

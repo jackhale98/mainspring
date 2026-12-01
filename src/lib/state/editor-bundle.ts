@@ -13,7 +13,8 @@
 import { EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { createEngineDocsLoader, type EngineDocsLoader } from '../../engine/docs-asset';
-import { engineDirUrl } from '../../engine/engine-url';
+import { engineDirUrl, engineManifestUrl } from '../../engine/engine-url';
+import { BUILD } from '../app/build';
 import {
 	docsAtCursor,
 	docsAtCursorWithin,
@@ -36,7 +37,7 @@ export type { EngineDocsLoader };
  */
 export function engineDocsLoader(): EngineDocsLoader {
 	const dir = engineDirUrl(import.meta.env.BASE_URL, location.href);
-	return createEngineDocsLoader({ manifestUrl: new URL('manifest.json', dir) });
+	return createEngineDocsLoader({ manifestUrl: engineManifestUrl(dir, BUILD.id) });
 }
 
 /**

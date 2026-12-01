@@ -793,6 +793,18 @@ export const strings = {
 		current: 'Up to date',
 		unknown: 'Could not check',
 		confirmReload: 'Reloading discards your changes to this plan. Reload anyway?',
+		/** The update's Reload while a save or a commit runs (ADR-0012 amendment). */
+		confirmSaving: 'A save or a commit is still running, and reloading stops it. Reload anyway?',
+		/** The update's Reload while the conflict view is open (ADR-0012 amendment). */
+		confirmConflict: 'Reloading closes the conflict view. Reload anyway?',
+		/** The popover's offline line (phase-4.md 9.1): the service worker has the app and the engine. */
+		offline: 'Offline',
+		offlineReady: 'Ready to work offline',
+		offlinePreparing: 'Getting ready to work offline',
+		/** Reload with a newer build announced, offline and with nothing waiting (T11 re-review). */
+		offlineLater: 'You are offline: the new version loads the next time you are online.',
+		/** The first install of the service worker failed (review L5); it is tried again later. */
+		offlineFailed: 'Not available offline yet; Mainspring tries again later',
 	},
 	home: {
 		openApp: 'Open the app',
