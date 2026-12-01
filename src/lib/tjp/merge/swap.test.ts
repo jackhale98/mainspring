@@ -151,3 +151,20 @@ describe('an identical addition kept once at the start of a conflict both sides 
 		for (const text of [r.ab, r.ba]) expect(count(text, /rate 120\.5/g)).toBe(1);
 	});
 });
+
+describe('an identical addition kept once elsewhere than the other side’s copy (seed 1920630968)', () => {
+	it('one side adds it after a statement, the other at the top and deletes that statement', () => {
+		const head = (top: string, body: string): string =>
+			`project p "P" 2027-01-04 +3m {\n${top}  now 2027-01-04\n${body}  weekstartsmonday\n}\n`;
+		const r = both(
+			head('', '  timezone "UTC"\n'),
+			head('', '  timezone "UTC"\n  currency "EUR"\n'),
+			head('  currency "EUR"\n', ''),
+		);
+		expect(r.c).toEqual([]);
+		for (const text of [r.ab, r.ba]) {
+			expect(count(text, /currency "EUR"/g)).toBe(1);
+			expect(text).not.toContain('timezone');
+		}
+	});
+});

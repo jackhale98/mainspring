@@ -172,30 +172,22 @@ export function twinEnds(
 
 /**
  * The side whose run, apart from statements that stand in for one the plan left out of the other
- * side's gap, is the base's: there that side changed nothing the other did not, and the other
- * side's run is taken with the stand-ins at their partners' places. A stand-in is one of ours'
- * holds (its theirs' statement left out, here or elsewhere) or the copy kept of an identical
- * addition whose twin is left out of the other side's gap. With the stand-ins left in, the token
- * diff saw both sides change the run, while the swapped merge (the other copy kept, or theirs'
- * statement held) saw one: the same edits gave a finer conflict one way round only (seeds
- * 1862099294, 1724370402, 1387402344).
+ * side, is the base's: there that side changed nothing the other did not, and the other side's
+ * run is taken with each stand-in at its partner's place when the partner is in the run's gap.
+ * A stand-in is one of ours' holds (its theirs' statement left out) or the copy kept of an
+ * identical addition (its twin left out), wherever the partner is. With the stand-ins left in,
+ * the token diff saw both sides change the run, while the swapped merge (the other copy kept, or
+ * theirs' statement held) saw one: the same edits gave a finer conflict, or none, one way round
+ * only (seeds 1862099294, 1724370402, 1387402344, 1920630968).
  */
 function standIn(
 	cx: Cx,
 	mid: Tri<Element[]>,
-	gaps: Tri<Element[]>,
 	plan: BlockPlan,
 	base: string,
 ): { yields: 1 | 2; stands: Map<string, Element> } | null {
 	const kept = new Map([...plan.twins].map(([gone, k]) => [k, gone]));
 	for (const yields of [1, 2] as const) {
-		const other: SideIx = yields === 1 ? 2 : 1;
-		const gone = new Set(
-			gaps[other].flatMap((e) => {
-				const st = only(e);
-				return st && plan.drops.has(at(other, st)) ? [at(other, st)] : [];
-			}),
-		);
 		const stands = new Map<string, Element>();
 		const rest = mid[yields].filter((e) => {
 			const st = only(e);
@@ -204,7 +196,7 @@ function standIn(
 			const hold = yields === 1 ? plan.holds.get(k) : undefined;
 			const twin = kept.get(k);
 			if (hold) stands.set(at(2, hold.theirs), e);
-			else if (twin !== undefined && gone.has(twin)) stands.set(twin, e);
+			else if (twin !== undefined) stands.set(twin, e);
 			else return true;
 			return false;
 		});
@@ -327,14 +319,14 @@ export function emitPlanned(
 			mid[1].every((x) =>
 				mid[2].every((y) => independent(only(x) as SyntaxNode, ta, only(y) as SyntaxNode, tb)),
 			);
-		if (!both) stood = standIn(cx, mid, gaps, plan, t[0]);
+		if (!both) stood = standIn(cx, mid, plan, t[0]);
 		if (!both && !stood) return false;
 	}
 	const one = (s: SideIx, e: Element): void => emitOne(cx, s, e, pos, parent, plan);
 	for (const e of run[1].slice(0, p)) emit(cx, 1, whole(e));
 	if (stood) {
-		// The other side's run, each stand-in at its partner's place; a hold whose theirs' statement
-		// is elsewhere keeps its place before or after the rest of its side's run.
+		// The other side's run, each stand-in at its partner's place; a stand-in whose partner is
+		// elsewhere keeps its place before or after the rest of its side's run.
 		const { yields, stands } = stood;
 		const taken: SideIx = yields === 1 ? 2 : 1;
 		const key = (e: Element): string | null => {
