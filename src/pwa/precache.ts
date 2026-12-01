@@ -10,8 +10,9 @@
  *   names, so each is checked against its SHA-256 when it is cached). The engine assets the
  *   engine manifest names (ruby, bundle, docs; ADR-0017) go to `engineCacheName(base)` by hashed
  *   names, checked by SHA-256 of the file as published (or of the uncompressed bytes when a server
- *   removed the gzip layer). ruby.wasm is kept uncompressed under its published URL, as
- *   `application/wasm` (`storesUncompressed`; 9.3), unless that is over the quota (`isQuotaError`).
+ *   removed the gzip layer). In Chromium, ruby.wasm is kept uncompressed under its published URL,
+ *   as `application/wasm` (`storesUncompressed`, `hasWasmCodeCache`; 9.3), unless that is over the
+ *   quota (`isQuotaError`); WebKit keeps it as published.
  *   Every URL holds the base path (ADR-0006).
  * - **Routing** (`route`). Same-origin GET under the base only. Navigations to a page get the
  *   cached page with the search ignored (`/app?sample=…` opens the shell); this build's files are
@@ -271,13 +272,46 @@ export function expectedEngineSha(e: EngineEntry, fetched: Uint8Array): string {
 	return isGzip(fetched) ? e.sha256 : e.rawSha256;
 }
 
+/** What the service worker knows of the browser it runs in (`navigator` in its scope). */
+export interface BrowserIdentity {
+	readonly userAgent: string;
+	/** `navigator.userAgentData.brands`: User-Agent Client Hints, which only Chromium has. */
+	readonly brands?: readonly { readonly brand: string }[];
+}
+
+/**
+ * Whether the browser keeps a wasm code cache, so that ruby.wasm is worth keeping uncompressed
+ * (phase-4.md 9.3, 9.4; the user, 2026-12-01, T12 review L1): Chromium (V8) only. WebKit has no wasm
+ * code cache, and there the uncompressed copy would cost about 21 MB for nothing.
+ *
+ * Why this test: the code cache cannot be detected as a feature (`compileStreaming` exists in WebKit
+ * too, and nothing tells whether a compile was cached), so the engine is identified instead.
+ * - **Client Hints first.** `userAgentData` exists only in Chromium (90 and later), in pages and in
+ *   workers, and its brands name "Chromium" in Chrome, Edge, Opera, Samsung Internet and the rest; a
+ *   page cannot change them, unlike the user agent string.
+ * - **The user agent string otherwise** (a Chromium before 90, or one whose brands leave Chromium
+ *   out): `Chrome/<n>` (`HeadlessChrome/` included), but never on iOS, where every browser is WebKit
+ *   whatever it calls itself (Chrome is `CriOS`, Firefox `FxiOS`, Edge `EdgiOS`; an iPad says
+ *   `Macintosh` and no `Chrome/`), and not the old EdgeHTML Edge, whose string has `Chrome/` and
+ *   `Edge/`. Firefox has neither marker and is left out, like WebKit.
+ * A wrong "no" costs only the code cache; a wrong "yes" costs only the larger entry. Either way the
+ * engine boots: the worker takes any form (src/engine/manifest.ts).
+ */
+export function hasWasmCodeCache(b: BrowserIdentity): boolean {
+	if (b.brands?.some((x) => x.brand === 'Chromium')) return true;
+	const ua = b.userAgent;
+	if (/\b(?:iPhone|iPad|iPod)\b|\b(?:CriOS|FxiOS|EdgiOS)\//.test(ua)) return false;
+	return /Chrome\/\d/.test(ua) && !/\bEdge\/\d/.test(ua);
+}
+
 /**
  * Whether the engine cache keeps an asset uncompressed (phase-4.md 9.3): ruby.wasm, as
  * `application/wasm` (`WASM_HEADERS`), which `WebAssembly.compileStreaming` takes and Chromium's
- * code cache attaches to. The bundle and docs stay as published.
+ * code cache attaches to, and only where there is a code cache (`hasWasmCodeCache`). The bundle and
+ * docs, and ruby.wasm in WebKit, stay as published.
  */
-export function storesUncompressed(e: Pick<EngineEntry, 'role'>): boolean {
-	return e.role === 'ruby';
+export function storesUncompressed(e: Pick<EngineEntry, 'role'>, codeCache: boolean): boolean {
+	return codeCache && e.role === 'ruby';
 }
 
 /** The headers of an uncompressed ruby.wasm in the engine cache. */
@@ -291,12 +325,20 @@ export function isWasmType(type: string | null): boolean {
 }
 
 /**
- * Whether a cached engine entry is to be put in again uncompressed: ruby.wasm that an older build
- * (T11) kept as published. After a write over the quota (`isQuotaError`) it is the published file
- * again, and the next install tries once more.
+ * The form a cached ruby.wasm is to be put in again at the next install, or null to keep it:
+ * - `uncompressed`: Chromium, and the entry is as published (an older build, T11, kept it so, or a
+ *   write was over the quota, `isQuotaError`, and the next install tries once more);
+ * - `published`: WebKit, and a T12 build kept it uncompressed: it goes back to the published file.
  */
-export function upgradable(e: Pick<EngineEntry, 'role'>, cachedType: string | null): boolean {
-	return storesUncompressed(e) && !isWasmType(cachedType);
+export function convertTo(
+	e: Pick<EngineEntry, 'role'>,
+	cachedType: string | null,
+	codeCache: boolean,
+): 'uncompressed' | 'published' | null {
+	if (e.role !== 'ruby') return null;
+	const want = storesUncompressed(e, codeCache);
+	if (want === isWasmType(cachedType)) return null;
+	return want ? 'uncompressed' : 'published';
 }
 
 /** Whether a failed `Cache.put` was over the storage quota. */

@@ -231,6 +231,24 @@ export const engineEntries = (page: Page, base: string): Promise<string[]> =>
 		engineCacheName(base),
 	);
 
+/**
+ * Whether the service worker keeps ruby.wasm uncompressed in this browser: Chromium, which has a
+ * wasm code cache (src/pwa/precache.ts `hasWasmCodeCache`; the user, 2026-12-01). WebKit keeps the
+ * published file and its worker gunzips it, so it never boots streamed from the cache.
+ */
+export const keepsUncompressed = (page: Page): boolean =>
+	page.context().browser()?.browserType().name() === 'chromium';
+
+/** The engine cache entry this browser keeps of the published ruby.wasm `interp` (9.3). */
+export function keptEntry(
+	interp: { bytes: number; rawBytes: number },
+	uncompressed: boolean,
+): { bytes: number; type: string } {
+	return uncompressed
+		? { bytes: interp.rawBytes, type: 'application/wasm' }
+		: { bytes: interp.bytes, type: 'application/gzip' };
+}
+
 /** The published ruby.wasm of the build in `dir`: its URL path under `base` and both its sizes. */
 export function publishedInterpreter(
 	base: string,

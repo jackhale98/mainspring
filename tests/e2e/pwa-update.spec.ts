@@ -11,9 +11,10 @@
 // "Cancel" keeps the page, and once the save is done Reload goes ahead without asking. The iPhone has
 // no folder to save to (and GitHub commits come with T7), so there it shows that nothing asks.
 //
-// An engine cache that a build before T12 filled holds ruby.wasm as published (gzip): the next
-// build's install puts it in again uncompressed, so the reloaded page compiles it as it streams
-// (phase-4.md 9.3).
+// ruby.wasm in the engine cache in the other form than this browser keeps (phase-4.md 9.3, 9.4):
+// the published file that T11 kept, in Chromium, or the uncompressed copy a T12 build kept, in
+// WebKit. The next build's install puts it in again in this browser's form, and the reloaded page
+// boots from it (streamed in Chromium, gunzipped in WebKit).
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
@@ -28,6 +29,8 @@ import {
 	engineCacheEntry,
 	engineEntries,
 	expect,
+	keepsUncompressed,
+	keptEntry,
 	publishedInterpreter,
 	readyOffline,
 	test,
@@ -332,17 +335,22 @@ test('a tab opened while a new worker waits leaves the new build whole: after Re
 	await scheduled(offline);
 });
 
-test('ruby.wasm that an older build kept as published is kept uncompressed by the next install (T12)', async ({
+test('ruby.wasm in the other form is put in again in this browser’s form by the next install (T12)', async ({
 	page,
 	site,
 }, info) => {
 	const phone = info.project.name !== 'desktop';
 	const interp = publishedInterpreter(site.base);
+	const uncompressed = keepsUncompressed(page);
 	await page.goto('app?sample=ui-basic&mode=visual');
 	await scheduled(page);
 	await readyOffline(page);
-	// The engine cache as T11 filled it: the published file, as Pages serves it. The test path is not
-	// the service worker's, so the bytes come from the server as published.
+	expect(await engineCacheEntry(page, site.base, interp.url)).toEqual(
+		keptEntry(interp, uncompressed),
+	);
+	// The other form: in Chromium the published file, as T11 kept it (Pages serves it as gzip); in
+	// WebKit the uncompressed copy a T12 build kept. The test path is not the service worker's, so
+	// the bytes come from the server as published.
 	site.override(
 		't12-published-interp.gz',
 		fs.readFileSync(path.join(DIST, interp.url.slice(site.base.length))),
@@ -350,27 +358,36 @@ test('ruby.wasm that an older build kept as published is kept uncompressed by th
 		'no-store',
 	);
 	await page.evaluate(
-		async ([name, key, from]) => {
-			const gz = await (await fetch(from)).arrayBuffer();
-			await (
-				await caches.open(name)
-			).put(key, new Response(gz, { headers: { 'Content-Type': 'application/gzip' } }));
+		async ([name, key, from, toWasm]) => {
+			const gz = await fetch(from);
+			const response = toWasm
+				? new Response(
+						await new Response(gz.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),
+						{ headers: { 'Content-Type': 'application/wasm' } },
+					)
+				: new Response(await gz.arrayBuffer(), {
+						headers: { 'Content-Type': 'application/gzip' },
+					});
+			await (await caches.open(name)).put(key, response);
 		},
-		[engineCacheName(site.base), interp.url, `${site.base}t12-published-interp.gz`] as const,
+		[
+			engineCacheName(site.base),
+			interp.url,
+			`${site.base}t12-published-interp.gz`,
+			!uncompressed,
+		] as const,
 	);
-	expect(await engineCacheEntry(page, site.base, interp.url)).toEqual({
-		bytes: interp.bytes,
-		type: 'application/gzip',
-	});
+	expect(await engineCacheEntry(page, site.base, interp.url)).toEqual(
+		keptEntry(interp, !uncompressed),
+	);
 	site.override('sw.js', nextServiceWorker());
 	site.override('version.json', JSON.stringify({ id: NEXT, builtAt: '2099-12-31T23:59:00Z' }));
 	await checkForUpdates(page, phone);
 	await expect.poll(() => waitingState(page), { timeout: READY_TIMEOUT_MS }).toBe('installed');
-	// The waiting worker's install put it in again, checked, uncompressed.
-	expect(await engineCacheEntry(page, site.base, interp.url)).toEqual({
-		bytes: interp.rawBytes,
-		type: 'application/wasm',
-	});
+	// The waiting worker's install put it in again, checked, in this browser's form.
+	expect(await engineCacheEntry(page, site.base, interp.url)).toEqual(
+		keptEntry(interp, uncompressed),
+	);
 	if (!phone) await page.keyboard.press('Escape');
 	const loaded = page.waitForEvent('load');
 	const boots = engineBoots(page);
@@ -378,5 +395,5 @@ test('ruby.wasm that an older build kept as published is kept uncompressed by th
 	await loaded;
 	await scheduled(page);
 	await expect.poll(() => boots.length).toBeGreaterThan(0);
-	expect(boots.at(-1)?.streamed).toBe(true);
+	expect(boots.every((b) => b.streamed === uncompressed)).toBe(true);
 });

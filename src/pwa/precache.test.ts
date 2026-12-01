@@ -23,7 +23,8 @@ import {
 	isQuotaError,
 	isWasmType,
 	storesUncompressed,
-	upgradable,
+	convertTo,
+	hasWasmCodeCache,
 	WASM_HEADERS,
 	type Precache,
 	type RouteRequest,
@@ -305,10 +306,11 @@ describe('status (6.6 contract notes)', () => {
 });
 
 describe('the uncompressed ruby.wasm (phase-4.md 9.3)', () => {
-	it('keeps only the interpreter uncompressed, typed so that compileStreaming takes it', () => {
-		expect(storesUncompressed({ role: 'ruby' })).toBe(true);
-		expect(storesUncompressed({ role: 'bundle' })).toBe(false);
-		expect(storesUncompressed({ role: 'docs' })).toBe(false);
+	it('keeps only the interpreter uncompressed, and only with a code cache', () => {
+		expect(storesUncompressed({ role: 'ruby' }, true)).toBe(true);
+		expect(storesUncompressed({ role: 'ruby' }, false)).toBe(false);
+		expect(storesUncompressed({ role: 'bundle' }, true)).toBe(false);
+		expect(storesUncompressed({ role: 'docs' }, true)).toBe(false);
 		expect(new Headers(WASM_HEADERS).get('content-type')).toBe('application/wasm');
 		expect(isWasmType(new Headers(WASM_HEADERS).get('content-type'))).toBe(true);
 	});
@@ -321,12 +323,18 @@ describe('the uncompressed ruby.wasm (phase-4.md 9.3)', () => {
 		expect(isWasmType(null)).toBe(false);
 	});
 
-	it('puts in again the ruby.wasm an older build kept as published, and nothing else', () => {
-		expect(upgradable({ role: 'ruby' }, 'application/gzip')).toBe(true);
-		expect(upgradable({ role: 'ruby' }, null)).toBe(true);
-		expect(upgradable({ role: 'ruby' }, 'application/wasm')).toBe(false);
-		expect(upgradable({ role: 'bundle' }, 'application/gzip')).toBe(false);
-		expect(upgradable({ role: 'docs' }, null)).toBe(false);
+	it('converts ruby.wasm to the form this browser keeps, and nothing else', () => {
+		// Chromium: an entry as published (T11, or a write over the quota) goes in uncompressed.
+		expect(convertTo({ role: 'ruby' }, 'application/gzip', true)).toBe('uncompressed');
+		expect(convertTo({ role: 'ruby' }, null, true)).toBe('uncompressed');
+		expect(convertTo({ role: 'ruby' }, 'application/wasm', true)).toBeNull();
+		// WebKit: an uncompressed entry (a T12 build) goes back to the published file.
+		expect(convertTo({ role: 'ruby' }, 'application/wasm', false)).toBe('published');
+		expect(convertTo({ role: 'ruby' }, 'application/gzip', false)).toBeNull();
+		for (const codeCache of [true, false]) {
+			expect(convertTo({ role: 'bundle' }, 'application/gzip', codeCache)).toBeNull();
+			expect(convertTo({ role: 'docs' }, 'application/wasm', codeCache)).toBeNull();
+		}
 	});
 
 	it('tells a write over the quota from any other failure', () => {
@@ -336,5 +344,93 @@ describe('the uncompressed ruby.wasm (phase-4.md 9.3)', () => {
 		expect(isQuotaError(new TypeError('network'))).toBe(false);
 		expect(isQuotaError(null)).toBe(false);
 		expect(isQuotaError('QuotaExceededError')).toBe(false);
+	});
+});
+
+describe('hasWasmCodeCache (the user, 2026-12-01: Chromium only)', () => {
+	const UA = {
+		chromeWindows:
+			'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+		chromeMac:
+			'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+		headless:
+			'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/156.0.0.0 Safari/537.36',
+		chromeAndroid:
+			'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+		samsung:
+			'Mozilla/5.0 (Linux; Android 14; SM-S911B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/25.0 Chrome/121.0.0.0 Mobile Safari/537.36',
+		edge: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0',
+		opera:
+			'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 OPR/116.0.0.0',
+		safariMac:
+			'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15',
+		safariIphone:
+			'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1',
+		chromeIos:
+			'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1',
+		chromeIpad:
+			'Mozilla/5.0 (iPad; CPU OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1',
+		firefoxIos:
+			'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/133.0 Mobile/15E148 Safari/605.1.15',
+		edgeIos:
+			'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 EdgiOS/131.0.2903.68 Mobile/15E148 Safari/605.1.15',
+		// iPadOS Safari asks for desktop sites: a Mac string, and no Chrome/.
+		ipadDesktop:
+			'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15',
+		firefox: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0',
+		firefoxAndroid: 'Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0',
+		edgeHtml:
+			'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/70.0.3538.102 Safari/537.36 Edge/18.19045',
+		// Playwright's WebKit (the iPhone 14 project's engine) on Linux.
+		wpe: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15',
+	};
+	const brands = (...names: string[]) => names.map((brand) => ({ brand, version: '131' }));
+
+	it('says yes for Chromium on desktop and Android, by its user agent string', () => {
+		for (const k of [
+			'chromeWindows',
+			'chromeMac',
+			'headless',
+			'chromeAndroid',
+			'samsung',
+			'edge',
+			'opera',
+		] as const)
+			expect(hasWasmCodeCache({ userAgent: UA[k] }), k).toBe(true);
+	});
+
+	it('says no for WebKit, every iOS browser, Firefox and the old EdgeHTML', () => {
+		for (const k of [
+			'safariMac',
+			'safariIphone',
+			'chromeIos',
+			'chromeIpad',
+			'firefoxIos',
+			'edgeIos',
+			'ipadDesktop',
+			'firefox',
+			'firefoxAndroid',
+			'edgeHtml',
+			'wpe',
+		] as const)
+			expect(hasWasmCodeCache({ userAgent: UA[k] }), k).toBe(false);
+	});
+
+	it('trusts the Client Hints brands, which only Chromium has, before the string', () => {
+		// A Chromium with a reduced or changed string still says Chromium in its brands.
+		expect(
+			hasWasmCodeCache({ userAgent: 'Mozilla/5.0', brands: brands('Chromium', 'Google Chrome') }),
+		).toBe(true);
+		expect(
+			hasWasmCodeCache({
+				userAgent: UA.safariMac,
+				brands: brands('Not A(Brand', 'Chromium', 'Brave'),
+			}),
+		).toBe(true);
+		// Brands without Chromium leave it to the string.
+		expect(hasWasmCodeCache({ userAgent: UA.chromeWindows, brands: brands('Not A(Brand') })).toBe(
+			true,
+		);
+		expect(hasWasmCodeCache({ userAgent: UA.safariMac, brands: [] })).toBe(false);
 	});
 });
