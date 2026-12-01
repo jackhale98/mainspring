@@ -210,7 +210,11 @@ test('the picture goes to the clipboard as image/png where the browser takes it'
 	await openMenu(page, info);
 	await press(page.getByRole('menuitem', { name: 'Copy Gantt as image' }), info);
 	const toast = page.getByTestId('toast');
-	await expect(toast.filter({ hasText: 'Copied the Gantt as an image.' })).toBeVisible();
+	// The toast waits for the whole picture: the export chunk is fetched, the Gantt drawn and the
+	// clipboard written. On a loaded CI runner that took over 5 s twice in a row (2026-12-01).
+	await expect(toast.filter({ hasText: 'Copied the Gantt as an image.' })).toBeVisible({
+		timeout: 20_000,
+	});
 	await expect(toast.filter({ hasText: 'could not be made' })).toHaveCount(0);
 	if (!chromium) return;
 	const copied = await page.evaluate(async () => {
