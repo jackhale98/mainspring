@@ -5,6 +5,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
 	PERSIST_ASKED_KEY,
+	REGISTRATION_WAIT_MS,
 	startPwa,
 	TAKEOVER_MS,
 	type PwaEnv,
@@ -104,12 +105,12 @@ function rig(o: { controlled?: boolean; supported?: boolean; persisted?: boolean
 		supported: o.supported ?? true,
 		prefs: prefs(),
 	};
-	const timers: (() => void)[] = [];
+	const timers: { f: () => void; ms: number }[] = [];
 	const env: PwaEnv = {
 		container: c as unknown as ServiceWorkerContainer,
 		storage: { persist, persisted: async () => o.persisted ?? false },
 		reload,
-		setTimeout: (f) => timers.push(f),
+		setTimeout: (f, ms) => timers.push({ f, ms }),
 		clearTimeout: () => undefined,
 	};
 	const w = startPwa(host, env);
@@ -182,9 +183,9 @@ describe('startPwa', () => {
 		await tick();
 		c.reg.install();
 		await w.activate(true);
-		expect(timers).toHaveLength(1);
-		expect(TAKEOVER_MS).toBeGreaterThan(0);
-		timers[0]!();
+		const takeover = timers.filter((t) => t.ms === TAKEOVER_MS);
+		expect(takeover).toHaveLength(1);
+		takeover[0]!.f();
 		expect(reload).toHaveBeenCalledTimes(1);
 	});
 
@@ -224,6 +225,78 @@ describe('startPwa', () => {
 		expect(c.reg.unregistered).toBe(false);
 		expect(await w.activate(true)).toBe(false);
 		expect(c.reg.unregistered).toBe(true);
+	});
+
+	it('takes a registration that resolves with nothing (service workers blocked) as none', async () => {
+		const c = new FakeContainer(null);
+		c.register = async () => undefined as unknown as FakeRegistration;
+		const host: PwaHost = {
+			offlineReady: false,
+			updateWaiting: false,
+			persisted: null,
+			supported: true,
+			prefs: null,
+		};
+		const errors: unknown[] = [];
+		const onError = (e: unknown) => errors.push(e);
+		process.on('unhandledRejection', onError);
+		try {
+			const w = startPwa(host, {
+				container: c as unknown as ServiceWorkerContainer,
+				storage: null,
+				reload: () => undefined,
+				setTimeout: () => 0,
+				clearTimeout: () => undefined,
+			});
+			await tick();
+			w.update();
+			expect(await w.activate(true)).toBe(false);
+			await tick();
+			expect(errors).toEqual([]);
+			expect(host.updateWaiting).toBe(false);
+		} finally {
+			process.off('unhandledRejection', onError);
+		}
+	});
+
+	it('does not keep Reload waiting on a registration that never settles', async () => {
+		// A page no worker serves reloads plainly at once.
+		const fresh = new FakeContainer(null);
+		fresh.register = () => new Promise(() => undefined);
+		const plain = startPwa(
+			{ offlineReady: false, updateWaiting: false, persisted: null, supported: true, prefs: null },
+			{
+				container: fresh as unknown as ServiceWorkerContainer,
+				storage: null,
+				reload: () => undefined,
+				setTimeout: () => 0,
+				clearTimeout: () => undefined,
+			},
+		);
+		expect(await plain.activate(true)).toBe(false);
+		// A served page waits for the registration, but not for ever.
+		const c = new FakeContainer(new FakeWorker('activated'));
+		c.register = () => new Promise(() => undefined);
+		const waits: [() => void, number][] = [];
+		const host: PwaHost = {
+			offlineReady: false,
+			updateWaiting: false,
+			persisted: null,
+			supported: true,
+			prefs: null,
+		};
+		const w = startPwa(host, {
+			container: c as unknown as ServiceWorkerContainer,
+			storage: null,
+			reload: () => undefined,
+			setTimeout: (f, ms) => waits.push([f, ms]),
+			clearTimeout: () => undefined,
+		});
+		const done = w.activate(true);
+		await tick();
+		expect(waits.map(([, ms]) => ms)).toEqual([REGISTRATION_WAIT_MS]);
+		waits[0]![0]();
+		expect(await done).toBe(false);
 	});
 
 	it('looks for a new worker when the version check found a newer build', async () => {

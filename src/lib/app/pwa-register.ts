@@ -23,6 +23,11 @@ import { updatePending, updateStep, type UpdateEvent, type UpdatePhase } from '.
 export const PERSIST_ASKED_KEY = 'mainspring.persist-asked';
 /** How long Reload waits for the new worker to take over before it reloads anyway. */
 export const TAKEOVER_MS = 5_000;
+/**
+ * How long Reload waits for the registration it needs to look at; a registration that never
+ * settles (a browser that blocks service workers) must not keep the page from reloading.
+ */
+export const REGISTRATION_WAIT_MS = 3_000;
 
 /** What pwa.svelte.ts calls once this chunk is here. */
 export interface PwaWorker {
@@ -118,7 +123,9 @@ export function startPwa(host: PwaHost, env: PwaEnv = browserEnv()): PwaWorker {
 			ask();
 		});
 		ready = c.register(sitePath('sw.js'), { scope: sitePath('') }).then(
-			(r) => {
+			(r: ServiceWorkerRegistration | undefined) => {
+				// A browser that blocks service workers may answer with nothing (Playwright's block does).
+				if (!r) return null;
 				reg = r;
 				follow(r.waiting);
 				follow(r.installing);
@@ -139,8 +146,12 @@ export function startPwa(host: PwaHost, env: PwaEnv = browserEnv()): PwaWorker {
 			void ready.then((r) => r?.update()).catch(() => undefined);
 		},
 		async activate(newer) {
-			if (!c) return false;
-			const r = await ready;
+			// No worker serves this page and none waits: the plain reload reaches the network.
+			if (!c || (phase === 'current' && !c.controller)) return false;
+			const r = await Promise.race([
+				ready,
+				new Promise<null>((resolve) => env.setTimeout(() => resolve(null), REGISTRATION_WAIT_MS)),
+			]);
 			step({ type: 'reload' });
 			if (phase !== 'current') return true;
 			// Nothing waits: the cached shell would come back, so let the reload reach the network.
