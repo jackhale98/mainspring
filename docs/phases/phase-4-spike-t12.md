@@ -8,7 +8,9 @@ phase-0 gate deviation 2). The main session copies the result into the gate.
 Two of the three criteria hold. The first misses by about 2 points on a quiet desktop. The spike was
 first left out on that rule (commit `12d44222` reverted it). The user then adopted it at the measured
 23% ("Adopt it", 2026-12-01; the ADR-0020 amendment of that date). The adoption is in
-"Adoption" below.
+"Adoption" below. **Chromium only** (the user, 2026-12-01, on review item L1): WebKit has no wasm
+code cache, so Safari and every iOS browser keep the published engine (about 9.5 MB). See "Chromium
+only" at the end.
 
 | Criterion (9.3) | Measured | Verdict |
 | --- | --- | --- |
@@ -313,4 +315,64 @@ reload, because Playwright's routing turns Chromium's cache off. WebKit sent the
 | `npm run test:base-path` (`BASE_PATH_PORT=4854`) | 3 of 3 pass |
 | `engine-repeat-visit.spec.ts` (`@timing`) | Pixel 7 and iPhone 14 pass. Desktop failed its long-task signal at load 27 (above). On the final code with `PERF_MAX_LOAD=5` (load 4.3 to 4.9) it passes: code cache, streamed, no long task in the boot; first schedule 2,439, 2,418 and 2,555 ms; boot 762, 721 and 752 ms (`evidence/phase4-t12/repeat-visit-desktop-final.json`) |
 | `fixed-waits`, `webkit-skips`, `shard-plan check` | ok (no fixed wait in the new spec) |
+
+## Chromium only (the user, 2026-12-01, T12 review L1)
+
+The review's L1 noted that WebKit pays the extra 21 MB for nothing, because it has no wasm code cache.
+The user decided: store ruby.wasm uncompressed on Chromium only. Safari and WebKit keep the compressed
+engine, about 9.5 MB instead of about 31 MB.
+
+**How the service worker decides** (`src/pwa/precache.ts` `hasWasmCodeCache`, a pure function with
+unit tests). The code cache cannot be detected as a feature: `compileStreaming` exists in WebKit too,
+and nothing reports whether a compile was cached. So the engine is identified instead:
+
+- **Client Hints first.** `navigator.userAgentData` exists only in Chromium, in pages and in workers.
+  Its brands name "Chromium" in Chrome, Edge, Opera, Samsung Internet and Brave, and a page cannot
+  change them.
+- **Otherwise the user agent string.** It must have `Chrome/<n>` (`HeadlessChrome/` included), but:
+  - never on iOS, where every browser is WebKit (`iPhone`, `iPad`, `iPod`, `CriOS`, `FxiOS`, `EdgiOS`;
+    an iPad that asks for desktop sites says `Macintosh` without `Chrome/`);
+  - never the old EdgeHTML Edge (`Edge/`).
+- **Firefox** has neither marker and keeps the published file, like WebKit.
+- **A wrong answer is cheap.** It costs only the code cache, or only the larger entry. The worker boots
+  from either form.
+
+**Other forms in the cache** (`convertTo`). An entry in the other form is put in again at the next
+install, best effort:
+
+- in Chromium, T11's published file is converted from its own checked bytes;
+- in WebKit, a T12 build's uncompressed copy goes back to the published file, fetched again
+  (`default`, then `reload`) and checked. Offline, the entry stays as it is until a later install.
+
+**Tests:**
+
+- **Unit:** `precache.test.ts`. `hasWasmCodeCache` covers Chrome on Windows and Mac, HeadlessChrome,
+  Android Chrome, Samsung Internet, Edge and Opera (yes). It also covers Safari on Mac and iPhone,
+  Chrome, Firefox and Edge on iOS, the iPad desktop string, Firefox desktop and Android, EdgeHTML and
+  Playwright's WPE WebKit (no). The brands are checked before the string. `storesUncompressed` and
+  `convertTo` are tested both ways.
+- **The offline scenario** expects each browser's form:
+  - Chromium: `application/wasm` of 30,635,497 bytes, and boots that streamed;
+  - WebKit: `application/gzip` of 9,058,728 bytes, and boots that are not streamed (the bytes path);
+  - the same holds after a damaged entry is fetched again.
+- **`pwa-update.spec.ts`** puts the other form in the cache: the published file in Chromium, an
+  uncompressed copy in WebKit. It checks that the next build's install converts it, and that the
+  reloaded page boots streamed exactly in Chromium.
+- **`engine-repeat-visit.spec.ts`** expects the published file and boots that are not streamed on
+  WebKit.
+
+Results: see "Checks for Chromium only" below.
+
+### Checks for Chromium only (branch from `7035a915`, load 2 to 16)
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck`, `npm run format:check` | 0 errors, 0 warnings; clean |
+| Touched unit tests (`src/pwa`, `src/engine` manifest, engine-url and docs-asset, `src/lib/app`, `tests/scripts/timing-check`, `tests/scripts/astro-sw`) | 172 of 172 pass |
+| `offline.spec.ts` and `pwa-update.spec.ts` (`E2E_PORT=4850`) | Desktop 9 of 9 and Pixel 7 9 of 9 pass. iPhone 14: 8 pass and 1 skips (`webkit-sw`). This includes WebKit holding `application/gzip`, booting by the bytes path, and turning an uncompressed copy back into the published file |
+| `engine-repeat-visit.spec.ts` | Desktop (`PERF_MAX_LOAD=5`, load 4.5 to 4.7) passes: code cache, streamed, no long task in the boot; first schedule 2,342, 3,103 and 2,527 ms. iPhone 14 passes: published file, not streamed; first schedule 18.6 to 25.2 s |
+| `npm run test:base-path` (`BASE_PATH_PORT=4854`) | 3 of 3 pass |
+| `npm run test:golden` (`GOLDEN_PORT=4851`, load 16) | 4 of 4 tests pass, so all 34 plans match. Fedora worker ms: 2,660 (fresh), 2,205 (shuffled) |
+| Build, `node scripts/js-sizes.mjs --serve` (`PORT=4852`) | Pass. Visual-first 343,195 of 350,000; Text-first 451,411 of 455,000; total 700,058 of 720,000; `sw.js` 6,665 gzip |
+| `licenses`, `no-ruby`, `webkit-skips` | ok, ok, ok |
 
