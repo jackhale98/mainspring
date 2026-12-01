@@ -18,10 +18,18 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
 | iPhone 14 skips | None outside the allowlist (5 of 6 entries); the four folder tests skip by capability (no `showDirectoryPicker` in WebKit) |
 | CI wall time | About 20 min; the target stays waived (18.19) |
 
+## Decisions taken on 2026-12-01 (user)
+
+- **Offline step 5 on iPhone 14.** The test of a commit made offline and sent back online (16.2 step 5)
+  skips on WebKit through the sixth and last allowlist entry (`webkit-sw`): Playwright's WebKit does not
+  route a request the service worker passes on, so the GitHub fake cannot answer. It runs on desktop,
+  Pixel 7 and under `/mainspring/`; on an iPhone it is covered by the real-device smoke before the release.
+- **Whole-app guard.** `TOTAL_CAP` in `scripts/js-sizes.mjs` is 720,000 bytes gzip (was 700,000). The growth
+  from T11 and T14 part two is in lazy chunks with their own caps; the first-load caps are unchanged.
+
 ## Decisions waiting for the user
 
-1. **First-load allowance.** Used up (row above). Raise it again, or have a perf pass move first-load
-   code into lazy chunks before T11, T14 part two and T15.
+1. **First-load allowance.** Settled by section 27 (caps as tripwires); kept here until the gate.
 2. **Merge speed (section 23).** The per-step rule looks met (steps of 3 to 8 ms typical), but the whole
    merge on `fedora-res` measured about 42 ms of CPU clean and 60 ms with a conflict on a loaded
    machine, against 50 ms p90. Numbers from a quiet machine are still owed. Proposal: keep the
