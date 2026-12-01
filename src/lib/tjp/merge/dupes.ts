@@ -141,13 +141,74 @@ export function* dedupeSteps(
 		if (keep < 0) continue;
 		const cut = ranges[1 - keep] as Rng;
 		const held = ranges[keep] as Rng;
-		if (busy(cut) || busy(held)) continue;
 		const had = base.blocks.get(p);
-		if (oursText === theirsText && !had) {
+		const across = copies[0]?.parent?.from !== copies[1]?.parent?.from;
+		if (!across && (busy(cut) || busy(held))) continue;
+		if (oursText === theirsText && !had && !across) {
 			cuts.push({ cut, conflict: null });
 			continue;
 		}
 		const bl = had?.length === 1 ? linesOf(d.texts[0], had[0] as SyntaxNode) : null;
+		const subject = {
+			kind: 'block',
+			owner: d.naming.owner(os, d.texts[1]),
+			change: had ? 'both-edited' : 'added-twice',
+		} as const;
+		const [c0, c1] = copies as [SyntaxNode, SyntaxNode];
+		if (c0.parent?.from !== c1.parent?.from) {
+			// Copies in different blocks (a resource one side added at the top level, the other
+			// inside another resource): each choice must keep its side's copy where that side wrote
+			// it. Held at ours' copy alone, Take theirs put theirs' text at ours' place, outside the
+			// block whose `allocate` covered it (T6 review round 5). One conflict over both places,
+			// from the first copy to the last, when the text between is each side's own; else the
+			// whole file (rare; both orders decide alike).
+			const span: Rng = { from: Math.min(cut.from, held.from), to: Math.max(cut.to, held.to) };
+			const without = (r: Rng): string =>
+				slice(text, { from: span.from, to: r.from }) + slice(text, { from: r.to, to: span.to });
+			const [mine, yours] = [without(cut), without(held)];
+			const tl = linesOf(d.texts[2], t[0] as SyntaxNode);
+			const first = held.from < cut.from;
+			const atOurs: Rng = first
+				? { from: ol.from, to: ol.from + mine.length }
+				: { from: ol.to - mine.length, to: ol.to };
+			const atTheirs: Rng = first
+				? { from: tl.to - yours.length, to: tl.to }
+				: { from: tl.from, to: tl.from + yours.length };
+			const own = (s: string, r: Rng, want: string): boolean =>
+				r.from >= 0 && r.to <= s.length && slice(s, r) === want;
+			if (own(d.texts[1], atOurs, mine) && own(d.texts[2], atTheirs, yours) && !busy(span)) {
+				cuts.push({
+					cut,
+					conflict: {
+						subject,
+						base: bl ? slice(d.texts[0], bl) : null,
+						ours: mine,
+						theirs: yours,
+						at: span,
+						atOurs,
+						atBase: bl ?? baseAt(ol.from),
+						both: false,
+					},
+				});
+				continue;
+			}
+			const [b0, o0, t0] = d.texts;
+			return {
+				text: o0,
+				conflicts: [
+					{
+						subject,
+						base: b0 || null,
+						ours: o0 || null,
+						theirs: t0 || null,
+						at: { from: 0, to: o0.length },
+						atOurs: { from: 0, to: o0.length },
+						atBase: { from: 0, to: b0.length },
+						both: false,
+					},
+				],
+			};
+		}
 		cuts.push({
 			cut,
 			conflict: {

@@ -39,6 +39,7 @@ const said = (text: string, st: { from: number; to: number }): string =>
  *   generated plan) gives other paths for the same statements, which is not the merge's.
  * - `slots`: single-valued attributes by block path and value slot (keywords.ts `slotOf`).
  * - `places`: each resource declaration by its block path and its head (`resource joe "Joe"`).
+ * - `paths`: the block paths each resource id is declared in.
  */
 export interface Counts {
 	readonly full: Map<string, number>;
@@ -47,6 +48,7 @@ export interface Counts {
 	readonly owner: Map<string, string>;
 	readonly slots: Map<string, number>;
 	readonly places: Set<string>;
+	readonly paths: Map<string, Set<string>>;
 }
 
 export function counts(entry: string, files: Texts): Counts {
@@ -56,6 +58,7 @@ export function counts(entry: string, files: Texts): Counts {
 	const owner = new Map<string, string>();
 	const slots = new Map<string, number>();
 	const places = new Set<string>();
+	const paths = new Map<string, Set<string>>();
 	const add = (m: Map<string, number>, k: string): void => {
 		m.set(k, (m.get(k) ?? 0) + 1);
 	};
@@ -72,6 +75,7 @@ export function counts(entry: string, files: Texts): Counts {
 				const seg = `${kind}:${statementKey(st, t) ?? '?'}`;
 				if (kind === 'resource') {
 					places.add(`${path}|${said(t, { from: st.from, to: body ? body.from : st.to })}`);
+					paths.set(seg, (paths.get(seg) ?? new Set()).add(path));
 				}
 				if (kind && body) both(`${path}/${seg}`, `${by}/${seg}`);
 				else both(`${path}|${said(t, st)}`, `${by}|${said(t, st)}`);
@@ -84,7 +88,7 @@ export function counts(entry: string, files: Texts): Counts {
 		};
 		walk(parseTjp(t, { top: tops.get(f) ?? 'global' }).topNode, f, f);
 	}
-	return { full, own, owner, slots, places };
+	return { full, own, owner, slots, places, paths };
 }
 
 export function mergeOf(entry: string, base: Texts, ours: Texts, theirs: Texts): WorkspaceMerge {
@@ -107,6 +111,8 @@ export function resolutionProblems(
 					Object.fromEntries(resolveEach(m, take)),
 				]);
 	const out: string[] = [];
+	const same = (x: ReadonlySet<string>, y: ReadonlySet<string>): boolean =>
+		x.size === y.size && [...x].every((v) => y.has(v));
 	const more = (a: Map<string, number>, b: Map<string, number>, k: string): number =>
 		Math.max(a.get(k) ?? 0, b.get(k) ?? 0);
 	for (const [label, files] of outs) {
@@ -132,6 +138,16 @@ export function resolutionProblems(
 		}
 		for (const p of cr.places) {
 			if (!ca.places.has(p) && !cb.places.has(p)) out.push(`${label}: misplaced ${p}`);
+		}
+		// A resource the two sides declare in different blocks: taking a side keeps it where that
+		// side has it (the same head at the other side's place is still the wrong block).
+		const pick = label === 'take ours' ? ca : label === 'take theirs' ? cb : null;
+		for (const [id, at] of pick ? cr.paths : []) {
+			const [pa, pb] = [ca.paths.get(id), cb.paths.get(id)];
+			const want = pick?.paths.get(id);
+			if (!pa || !pb || !want || same(pa, pb)) continue;
+			if (!same(at, want))
+				out.push(`${label}: ${id} in ${[...at].join(', ')}, not ${[...want].join(', ')}`);
 		}
 	}
 	return out;

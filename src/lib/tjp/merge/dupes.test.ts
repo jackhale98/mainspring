@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // No silent duplicates (phase-4.md 6.4 rule 3): the same id added, or moved, to different places
-// on the two sides.
+// on the two sides; each choice keeps its side's copy where it was (review round 5).
 import { describe, expect, it } from 'vitest';
 import { bothAdded } from './dupes';
 import { lined } from './refine';
 import { merge1, resolveAll } from './testing';
+import { both, kinds } from './swap-testing';
 
 const HEAD = 'project p "P" 2027-01-04 +3m\nresource dev "Dev"\n';
 const A = 'task a "A" {\n  effort 1d\n}\n';
@@ -199,5 +200,46 @@ describe('a block moved to two places carries the base (review L6)', () => {
 			expect(c.base).toBe(B);
 		} else expect(c?.base).toContain(B);
 		expect(m.conflicts).toHaveLength(1);
+	});
+});
+
+describe('a resource added at the top level by one side and inside another by the other (review round 5)', () => {
+	const H = 'project p "P" 2027-01-04 +3m\n';
+	const base = `${H}resource rev "Rev" {\n  resource a "A"\n}\ntask t "T" {\n  effort 1d\n  allocate rev\n}\n`;
+	const top = (name: string): string => base.replace('task t', `resource joe "${name}"\ntask t`);
+	const inRev = (name: string): string =>
+		base.replace('  resource a "A"\n', `  resource a "A"\n  resource joe "${name}"\n`);
+	const where = (t: string): string =>
+		/resource rev "Rev" \{[^}]*resource joe/.test(t)
+			? 'rev'
+			: /^resource joe/m.test(t)
+				? 'top'
+				: '';
+
+	for (const [label, theirs] of [
+		['other names', 'Joe K'],
+		['the same name', 'Joe'],
+	] as const) {
+		it(`each choice keeps its side's copy where it was (${label})`, () => {
+			const m = merge1(base, top('Joe'), inRev(theirs));
+			expect(m.conflicts.map((c) => c.subject.kind)).toEqual(['block']);
+			expect(where(resolveAll(m, 'ours').get('plan.tjp') ?? '')).toBe('top');
+			expect(where(resolveAll(m, 'theirs').get('plan.tjp') ?? '')).toBe('rev');
+			const r = both(base, top('Joe'), inRev(theirs));
+			expect(kinds(r.c)).toEqual(['block|added-twice']);
+		});
+	}
+
+	it('is the whole file when a side also changed the text between the two places', () => {
+		const b2 = base.replace('  resource a "A"\n', '  resource a "A"\n  resource b "B"\n');
+		const ours = b2
+			.replace('resource b "B"', 'resource b "Bea"')
+			.replace('task t', 'resource joe "Joe"\ntask t');
+		const theirs = b2.replace('  resource a "A"\n', '  resource a "A"\n  resource joe "Joe K"\n');
+		const m = merge1(b2, ours, theirs);
+		expect(m.conflicts).toHaveLength(1);
+		expect(resolveAll(m, 'ours').get('plan.tjp')).toBe(ours);
+		expect(resolveAll(m, 'theirs').get('plan.tjp')).toBe(theirs);
+		both(b2, ours, theirs);
 	});
 });
