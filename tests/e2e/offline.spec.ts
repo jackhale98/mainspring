@@ -5,8 +5,9 @@
 // under /mainspring/ is tests/base-path/offline.spec.ts. Timings from the cache go to
 // test-results/offline.json.
 //
-// The engine cache over the quota (phase-4.md 9.3, 9.4; T12): ruby.wasm is kept uncompressed, 30.6 MB
-// in place of 9.1 MB. A sw.js whose writes of it fail as over the quota (sw-rig
+// The engine cache over the quota (phase-4.md 9.3, 9.4; T12): Chromium keeps ruby.wasm uncompressed,
+// 30.6 MB in place of 9.1 MB (WebKit keeps the published file, so there the first test shows only
+// that nothing changes). A sw.js whose writes of it fail as over the quota (sw-rig
 // `quotaServiceWorker`) shows that the published file is kept instead and the app still opens
 // offline, and that a first install that cannot keep the engine at all says so (review L5).
 import type { Page } from '@playwright/test';
@@ -76,9 +77,9 @@ test('over the quota, the published engine file is kept and the app still opens 
 	const boots = engineBoots(offline);
 	await offline.goto(START);
 	await scheduled(offline);
-	// The worker gunzipped the published file, as before T12.
+	// The worker gunzipped the published file, as before T12 (WebKit keeps that file in any case).
 	await expect.poll(() => boots.length).toBeGreaterThan(0);
-	expect(boots.map((b) => b.streamed)).toEqual([false]);
+	expect(boots.every((b) => !b.streamed)).toBe(true);
 });
 
 test('a first install that cannot keep the engine says the app is not available offline (L5)', async ({

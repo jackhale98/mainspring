@@ -64,12 +64,17 @@
  *   build's engine.
  *
  * Contract notes (T12, adopted by the user on 2026-12-01; phase-4.md 9.3, 9.4):
- * - **ruby.wasm in `engineCacheName(base)` is uncompressed**, as `application/wasm`, under its
- *   published URL (`ruby.<hash12>.wasm.gz`), so the engine worker compiles it with
- *   `WebAssembly.compileStreaming` (Chromium's code cache then serves the compile) while a tee of
- *   the bytes is checked against the manifest (src/engine/manifest.ts `loadWasmAsset`): 30.6 MB in
- *   place of 9.1 MB, plus Chromium's code cache beside the entry (about 4 MB). An entry an older
- *   build kept as published is put in again uncompressed at the next install.
+ * - **In Chromium, ruby.wasm in `engineCacheName(base)` is uncompressed**, as `application/wasm`,
+ *   under its published URL (`ruby.<hash12>.wasm.gz`), so the engine worker compiles it with
+ *   `WebAssembly.compileStreaming` (the code cache then serves the compile) while a tee of the
+ *   bytes is checked against the manifest (src/engine/manifest.ts `loadWasmAsset`): 30.6 MB in
+ *   place of 9.1 MB, plus the code cache beside the entry (about 4 MB).
+ * - **WebKit keeps the published file** (the user, 2026-12-01, T12 review L1): it has no wasm code
+ *   cache, so the larger entry would buy nothing. The service worker tells the two by
+ *   precache.ts `hasWasmCodeCache`.
+ * - An entry in the other form (T11's published file in Chromium, a T12 build's uncompressed copy
+ *   in WebKit) is put in again in this browser's form at the next install, best effort
+ *   (precache.ts `convertTo`).
  * - **Over the quota**, the published file is kept instead; the worker gunzips it as before, and
  *   `offlineReady` is still true. A write that fails otherwise fails the install as before (L5).
  * - `engine` (the hashes) and the tidy are unchanged: entries are named by their published URLs.

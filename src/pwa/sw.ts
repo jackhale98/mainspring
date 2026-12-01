@@ -12,11 +12,13 @@
  *   assets are checked by SHA-256 against the list, so a cache never holds another build's page
  *   or a damaged download: a mismatch fails the install, and the worker that serves now stays.
  *   A new worker then waits: the page shows "New version · Reload" and sends `skip-waiting`.
- * - **The engine cache's ruby.wasm** (phase-4.md 9.3, adopted by the user on 2026-12-01). Once its
- *   published file checks out, ruby.wasm goes in uncompressed, as `application/wasm`, so the engine
- *   worker compiles it as it streams and Chromium's code cache serves the compile on later visits;
- *   an entry an older build kept as published is put in again so. A write over the quota keeps the
- *   published file instead (9.4): the worker gunzips it as before.
+ * - **The engine cache's ruby.wasm** (phase-4.md 9.3, adopted by the user on 2026-12-01). In
+ *   Chromium (`hasWasmCodeCache`), once its published file checks out, ruby.wasm goes in
+ *   uncompressed, as `application/wasm`, so the engine worker compiles it as it streams and the code
+ *   cache serves the compile on later visits. WebKit has no wasm code cache and keeps the published
+ *   file (the user, T12 review L1). An entry in the other form is put in again at the next install
+ *   (`convertTo`). A write over the quota keeps the published file instead (9.4): the worker gunzips
+ *   it as before.
  * - **Activate.** Claims the open pages, tidies (below) and tells the pages its `status`.
  * - **Tidy** (review M1; re-review B1, L1). Each app page says its build with `status`; a build's
  *   app cache, and the engine entries its manifest names, stay while a window of that build is open,
@@ -42,7 +44,9 @@ import {
 	cacheBuild,
 	engineState,
 	engineUrls,
+	convertTo,
 	expectedEngineSha,
+	hasWasmCodeCache,
 	isAppPage,
 	isGzip,
 	isQuotaError,
@@ -54,7 +58,6 @@ import {
 	staleCaches,
 	staleEngineEntries,
 	storesUncompressed,
-	upgradable,
 	WASM_HEADERS,
 	type EngineEntry,
 	type Precache,
@@ -81,6 +84,11 @@ interface ExtendableMessageEvent extends ExtendableEvent {
 }
 interface Scope {
 	readonly location: Location;
+	readonly navigator: {
+		readonly userAgent: string;
+		/** User-Agent Client Hints: Chromium only (precache.ts `hasWasmCodeCache`). */
+		readonly userAgentData?: { readonly brands?: readonly { readonly brand: string }[] };
+	};
 	readonly registration: { readonly installing: unknown; readonly waiting: unknown };
 	readonly clients: {
 		claim(): Promise<void>;
@@ -98,6 +106,11 @@ const APP = appCacheName(P.build, P.base);
 const ENGINE = engineCacheName(P.base);
 const table = routeTable(P, sw.location.origin);
 const engineByUrl = new Map(P.engine.map((e) => [e.url, e]));
+/** Whether ruby.wasm is kept uncompressed here: a browser with a wasm code cache (Chromium). */
+const CODE_CACHE = hasWasmCodeCache({
+	userAgent: sw.navigator.userAgent,
+	...(sw.navigator.userAgentData?.brands ? { brands: sw.navigator.userAgentData.brands } : {}),
+});
 /** Files that may be put back from the network: their name is their content. */
 const hashed = new Set(P.hashed);
 /** The build each window said it runs; forgotten when the worker stops, which keeps everything. */
@@ -150,6 +163,10 @@ async function checkedEngine(e: EngineEntry, r: Response): Promise<Checked | nul
 const fetchedEngine = async (e: EngineEntry, cache: RequestCache): Promise<Checked | null> =>
 	checkedEngine(e, await fetchOk(e.url, cache));
 
+/** The published file, checked; the HTTP cache first, where the engine worker's download usually is. */
+const publishedEngine = async (e: EngineEntry): Promise<Checked | null> =>
+	(await fetchedEngine(e, 'default')) ?? (await fetchedEngine(e, 'reload'));
+
 /** ruby.wasm uncompressed, typed `application/wasm` (phase-4.md 9.3). */
 async function uncompressed(bytes: ArrayBuffer): Promise<Response> {
 	const raw = isGzip(new Uint8Array(bytes))
@@ -161,14 +178,14 @@ async function uncompressed(bytes: ArrayBuffer): Promise<Response> {
 }
 
 /**
- * Puts a checked engine asset in the engine cache (phase-4.md 9.3, 9.4). ruby.wasm goes in
- * uncompressed, as `application/wasm`, which the engine worker compiles as it streams, so Chromium's
- * code cache serves the compile on later visits; the rest goes in as fetched. When the larger write
- * is over the quota, the published file goes in instead: the worker then gunzips it as before,
- * without the code cache, and the app still opens offline.
+ * Puts a checked engine asset in the engine cache (phase-4.md 9.3, 9.4). In Chromium, ruby.wasm goes
+ * in uncompressed, as `application/wasm`, which the engine worker compiles as it streams, so the
+ * code cache serves the compile on later visits; the rest, and ruby.wasm in WebKit (no code cache),
+ * goes in as fetched. When the larger write is over the quota, the published file goes in instead:
+ * the worker then gunzips it as before, without the code cache, and the app still opens offline.
  */
 async function putEngine(cache: Cache, e: EngineEntry, c: Checked): Promise<void> {
-	if (!storesUncompressed(e)) return cache.put(e.url, copy(c.r, c.bytes));
+	if (!storesUncompressed(e, CODE_CACHE)) return cache.put(e.url, copy(c.r, c.bytes));
 	try {
 		await cache.put(e.url, await uncompressed(c.bytes));
 	} catch (error) {
@@ -193,16 +210,23 @@ async function install(): Promise<void> {
 	await pool(P.engine, 2, async (e) => {
 		const have = await engine.match(e.url);
 		if (have) {
-			// An older build kept ruby.wasm as published: put it in again uncompressed, from its own
-			// bytes once they check out. Best effort: the entry as it is still boots the engine.
-			if (upgradable(e, have.headers.get('content-type'))) {
-				const c = await checkedEngine(e, have).catch(() => null);
-				if (c) await putEngine(engine, e, c).catch(() => undefined);
-			}
+			// ruby.wasm in the other form than this browser keeps (`convertTo`) is put in again. Best
+			// effort: the entry as it is still boots the engine, and the next install tries again.
+			const to = convertTo(e, have.headers.get('content-type'), CODE_CACHE);
+			// Uncompressed (Chromium): from the entry's own bytes, once they check out.
+			const c =
+				to === 'uncompressed'
+					? await checkedEngine(e, have).catch(() => null)
+					: // Published (WebKit, after a T12 build): the published file itself, so the entry is
+						// again the bytes the precache list names; offline, the entry stays as it is.
+						to === 'published'
+						? await publishedEngine(e).catch(() => null)
+						: null;
+			if (c) await putEngine(engine, e, c).catch(() => undefined);
 			return;
 		}
-		// The engine worker's download is usually in the HTTP cache; a damaged copy there is passed by.
-		const c = (await fetchedEngine(e, 'default')) ?? (await fetchedEngine(e, 'reload'));
+		// A damaged copy in the HTTP cache is passed by (`publishedEngine`).
+		const c = await publishedEngine(e);
 		if (!c) throw new Error(`engine asset failed its check: ${e.url}`);
 		await putEngine(engine, e, c);
 	});
