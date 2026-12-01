@@ -148,8 +148,10 @@ export const CHUNK_CAPS = [
 	{ name: 'github', pattern: /^github-(client|hook|shared)\./, cap: 11_500, lazy: true },
 	// The sync controller of a plan at a folder or on GitHub (T7, phase-4.md 6.3, 12.1): the core, the
 	// merge flow, the queue, the check, the commit message and its copy (attach.ts is its entry),
-	// fetched when such a plan opens, never by a first load. 9,254 bytes on 2026-11-30.
-	{ name: 'sync', pattern: /^attach\./, cap: 10_500, lazy: true },
+	// fetched when such a plan opens, never by a first load. 9,254 bytes on 2026-11-30; 10,531 in CI on
+	// 2026-12-01 after the T7 re-check fixes (a landed merge commit found by its parent and text, a
+	// pending merge dropped when the branch no longer reaches it), so the cap moved from 10,500.
+	{ name: 'sync', pattern: /^attach\./, cap: 11_500, lazy: true },
 	// A browser-only plan's controller (T7): its status only (388 bytes on 2026-11-30).
 	{ name: 'sync-browser', pattern: /^browser-only\./, cap: 600, lazy: true },
 	// The three-way merge (T6, phase-4.md 6.4): fetched by the sync controller when a pull meets local
