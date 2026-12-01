@@ -67,27 +67,42 @@ export function shapeOf(files: Files, c: MergeConflict): Shape {
 }
 
 /** `line` without a trailing `#` or `//` comment (not one inside a quoted string). */
-function withoutComment(line: string): string {
+function withoutComments(text: string): string {
+	// The string state runs across lines: a quoted string may span them, and so may TaskJuggler's
+	// `-8<-` … `->8-` string (T16 re-check L-b). A comment runs to the end of its line.
+	let out = '';
 	let quote = '';
-	for (let i = 0; i < line.length; i++) {
-		const ch = line[i] as string;
-		if (quote) {
-			if (ch === '\\') i++;
+	for (let i = 0; i < text.length; i++) {
+		const ch = text[i] as string;
+		if (quote === '-8<-') {
+			if (text.startsWith('->8-', i)) {
+				out += '->8-';
+				i += 3;
+				quote = '';
+			} else out += ch;
+		} else if (quote) {
+			out += ch;
+			if (ch === '\\' && i + 1 < text.length) out += text[++i] as string;
 			else if (ch === quote) quote = '';
-		} else if (ch === '"' || ch === "'") quote = ch;
-		else if (ch === '#' || (ch === '/' && line[i + 1] === '/')) return line.slice(0, i);
+		} else if (text.startsWith('-8<-', i)) {
+			out += '-8<-';
+			i += 3;
+			quote = '-8<-';
+		} else if (ch === '"' || ch === "'") {
+			out += ch;
+			quote = ch;
+		} else if (ch === '#' || (ch === '/' && text[i + 1] === '/')) {
+			const nl = text.indexOf('\n', i);
+			if (nl < 0) break;
+			i = nl - 1;
+		} else out += ch;
 	}
-	return line;
+	return out;
 }
 
 /** Whether Edit… leaves out a comment of `typed` because the statement shares its line (L4). */
 export function commentDropped(typed: string, shape: Shape | undefined): boolean {
-	return (
-		!!shape?.inline &&
-		lf(typed)
-			.split('\n')
-			.some((l) => withoutComment(l) !== l)
-	);
+	return !!shape?.inline && withoutComments(lf(typed)) !== lf(typed);
 }
 
 /** The picks a conflict offers, in the order they are shown. */
@@ -137,7 +152,7 @@ export function regionText(c: MergeConflict, typed: string, shape?: Shape): stri
 	let t = lf(typed);
 	const s = c.subject;
 	if (s.kind === 'attribute') {
-		if (shape?.inline) t = t.split('\n').map(withoutComment).join('\n');
+		if (shape?.inline) t = withoutComments(t);
 		t = t.trim();
 	} else if (s.kind !== 'file' && t !== '' && !t.endsWith('\n')) t += '\n';
 	const eol = s.kind === 'attribute' && shape ? shape.crlf : crlf(c);

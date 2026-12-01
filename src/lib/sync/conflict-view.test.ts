@@ -349,6 +349,19 @@ describe('an attribute’s place in the file (T16 review L4, N3)', () => {
 		expect(typed(m, 'note "a # b"')).toContain('{ note "a # b" }');
 	});
 
+	it('reads a string over several lines as one string, quoted or between -8<- and ->8- (re-check L-b)', () => {
+		const m = one('{ effort E }');
+		const shape = shapeOf(m.files, m.conflicts[0]!);
+		// A quoted string that spans lines: its "//" is text, and the closing brace stays outside it.
+		expect(commentDropped('note "multi\nline http://x"', shape)).toBe(false);
+		expect(typed(m, 'note "multi\nline http://x"')).toContain('note "multi\nline http://x" }');
+		// TaskJuggler's scissors string keeps everything between its marks.
+		expect(commentDropped('note -8<-\nhttp://x # y\n->8-', shape)).toBe(false);
+		expect(typed(m, 'note -8<-\nhttp://x # y\n->8-')).toContain('http://x # y\n->8- }');
+		// A comment after the string is still left out.
+		expect(typed(m, 'note "a" # why')).toContain('{ note "a" }');
+	});
+
 	it('keeps a comment where the statement has its line to itself', () => {
 		const m = one('{\n  effort E\n}');
 		const c = m.conflicts[0]!;

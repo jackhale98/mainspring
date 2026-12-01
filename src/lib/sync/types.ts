@@ -217,8 +217,10 @@ export type SyncOutcome =
 			readonly commit: boolean;
 			/**
 			 * A folder's merge (never blocked, 18.9) whose text does not schedule: the engine's errors
-			 * for the applied version (possibly none, when the check did not finish). Absent when it
-			 * schedules, and always for GitHub, where that is `blocked` (T16 review M1).
+			 * for the applied version, or for a later one when the person typed while the check ran
+			 * (the check is of the text as it stands, which is what Save writes; T16 re-check L-a);
+			 * possibly none, when the check did not finish. Absent when it schedules, and always for
+			 * GitHub, where that is `blocked` (T16 review M1).
 			 */
 			readonly errors?: readonly TjpDiagnostic[];
 	  }
