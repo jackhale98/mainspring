@@ -204,3 +204,21 @@ describe('an identical addition kept once inside a run both sides changed (seed 
 		for (const text of [r.ab, r.ba]) expect(count(text, /currency "EUR"/g)).toBe(1);
 	});
 });
+
+describe('a held addition at the end of a run that conflicts on other statements (seed 155298)', () => {
+	it('the hold is its own conflict beside the run’s, whichever side is ours', () => {
+		const top = `${H}resource ann "Ann"\n`;
+		const tail = 'task t "T" {\n  effort 1d\n}\n';
+		const kim = (body: string): string => `resource kim "Kim" {\n  ${body}\n}\n`;
+		const r = both(
+			`${top}${tail}`,
+			`${top}leaves holiday "Offsite" 2027-02-08\n${tail}${kim('efficiency 1.2')}`,
+			`${top}${kim('email "kim@example.org"')}resource gus "Gus"\n${tail}`,
+		);
+		expect(r.c.map((c) => c.split('|').slice(0, 2).join('|')).sort()).toEqual([
+			'block|added-twice',
+			'text|',
+		]);
+		for (const text of [r.ab, r.ba]) expect(count(text, /resource kim/g)).toBe(1);
+	});
+});

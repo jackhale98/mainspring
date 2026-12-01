@@ -45,7 +45,8 @@ import {
 import { attrName, blockKind, statementKey } from './hints';
 import { slotOf } from './keywords';
 import { independent } from './check';
-import { asUsual, emitPlanned, gapsOf, held, planned, twinEnds } from './planned';
+import { asUsual, emitPost, gapsOf, twinEnds } from './ends';
+import { emitPlanned, held, planned } from './planned';
 import { alignable, element } from './statement';
 import { diffIndices } from 'node-diff3';
 import { diff3Regions, type IxRange } from './lines';
@@ -112,13 +113,14 @@ export function* keyedMerge(cx: Cx, given: Tri<Seq>, parent: Parent): Step {
 				yield* element(cx, e, parent);
 			}
 		} else {
-			const t = twinEnds(cx, run, pos, gapsOf(given, seqs, ix), plan);
+			let t = twinEnds(cx, run, pos, gapsOf(given, seqs, ix), plan);
 			if (!plan || !emitPlanned(cx, t.run, t.pos, parent, plan, t.gaps)) {
 				// A run the plan does not shape merges as usual (check.ts proved the block's changes
 				// independent), unless a statement the plan holds or leaves out is in it.
-				yield* runMerge(cx, plan ? asUsual(given, t, plan) : t.run, t.pos, parent);
+				if (plan) t = asUsual(cx, given, t, plan, parent);
+				yield* runMerge(cx, t.run, t.pos, parent);
 			}
-			for (const [s, e] of t.post) emit(cx, s, whole(e));
+			emitPost(cx, t, parent, plan);
 		}
 	}
 }
