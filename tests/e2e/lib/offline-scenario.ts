@@ -123,7 +123,9 @@ export async function offlineScenario(
 		fromCache = await timings(page);
 		// The engine compiled ruby.wasm as it streamed from the cache (Chromium: from its code cache).
 		await expect.poll(() => boots.length).toBeGreaterThan(0);
-		expect(boots.map((b) => b.streamed)).toEqual([true]);
+		// Every boot streamed; a watchdog restart on a loaded runner may add one (T12 review L2).
+		expect(boots.length).toBeGreaterThan(0);
+		expect(boots.every((b) => b.streamed)).toBe(true);
 		const opened = shot('open');
 		if (opened) await page.screenshot({ path: opened });
 		await expect(finishAttr(page)).toHaveAttribute('datetime', /^2026-06-0[34]/);
