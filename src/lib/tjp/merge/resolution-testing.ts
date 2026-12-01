@@ -29,13 +29,17 @@ const said = (text: string, st: SyntaxNode): string =>
  * `}` in a generated plan) gives other paths for the same statements, which is not the merge's.
  * A resource declaration counts by its id alone (TaskJuggler's resource ids are global): one
  * side's `resource joe` inside `rev` and the other's at the top level are one resource, and
- * Take theirs puts theirs' at ours' place.
+ * Take theirs puts theirs' at ours' place. A resource both sides declare in different blocks is
+ * not counted as doubled: that is an interaction across blocks the merge leaves to the engine
+ * (types.ts G3, `resource_exists`, which the sync controller turns into "needs review").
  */
 export interface Counts {
 	readonly full: Map<string, number>;
 	readonly own: Map<string, number>;
 	/** Each full key's key by owning block. */
 	readonly owner: Map<string, string>;
+	/** The blocks each resource is declared in (paths). */
+	readonly where: Map<string, Set<string>>;
 }
 
 export function counts(entry: string, files: Texts): Counts {
@@ -43,6 +47,7 @@ export function counts(entry: string, files: Texts): Counts {
 	const full = new Map<string, number>();
 	const own = new Map<string, number>();
 	const owner = new Map<string, string>();
+	const where = new Map<string, Set<string>>();
 	const add = (m: Map<string, number>, k: string): void => {
 		m.set(k, (m.get(k) ?? 0) + 1);
 	};
@@ -58,15 +63,17 @@ export function counts(entry: string, files: Texts): Counts {
 				const kind = blockKind(st);
 				const seg = `${kind}:${statementKey(st, t) ?? '?'}`;
 				// A resource's id is global, wherever it is declared: counted by id alone.
-				if (kind === 'resource') both(seg, seg);
-				else if (kind && body) both(`${path}/${seg}`, `${by}/${seg}`);
+				if (kind === 'resource') {
+					both(seg, seg);
+					where.set(seg, (where.get(seg) ?? new Set()).add(path));
+				} else if (kind && body) both(`${path}/${seg}`, `${by}/${seg}`);
 				else both(`${path}|${said(t, st)}`, `${by}|${said(t, st)}`);
 				if (kind && body) walk(body, `${path}/${seg}`, seg);
 			}
 		};
 		walk(parseTjp(t, { top: tops.get(f) ?? 'global' }).topNode, f, f);
 	}
-	return { full, own, owner };
+	return { full, own, owner, where };
 }
 
 export function mergeOf(entry: string, base: Texts, ours: Texts, theirs: Texts): WorkspaceMerge {
@@ -102,7 +109,12 @@ export function resolutionProblems(
 		const [f, o] = [flagged('full'), flagged('own')];
 		const by = (k: string): string => ca.owner.get(k) ?? cb.owner.get(k) ?? cr.owner.get(k) ?? k;
 		for (const k of f.lost) if (o.lost.has(by(k))) out.push(`${label}: lost ${k}`);
-		for (const k of f.doubled) if (o.doubled.has(by(k))) out.push(`${label}: doubled ${k}`);
+		const across = (k: string): boolean => {
+			const [wa, wb] = [ca.where.get(k), cb.where.get(k)];
+			return !!wa && !!wb && [...wb].some((w) => !wa.has(w));
+		};
+		for (const k of f.doubled)
+			if (o.doubled.has(by(k)) && !across(k)) out.push(`${label}: doubled ${k}`);
 	}
 	return out;
 }
