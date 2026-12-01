@@ -60,10 +60,15 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
   empty by a failed write; `MergeContext.files` wants ours' parsed files.
 - **T7 known limit.** A pending merge followed by a later conflict, where the newer remote head
   reverted the pending change, can merge wrongly. Rare; recorded rather than fixed in T7.
-- **Merge swap symmetry, rare.** About 1 in 1,000 random runs of the swap property fail (CI's fixed
-  seed passes): one side adds `efficiency 1` above `rate 100`, the other reformats the block and
-  replaces `rate 100` with `efficiency 0.8`. One order gives a block conflict, the other an
-  attribute conflict. Already on main (the merge code is unchanged since); being fixed.
+- **Merge: a twin across runs (on main, being fixed).** When both sides add the same statement and it
+  ends up in different stretches of the two sides, a conflict can show one side without it, so taking
+  that side drops the statement (review of the swap fixes, 2026-12-01: four reproduced shapes, a project
+  attribute, top-level tasks, an added run, crossed additions). The rare swap asymmetry (about 1 in 1,000
+  random runs; CI's fixed seed passes) has the same roots. No conflict view exists yet (T16), so nobody
+  resolves conflicts in the app today; the fix and a property that resolves every conflict both ways are
+  in progress and land before T16.
+- **`src/lib/tjp/merge/supplements.ts` has no unit test beside it** (CLAUDE.md); older than Phase 4's
+  merge fixes. Add one with the next merge change.
 - **Flaky under load, seen once each locally:** `folder.spec.ts` "asks which plan in a folder of
   several" (passed 16 of 16 when repeated); `src/lib/gantt/hit.test.ts` "does not allocate per call"
   (passed alone). The codec and autosave property tests got explicit 30 s timeouts.
