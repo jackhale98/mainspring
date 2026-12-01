@@ -63,8 +63,16 @@
 		e.preventDefault();
 		// A Task details field still being edited applies its change on blur: let it, so that what is
 		// saved or listed in the Commit sheet includes it (T14 part two review B1).
+		// Not a field inside a modal sheet (the commit message, a dialog's own field): the key does not
+		// save from there, and the focus would fall to the page (re-check L1). The task details are a
+		// sheet that is not modal, so their fields still apply on blur.
 		const field = document.activeElement;
-		if (field instanceof HTMLElement && field.matches('input, textarea, select')) field.blur();
+		if (
+			field instanceof HTMLElement &&
+			field.matches('input, textarea, select') &&
+			!field.closest('dialog[data-modal="true"]')
+		)
+			field.blur();
 		void import('../../lib/sync/save-key').then((m) =>
 			m.saveKey(app, {
 				openPanel() {

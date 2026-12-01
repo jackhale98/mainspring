@@ -61,15 +61,16 @@ function editable(target: EventTarget | null): boolean {
 }
 
 /**
- * Whether the key came from inside a modal sheet or dialog: the plan behind it is not what the
- * person is working on, so its history is not theirs to undo from there (T14 part two review B1: a
- * Commit sheet showed files that Ctrl+Z had changed behind it).
+ * Whether the key came from inside the Commit sheet: what it lists is the plan as it stands, so its
+ * history is not undone from there (T14 part two review B1; the sheet also takes a new draft when the
+ * text moves). Only that sheet: the Project sheet's buttons edit the plan, and Ctrl+Z there undoes
+ * them (re-check M1).
  */
-function inModal(target: EventTarget | null): boolean {
+function inCommitSheet(target: EventTarget | null): boolean {
 	return (
 		typeof Element !== 'undefined' &&
 		target instanceof Element &&
-		target.closest('dialog[data-modal="true"]') !== null
+		target.closest('dialog[data-testid="commit-sheet"]') !== null
 	);
 }
 
@@ -77,7 +78,7 @@ function inModal(target: EventTarget | null): boolean {
 export function bindHistoryKeys(target: EventTarget, h: HistoryCommands): () => void {
 	const onKey = (ev: Event) => {
 		const e = ev as KeyboardEvent;
-		if (e.defaultPrevented || editable(e.target) || inModal(e.target)) return;
+		if (e.defaultPrevented || editable(e.target) || inCommitSheet(e.target)) return;
 		const command = historyKey(e);
 		if (!command) return;
 		e.preventDefault();

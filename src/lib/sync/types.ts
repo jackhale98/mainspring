@@ -249,6 +249,7 @@ export interface SaveOptions {
 	 * GitHub: the workspace version the caller showed (`CommitDraft.version`). The commit writes
 	 * exactly the version it checks (6.5), so when that is another one nothing is committed and the
 	 * outcome is `changed`: a sheet never commits files and a message other than the ones it showed.
+	 * Ignored for a folder and in the browser: their Save writes the text as it stands (18.9).
 	 */
 	readonly version?: number;
 }
