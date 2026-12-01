@@ -4,31 +4,7 @@
 // change at the same place made a clean run one way round and a failed plan (a whole-block or
 // top-level conflict) the other.
 import { describe, expect, it } from 'vitest';
-import { merge1 } from './testing';
-import type { MergeConflict } from './types';
-
-const H = 'project p "P" 2027-01-04 +3m\n';
-
-/** A conflict as both orders must agree on it: ours and theirs swapped for the second order. */
-const said = (c: MergeConflict, swap: boolean): string => {
-	const s = c.subject;
-	const flip = { 'deleted-ours': 'deleted-theirs', 'deleted-theirs': 'deleted-ours' } as const;
-	const change = (x: string): string =>
-		swap && (x === 'deleted-ours' || x === 'deleted-theirs') ? flip[x] : x;
-	const what = s.kind === 'attribute' ? s.attr : s.kind === 'text' ? '' : change(s.change);
-	return `${s.kind}|${what}|${c.base}|${swap ? c.theirs : c.ours}|${swap ? c.ours : c.theirs}`;
-};
-
-/** Both orders' merges, checked to give the same conflicts. */
-function both(base: string, a: string, b: string): { ab: string; ba: string; c: string[] } {
-	const ab = merge1(base, a, b);
-	const ba = merge1(base, b, a);
-	const c = ab.conflicts.map((x) => said(x, false)).sort();
-	expect(ba.conflicts.map((x) => said(x, true)).sort()).toEqual(c);
-	return { ab: ab.files.get('plan.tjp') ?? '', ba: ba.files.get('plan.tjp') ?? '', c };
-}
-
-const count = (text: string, re: RegExp): number => text.match(re)?.length ?? 0;
+import { both, count, H } from './swap-testing';
 
 describe('a held addition beside the other side’s change of a statement (seeds 1862099294, 1765769972, 190978212)', () => {
 	it('one side adds an attribute above a statement the other replaces by that attribute', () => {

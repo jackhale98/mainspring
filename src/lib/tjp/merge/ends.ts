@@ -17,6 +17,10 @@ import { emitOne, held, holesIn, key } from './planned';
 
 const whole = (e: Element): Rng => ({ from: e.from, to: e.to });
 
+/** The statements (by `at`) of a side's elements; never '' (an element that is not one statement). */
+const keysOf = (s: SideIx, els: readonly Element[]): Set<string> =>
+	new Set(els.map((e) => key(s, e)).filter((k) => k !== ''));
+
 /**
  * Each side's elements between a run's neighbours in the given sequences: the run with the
  * statements the plan left out at its place (keyed.ts).
@@ -61,7 +65,7 @@ export function twinEnds(
 	// Each side's run with the copies left out whose kept copy is in the other side's run.
 	const side = (s: 1 | 2): Element[] => {
 		const other: SideIx = s === 1 ? 2 : 1;
-		const kept = new Set(run[other].map((e) => key(other, e)));
+		const kept = keysOf(other, run[other]);
 		return gaps[s].filter((e) => run[s].includes(e) || kept.has(plan.twins.get(key(s, e)) ?? ''));
 	};
 	const [a, b] = [side(1), side(2)];
@@ -119,18 +123,19 @@ export function twinEnds(
 }
 
 /**
- * The run a plan does not shape, to merge as usual (keyed.ts `runMerge`); marks the plan failed
- * when the run still holds a statement the plan holds or leaves out.
- * - Ours' held statements at the run's start or end are taken off it, each its own conflict
- *   (the start now, the end in `post`, before what `twinEnds` left there): one side's addition
- *   held against the other's beside a run that conflicts on other statements is that conflict
- *   and the hold, whichever side is ours (seed 155298), not the whole block one way round.
- * - Where the base has the run, each side's run takes back the copies of identical additions
- *   the plan left out of its gap whose kept copy is in the other side's run (when they sit among
- *   the run's elements): a conflict over the run then offers each side as it wrote it, with its
- *   own copy, so either choice keeps one copy and the region does not depend on which copy the
- *   plan kept (seed 1525194756). `twinEnds` already took such copies off the run's ends, outside
- *   the conflict; inside the run they cannot leave it without splitting the region.
+ * The run a plan does not shape, to merge as usual (keyed.ts `runMerge`). The plan kept one copy
+ * of each identical addition and held ours' side of each clash, leaving the other side's out; a
+ * conflict over the run must not offer such a statement on one side only, or taking the other
+ * side loses what both sides wrote (T6 review of the swap fixes). So:
+ * - Each side's run takes back the copies the plan left out of its gap whose kept copy is in the
+ *   other side's run, when they sit among the run's elements: the conflict then offers each side
+ *   with its own copy (seed 1525194756). In a run both sides only added, only copies of equal
+ *   text are taken back: `addedTwice` adds what both added alike once, by its text.
+ * - Ours' held statements, and kept copies whose twin is not in the other side's run, are taken
+ *   off the run's ends, each emitted outside the run's conflict (the start now, the end in `post`
+ *   before what `twinEnds` left there; seed 155298, review blocker and C1).
+ * - The plan fails (the block is one conflict, in either order) when such a statement is still
+ *   inside the run, or a copy the plan left out lies inside a side's run.
  */
 export function asUsual(
 	cx: Cx,
@@ -139,43 +144,72 @@ export function asUsual(
 	plan: BlockPlan,
 	parent: Parent,
 ): Trimmed {
-	const ours = t.run[1];
-	let i = 0;
-	while (i < ours.length && held(plan, ours[i])) i++;
-	let j = ours.length;
-	while (j > i && held(plan, ours[j - 1])) j--;
-	const trimmed: Tri<Element[]> = [t.run[0], ours.slice(i, j), t.run[2]];
-	const off = new Set([...ours.slice(0, i), ...ours.slice(j)]);
+	const said = (s: SideIx, e: Element): string => textOf(cx, s, { from: e.lead, to: e.to }).trim();
+	const byKey = (s: SideIx): Map<string, Element> =>
+		new Map(t.run[s].map((e) => [key(s, e), e] as const).filter(([k]) => k !== ''));
+	const keyed: Tri<Map<string, Element>> = [new Map(), byKey(1), byKey(2)];
 	const back = new Set<Element>();
-	const run = SIDES.map((s) => {
-		if (s === 0 || trimmed[0].length === 0) return trimmed[s];
+	const taken = SIDES.map((s) => {
+		if (s === 0) return t.run[0];
 		const other: SideIx = s === 1 ? 2 : 1;
-		const kept = new Set(trimmed[other].map((e) => key(other, e)));
-		const twin = (e: Element): boolean => kept.has(plan.twins.get(key(s, e)) ?? '');
-		const gap = t.gaps[s].filter((e) => !off.has(e));
-		const ins = gap.map((e) => trimmed[s].includes(e) || twin(e));
+		const twin = (e: Element): boolean => {
+			const kept = keyed[other].get(plan.twins.get(key(s, e)) ?? '');
+			return !!kept && (t.run[0].length > 0 || said(s, e) === said(other, kept));
+		};
+		const gap = t.gaps[s];
+		const ins = gap.map((e) => t.run[s].includes(e) || twin(e));
 		const lo = ins.indexOf(true);
 		const hi = ins.lastIndexOf(true);
-		if (lo < 0 || ins.slice(lo, hi + 1).includes(false)) return trimmed[s];
+		if (lo < 0 || ins.slice(lo, hi + 1).includes(false)) return t.run[s];
 		const out = gap.slice(lo, hi + 1);
-		for (const e of out) if (!trimmed[s].includes(e)) back.add(e);
+		for (const e of out) if (!t.run[s].includes(e)) back.add(e);
 		return out;
 	}) as unknown as Tri<Element[]>;
+	// A kept copy whose twin the other side's run does not hold, or ours' held statement.
+	const gone = SIDES.map((s) =>
+		keysOf(
+			s,
+			taken[s].filter((e) => back.has(e)),
+		),
+	);
+	const kept = new Map([...plan.twins].map(([g, k]) => [k, g]));
+	const alone = (s: SideIx, e: Element): boolean => {
+		const k = key(s, e);
+		const other: SideIx = s === 1 ? 2 : 1;
+		const twin = kept.get(k);
+		if (twin !== undefined && !back.has(e)) return !gone[other]?.has(twin);
+		return s === 1 && held(plan, e);
+	};
+	/** Where a side's run starts and ends without what is alone at its ends. */
+	const cut = (s: 1 | 2): readonly [number, number] => {
+		const els = taken[s];
+		let lo = 0;
+		let hi = els.length;
+		while (lo < hi && alone(s, els[lo] as Element)) lo++;
+		while (hi > lo && alone(s, els[hi - 1] as Element)) hi--;
+		return [lo, hi];
+	};
+	const cuts = { 1: cut(1), 2: cut(2) } as const;
+	const run: Tri<Element[]> = [taken[0], taken[1].slice(...cuts[1]), taken[2].slice(...cuts[2])];
 	if (
-		run[1].some((e) => held(plan, e)) ||
+		([1, 2] as const).some((s) => run[s].some((e) => alone(s, e))) ||
 		SIDES.some((s) => holesIn(given[s], run[s], plan, s, back))
 	) {
 		plan.failed = true;
 	}
-	for (const e of ours.slice(0, i)) emitOne(cx, 1, e, t.pos, parent, plan);
-	const after = ours.slice(j);
-	const pos: Tri<number> = [
-		t.pos[0],
-		run[1][0]?.from ?? after[0]?.from ?? (i > 0 ? (ours[i - 1] as Element).to : t.pos[1]),
-		t.pos[2],
-	];
-	const post = [...after.map((e) => [1, e] as const), ...t.post];
-	return { run, pos, gaps: t.gaps, post };
+	const ends = (which: 0 | 1): Array<readonly [SideIx, Element]> =>
+		([1, 2] as const).flatMap((s) =>
+			(which === 0 ? taken[s].slice(0, cuts[s][0]) : taken[s].slice(cuts[s][1])).map(
+				(e) => [s, e] as const,
+			),
+		);
+	for (const [s, e] of ends(0)) emitOne(cx, s, e, t.pos, parent, plan);
+	const start = (s: 1 | 2): number => {
+		const [lo, hi] = cuts[s];
+		const last = taken[s][lo - 1];
+		return run[s][0]?.from ?? taken[s][hi]?.from ?? (last ? last.to : t.pos[s]);
+	};
+	return { run, pos: [t.pos[0], start(1), start(2)], gaps: t.gaps, post: [...ends(1), ...t.post] };
 }
 
 /** Emits what follows a run (`Trimmed.post`): a held statement as its conflict. */
