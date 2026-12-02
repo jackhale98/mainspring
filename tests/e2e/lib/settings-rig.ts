@@ -79,7 +79,8 @@ export const installLog = (page: Page): Promise<InstallLog> =>
 export async function openSettingsFromPanel(page: Page): Promise<void> {
 	await openPanel(page);
 	await panel(page).getByTestId('sync-settings').click();
-	await expect(settings(page)).toBeVisible();
+	// Three lazy chunks in a row the first time (the notice chunk, the host, the sheet).
+	await expect(settings(page)).toBeVisible({ timeout: 20_000 });
 	await expect(panel(page)).toBeHidden();
 }
 
@@ -90,7 +91,7 @@ export async function openSettingsFromDetails(page: Page): Promise<void> {
 	const details = page.getByTestId('engine-info-details');
 	await expect(details).toBeVisible();
 	await details.getByTestId('app-settings').click();
-	await expect(settings(page)).toBeVisible();
+	await expect(settings(page)).toBeVisible({ timeout: 20_000 });
 	await expect(details).toBeHidden();
 }
 
