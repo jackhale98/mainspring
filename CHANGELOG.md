@@ -1,0 +1,52 @@
+# Changelog
+
+All notable changes to Mainspring are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## Unreleased
+
+### Added
+
+- Plans are kept in this browser. Each change is saved a moment after you make it, and the plan
+  is still there after a reload.
+- A plan can live in a folder on your computer (Chrome and Edge on a computer). Save writes the changed files,
+  and a setting saves them automatically.
+- Open files and import a folder as a copy, in any browser. Export a plan as `.tjp`, or as a
+  `.zip` when it has more than one file. On iPhone and iPad, Export uses the share sheet.
+- GitHub: sign in with a token, or with the GitHub app where the build has a sign-in relay, choose a repository, branch and folder,
+  and open a plan from it.
+- Commit a plan to GitHub as one commit. The commit message is written from the change to the
+  schedule, and you can edit it. A commit is checked by the scheduler first.
+- A commit made offline waits in a queue and is sent when you are back online.
+- Save to GitHub saves a plan that is only in this browser into a folder of a repository that has no plan in it yet.
+- Pulling changes from GitHub merges them with your text, file by file and task by task.
+- A conflict view shows the changes side by side, and offers Keep mine, Take theirs, Edit, and
+  Keep both where both can stay. It can also download both versions as a `.zip`.
+- A merge that makes the schedule show new errors or warnings waits for your review. A new error
+  must be fixed before the commit.
+- New file in the file switcher adds a `.tji` file to the plan and includes it in the plan.
+- Files that no `include` line reads are marked "Not included". Nothing is deleted.
+- Copy the Gantt as an image, and export the tasks as CSV.
+- Works offline after one visit. Settings shows "Ready to work offline" when the app and the
+  scheduler are stored on the device.
+- Install the app from Chrome or Edge, or add it to the Home Screen on iPhone and iPad. A hint
+  appears after you have kept plans, and it can be dismissed.
+- A Settings sheet with Offline, Storage, Install, Updates, folder plans, GitHub accounts, and
+  the setting for saving a folder plan automatically.
+- The app asks the browser to keep its stored plans, and Settings shows the answer.
+- "New version" with Reload appears when a newer build is ready.
+- The app says so when the browser has cleared its stored plans.
+
+### Changed
+
+- The status control in the top bar shows whether the plan is saved, and its panel says where the plan lives.
+- The scheduler now runs on an OpenSSL-free build of ruby.wasm.
+- The scheduler's compiled code is cached on Chromium browsers, so a repeat visit starts faster.
+- The landing page describes plan storage as it is now: in this browser, or in a folder or on
+  GitHub.
+
+### Security
+
+- A GitHub token is kept in this browser's storage on this device. Sign out removes it.
+- The app runs under a Content Security Policy. Scripts are allowed by hash, and only the GitHub
+  API and the sign-in relay are contacted from the page.

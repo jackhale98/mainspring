@@ -64,13 +64,8 @@ export const more = {
 		},
 		{
 			icon: 'folder',
-			title: 'Save and sync',
-			body: 'Save to a folder. Sync with GitHub and see a schedule diff before you commit.',
-		},
-		{
-			icon: 'download',
-			title: 'Install and work offline',
-			body: 'Install Mainspring as an app and keep working with no connection.',
+			title: 'Schedule diff',
+			body: 'See how a change on another branch moves the dates before you merge it.',
 		},
 		{
 			icon: 'layers',
@@ -115,7 +110,7 @@ export const more = {
 			},
 			{
 				q: 'Where do my plans live?',
-				a: 'In your browser tab, today. Changes stay there until saving arrives, so copy your text out before you close the tab. Saving to a folder and GitHub sync are coming, and your plan will always be a plain text file you own.',
+				a: 'In this browser, by default. Mainspring keeps each plan you open in your browser, so it is still there after a reload. You can also save a plan to a folder on your computer, in Chrome or Edge, or commit it to a GitHub repository. Browsers can clear their storage, so keep a copy in a folder or on GitHub, or export your files.',
 			},
 			{
 				q: 'Is it free?',
@@ -123,7 +118,7 @@ export const more = {
 			},
 			{
 				q: 'Can I use my existing TaskJuggler files?',
-				a: 'Yes. Mainspring runs TaskJuggler 3.8.4 itself, and a plan is an ordinary .tjp file. Paste it into the editor today. Opening files from a folder is coming.',
+				a: 'Yes. Mainspring runs TaskJuggler 3.8.4 itself, and a plan is an ordinary .tjp file. Open your .tjp and .tji files, or a whole folder, from the plan menu. In Chrome and Edge on a computer you can open the folder itself and save back into it.',
 			},
 		],
 	},
@@ -153,7 +148,7 @@ export const more = {
 		lead: 'The app opens with a sample plan. Edit the text and watch the Gantt and the dates change. No account and nothing to install.',
 		openApp: 'Open the app',
 		source: 'Read the source',
-		note: 'Early preview: changes stay in your browser tab until saving arrives. Copy your text before you close the tab.',
+		note: 'Early preview: plans are kept in your browser. Save a copy to a folder or GitHub, or export it, before you clear your browser’s data.',
 	},
 	footer: {
 		label: 'Site footer',
