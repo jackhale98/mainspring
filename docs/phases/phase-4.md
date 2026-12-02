@@ -1099,7 +1099,32 @@ popovers. This amends 11.1, where the chooser was "as desktop" on a tablet and t
   first save" and "nothing on the first visit"; it is read as the persistence request is (9.4, `AppPwa.returning`): it shows
   on a visit after plans were kept, with a plan kept, where Chromium kept its prompt or the device is an iPhone or iPad. Any
   of its buttons, or an install, ends it for good (`mainspring.install-hint`). Its chunk is mounted by the notice chunk
-  (`PlanNotice.svelte`), so a first load holds no mount of its own.
+  (`PlanNotice.svelte`), so a first load holds no mount of its own. After review, the hint's chunks load only after the
+  first schedule result, and not once the hint was ended or the app is installed (`AppPwa.hintMay`); a failed load wanted
+  only by the hint says nothing, and asking for Settings again tries the import again.
 - **First load.** Text-first 454,211 to 454,292 bytes gzip (+81; the cap 455,000): the mount's gate, the entries in the app's
   details, less the Offline line and `AppPwa.estimate` (read in Settings now). Caps added: `settings` (5,400),
   `settings-host` (2,000), `sign-in-text` (1,700); `sync-panel` raised 3,600 to 3,700 and `plan-notice` 1,400 to 1,450.
+
+## 34. Amendments from T19 (the policy, the headers and the secret scan, 2026-12-02)
+
+ADR-0020's amendment of 2026-12-02 (T19) has the policy, the reason for each directive and the
+measurements. What changes here:
+- **10.2's policy as built.**
+  - `img-src` has no `blob:`, because no image is loaded from a blob URL.
+  - The inline scripts are allowed by their hashes. Each page lists its own scripts' hashes, written
+    at build time by `scripts/astro-csp.mjs` and checked by `scripts/ci/csp-check.mjs`.
+  - `style-src` keeps `'unsafe-inline'`, as measured.
+- **`_headers` is a build output** (`dist/_headers`), not `public/_headers` (T19 row), because its
+  hashes come from the build. Its one rule follows the base path.
+- **`'unsafe-eval'` is never needed.** The engine worker needed it under the header only because
+  ruby.wasm's `js` gem evaluates four strings as it loads. A bridge patch
+  (`engine/bridge/wasm/tj_wasm_js.rb`) answers them without eval, so the header form allows
+  `'wasm-unsafe-eval'` only. Golden parity holds.
+- **`csp.spec.ts`** (13.2) runs the main flows with the policy both as a meta tag and as a header.
+  The device-flow test needs a build with a relay, and skips without one, as T15's does.
+- **After review:** `csp-check` reads the relay the way the build does and fails any other
+  `connect-src` origin; the secret scan finds a token joined to a name by `_` or `-` and shows a hit
+  as its kind and length only; the bridge patch raises unless the gem evaluated exactly its four
+  strings.
+

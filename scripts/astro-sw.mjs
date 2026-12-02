@@ -5,8 +5,8 @@
 // src/pwa/sw.ts with the list baked in (`__SW_PRECACHE__`) into `<out>/sw.js`. Nothing else is
 // generated and no runtime dependency is added (Vite, which Astro builds with, bundles it).
 //
-// The list (src/pwa/precache.ts `Precache`): every file of the build except sw.js and
-// version.json, with the base path in every URL. `_astro/` files carry their content hash in their
+// The list (src/pwa/precache.ts `Precache`): every file of the build except sw.js, version.json
+// and _headers, with the base path in every URL. `_astro/` files carry their content hash in their
 // name and are cached as fetched; every other file (the pages, keyed by their URL ending in a
 // slash; icons; the web manifest; the engine manifest.json; the notices) is checked against its
 // SHA-256 when cached. The engine assets that public/engine/manifest.json names go to the engine
@@ -24,8 +24,11 @@ import { gzipSync } from 'node:zlib';
 /** @typedef {import('../src/pwa/precache').Precache} Precache */
 /** @typedef {import('../src/pwa/precache').EngineEntry} EngineEntry */
 
-/** Top-level files of the build that are never precached. */
-export const NOT_PRECACHED = new Set(['sw.js', 'version.json']);
+/**
+ * Top-level files of the build that are never precached. `_headers` is the host's configuration
+ * (scripts/astro-csp.mjs): Cloudflare reads it and does not serve it.
+ */
+export const NOT_PRECACHED = new Set(['sw.js', 'version.json', '_headers']);
 /** A hashed engine file name, as engine/build-bundle.mjs writes them. */
 const ENGINE_FILE = /^engine\/[A-Za-z0-9_-]+\.[0-9a-f]{12}\.[A-Za-z0-9.]+$/;
 /** The engine manifest's assets, in order (engine/build-bundle.mjs; docs since ADR-0017). */

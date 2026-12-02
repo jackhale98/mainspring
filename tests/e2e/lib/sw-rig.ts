@@ -14,6 +14,10 @@
  * - **Timings** (`withTimings`, `timings`): an init script marks, in page time, when the app shell
  *   is on screen (the status strip's engine pill exists), when the engine is ready and when the
  *   first result is in ("Scheduled"), plus the browser's first contentful paint where it has one.
+ * - **As Pages, or with the build's headers** (`startSite(dir, { headers: true })`, phase-4 T19): by
+ *   default the site is served as GitHub Pages serves it, so the pages carry their policy in a
+ *   `<meta>` tag only; with `headers` every response, an override's too, gets the headers the build's
+ *   `_headers` file gives its path, as Cloudflare sends them (csp.spec.ts).
  * - The network guard (fixtures.ts) runs as in every Phase 4 spec. WebKit in Playwright does not
  *   route a request that a service worker passes on to the network, so on the iPhone project the
  *   guard sees only what the page asks before a service worker controls it (the app asks no other
@@ -24,6 +28,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { expect, type BrowserContext, type Page } from '@playwright/test';
+import { headersFor, parseHeaders } from '../../../scripts/headers-file.mjs';
 import { createPagesServer } from '../../../scripts/serve-pages.mjs';
 import { ENGINE_ROLES } from '../../../scripts/astro-sw.mjs';
 import { engineCacheName } from '../../../src/pwa/messages';
@@ -58,18 +63,33 @@ export interface Site {
 	close(): Promise<void>;
 }
 
-async function startSite(dir = DIST): Promise<Site> {
+export interface SiteOptions {
+	/** Every response gets the headers the build's `_headers` gives its path (module comment). */
+	readonly headers?: boolean;
+	/** Sent with every response besides, e.g. a `Content-Security-Policy-Report-Only` probe. */
+	readonly extra?: Readonly<Record<string, string>>;
+}
+
+/** Serves the build in `dir` on a port of its own (module comment); `close` it after. */
+export async function startSite(dir = DIST, opts: SiteOptions = {}): Promise<Site> {
 	const sitebase = builtBase(dir);
-	const pages = createPagesServer({ dir, base: sitebase });
+	const headers = opts.headers ?? false;
+	const pages = createPagesServer({ dir, base: sitebase, headers });
 	const serve = pages.listeners('request')[0] as (q: IncomingMessage, s: ServerResponse) => void;
+	const rules = headers ? parseHeaders(readFileSync(path.join(dir, '_headers'), 'utf8')) : [];
 	const overrides = new Map<string, { body: string | Buffer; type: string; cache: string }>();
 	const hits: string[] = [];
 	const server: Server = createServer((req, res) => {
 		const url = req.url ?? '/';
 		hits.push(url);
-		const o = overrides.get(new URL(url, 'http://site.invalid').pathname);
+		for (const [name, value] of Object.entries(opts.extra ?? {})) res.setHeader(name, value);
+		const pathname = new URL(url, 'http://site.invalid').pathname;
+		const o = overrides.get(pathname);
 		if (o && req.method === 'GET') {
-			res.writeHead(200, { 'Content-Type': o.type, 'Cache-Control': o.cache });
+			const own = Object.fromEntries(
+				[...headersFor(rules, pathname).values()].map((h) => [h.name, h.value]),
+			);
+			res.writeHead(200, { ...own, 'Content-Type': o.type, 'Cache-Control': o.cache });
 			res.end(o.body);
 			return;
 		}

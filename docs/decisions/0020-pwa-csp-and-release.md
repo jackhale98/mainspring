@@ -263,3 +263,171 @@ carries out decision 1. The evidence is in `engine/ruby-wasm/README.md`, section
   fails in between, as it does for a lockfile out of step.
 - The release checklist's OpenSSL item (decision 9) is met, and the licence check has no exception
   (ADR-0001, amendment 2026-12-02).
+
+## Amendment 2026-12-02: the content security policy as built (T19)
+
+Recorded by the engine-specialist with T19, for the user's review with that merge. It carries out
+decision 3 and replaces its policy text. Measured in Chromium 156, Playwright's WebKit 27.2 and
+Firefox 157.
+
+**The policy.** Every page carries it in a `<meta>` tag, right after `<meta charset>`. The header
+form adds `frame-ancestors 'none'`.
+
+```text
+default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-…'; worker-src 'self';
+connect-src 'self' https://api.github.com [the relay's origin]; img-src 'self' data:;
+style-src 'self' 'unsafe-inline'; font-src 'self'; object-src 'none'; base-uri 'none';
+form-action 'none'
+```
+
+Why each directive is there:
+- **`default-src 'self'`.** Anything not named below comes only from the site: frames, media, the web
+  manifest, prefetches.
+- **`script-src 'self'`** allows the site's own script files and nothing else: no other host, no
+  `'unsafe-inline'`, no `'unsafe-eval'`.
+  - **The hashes** are those of the inline scripts each page really has, computed from the built
+    bytes. On `/app/` there are three: the theme script that runs before the first paint, and
+    Astro's two scripts that start the client-only island (`Astro.only` and the `astro-island`
+    element). The landing page has the theme script only.
+  - **`'wasm-unsafe-eval'`** lets the engine worker compile ruby.wasm. Only the worker compiles
+    WebAssembly, and a meta tag never reaches a worker. Under the header the worker runs under this
+    policy, and all three browsers then refuse the compile without it. It stays in the one policy, so
+    the meta and the header are the same text.
+- **`worker-src 'self'`** covers the engine worker and the service worker. Without it, workers
+  would fall back to `script-src`. It is stated so that a later change to `script-src` does not
+  change what may run as a worker.
+- **`connect-src`** allows the site itself (engine files, `version.json`, chunks), and
+  `https://api.github.com`, the one host a token goes to (spec 10.1). The sign-in relay's origin is
+  added only in a build that configures the device flow (`PUBLIC_GITHUB_RELAY_ORIGIN` and
+  `PUBLIC_GITHUB_APP_CLIENT_ID`, read by the rule the app uses). `net.ts` already refuses every
+  other host in code. The policy is the browser's own second wall, so an injected script cannot
+  send a token anywhere else.
+- **`img-src 'self' data:`** covers the icons. CodeMirror draws its lint underlines and tab marks as
+  `data:image/svg+xml` backgrounds. Spec 10.2's `blob:` is left out, because no image is ever
+  loaded from a blob URL. Exports download through a link to a blob URL, which is a navigation that
+  `img-src` does not govern, and the clipboard takes the Blob itself.
+- **`style-src 'self' 'unsafe-inline'`.** The spec asked whether `'unsafe-inline'` could go. It was
+  measured with a report-only `style-src 'self'` across the flows of `csp.spec.ts`. Without it the
+  browser would refuse four things:
+  - 84 `style` attributes on the landing page's SVG gradients;
+  - Astro's `<style>` for the island element;
+  - the `<style>` elements CodeMirror adds where it cannot use constructed style sheets, which need
+    a nonce, and a static site cannot send a fresh one;
+  - about 16 different inline styles that the app's components apply.
+
+  Styles cannot run script, so `'unsafe-inline'` stays, as spec 10.2 had it.
+- **`font-src 'self'`.** The fonts are on the site (ADR-0005). This is the same as `default-src`,
+  and it is stated so that the fonts stay local if `default-src` ever widens.
+- **`object-src 'none'`.** There are no plugins.
+- **`base-uri 'none'`.** The pages have no `<base>`. An injected one could point every relative URL
+  elsewhere, and the app uses relative URLs under `/mainspring/`.
+- **`form-action 'none'`.** No form is ever submitted to a URL. Scripts handle every form, and the
+  token field is not in a form.
+- **`frame-ancestors 'none'` (header only).** No other site may frame the app (clickjacking). A meta
+  tag cannot carry it, so on Pages nothing stops framing (decision 2's consequence).
+
+**How it is built.**
+- `scripts/astro-csp.mjs`, an Astro integration listed before the service worker's, runs after
+  every build:
+  - it hashes each page's inline scripts;
+  - it writes the meta tags, and the referrer meta of decision 2;
+  - it writes `dist/_headers`.
+- The policy is not hand-written, so the hashes cannot drift from the scripts. The service worker's
+  precache list then hashes the pages with their policy in them.
+- `_headers` is a build output, not a file in `public/`, because its hashes come from the build. It
+  has one rule, for `<base>*`, which follows `MAINSPRING_BASE`. The service worker never precaches
+  `_headers`, because Cloudflare does not serve it.
+- `scripts/ci/csp-check.mjs` checks a build independently. It fails on any of these:
+  - a page without exactly one policy at the top of its head;
+  - a policy other than the intended one;
+  - an inline script whose hash is missing, or a hash listed for no script;
+  - an inline event handler or a `javascript:` URL;
+  - a `_headers` that does not carry the same policy.
+
+  It runs in `test:base-path` on the Pages build, in the gates job on the dev-pages build, and in
+  `pages.yml` before the deploy.
+
+**The other headers** (`_headers` only; Pages cannot send them):
+- `X-Content-Type-Options: nosniff`;
+- `Referrer-Policy: no-referrer`;
+- `Permissions-Policy`, which denies the features the app never uses: the sensors, the camera and
+  microphone, location, payment, USB, serial, HID, MIDI, screen capture, wake lock, XR, autoplay and
+  passkey sign-in. Clipboard writes, the share sheet and fullscreen keep their default, this origin
+  only. Only feature names that Chromium knows are listed, because an unknown name is a console
+  error.
+
+There is no COOP and no COEP: nothing needs `SharedArrayBuffer`. ruby.wasm runs on one thread, and
+the WASI shim only tests whether `SharedArrayBuffer` exists.
+
+**Meta against header** (the probe: `csp.spec.ts`'s `header` runs, with `dist` served with its
+`_headers` applied by `serve-pages.mjs --headers`):
+1. **A meta policy governs only its page.** A worker gets the policy of its own script's response.
+   On Pages, the engine worker and the service worker therefore run with no policy at all. Under the
+   header, both run under it.
+2. **`'unsafe-eval'` is not needed.** T11 needed it under the header, and the cause is now known.
+   ruby.wasm's `js` gem defines `JS::Undefined`, `Null`, `True` and `False` with `JS.eval` when it
+   loads, and the JavaScript side runs each string with `Function(code)()`.
+   - With `'wasm-unsafe-eval'` alone, all three browsers stopped there, at js.rb line 46, and the
+     engine could not boot.
+   - Without `'wasm-unsafe-eval'`, they stopped earlier, at `WebAssembly.compile`.
+
+   The fix is in the bridge, not the policy. `engine/bridge/wasm/tj_wasm_js.rb` answers those four
+   strings without eval while the gem loads, then restores `JS.eval`. With it, the worker boots under
+   `'wasm-unsafe-eval'` alone in all three browsers. `tests/engine/no-eval.engine.test.ts` boots the
+   engine in Node with `--disallow-code-generation-from-strings`, checks golden parity, and checks the
+   four values. Golden parity holds, 72 of 72.
+3. **The offline reopen that had no service worker** (T11) followed from point 2.
+   - The app registers its service worker only after the first schedule result. With the engine
+     failing, there was none, so no worker was installed.
+   - In the probe, the registration was null and the offline reopen did not load.
+   - With the bridge fix, under the header, the worker installs and the offline reopen is controlled,
+     in all three browsers.
+4. **The service worker keeps the headers of what it caches.** Under the header, a page opened
+   offline carries the policy as a header too. On Pages it carries its meta tag.
+5. **A Cloudflare build sends both forms.** The page then has the meta and the header, and browsers
+   enforce both. They are the same policy, except that the header holds every page's hashes and
+   `frame-ancestors`.
+6. **Only the header can carry some things:** `frame-ancestors`, `X-Content-Type-Options`,
+   `Permissions-Policy`, and the referrer policy for the workers' own requests. On Pages the
+   referrer meta covers the page's requests and navigations.
+
+**Moving to Cloudflare needs:**
+- the account and a hostname (section 20);
+- a build without `MAINSPRING_BASE` for a root hostname, so that `_headers` has `/*`;
+- the relay's two variables set in the build's environment, so that `connect-src` names it;
+- `deploy-staging.yml` running `csp-check.mjs` and `secret-scan.mjs --dist` before `wrangler deploy`
+  (Workers static assets read `_headers` from the assets directory), then the release checklist's
+  `curl -I` of the page, a chunk, the worker script and `sw.js`.
+
+It needs no code change. `formatHeaders` fails the build on a header line over Cloudflare's 2,000
+characters; the policy line is 460 now. HSTS is a zone setting there, not a `_headers` line.
+
+**The secret scan.**
+- `scripts/ci/secret-scan.mjs` reads every byte of a file, and a `.gz` file after gunzip. It looks
+  for these shapes:
+  - GitHub tokens by prefix and length (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`);
+  - private-key blocks;
+  - AWS, Google, Slack, Stripe, npm, Azure storage, OpenAI and Anthropic keys.
+- It runs on the repository in the `check` job, and on `dist` in the base-path job and `pages.yml`.
+- The allowlist names a file, or one exact match in it, with a reason. It is empty: the fake GitHub
+  makes its tokens while a test runs, and the scan's unit test builds its planted credentials at run
+  time, so no file holds one, and GitHub's push protection sees none either.
+- An allowlist entry that matches nothing fails the scan.
+
+**Costs.**
+- No JavaScript is added to any load.
+- The meta tags add 507 bytes to `/app/` (283 gzip) and 399 bytes to the landing page (206 gzip).
+
+**Tests.**
+- `csp.spec.ts` runs on desktop, Pixel 7 and iPhone 14, in both forms. It covers:
+  - a first visit, the engine's boot and a schedule;
+  - the service worker: ready offline, an update with Reload, and an offline reopen;
+  - GitHub sign-in with a token, against the fake;
+  - Export (PNG, CSV, zip);
+  - the conflict view, from a sync to a committed merge.
+
+  It fails on any violation event, console report or refused eval, and writes the counts per step
+  to `test-results/csp/`.
+- The device-flow test runs only in a build with a relay. It skips in CI, as T15's does. It passed
+  in a local build with the fake's relay.
+- `CSP_STYLE_REPORT=1` repeats the style measurement.
