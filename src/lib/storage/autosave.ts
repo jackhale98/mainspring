@@ -15,6 +15,10 @@
  *   again with the files still noted.
  * - `flush()` saves what is noted now and resolves once the store has it (the owner lock's
  *   handover waits for it); it never rejects.
+ * - **No call after dispose.** A save starts only while not disposed and calls `save` at once, with
+ *   no wait in between; a save queued behind one in flight never starts once disposed. The local
+ *   store relies on it: it counts every `saveFiles` after the tab opens the plan again (`open`
+ *   with `own`) as the new session's (store-types.ts), so an old session must make none by then.
  */
 import type { StorageError, WorkspacePath } from './types';
 import { isStorageFailure, storageError } from './types';

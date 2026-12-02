@@ -165,6 +165,22 @@ describe('local store', () => {
 		expect((await reader.open(id))?.files.get('plan.tjp')).toBe('a3');
 	});
 
+	it('orders a save made before this tab takes the plan back ahead of that take, never after it', async () => {
+		// What autosave's callers rely on (autosave.property.test.ts, FC_SEED=1152986735): a session's
+		// save call comes before its tab opens the plan again, so its write either lands before the
+		// other tab reads the plan or is refused, and never after this tab read it back.
+		const { s, factory, marker } = store();
+		const id = await s.create(PLAN, files({ 'plan.tjp': 'a1' }), null);
+		const other = createLocalStore({ indexedDB: factory, marker });
+		const save = kind(s.saveFiles(id, files({ 'plan.tjp': 'a2' }), 1));
+		const taken = await other.open(id, { own: true });
+		const back = await s.open(id, { own: true });
+		const outcome = await save;
+		const stored = (await other.open(id))?.files.get('plan.tjp');
+		expect(taken?.files.get('plan.tjp')).toBe(outcome === 'resolved' ? 'a2' : 'a1');
+		expect(back?.files.get('plan.tjp')).toBe(stored);
+	});
+
 	it('writes all or nothing: a save to a plan that is gone writes no file', async () => {
 		const { s } = store();
 		const id = await s.create(PLAN, files({ 'plan.tjp': 'x' }), null);
