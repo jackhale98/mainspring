@@ -1076,3 +1076,21 @@ popovers. This amends 11.1, where the chooser was "as desktop" on a tablet and t
   hardening to follow (a build attestation, a pin script that checks the run and digest).
 - Rust's `compiler_builtins` is covered by the LLVM-exception acceptance (user, 2026-12-02).
 
+## 33. Amendments from T19 (the policy, the headers and the secret scan, 2026-12-02)
+
+ADR-0020's amendment of 2026-12-02 (T19) has the policy, the reason for each directive and the
+measurements. What changes here:
+- **10.2's policy as built.**
+  - `img-src` has no `blob:`, because no image is loaded from a blob URL.
+  - The inline scripts are allowed by their hashes. Each page lists its own scripts' hashes, written
+    at build time by `scripts/astro-csp.mjs` and checked by `scripts/ci/csp-check.mjs`.
+  - `style-src` keeps `'unsafe-inline'`, as measured.
+- **`_headers` is a build output** (`dist/_headers`), not `public/_headers` (T19 row), because its
+  hashes come from the build. Its one rule follows the base path.
+- **`'unsafe-eval'` is never needed.** The engine worker needed it under the header only because
+  ruby.wasm's `js` gem evaluates four strings as it loads. A bridge patch
+  (`engine/bridge/wasm/tj_wasm_js.rb`) answers them without eval, so the header form allows
+  `'wasm-unsafe-eval'` only. Golden parity holds.
+- **`csp.spec.ts`** (13.2) runs the main flows with the policy both as a meta tag and as a header.
+  The device-flow test needs a build with a relay, and skips without one, as T15's does.
+
