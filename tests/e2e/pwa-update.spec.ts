@@ -32,6 +32,7 @@ import {
 	keepsUncompressed,
 	keptEntry,
 	publishedInterpreter,
+	openSettings,
 	readyOffline,
 	test,
 } from './lib/sw-rig';
@@ -219,6 +220,29 @@ test('a second build’s worker waits; Reload activates it, asking first only wh
 			)
 			.toBe(false);
 	});
+});
+
+test('Settings: Check for updates finds the second build, and its Reload activates the new worker (T17)', async ({
+	page,
+	site,
+}) => {
+	await page.goto('app?sample=ui-basic&mode=visual');
+	await scheduled(page);
+	await readyOffline(page);
+	expect(await controllerBuild(page)).toBe(own);
+	site.override('sw.js', nextServiceWorker());
+	site.override('version.json', JSON.stringify({ id: NEXT, builtAt: '2099-12-31T23:59:00Z' }));
+	await openSettings(page);
+	const updates = page.getByTestId('settings-section-updates');
+	await updates.getByRole('button', { name: strings.update.check }).click();
+	await expect.poll(() => waitingState(page), { timeout: READY_TIMEOUT_MS }).toBe('installed');
+	await expect(updates.getByTestId('settings-update-state')).toHaveText(strings.update.available);
+	// Reload stores what autosave holds, then goes through the waiting worker.
+	const loaded = page.waitForEvent('load');
+	await updates.getByTestId('settings-reload').click();
+	await loaded;
+	await scheduled(page);
+	expect(await controllerBuild(page)).toBe(NEXT);
 });
 
 test('offline, Reload with a newer build announced and no worker waiting keeps the app offline (review B1)', async ({

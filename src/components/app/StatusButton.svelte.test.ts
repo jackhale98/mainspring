@@ -49,6 +49,8 @@ function setup(status: StatusView | null, update: 'available' | 'current' | 'unk
 		retry,
 		history,
 		historyOpen: false,
+		settingsOpen: false,
+		pwa: { installable: false, install: vi.fn(async () => 'accepted' as const) },
 		health: { count: 12 as number | null, show: vi.fn() },
 	});
 	const theme = $state({ pref: 'system', set: vi.fn() });
@@ -202,6 +204,30 @@ describe('the popover', () => {
 			expect(text).toContain(part);
 		}
 		expect(text.indexOf('Scheduled')).toBeLessThan(text.indexOf('Scheduler total'));
+	});
+});
+
+describe('the popover on a phone: Settings and Install app (T17)', () => {
+	it('has Settings…, which closes the card and opens the sheet', () => {
+		const { target, app } = setup(view());
+		const hide = vi.fn();
+		HTMLElement.prototype.hidePopover = hide;
+		target.querySelector<HTMLButtonElement>('[data-testid="app-settings"]')?.click();
+		expect(hide).toHaveBeenCalled();
+		expect(app.settingsOpen).toBe(true);
+	});
+
+	it('offers Install app only while the browser keeps its prompt, and calls it inside the tap', () => {
+		const { target, app } = setup(view());
+		expect(target.querySelector('[data-testid="app-install"]')).toBeNull();
+		app.pwa.installable = true;
+		flushSync();
+		const button = target.querySelector<HTMLButtonElement>('[data-testid="app-install"]');
+		if (!button) throw new Error('no Install app button');
+		HTMLElement.prototype.hidePopover = vi.fn();
+		button.click();
+		// Synchronously: nothing was awaited before the prompt.
+		expect(app.pwa.install).toHaveBeenCalledTimes(1);
 	});
 });
 

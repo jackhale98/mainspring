@@ -97,7 +97,7 @@
 </script>
 
 {#snippet section(id: string, heading: string, body: Snippet)}
-	<section aria-labelledby="{uid}-{id}" data-testid="settings-{id}">
+	<section aria-labelledby="{uid}-{id}" data-testid="settings-section-{id}">
 		<h3 id="{uid}-{id}">{heading}</h3>
 		{@render body()}
 	</section>
