@@ -186,3 +186,74 @@ the service worker. There were 14 interleaved runs of each form, at load 2 to 5.
   `scripts/ci/timing-check.mjs`).
 - **Settings shows the larger usage in Chromium.** The engine cache is about 31 MB plus the code cache,
   where 9.4 had estimated about 40 MB. In WebKit it stays about 9.5 MB.
+
+## Amendment 2026-12-02: how the OpenSSL-free interpreter reaches the app (T13)
+
+Recorded by the engine-specialist with T13's finish, for the user's review with that merge. It
+carries out decision 1. The evidence is in `engine/ruby-wasm/README.md`, section 3, wave 3.
+
+**Decision: the binary is pinned in the repository.**
+- **Where.** `engine/ruby-wasm/release/ruby+stdlib.wasm.gz` is the artifact of a ruby-wasm.yml run
+  (run 45285093072 on `main`, commit `228ba72c`), compressed with gzip -9. `release/pin.json` holds:
+  - the SHA-256 and size of the uncompressed binary;
+  - the version the engine manifest records;
+  - the run, the commit and the artifact's digest;
+  - the SHA-256 of the recipe files that built it;
+  - the components the binary links, with their SPDX licences.
+
+  `release/provenance.json` is the build's own record, and `release/NOTICE.txt` holds the binary's
+  notices.
+- **What the build does with it.** `engine/build-bundle.mjs` builds on this binary by default. It
+  refuses bytes that do not match the pin, and it copies `NOTICE.txt` into `/engine/NOTICES.txt`.
+- **Hashes and caches.** The engine files stay content-hashed: `ruby.5b5249db6f68.wasm.gz` replaces
+  `ruby.4b814fc9d135.wasm.gz`. The manifest, the precache, Chromium's uncompressed entry and the code
+  cache (amendment 2026-12-01) follow the new hash. The service worker and the engine worker do not
+  change.
+- **Why this route.** `npm ci && npm run build` stays offline and gives the same bytes from the same
+  commit. The other routes were weighed:
+  - fetching the CI artifact by hash at build time: artifacts expire after 30 days, and the download
+    needs a token;
+  - a GitHub release asset: it lives outside the repository, and every build would download it;
+  - rebuilding in every CI run: 30 to 60 minutes, and a host Ruby beyond this workflow (amendment
+    2026-11-23).
+- **The version.** The manifest records `rubyWasm: { package: "@ruby/3.4-wasm-wasi", version:
+  "2.10.1-no-openssl" }`.
+  - The package names the ruby.wasm line that the JS side, `@ruby/wasm-wasi` 2.10.1, pairs with. The
+    build checks that version against the pin.
+  - A `+<build>` suffix still marks a test interpreter (`--ruby-wasm`).
+  - `scripts/ci/engine-release.mjs` (pages.yml) now also requires the pinned SHA-256 and version. So
+    neither a test build nor the stock binary can be deployed.
+- **Checked on every rebuild.**
+  - ruby-wasm.yml rebuilds from the recipe and compares the result with the pin
+    (`engine/ruby-wasm/compare-release.mjs`).
+  - The build is not byte for byte reproducible across runners. Two runs on one commit differed only
+    in the data section, the wasi-vfs heap snapshot, whose layout follows the host's directory order.
+    The code and every other section were identical, and so were all 1,762 packed files (path, size,
+    SHA-256). So the check compares exactly those, and it fails on any other difference.
+  - After a deliberate recipe change, the difference is reported as a notice to pin the new build
+    (`pin-release.mjs`).
+  - A unit test fails while the recipe files differ from the ones the pin records. So the recipe and
+    the binary cannot drift apart unnoticed.
+- **`@ruby/3.4-wasm-wasi` becomes a development dependency.** Its binaries link OpenSSL and never
+  ship. It stays for comparisons and for the test of the OpenSSL check.
+
+**Measured (2026-12-02, interleaved, load noted; README section 3).**
+- **Sizes.** The published interpreter falls from 9,058,728 to 7,400,615 bytes (18.3% less), and
+  the uncompressed one from 30.6 to 24.9 MB. The engine precache falls from 9.51 to 7.85 MB.
+- **Chromium.**
+  - The boot is about 80 ms shorter.
+  - The first Fedora schedule on a fresh page is unchanged. The 0.85 s gap seen in wave 2, on a
+    locally built preview binary, did not come back.
+  - The repeat visit with the code cache is the same on a quiet machine, and no slower under a
+    controlled load.
+- **WebKit.** It is about the same, with a boot about 130 ms shorter.
+- **A signal to watch.** In two early alternations on a busy machine, three repeat-visit runs on the
+  new binary were slow, with boot long tasks. They did not recur under controlled conditions. The
+  timing tier on `main` will show whether they come back.
+
+**Consequences.**
+- Each new interpreter adds about 7.4 MB to the repository's history. Interpreters change rarely.
+- A recipe change takes two pushes: the change, then the pin of the build it produced. The check job
+  fails in between, as it does for a lockfile out of step.
+- The release checklist's OpenSSL item (decision 9) is met, and the licence check has no exception
+  (ADR-0001, amendment 2026-12-02).

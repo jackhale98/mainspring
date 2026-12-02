@@ -68,3 +68,35 @@ binary has them too). The exception's second clause permits combining with GPLv2
 (Apache-2.0) only transforms the binary (asyncify); its output is treated as tool output, not as a copy of
 binaryen. `scripts/ci/licenses.mjs` and the Phase 4 release checklist ("no Apache-2.0 runtime dependency")
 read accordingly: no Apache-2.0 code without the LLVM exception.
+
+## Amendment 2026-12-02: the OpenSSL blocker is resolved (T13)
+
+Recorded by the engine-specialist with T13's finish, for the user's review with that merge.
+
+- **The app ships a ruby.wasm without OpenSSL.** The engine is built on CRuby 3.4.1, compiled by
+  ruby.wasm 2.10.1's packager with its `full` profile minus the `openssl` extension. The recipe is
+  `engine/ruby-wasm/`, the build is `.github/workflows/ruby-wasm.yml`, and the binary is pinned in
+  `engine/ruby-wasm/release/`. How it reaches the app is in ADR-0020, amendment 2026-12-02.
+- **The evidence.**
+  - `engine/ruby-wasm/check-binary.mjs` finds none of OpenSSL's markers in the bytes that ship, and
+    every marker in the stock binaries (`tests/scripts/ruby-wasm-release.test.ts`,
+    `tests/scripts/check-binary.test.ts`).
+  - In the engine on that binary, `require "openssl"` raises `LoadError`. TaskJuggler, the bridge and
+    the stubs require nothing that needs OpenSSL. The only related `require` is `digest/md5` in the
+    mail time-sheet receiver, which the engine never loads, and Ruby's digest does not use OpenSSL.
+  - Golden parity holds: 72 of 72 plans in Chromium.
+- **The licence check has no exception.** `scripts/ci/licenses.mjs` drops its exception list. It
+  also checks the components the interpreter links (`release/pin.json`), and they all pass. What
+  remains under Apache-2.0 has the LLVM exception (compiler-rt, wasi-vfs, Rust's `compiler_builtins`;
+  accepted on 2026-11-23) or is also offered under MIT (wasi-libc, Rust's standard library,
+  `hashbrown`, `wasi`).
+- **The notices.** `THIRD_PARTY_NOTICES.md` and `/engine/NOTICES.txt` no longer list OpenSSL. They now
+  list compiler-rt and the Rust parts of wasi-vfs, each licence checked against the source the recipe
+  pins (`engine/ruby-wasm/README.md`, section 4).
+- **The stock package.** `@ruby/3.4-wasm-wasi`, whose binaries link OpenSSL, is now a development
+  dependency. It is used only for comparisons and to test the check. `scripts/ci/engine-release.mjs`
+  (pages.yml) refuses any engine whose interpreter is not the pinned one.
+- **The open issue above is resolved** once this is on `main`. The ADR-0006 exception for the Pages
+  preview ends with the first Pages deploy after the merge. The other items of the release checklist
+  (ADR-0020 #9) still stand: the CSP, the goldens re-recorded on Ruby 3.4, the secret scan, and the
+  GitHub App.

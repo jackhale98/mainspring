@@ -7,28 +7,43 @@ the full license texts of everything below.
 
 ## Shipped in the engine
 
-| Component                        | Version                              | Ships in                                                                                         | License                                         | GPL-2.0 compatible                                     |
-| -------------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------ | ----------------------------------------------- | ------------------------------------------------------ |
-| TaskJuggler                      | 3.8.4, commit `3b36c79`              | `tj-bundle.*.json.gz` (`/tj/lib`, license at `/tj/COPYING`), keyword docs in `tj-docs.*.json.gz` | GPL-2.0-only                                    | Yes (the combined engine is distributed under GPL-2.0) |
-| ruby.wasm, `@ruby/3.4-wasm-wasi` | 2.10.1, file `dist/ruby+stdlib.wasm` | `ruby.*.wasm.gz`                                                                                 | MIT                                             | Yes                                                    |
-| CRuby (inside that binary)       | 3.4.1                                | `ruby.*.wasm.gz`                                                                                 | Ruby license or BSD-2-Clause (Ruby's `COPYING`) | Yes, taken under BSD-2-Clause                          |
-| `@ruby/wasm-wasi` (JS glue)      | 2.10.1                               | engine worker script                                                                             | MIT                                             | Yes                                                    |
-| `@bjorn3/browser_wasi_shim`      | 0.4.2                                | engine worker script                                                                             | MIT OR Apache-2.0                               | Yes, used under MIT                                    |
+| Component                                    | Version                                                                                                                                                                   | Ships in                                                                                         | License                                         | GPL-2.0 compatible                                     |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------- | ------------------------------------------------------ |
+| TaskJuggler                                  | 3.8.4, commit `3b36c79`                                                                                                                                                   | `tj-bundle.*.json.gz` (`/tj/lib`, license at `/tj/COPYING`), keyword docs in `tj-docs.*.json.gz` | GPL-2.0-only                                    | Yes (the combined engine is distributed under GPL-2.0) |
+| ruby.wasm interpreter, built without OpenSSL | `2.10.1-no-openssl`: ruby.wasm 2.10.1's packager and `full` profile minus the `openssl` extension, built by `engine/ruby-wasm/` and pinned in `engine/ruby-wasm/release/` | `ruby.*.wasm.gz`                                                                                 | MIT (ruby.wasm, the js gem)                     | Yes                                                    |
+| CRuby (inside that binary)                   | 3.4.1                                                                                                                                                                     | `ruby.*.wasm.gz`                                                                                 | Ruby license or BSD-2-Clause (Ruby's `COPYING`) | Yes, taken under BSD-2-Clause                          |
+| `@ruby/wasm-wasi` (JS glue)                  | 2.10.1                                                                                                                                                                    | engine worker script                                                                             | MIT                                             | Yes                                                    |
+| `@bjorn3/browser_wasi_shim`                  | 0.4.2                                                                                                                                                                     | engine worker script                                                                             | MIT OR Apache-2.0                               | Yes, used under MIT                                    |
 
 `@ruby/wasm-wasi` depends on `tslib` (0BSD), but only its `browser.script` entry imports it; the
 engine worker does not, so `tslib` is not in the built site.
 
-The ruby.wasm binary statically links further libraries. Its own `NOTICE` (reproduced in
-`/engine/NOTICES.txt`) lists them:
+The interpreter links or packs the parts below. `engine/ruby-wasm/release/pin.json` lists them with
+their SPDX licences, and `scripts/ci/licenses.mjs` checks each one. Their notices and license texts
+are in `engine/ruby-wasm/release/NOTICE.txt`, which the engine build copies into
+`/engine/NOTICES.txt`. Each licence was checked against the source the recipe pins
+(`engine/ruby-wasm/README.md`, section 4).
 
-| Library                                    | License                                                                         | GPL-2.0 compatible                                                  |
-| ------------------------------------------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Onigmo (regular expressions)               | BSD-2-Clause                                                                    | Yes                                                                 |
-| LibYAML                                    | MIT                                                                             | Yes                                                                 |
-| zlib                                       | Zlib                                                                            | Yes                                                                 |
-| wasi-libc                                  | Apache-2.0 WITH LLVM-exception, Apache-2.0 or MIT; parts CC0, MIT, BSD-2-Clause | Yes, taken under MIT                                                |
-| wasi-vfs (packs the Ruby standard library) | Apache-2.0 WITH LLVM-exception                                                  | Yes: the LLVM exception waives the terms that conflict with GPL-2.0 |
-| OpenSSL                                    | Apache-2.0 (version 3.2.0)                                                      | **No** (see below)                                                  |
+| Part                                                                                                                          | Version                       | License                                                                                                                                              | GPL-2.0 compatible                                                                                   |
+| ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| CRuby's own parts under other terms (Ruby's `LEGAL`: Onigmo, ccan, coroutine, dtoa, MT19937, the Bison skeleton in `parse.c`) | 3.4.1                         | BSD-2-Clause, BSD-3-Clause, MIT, CC0, public domain; `parse.c` under the GPL with the Bison exception, redistributed under the Ruby license          | Yes                                                                                                  |
+| Gems packed with the standard library and in `/bundle` (Ruby's default and bundled gems, js 2.10.1, logger 1.7.0)             | Ruby 3.4.1's                  | MIT, BSD-2-Clause, BSD-3-Clause, Ruby OR BSD-2-Clause; test-unit's `diff.rb` also Python-2.0 (checked per gem by `engine/ruby-wasm/gem-licenses.rb`) | Yes                                                                                                  |
+| LibYAML                                                                                                                       | 0.2.5                         | MIT                                                                                                                                                  | Yes                                                                                                  |
+| zlib                                                                                                                          | 1.3.1                         | Zlib                                                                                                                                                 | Yes                                                                                                  |
+| wasi-libc (wasi-sdk 22.0)                                                                                                     | `9e8c54231924`                | Apache-2.0 WITH LLVM-exception, Apache-2.0 or MIT; musl parts MIT, cloudlibc BSD-2-Clause, dlmalloc CC0                                              | Yes, taken under MIT                                                                                 |
+| compiler-rt builtins (wasi-sdk 22.0)                                                                                          | LLVM 18.1.2                   | Apache-2.0 WITH LLVM-exception; code from before LLVM's relicensing also NCSA or MIT                                                                 | Yes: the LLVM exception waives the terms that conflict with GPL-2.0 (ADR-0001, amendment 2026-11-23) |
+| wasi-vfs (packs the Ruby standard library)                                                                                    | 0.6.2                         | Apache-2.0 WITH LLVM-exception                                                                                                                       | Yes, as above                                                                                        |
+| Rust standard library inside wasi-vfs (`core`, `alloc`, `std`)                                                                | rustc 1.92.0                  | MIT OR Apache-2.0                                                                                                                                    | Yes, taken under MIT                                                                                 |
+| `compiler_builtins` inside wasi-vfs (with its libm port)                                                                      | 0.1.160                       | MIT AND Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0)                                                                                       | Yes                                                                                                  |
+| `hashbrown` inside wasi-vfs                                                                                                   | 0.15.5                        | MIT OR Apache-2.0                                                                                                                                    | Yes, taken under MIT                                                                                 |
+| `wasi` crate inside wasi-vfs                                                                                                  | 0.11.1+wasi-snapshot-preview1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT                                                                                                  | Yes, taken under MIT                                                                                 |
+
+There is no OpenSSL in the shipped engine (phase-4 T13, ADR-0001 amendment of 2026-12-02). The
+stock binaries of `@ruby/3.4-wasm-wasi` 2.10.1 link OpenSSL 3.2.0 (Apache-2.0, not compatible with
+GPL version 2). That package is now a development dependency, used only to compare against and to
+test the check: `engine/ruby-wasm/check-binary.mjs` finds every OpenSSL marker in it and none in the
+pinned binary (`tests/scripts/ruby-wasm-release.test.ts` runs it on the bytes that ship), and
+`scripts/ci/engine-release.mjs` refuses to deploy an engine on any interpreter but the pinned one.
 
 ## Shipped as fonts
 
@@ -122,33 +137,20 @@ with their notices in the file text:
 `node scripts/ci/licenses.mjs` (CI `check` job) walks the production dependency tree in
 `package-lock.json` and fails on any license that is not GPL-2.0 compatible. Packages that run
 only in Node at build time (`sharp`, `lightningcss`, `typescript`, `aria-query`,
-`axobject-query`) are listed in the script with the reason each never reaches `dist/`. The
-OpenSSL inside ruby.wasm (below) is reported on every run as a known exception, not a failure.
-
-## Open point: OpenSSL inside ruby.wasm
-
-Both binaries in `@ruby/3.4-wasm-wasi` 2.10.1 (`ruby.wasm` and `ruby+stdlib.wasm`) link OpenSSL
-3.2.0 (the string `OpenSSL 3.2.0 23 Nov 2023` is in both), and Apache-2.0 is not compatible with
-GPL version 2. CLAUDE.md allows no Apache-2.0-only code in the shipped bundle.
-
-What is known:
-
-- Mainspring never loads it. Neither TaskJuggler nor the bridge requires `openssl`; after a
-  schedule and a syntax request, the VM's `$LOADED_FEATURES` contains no OpenSSL file (the native
-  extensions loaded are `enumerator`, `fiber`, `rational`, `complex`, `encdb`, `transdb`,
-  `monitor`, `json`, `date_core`, `stringio`, `strscan`, `zlib` and `js`).
-- The code is still in the binary that the site serves.
-
-This needs the user's decision (and an ADR) before a public release. Options: accept it on the
-grounds that ruby.wasm is a separate program that runs TaskJuggler as interpreted code; or build
-a ruby.wasm without the `openssl` extension (ruby.wasm's `rbwasm build` with a custom profile)
-and ship that. Phase 0 uses the PoC's binary unchanged. The GitHub Pages preview ships it too,
-under ADR-0006, which covers the preview only; the point stays open for the real release.
+`axobject-query`) are listed in the script with the reason each never reaches `dist/`. It also
+checks the parts of the engine's interpreter listed in `engine/ruby-wasm/release/pin.json` by the
+same rules. It has no exception list: the OpenSSL exception it used to report went with the stock
+binary (T13).
 
 ## Development only
 
 Packages in `devDependencies` (Astro check, Playwright, Prettier, Vitest and others) and the
-native recording gems in `engine/golden/Gemfile.lock` are not part of the built site.
+native recording gems in `engine/golden/Gemfile.lock` are not part of the built site. Among them is
+`@ruby/3.4-wasm-wasi` 2.10.1 (MIT, with OpenSSL 3.2.0 linked into its binaries): it is kept to compare
+the pinned interpreter with and to test `check-binary.mjs`, and it never ships.
+
+The tools that build the interpreter (`engine/ruby-wasm/`: ruby_wasm 2.10.1, MIT; binaryen 108,
+Apache-2.0; LLVM 18.1.2; a host Ruby) do not ship either. Only their output does, the binary above.
 
 `tests/fakes/github/openapi-subset.json` is a subset of GitHub's REST API description
 (github/rest-api-description, MIT), taken from the npm package `@octokit/openapi` (MIT, Octokit
