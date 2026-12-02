@@ -382,6 +382,14 @@ describe('Save to GitHub…', () => {
 		expect(w.pick.problem).toEqual<PickProblem>({ kind: 'signed-out' });
 	});
 
+	it('says an account shut out of the repository as denied, not as signed out (N4)', async () => {
+		const w = await withPlan();
+		w.r.gh.tokens.get(TOKEN)!.repos = new Set<string>();
+		await w.r.client.provider.requestAccess(w.pick.location!);
+		await w.pick.save();
+		expect(w.pick.problem).toEqual<PickProblem>({ kind: 'denied' });
+	});
+
 	it('keeps the plan in this browser when the save fails', async () => {
 		const { r, app, pick } = await withPlan();
 		r.gh.failNext({ endpoint: 'createCommit', status: 500, times: 8 });

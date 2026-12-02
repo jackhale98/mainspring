@@ -170,6 +170,8 @@
 					retryLabel={G.signIn.heading}
 					testid="github-problem"
 				/>
+			{:else if p.kind === 'denied'}
+				<GitHubNote kind="error" text={G.problem.denied} testid="github-problem" />
 			{:else if p.kind === 'new-plan'}
 				<GitHubNote kind="error" text={G.problem.newPlan(p.error)} testid="github-problem" />
 			{:else if p.kind === 'error'}

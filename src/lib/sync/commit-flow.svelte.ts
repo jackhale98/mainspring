@@ -256,7 +256,8 @@ export class CommitFlow {
 				this.#app.conflictOpen = true;
 				return;
 			case 'access':
-				this.problem = { text: C.problem.access[next.access], reconnect: next.access !== 'denied' };
+				// Reconnect for `denied` too: the GitHub sheet signs in again as another account (T15).
+				this.problem = { text: C.problem.access[next.access], reconnect: true };
 				return;
 			case 'failed':
 				this.problem = { text: failedText(next.error) };

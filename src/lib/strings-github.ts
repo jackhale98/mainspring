@@ -110,10 +110,10 @@ export const githubStrings = {
 			save: 'Sign in so that Mainspring can put this plan into a repository and send your changes to it.',
 		},
 		reconnect: {
-			'signed-out': (repo: string) =>
-				`GitHub no longer accepts your sign-in, so ${repo} cannot be reached. Sign in again to go on. Your changes are kept in this browser meanwhile.`,
-			denied: (repo: string) =>
-				`The signed-in account cannot reach ${repo} any more. Sign in with an account that can. Your changes are kept in this browser meanwhile.`,
+			'signed-out': (repo: string, login: string | null) =>
+				`GitHub no longer accepts the sign-in${login ? ` of ${login}` : ''}, so ${repo} cannot be reached. Sign in${login ? ` as ${login}` : ' again'} to go on. Your changes are kept in this browser meanwhile.`,
+			denied: (repo: string, login: string | null) =>
+				`${login ? `The account ${login}` : 'The signed-in account'} cannot reach ${repo} any more. Sign in with ${login ? `${login} once it can, or with another account that can` : 'an account that can'}. Your changes are kept in this browser meanwhile.`,
 		},
 		accounts: {
 			heading: 'Signed in on this device',
@@ -165,6 +165,9 @@ export const githubStrings = {
 			heading: 'Sign in with a token',
 			label: 'Fine-grained token',
 			hint: 'It is kept on this device and sent only to GitHub, never shown again.',
+			hintSession:
+				'It is kept in memory for this session only and sent only to GitHub, never shown again.',
+			show: 'Show the token',
 			probe:
 				'To check that the token may write, Mainspring sends one empty object to a repository. Nothing in it is visible anywhere.',
 			submit: 'Sign in',
@@ -268,6 +271,8 @@ export const githubStrings = {
 		empty:
 			'This repository has no commits yet. GitHub only accepts a first commit from its own web page or git: make one there (a README will do), then press Try again.',
 		signedOut: 'GitHub no longer accepts the sign-in. Sign in again.',
+		denied:
+			'This account cannot reach this repository (any more). Change the repository, or sign in with an account that can.',
 		newPlan: (error: StorageError | null) =>
 			`The new plan was made in this browser, but it could not be saved to GitHub${error ? ` (${failure(error)})` : ''}. Use Save to GitHub… from the plan menu to try again.`,
 	},

@@ -251,7 +251,16 @@ export class AppState implements AppStorageState {
 	 * GitHub…, Save to GitHub… and Reconnect, which the sync controller asks for when a plan's sign-in is
 	 * gone. `done` answers the asker; the sheet clears this when it closes.
 	 */
-	githubAsk = $state.raw<GitHubAsk | null>(null);
+	#githubAsk = $state.raw<GitHubAsk | null>(null);
+	get githubAsk(): GitHubAsk | null {
+		return this.#githubAsk;
+	}
+	/** An ask replaced before its sheet answered it is answered no, so that its asker is not left waiting. */
+	set githubAsk(next: GitHubAsk | null) {
+		const was = this.#githubAsk;
+		this.#githubAsk = next;
+		if (was && next && was !== next) was.done?.(false);
+	}
 	/**
 	 * The Commit sheet (components/sync/CommitSheet.svelte, T14): opened by the Sync panel's Commit,
 	 * by Ctrl or Cmd+S on a GitHub plan, and by T16's "Commit merge".

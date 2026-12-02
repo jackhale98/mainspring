@@ -1,21 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Open from GitHub…, Save to GitHub… and Reconnect (phase-4.md 7.3, 10.1, 11.1, 13.2, 18.22, 29; T15),
-// on desktop, Pixel 7 and iPhone 14, against the fake GitHub, through the real views: the plan chooser's
-// rows open the sheet; "Use a token instead" signs in (the device flow is in a build with a relay: its
-// test runs only there); a repository, a branch and a folder are picked; one plan opens at once and
-// several ask which (kept for the location); a folder with no plan offers "New plan here"; a plan only
-// in this browser is saved into a folder without plan files, never over one; the lists say empty,
-// loading, no access, archived, rate-limited and offline; Sign out; and Reconnect after a revoked token
-// leads to signing in again. The token is never in the page, in a log or in storage but the credential
-// store. axe finds nothing in the sheet's steps, light and dark. The pictures are
-// github-sheet-screenshots.spec.ts.
+// Open from GitHub… and Save to GitHub… (phase-4.md 7.3, 10.1, 11.1, 13.2, 18.22; T15), on desktop, Pixel 7
+// and iPhone 14, against the fake GitHub, through the real views: the plan chooser's rows open the sheet;
+// "Use a token instead" signs in (the token field is a masked text field outside any form, so no password
+// manager offers to keep it); a repository, a branch and a folder are picked; one plan opens at once and
+// several ask which (kept for the location); a folder with no plan offers "New plan here"; a plan only in
+// this browser is saved into a folder without plan files, never over one, even when another device fills
+// the folder meanwhile; the lists say empty, no access, archived, rate-limited and offline. The token is
+// never in the page, in a log or in storage but the credential store. axe finds nothing in the sheet's
+// steps, light and dark. Sign out, a session-only sign-in, Reconnect and the device flow are
+// github-sheet-account.spec.ts; the pictures are github-sheet-screenshots.spec.ts.
 import { expect, test } from './lib/fixtures';
 import {
 	OTHER,
 	PLAN,
 	TOKEN,
 	axeClean,
-	body,
 	folderField,
 	goButton,
 	openSheet,
@@ -32,14 +31,13 @@ import {
 } from './lib/github-ui';
 import {
 	asProjectDevice,
-	chip,
 	chooserPanel,
 	currentPlan,
 	fileButton,
 	openChooser,
 } from './lib/plan-chooser';
 import { READY_TIMEOUT_MS, openApp } from './lib/text-mode';
-import { control, openPanel, panel } from './lib/sync-rig';
+import { control, openPanel } from './lib/sync-rig';
 
 test.setTimeout(READY_TIMEOUT_MS * 2 + 90_000);
 
@@ -59,9 +57,28 @@ test('signs in with a token and opens a folder with one plan', async ({ page, gi
 	await expect(signIn(page).getByRole('button', { name: /Sign in with GitHub/ })).toHaveCount(0);
 	// A token field no password manager or keyboard remembers or changes.
 	const field = tokenField(page);
-	await expect(field).toHaveAttribute('type', 'password');
+	// No browser offers to keep it (T15 review M1): not a password field, not in a form, masked by style.
+	await expect(field).toHaveAttribute('type', 'text');
 	await expect(field).toHaveAttribute('autocomplete', 'off');
+	await expect(field).toHaveAttribute('autocapitalize', 'off');
 	await expect(field).toHaveAttribute('spellcheck', 'false');
+	await expect(signIn(page).locator('form, input[type="password"]')).toHaveCount(0);
+	const attrs = await field.evaluate((el) => ({
+		name: el.getAttribute('name'),
+		id: el.id,
+		masked: getComputedStyle(el).getPropertyValue('-webkit-text-security'),
+	}));
+	expect(attrs.name).toBeNull();
+	expect(attrs.id).not.toMatch(/pass/i);
+	expect(attrs.masked).toBe('disc');
+	// Shown on request, and masked again.
+	const toggle = signIn(page).getByRole('button', { name: 'Show the token' });
+	await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+	await toggle.click();
+	await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+	await expect(field).not.toHaveCSS('-webkit-text-security', 'disc');
+	await toggle.click();
+	await expect(field).toHaveCSS('-webkit-text-security', 'disc');
 
 	await signInWith(page);
 	// Nothing keeps the token on the page, whatever it shows next.
@@ -103,6 +120,23 @@ test('signs in with a token and opens a folder with one plan', async ({ page, gi
 	await expect(currentPlan(page)).toHaveText('home/one', { timeout: READY_TIMEOUT_MS });
 	expect(await whereIsToken(page, TOKEN)).toEqual([]);
 	expect(logs.filter((l) => l.includes(TOKEN))).toEqual([]);
+});
+
+test('Enter in the token field signs in, and the field is empty the moment it does', async ({
+	page,
+}) => {
+	await openApp(page, SAMPLE);
+	await openSheet(page, 'open-github');
+	await expect(signIn(page)).toHaveAttribute('data-screen', 'token');
+	await tokenField(page).fill(TOKEN);
+	await tokenField(page).press('Enter');
+	await expect(page.getByTestId('github-repos')).toBeVisible();
+	expect(await whereIsToken(page, TOKEN)).toEqual([]);
+	// An empty field says so instead.
+	await page.getByRole('button', { name: 'Switch account' }).click();
+	await signIn(page).getByRole('button', { name: 'Sign in with another account' }).click();
+	await tokenField(page).press('Enter');
+	await expect(signIn(page).getByRole('alert')).toContainText('Paste the token first');
 });
 
 test('asks which plan a folder of several holds, and remembers it for the location', async ({
@@ -203,7 +237,7 @@ test('Save to GitHub… puts a plan in a folder without plan files as one commit
 	await expect(fileButton(page, 'open-github')).toBeVisible();
 });
 
-test('a folder another device filled meanwhile is refused by GitHub, and nothing is overwritten', async ({
+test('a plan file another device puts in the folder after the list was read is refused by GitHub, and nothing is overwritten', async ({
 	page,
 	github,
 }) => {
@@ -279,101 +313,6 @@ test('says plainly that GitHub needs a connection when offline, and goes on when
 	await signInWith(page);
 });
 
-test('Sign out takes the account off this device', async ({ page }) => {
-	await openApp(page, SAMPLE);
-	await openSheet(page, 'open-github');
-	await signInWith(page);
-	await page.getByRole('button', { name: 'Switch account' }).click();
-	await expect(signIn(page)).toHaveAttribute('data-screen', 'accounts');
-	await expect(signIn(page).getByRole('button', { name: 'Continue as octo' })).toBeVisible();
-	await signIn(page).getByRole('button', { name: 'Sign out octo' }).click();
-	await expect(signIn(page)).toHaveAttribute('data-screen', 'token');
-	await expect(signIn(page).getByRole('button', { name: 'Continue as octo' })).toHaveCount(0);
-	// Still signed out after a reload.
-	await page.reload();
-	await expect(page.getByTestId('engine-status')).toHaveText('Engine: Ready', {
-		timeout: READY_TIMEOUT_MS,
-	});
-	await openSheet(page, 'open-github');
-	await expect(signIn(page)).toHaveAttribute('data-screen', 'token');
-});
-
-test('a session-only sign-in is gone after a reload', async ({ page }) => {
-	await openApp(page, SAMPLE);
-	await openSheet(page, 'open-github');
-	await signIn(page).getByRole('radio', { name: 'Only for this session' }).check();
-	await expect(signIn(page)).toContainText('sign in again after a reload');
-	await signInWith(page);
-	await page.reload();
-	await expect(page.getByTestId('engine-status')).toHaveText('Engine: Ready', {
-		timeout: READY_TIMEOUT_MS,
-	});
-	await openSheet(page, 'open-github');
-	await expect(signIn(page)).toHaveAttribute('data-screen', 'token');
-});
-
-test('Reconnect after a revoked token leads to signing in again, and the plan syncs', async ({
-	page,
-	github,
-}) => {
-	await openApp(page, SAMPLE);
-	await openSheet(page, 'open-github');
-	await signInWith(page);
-	await pickRepo(page, 'octo/home');
-	await page.locator('[data-folder="one"]').click();
-	await goButton(page, 'open').click();
-	await expect(control(page)).toHaveAttribute('data-kind', 'saved', { timeout: 30_000 });
-
-	// The token is revoked on GitHub; the next sync finds the sign-in gone.
-	github.expireToken(TOKEN);
-	await openPanel(page);
-	await panel(page).getByRole('button', { name: 'Sync' }).click();
-	await expect(control(page)).toHaveAttribute('data-kind', /needs-access|failed/, {
-		timeout: 30_000,
-	});
-	await expect(panel(page).getByRole('button', { name: 'Reconnect' })).toBeVisible();
-
-	// Reconnect asks for the sign-in; a new token for the same account reconnects.
-	github.addToken('SECRET-e2e-gh-sheet-renewed', { login: 'octo' });
-	await panel(page).getByRole('button', { name: 'Reconnect' }).click();
-	await expect(sheet(page)).toBeVisible();
-	await expect(sheet(page).getByRole('heading', { name: 'Reconnect to GitHub' })).toBeVisible();
-	await expect(body(page)).toContainText('GitHub no longer accepts your sign-in');
-	await expect(body(page)).toContainText('octo/home');
-	await tokenField(page).fill('SECRET-e2e-gh-sheet-renewed');
-	await signIn(page).getByRole('button', { name: 'Sign in', exact: true }).click();
-	await expect(sheet(page)).toBeHidden();
-	await expect(control(page)).toHaveAttribute('data-kind', 'saved', { timeout: 30_000 });
-	expect(await whereIsToken(page, 'SECRET-e2e-gh-sheet-renewed')).toEqual([]);
-});
-
-test('Reconnect with the wrong account says so and keeps the sheet open', async ({
-	page,
-	github,
-}) => {
-	await openApp(page, SAMPLE);
-	await openSheet(page, 'open-github');
-	await signInWith(page);
-	await pickRepo(page, 'octo/home');
-	await page.locator('[data-folder="one"]').click();
-	await goButton(page, 'open').click();
-	await expect(control(page)).toHaveAttribute('data-kind', 'saved', { timeout: 30_000 });
-	github.expireToken(TOKEN);
-	github.addToken('SECRET-e2e-gh-sheet-other', { login: 'someone-else' });
-	github.seedRepo({ owner: 'someone-else', name: 'x', files: {} });
-	await openPanel(page);
-	await panel(page).getByRole('button', { name: 'Sync' }).click();
-	await panel(page).getByRole('button', { name: 'Reconnect' }).click();
-	await tokenField(page).fill('SECRET-e2e-gh-sheet-other');
-	await signIn(page).getByRole('button', { name: 'Sign in', exact: true }).click();
-	await expect(page.getByTestId('github-signin-problem')).toBeVisible();
-	await expect(sheet(page)).toBeVisible();
-	// Cancel leaves the plan as it was: not connected, nothing lost.
-	await sheet(page).getByRole('button', { name: 'Close' }).click();
-	await expect(sheet(page)).toBeHidden();
-	await expect(chip(page)).toBeVisible();
-});
-
 for (const scheme of ['light', 'dark'] as const) {
 	test(`axe finds nothing in the sheet's steps (${scheme})`, async ({ page }) => {
 		await page.emulateMedia({ colorScheme: scheme });
@@ -392,39 +331,3 @@ for (const scheme of ['light', 'dark'] as const) {
 		await axeClean(page, 'which plan');
 	});
 }
-
-test('the device flow shows a code and signs in, where the build has a relay', async ({
-	page,
-	github,
-}, info) => {
-	await openApp(page, SAMPLE);
-	await openSheet(page, 'open-github');
-	await expect(signIn(page)).not.toHaveAttribute('data-screen', 'loading');
-	const hasRelay =
-		(await signIn(page)
-			.getByRole('button', { name: /Sign in with GitHub/ })
-			.count()) > 0;
-	test.skip(
-		!hasRelay,
-		'this build has no sign-in relay (PUBLIC_GITHUB_RELAY_ORIGIN, PUBLIC_GITHUB_APP_CLIENT_ID; T10)',
-	);
-	void info;
-	await signIn(page)
-		.getByRole('button', { name: /Sign in with GitHub/ })
-		.click();
-	const code = page.getByTestId('device-code');
-	await expect.poll(() => github.device.flows[0]?.userCode ?? '').not.toBe('');
-	await expect(code).toHaveText(github.device.flows[0]!.userCode);
-	await expect(signIn(page).getByRole('link', { name: /Open GitHub/ })).toHaveAttribute(
-		'href',
-		'https://github.com/login/device',
-	);
-	await expect(signIn(page).getByRole('link', { name: /Open GitHub/ })).toHaveAttribute(
-		'rel',
-		/noopener/,
-	);
-	await expect(page.getByTestId('device-status')).toContainText('Waiting for you to approve');
-	github.device.approve({ login: 'octo' });
-	await expect(page.getByTestId('github-repos')).toBeVisible({ timeout: 30_000 });
-	await expect(page.getByTestId('github-repos')).toContainText('Signed in as octo');
-});

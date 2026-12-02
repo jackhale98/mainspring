@@ -57,6 +57,20 @@ describe('githubStrings.failure (T15)', () => {
 		expect(say(3 * 3_600_000)).toContain('a couple of hours');
 	});
 
+	it('Reconnect names the account that must sign in, when it is known (N3)', () => {
+		const R = githubStrings.signIn.reconnect;
+		expect(R['signed-out']('o/r', 'octo')).toContain('Sign in as octo');
+		expect(R['signed-out']('o/r', null)).toContain('Sign in again');
+		expect(R.denied('o/r', 'octo')).toContain('octo');
+		expect(R.denied('o/r', null)).toContain('o/r');
+	});
+
+	it('the token hint follows the choice of staying signed in (N2)', () => {
+		expect(githubStrings.signIn.token.hint).toContain('this device');
+		expect(githubStrings.signIn.token.hintSession).toContain('this session only');
+		expect(githubStrings.signIn.token.hintSession).not.toContain('this device');
+	});
+
 	it('names the same settings page as the provider', () => {
 		expect(GITHUB_APP_SETTINGS).toBe(GITHUB_APP_SETTINGS_URL);
 	});

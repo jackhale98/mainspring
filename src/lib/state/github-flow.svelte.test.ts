@@ -129,6 +129,8 @@ describe('Reconnect', () => {
 		await flow.start();
 		expect(flow.reconnectRepo).toBe('octo/plans');
 		expect(flow.why).toBe('signed-out');
+		// The account that has to sign in is named, from what the device still knows of it (N3).
+		expect(flow.reconnectLogin).toBe('octo');
 		expect(flow.sign.accounts).toEqual([]);
 		r.gh.addToken('SECRET-flow-renewed', { login: 'octo' });
 		await flow.sign.withToken('SECRET-flow-renewed');

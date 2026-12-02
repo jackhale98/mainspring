@@ -239,6 +239,7 @@ jobs:
           - { project: pixel-7, shard: 4/6, browsers: chromium }
           - { project: pixel-7, shard: 5/6, browsers: chromium }
           - { project: pixel-7, shard: 6/6, browsers: chromium }
+          # 19 iPhone shards (was 18, which passed `shard-plan check` on its own): T15's GitHub specs (github-sheet*.spec.ts, 270 s of iPhone time with the two new ones) pushed the shards past the 8 minute target.
           - { project: iphone-14, shard: 1/19, browsers: webkit }
           - { project: iphone-14, shard: 2/19, browsers: webkit }
           - { project: iphone-14, shard: 3/19, browsers: webkit }

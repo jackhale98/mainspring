@@ -61,6 +61,8 @@ export type PickProblem =
 	| { readonly kind: 'empty' }
 	/** The sign-in is gone (a token revoked meanwhile): the person signs in again. */
 	| { readonly kind: 'signed-out' }
+	/** The account cannot reach this repository (T15 review N4): another repository or account. */
+	| { readonly kind: 'denied' }
 	/** "New plan here" made the plan, but saving it did not work. */
 	| { readonly kind: 'new-plan'; readonly error: StorageError | null };
 
@@ -325,7 +327,7 @@ export class PickState {
 				this.problem = { kind: 'exists', files: o.files };
 				return;
 			case 'needs-access':
-				this.problem = { kind: 'signed-out' };
+				this.problem = o.access === 'denied' ? { kind: 'denied' } : { kind: 'signed-out' };
 				return;
 			case 'failed':
 				this.problem = problemOf(o.error);

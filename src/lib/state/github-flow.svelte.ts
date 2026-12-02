@@ -33,6 +33,8 @@ export class GitHubFlow {
 	readonly mode: GitHubAsk['mode'];
 	readonly sign: SignInState;
 	readonly pick: PickState;
+	/** Reconnect: the login of the account that must sign in again, when the device still knows it. */
+	reconnectLogin = $state<string | null>(null);
 	/** The account picked or signed in. */
 	account = $state.raw<AccountInfo | null>(null);
 	readonly #ask: GitHubAsk;
@@ -82,6 +84,15 @@ export class GitHubFlow {
 	});
 
 	async start(): Promise<void> {
+		const l = this.#ask.location;
+		if (this.mode === 'reconnect' && l) {
+			try {
+				const all = await (await this.#deps.client()).store.accounts();
+				this.reconnectLogin = all.find((a) => a.account === l.account)?.login ?? null;
+			} catch {
+				this.reconnectLogin = null;
+			}
+		}
 		await this.sign.load();
 	}
 
