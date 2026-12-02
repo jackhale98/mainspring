@@ -231,8 +231,11 @@ the packed file trees are identical: 1,762 files under `/usr` and `/bundle` with
 sizes and SHA-256 (`compare-release.mjs`). What differs is the data section: wasi-vfs packs the tree
 by running the interpreter and snapshotting its heap, and the snapshot's layout follows the order in
 which the host file system lists directories. So the build reproduces the same interpreter and the
-same files, not the same bytes, and ruby-wasm.yml now checks exactly that against the pin on every
-run. Feeding the packer a tree written in sorted order on tmpfs might make the bytes stable; not
+same files, not the same bytes, and ruby-wasm.yml now checks the code section, the other sections
+and the packed files against the pin on every run. It does not check the data section, which also
+holds the C libraries' static data, so a change there alone would pass (T13 review M1). The pinned
+binary is proven by its bytes instead (the CI artifact's digest), and a build attestation is the next
+step. Feeding the packer a tree written in sorted order on tmpfs might make the bytes stable; not
 tried, since proving it needs two runners.
 
 **Golden parity on the pinned binary.** `npm run test:golden` (Chromium 156): 72 of 72 plans in each

@@ -9,9 +9,9 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
 | Item | Now |
 | --- | --- |
 | Last green commit on main | `d3061096` (branch run 46773749130, 2026-12-02; merge round 6; main fast-forwarded) |
-| Merged on the branch, CI pending | None |
+| Merged on the branch, CI pending | T13 finish (the OpenSSL-free engine, notices, no licence exception) |
 | Done and on main | T1 (ADR-0019, ADR-0020 and amendments), T3 (interfaces), T4 (plans kept in the browser), T5 (folder provider, import, export), T8 (GitHub provider and its fake), T15a (plan chooser, folder controls), T27a and T27b (New file), T7 (sync controller), T11 (service worker, offline, update flow), T14 part two (Commit sheet, queue, needs review, Ctrl/Cmd+S), T12 (wasm code cache; uncompressed on Chromium only), T16 (conflict view), the merge follow-ups (moves, resources at two levels, declarations, the oracle; round 6: no final newline, overlapping pairs, step size), T6 (merge), T13 wave 1 and its CI workflow (the OpenSSL-free ruby.wasm builds and keeps golden parity in CI; the app still ships the stock engine), T14 part one (sync status control and panel; polish 22), T18 (export of the Gantt as PNG and of tasks as CSV) |
-| In progress | T15 GitHub part (sign-in, repo pick), T13 finish (switch the engine, notices) |
+| In progress | T15 GitHub part (sign-in, repo pick; review fixes) |
 | Not started | T17 (settings, install), T19 (CSP), T20 (the rest of the fixtures), T21 to T24, T25, T26; polish 20 and 21 |
 | Waiting on the user | T10 (register the GitHub App, the worker's host); the decisions below |
 | First-load bytes | Visual-first 335,532 of 340,000; Text-first 442,750 of 445,000 (CI-style build, 2026-11-24). Phase 4 has added about 5,970 (Visual) and 6,100 (Text) of the 6,000 allowed (section 24): the allowance is used up with T11, T14 part two and T15 still to come |
@@ -31,6 +31,9 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
   Spike note: `docs/phases/phase-4-spike-t12.md` (with the T12 merge). The uncompressed engine is
   stored on Chromium only; Safari and other WebKit browsers keep the compressed one (about 9 MB), since
   WebKit has no wasm code cache (user, 2026-12-01).
+- **T13 (user, 2026-12-02).** The build is accepted as "the same interpreter and files, not the same
+  bytes", with hardening next; Rust's `compiler_builtins` is covered by the LLVM-exception acceptance;
+  the binary stays committed in the repository.
 - **Whole-app guard raised to 780,000** bytes gzip (from 720,000) for T16, T15 and T17; every lazy
   chunk keeps its own cap.
 - **Conflict view Edit… is an inline field** (phase-4.md section 30), not the main editor: both sides
@@ -58,9 +61,15 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
 
 ## Open items and watch list
 
-- **Engine switch (T13 finish).** In Chromium the first Fedora schedule on a fresh page was about
-  0.85 s slower on the new binary in two local rounds (4.5 s against 3.7 s); later runs were alike, and
-  Node was not slower. Check the CI figures before the switch.
+- **Engine switch (T13 finish), merged 2026-12-02.** The app ships the pinned OpenSSL-free ruby.wasm
+  (CI run 45285093072, main@228ba72c; artifact digest verified by the reviewer). `ruby.*.wasm.gz`
+  9,058,728 → 7,400,615 bytes (raw 30,635,497 → 24,917,993); engine precache 9.51 → 7.85 MB; golden
+  parity 72/72; no OpenSSL, Digest or SecureRandom loaded. The 0.85 s first-run gap did not reproduce
+  (first Fedora schedule 2,413 against 2,409 ms, same session). The licence check has no exception.
+  Follow-ups (user, 2026-12-02): a build attestation and a pin script that checks the run and the
+  artifact digest (the rebuild check does not compare the data section, ADR-0020); the Pages guard
+  should hash the deployed interpreter, not trust the manifest; the components list should be checked
+  against the binary.
 - **Merge, outside its guarantee (types.ts G3).** Interactions across blocks or files and meanings that
   span keywords are left to the schedule check; the cases known to pass the engine silently are named
   there. A move across files keeps a coarse conflict.
@@ -96,5 +105,4 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
   warm-up loop). The codec and autosave property tests got explicit 30 s timeouts.
 - **Unverified on real devices** (18.15, at the release): Safari's clipboard for "Copy Gantt as
   image"; T15's pickers and share sheet on an iPhone.
-- **Before the release:** the user re-records the goldens on Ruby 3.4; `THIRD_PARTY_NOTICES.md` still
-  lists OpenSSL and lacks compiler-rt and the Rust parts of wasi-vfs (T13 finish).
+- **Before the release:** the user re-records the goldens on Ruby 3.4.

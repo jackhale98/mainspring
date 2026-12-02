@@ -112,5 +112,7 @@ away because work was split or delegated too early. These rules refine the loop 
   evidence in `docs/phases/phase-2-gate.md` as usual, then start Phase 3 without waiting. Show the
   user the Phase 3 spec when it is written. Polish (`docs/phases/phase-2-polish.md`) runs in
   parallel with Phase 2 (user, 2026-11-13); item 8 (phone layout) waits for T17's bottom sheet.
-- Public preview on GitHub Pages from `main` (ADR-0006); the OpenSSL issue in ADR-0001 still blocks a real release.
+- Public preview on GitHub Pages from `main` (ADR-0006). The OpenSSL issue in ADR-0001 is resolved by
+  T13 (the pinned OpenSSL-free ruby.wasm, 2026-12-02). What still blocks a real release: the CSP, the
+  goldens re-recorded on Ruby 3.4, the secret scan, and the GitHub App (ADR-0020 #9).
 - `poc/` is the frozen proof of concept; see `poc/INVENTORY.md`. Never edit it.

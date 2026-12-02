@@ -229,7 +229,12 @@ carries out decision 1. The evidence is in `engine/ruby-wasm/README.md`, section
   - The build is not byte for byte reproducible across runners. Two runs on one commit differed only
     in the data section, the wasi-vfs heap snapshot, whose layout follows the host's directory order.
     The code and every other section were identical, and so were all 1,762 packed files (path, size,
-    SHA-256). So the check compares exactly those, and it fails on any other difference.
+    SHA-256). So the check compares exactly those. It does not compare the data section at all, and
+    that section also holds the C libraries' static data (strings, tables, function-pointer indices):
+    a change there alone would pass the rebuild check (T13 review M1, reproduced). The pinned binary
+    itself is proven by its bytes: they are the CI artifact of main@228ba72c (verified by digest on
+    2026-12-02). Hardening is the next task (user, 2026-12-02): a build attestation for each CI binary,
+    and a pin script that checks the artifact digest and the run itself.
   - After a deliberate recipe change, the difference is reported as a notice to pin the new build
     (`pin-release.mjs`).
   - A unit test fails while the recipe files differ from the ones the pin records. So the recipe and

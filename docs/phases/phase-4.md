@@ -1033,3 +1033,14 @@ popovers. This amends 11.1, where the chooser was "as desktop" on a tablet and t
   - A view closed while Apply runs says how it went (a message), and its choices are cleared.
   - "No conflicts are left" is said in the header, the status control reads "Conflict" and the panel button "Apply the merge…" when editing made yours the same as theirs.
   - Edit… of an attribute keeps the file's line ends, leaves out a `#` or `//` comment where the statement shares its line, starts from theirs where yours is deleted, and says when your text changed since it was begun. Apply reads "Apply" until every conflict has a choice.
+
+## 32. T13 done (2026-12-02)
+
+- The app ships the pinned OpenSSL-free ruby.wasm (`engine/ruby-wasm/release/`). 18.13 is met; the
+  "OpenSSL inside ruby.wasm" exception in `scripts/ci/licenses.mjs` (section 3) is gone, and ADR-0001
+  no longer blocks a deploy to the staging origin (item 8 of section 19).
+- "A reproducible build recipe" (T13 row) is met as "the same interpreter and the same files": the CI
+  build is not byte for byte reproducible (the wasi-vfs heap snapshot), and the user accepted that with
+  hardening to follow (a build attestation, a pin script that checks the run and digest).
+- Rust's `compiler_builtins` is covered by the LLVM-exception acceptance (user, 2026-12-02).
+

@@ -87,8 +87,9 @@ Recorded by the engine-specialist with T13's finish, for the user's review with 
   - Golden parity holds: 72 of 72 plans in Chromium.
 - **The licence check has no exception.** `scripts/ci/licenses.mjs` drops its exception list. It
   also checks the components the interpreter links (`release/pin.json`), and they all pass. What
-  remains under Apache-2.0 has the LLVM exception (compiler-rt, wasi-vfs, Rust's `compiler_builtins`;
-  accepted on 2026-11-23) or is also offered under MIT (wasi-libc, Rust's standard library,
+  remains under Apache-2.0 has the LLVM exception (compiler-rt and wasi-vfs, accepted on 2026-11-23;
+  Rust's `compiler_builtins`, the Rust port of compiler-rt, confirmed by the user on 2026-12-02 as
+  covered by the same acceptance) or is also offered under MIT (wasi-libc, Rust's standard library,
   `hashbrown`, `wasi`).
 - **The notices.** `THIRD_PARTY_NOTICES.md` and `/engine/NOTICES.txt` no longer list OpenSSL. They now
   list compiler-rt and the Rust parts of wasi-vfs, each licence checked against the source the recipe
@@ -100,3 +101,7 @@ Recorded by the engine-specialist with T13's finish, for the user's review with 
   preview ends with the first Pages deploy after the merge. The other items of the release checklist
   (ADR-0020 #9) still stand: the CSP, the goldens re-recorded on Ruby 3.4, the secret scan, and the
   GitHub App.
+- **Decisions on review (user, 2026-12-02).** The build is accepted as "the same interpreter and the
+  same files, not the same bytes" (ADR-0020 amendment): the pinned binary is proven by its CI
+  artifact's digest, and a build attestation plus a pin script that checks the run and digest come
+  next. The binary stays committed in the repository (about 7.4 MB per interpreter change).

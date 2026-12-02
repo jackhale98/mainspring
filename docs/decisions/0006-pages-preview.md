@@ -65,3 +65,9 @@ way:
   preview; the base-path scan and test catch it. Phase 4's service worker must take its scope
   and precache URLs from the base as well.
 - The preview builds from `main`; work merged elsewhere does not reach it until it is on `main`.
+
+## Amendment 2026-12-02: the exception ends
+
+The OpenSSL-free ruby.wasm (T13; ADR-0001 amendment of 2026-12-02) replaces the stock binary in every
+build. Decisions 2 and 3 end with the first Pages deploy after it reaches `main`: the preview then ships
+the pinned interpreter, and `scripts/ci/engine-release.mjs` (pages.yml) refuses any other.
