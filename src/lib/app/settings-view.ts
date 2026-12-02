@@ -13,6 +13,7 @@
  */
 import type { PrefStorage } from '../state/storage';
 import { readPref, writePref } from '../state/storage';
+import { INSTALL_HINT_KEY } from './pwa.svelte';
 
 export type InstallMode = 'button' | 'ios' | 'none';
 
@@ -77,7 +78,7 @@ export function persistKey(persisted: boolean | null): 'yes' | 'no' | 'unknown' 
 }
 
 /** The preference that remembers the hint was dismissed (or acted on). */
-export const INSTALL_HINT_KEY = 'mainspring.install-hint';
+export { INSTALL_HINT_KEY };
 
 export function hintDismissed(prefs: PrefStorage | null): boolean {
 	return readPref(prefs, INSTALL_HINT_KEY) === 'done';

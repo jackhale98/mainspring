@@ -21,8 +21,15 @@
 	let { app }: Props = $props();
 
 	const apple = pageEnv().appleTouch;
-	// svelte-ignore state_referenced_locally
-	let done = $state(hintDismissed(app.pwa.prefs));
+	let ended = $state(false);
+	/**
+	 * Read again whenever the browser offers the install again, so an end recorded in Settings
+	 * meanwhile holds (T17 review).
+	 */
+	const done = $derived.by(() => {
+		void app.pwa.installable;
+		return ended || hintDismissed(app.pwa.prefs);
+	});
 	let box: HTMLDivElement | undefined = $state();
 	const mode = $derived(
 		hintDue(
@@ -41,7 +48,7 @@
 	function end(): void {
 		const had = box?.contains(document.activeElement) === true;
 		dismissHint(app.pwa.prefs);
-		done = true;
+		ended = true;
 		if (had) document.getElementById('main')?.focus();
 	}
 

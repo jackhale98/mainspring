@@ -13,6 +13,8 @@
 //   moment after a change, and the Sync panel says so;
 // - the GitHub accounts of this device, with Sign out;
 // - axe finds nothing, in light and dark.
+// Over 400 lines: one spec for one sheet whose sections share the rig and a page per project; split, the
+// shards would boot the app once more per file for the same checks.
 import type { Page } from '@playwright/test';
 import { expect, test } from './lib/fixtures';
 import {

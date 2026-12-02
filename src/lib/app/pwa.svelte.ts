@@ -25,6 +25,9 @@
 import { INITIAL_PWA_STATE, type PwaState } from '../../pwa/messages';
 import { MARKER_KEY } from '../storage/marker';
 import { readPref, type PrefStorage } from '../state/storage';
+
+/** The install hint's preference: 'done' once it was ended (T17). */
+export const INSTALL_HINT_KEY = 'mainspring.install-hint';
 import type { ActivateOptions, ActivateResult, PwaWorker } from './pwa-register';
 
 /** Chromium's install prompt event (not in the DOM types). */
@@ -72,12 +75,14 @@ export class AppPwa implements PwaState {
 	supported = $state(false);
 	/** Plans were kept here before this page started: not a first visit (9.4). */
 	readonly returning: boolean;
+	/** The install hint was ended on this device (T17; the preference is written in its chunk). */
+	readonly hintDone: boolean;
 	readonly build: string;
 	readonly prefs: PrefStorage | null;
 	#prompt: InstallPromptEvent | null = null;
 	#worker: Promise<PwaWorker> | null = null;
-	/** `start` was called: the chunk may load. */
-	#started = false;
+	/** `start` was called (the first schedule result is in): the chunk may load. */
+	started = $state(false);
 	/** A plan was kept on a later visit: persistence is asked for once the chunk is here. */
 	#kept = false;
 	/** `checkForUpdate` came before `start`: it runs with it (review L3). */
@@ -90,6 +95,7 @@ export class AppPwa implements PwaState {
 		this.build = o.build;
 		this.prefs = o.prefs;
 		this.returning = readPref(o.prefs, MARKER_KEY) === '1';
+		this.hintDone = readPref(o.prefs, INSTALL_HINT_KEY) === 'done';
 		const nav = globalThis.navigator as Navigator | undefined;
 		this.supported =
 			o.build !== 'dev' && globalThis.isSecureContext === true && !!nav && 'serviceWorker' in nav;
@@ -117,14 +123,22 @@ export class AppPwa implements PwaState {
 
 	/** After the first schedule result: registers in an idle task (12.2). Once. */
 	start(): void {
-		if (this.#started) return;
-		this.#started = true;
+		if (this.started) return;
+		this.started = true;
 		idle(() =>
 			this.#use((w) => {
 				if (this.#kept) void w.persist(false);
 				if (this.#updateAsked) w.update();
 			}),
 		);
+	}
+
+	/**
+	 * The install hint's chunk may load (T17 review): a returning visit, after the first result (as
+	 * the rest of a returning visit's chunks, `start`), not installed, and the hint not ended.
+	 */
+	get hintMay(): boolean {
+		return this.started && this.returning && !this.installed && !this.hintDone;
 	}
 
 	/** Shows Chromium's install prompt; call it in a tap. */
@@ -144,7 +158,7 @@ export class AppPwa implements PwaState {
 	planKept(): void {
 		if (!this.returning) return;
 		this.#kept = true;
-		if (this.#started) this.#use((w) => w.persist(false));
+		if (this.started) this.#use((w) => w.persist(false));
 	}
 
 	/**
@@ -153,7 +167,7 @@ export class AppPwa implements PwaState {
 	 */
 	checkForUpdate(): void {
 		if (!this.supported) return;
-		if (this.#started) this.#use((w) => w.update());
+		if (this.started) this.#use((w) => w.update());
 		else this.#updateAsked = true;
 	}
 

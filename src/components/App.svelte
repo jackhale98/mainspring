@@ -263,6 +263,8 @@
 	 * (T17), which are loaded when Settings is asked for and on a visit after plans were kept. Where the plan is kept is the top bar's sync status
 	 * control (T14), on every layout; the notice says in words what the control's icon cannot.
 	 */
+	/** The notice chunk failed while only the install hint wanted it (onfail below). */
+	let noticeFailed = $state(false);
 	const planNotice = $derived(
 		app.readOnly ||
 			app.keeping.cleared ||
@@ -447,9 +449,17 @@
 	<TopBar {app} {theme} layout={kind} {mode} {drawer} {updates} onmode={(m) => modes.set(m)} />
 	<div class="notice-slot">
 		<LazyMount
-			when={planNotice || app.settingsOpen || app.pwa.returning}
+			when={planNotice || app.settingsOpen || (app.pwa.hintMay && !noticeFailed)}
 			load={() => import('./app/PlanNotice.svelte')}
 			props={{ app, updates }}
+			onfail={() => {
+				// Settings asked again later tries the import again; the hint alone stays quiet.
+				noticeFailed = true;
+				if (app.settingsOpen) {
+					app.settingsOpen = false;
+					app.edits?.say(strings.keep.loadFailed, true);
+				}
+			}}
 		/>
 	</div>
 	{#if phone}
