@@ -1,0 +1,9 @@
+# The work of the two-device plan (16.1): task x is edited on both devices, t is deleted on one.
+task x "Build X" {
+  effort 3d
+  allocate ana
+}
+task t "Test T" {
+  effort 1d
+  allocate ben
+}
