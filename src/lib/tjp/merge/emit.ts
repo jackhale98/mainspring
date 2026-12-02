@@ -96,6 +96,14 @@ export function isForced(cx: Cx, from: number): boolean {
 	return cx.forced.some((r) => r.from === from);
 }
 
+/**
+ * Spans and elements longer than this (UTF-16 units) pause after their line diff (types.ts rule
+ * 5). A nested block body of some thousands of characters (a parent task with its subtasks) took
+ * 8 to 14 ms in one step at 20,000 (merge.perf.test.ts, fedora-20 with trees; review round 6); a
+ * pause costs nothing else.
+ */
+export const BIG = 4_000;
+
 export const textOf = (cx: Cx, s: SideIx, r: Rng): string => cx.sides[s].text.slice(r.from, r.to);
 
 /**

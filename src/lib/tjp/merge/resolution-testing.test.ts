@@ -61,6 +61,32 @@ describe('what the resolution check reports', () => {
 	});
 });
 
+describe('a token glued to a line only one side holds (review round 6, fab2)', () => {
+	const P = 'project p "P" 2027-01-04 +3m\n';
+	const z = 'task z "Z" {\n  effort 1d\n}\n';
+	const cases: Record<string, [string, string, string, string]> = {
+		breaksToken: [`${P}flags a, f`, `${P}flags a, f`, `${P}flags a, f\n${z}`, `${P}flags a, f${z}`],
+		afterQuote: [
+			`${P}resource a "A"`,
+			`${P}resource a "A"`,
+			`${P}resource a "A"\n${z}`,
+			`${P}resource a "A"${z}`,
+		],
+		oneSided: [P, `${P}flags a, f`, `${P}${z}`, `${P}flags a, f${z}`],
+		secondCopy: [
+			`${P}task t "T" {\n  flags a\n}\n`,
+			`${P}task t "T" {\n  flags a\n  flags a\n}\n`,
+			`${P}task t "T" {\n  flags a\n  flags a\n}\n`,
+			`${P}task t "T" {\n  flags a\n  flags aflags a\n}\n`,
+		],
+	};
+	for (const [name, [o, a, b, merged]] of Object.entries(cases)) {
+		it(name, () => {
+			expect(clean(a, b, merged, o)).not.toEqual([]);
+		});
+	}
+});
+
 describe('what it does not report', () => {
 	it('a statement edited by one side in a task the other renamed', () => {
 		const p = clean(

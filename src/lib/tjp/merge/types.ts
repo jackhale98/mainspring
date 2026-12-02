@@ -331,7 +331,12 @@ export interface MergeConflict {
 	 * an empty range where that side has none (an attribute theirs added). `file`: the whole file.
 	 */
 	readonly at: SourceRange;
-	/** Where the region is in ours' text (the workspace's), for "Edit…"; null without ours' file. */
+	/**
+	 * Where the region is in ours' text (the workspace's), for "Edit…"; null without ours' file,
+	 * or when the region is not one range of ours' text: a block both sides added in different
+	 * blocks is one conflict from the first copy to the last, whose text between is merged
+	 * three-way and may hold theirs' edits there (dupes.ts; T6 review round 6).
+	 */
 	readonly atOurs: SourceRange | null;
 	/** Whether `take: 'both'` is offered (rule 3; contract notes). */
 	readonly both: boolean;

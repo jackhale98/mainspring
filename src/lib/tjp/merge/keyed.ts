@@ -219,7 +219,9 @@ function deleted(
 		const moved =
 			declCount(gone.tree, gone.text, key) >= declCount(cx.sides[0].tree, cx.sides[0].text, key) ||
 			cx.elsewhere(deletedOn, key);
-		const at = moved && deletedOn === 1 ? cx.out.push('') : cx.out.push(text);
+		// `emit` starts the block on a line of its own: the deleting side's file can end on the line
+		// before it without a line break (review round 6).
+		const at = moved && deletedOn === 1 ? cx.out.push('') : emit(cx, kept, whole(ek));
 		cx.out.conflict({
 			subject: moved
 				? { kind: 'text' }
