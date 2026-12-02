@@ -34,6 +34,7 @@ import {
 	type WorkspacePath,
 } from '../storage/types';
 import type { SyncOutcome } from '../sync/types';
+import { foldPath } from '../workspace/paths';
 import { deviceZone, isoDate } from '../tjp/new-plan-defaults';
 import { newPlanProblem, type NewPlanSpec } from '../tjp/new-plan';
 import type { ChoosePlan, PlanQuestion } from './plan-files';
@@ -116,9 +117,16 @@ export function rowOf(r: RepoChoice, readOnly: ReadonlySet<string> = new Set()):
 	return 'ok';
 }
 
-/** Whether a folder holds plan files, itself or in a folder below it (`dir` '' is the root). */
+/**
+ * Whether a folder holds plan files, itself or in a folder below it (`dir` '' is the root); letter case
+ * is not told apart, as on macOS and Windows (T15 review L3).
+ */
 export function isTaken(dir: string, folders: readonly PlanFolder[]): boolean {
-	return folders.some((f) => dir === '' || f.dir === dir || f.dir.startsWith(`${dir}/`));
+	const d = foldPath(dir);
+	return folders.some((f) => {
+		const x = foldPath(f.dir);
+		return d === '' || x === d || x.startsWith(`${d}/`);
+	});
 }
 
 export class PickState {

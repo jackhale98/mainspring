@@ -14,8 +14,9 @@
  * - **Save to GitHub…** (`saveToGitHub`). A plan only in this browser (a sample's copy, a new plan)
  *   is written into a folder of a repository as one commit, never into a folder that already holds a
  *   plan file in any case (`exists`, naming them; nothing is written) and never over a file. The
- *   commit is on the head the folder was checked at; a branch that moved meanwhile is looked at
- *   again (up to three times), since another plan file may have come with it. An empty repository
+ *   commit is based on the one head the folder was checked at (and only creates: `createOnly`), so a
+ *   push in between is `moved` and the folder is checked again (up to three times); folders that differ
+ *   only by case count (`planNames`). An empty repository
  *   cannot take a first commit through the Git Data API (`not-found`), which the view says. Then the
  *   plan lives there: stored anew with GitHub as its location and what was written as its base
  *   (`keepAt`), the browser copy removed, the workspace and its history kept open. Files that had
@@ -32,6 +33,7 @@ import {
 	type GitHubLocation,
 	type Location,
 	type StorageError,
+	type WorkspacePath,
 } from '../storage/types';
 import type { SyncOutcome } from '../sync/types';
 import { githubStrings as G } from '../strings-github';
@@ -158,19 +160,24 @@ export async function saveToGitHub(h: PlanFilesHost, target: GitHubLocation): Pr
 	const texts = cur.ws.texts();
 	const bytes = encodeFiles(new Map(Object.entries(texts)));
 	for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
+		// One head: the folder is checked at this commit and the write is based on it, so a push in
+		// between makes the write `moved` (the branch update is a fast-forward from the base) and the
+		// next attempt checks again; `createOnly` also refuses a path the base has (T15 review B1).
 		let head: string | null;
+		let there: WorkspacePath[];
 		try {
-			const there = await provider.planNames(target);
-			if (there.length > 0) return { kind: 'exists', files: there };
 			head = await provider.head(target);
+			if (head === null) return failed(storageError('not-found', 'save-to: no branch'));
+			there = await provider.planNames(target, undefined, head);
 		} catch (e) {
 			return failed(errorOf(e));
 		}
-		if (head === null) return failed(storageError('not-found', 'save-to: no branch'));
+		if (there.length > 0) return { kind: 'exists', files: there };
 		const r = await provider.write(target, {
 			base: head,
 			files: bytes,
 			message: G.addCommit(whereOf(target)),
+			createOnly: true,
 		});
 		if (r.status === 'failed') return failed(r.error);
 		if (r.status === 'moved') continue;

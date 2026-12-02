@@ -90,6 +90,9 @@ describe('pure rules', () => {
 		expect(isTaken('plans/ab', folders)).toBe(false);
 		expect(isTaken('plans/a/sub', folders)).toBe(false);
 		expect(isTaken('', [])).toBe(false);
+		// Case is not told apart.
+		expect(isTaken('Plans/A', folders)).toBe(true);
+		expect(isTaken('PLANS', folders)).toBe(true);
 	});
 
 	it('suggests a folder from the plan name', () => {
