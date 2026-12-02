@@ -2,6 +2,13 @@
 /** The lower half of the landing page's copy: features, phone, FAQ, credit, close, footer. */
 import type { FeatureCopy } from './landing-copy';
 
+/** One FAQ entry; `link` is a page of the site that says more (`path` is under the base path). */
+interface FaqItem {
+	q: string;
+	a: string;
+	link?: { label: string; path: string };
+}
+
 export const more = {
 	features: {
 		id: 'features',
@@ -111,6 +118,10 @@ export const more = {
 			{
 				q: 'Where do my plans live?',
 				a: 'In this browser, by default. Mainspring keeps each plan you open in your browser, so it is still there after a reload. You can also save a plan to a folder on your computer, in Chrome or Edge, or commit it to a GitHub repository. Browsers can clear their storage, so keep a copy in a folder or on GitHub, or export your files.',
+				link: {
+					label: 'Read more about where your plans live',
+					path: 'help/where-your-plans-live/',
+				},
 			},
 			{
 				q: 'Is it free?',
@@ -120,7 +131,7 @@ export const more = {
 				q: 'Can I use my existing TaskJuggler files?',
 				a: 'Yes. Mainspring runs TaskJuggler 3.8.4 itself, and a plan is an ordinary .tjp file. Open your .tjp and .tji files, or a whole folder, from the plan menu. In Chrome and Edge on a computer you can open the folder itself and save back into it.',
 			},
-		],
+		] as FaqItem[],
 	},
 	builtOn: {
 		id: 'taskjuggler',

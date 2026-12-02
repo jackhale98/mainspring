@@ -37,6 +37,11 @@ export const settingsStrings = {
 		usage: (used: string, quota: string) => `${used} of ${quota}`,
 		usageUnknown: 'This browser cannot say how much room is used.',
 		kept: 'Plans open in this browser are kept in this browser, on this device. A plan in a folder is saved as files in that folder, and a GitHub plan lives in its repository; changes not yet sent wait here. A copy saved to a folder or GitHub, or exported, does not depend on this browser.',
+		/** A link to the help page; it opens in a new tab, and the label says so for a screen reader. */
+		help: 'Where your plans live',
+		helpNewTab: 'Opens in a new tab',
+		/** The page's path under the site's base (src/pages/help/where-your-plans-live.astro). */
+		helpPath: 'help/where-your-plans-live/',
 	},
 
 	install: {

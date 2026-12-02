@@ -26,6 +26,7 @@
 	import { capabilities, pageEnv } from '../../lib/state/plan-chooser';
 	import { SettingsState } from '../../lib/state/settings.svelte';
 	import type { AppUpdates } from '../../lib/state/updates.svelte';
+	import { sitePath } from '../../lib/site-path';
 	import { strings } from '../../lib/strings';
 	import { settingsStrings as S } from '../../lib/strings-settings';
 	import Sheet from '../Sheet.svelte';
@@ -156,6 +157,17 @@
 						: S.storage.unknownHint}
 			</p>
 			<p class="hint">{S.storage.kept}</p>
+			<!-- A new tab: the open plan and this sheet stay where they are. In an installed app the page is in
+				the app's scope and opens in the app's own window (or its view), whose header links back to the app. -->
+			<p class="hint">
+				<a
+					href={sitePath(S.storage.helpPath)}
+					target="_blank"
+					rel="noopener"
+					data-testid="settings-help-link"
+					>{S.storage.help}<span class="sr-only">. {S.storage.helpNewTab}</span></a
+				>
+			</p>
 		{/snippet}
 		{@render section('storage', S.storage.heading, storageBody)}
 
@@ -287,6 +299,19 @@
 	.check .hint {
 		grid-column: 2;
 	}
+	.hint a {
+		display: inline-flex;
+		align-items: center;
+		min-block-size: var(--size-control);
+		color: var(--color-text);
+		font-size: var(--text-sm);
+		font-weight: 600;
+		text-underline-offset: 0.2em;
+	}
+	a:focus-visible {
+		outline: 3px solid var(--color-focus);
+		outline-offset: 2px;
+	}
 	button {
 		min-block-size: var(--size-control);
 		padding-inline: var(--space-4);
@@ -316,7 +341,8 @@
 		outline-offset: 2px;
 	}
 	@media (pointer: coarse) {
-		button {
+		button,
+		.hint a {
 			min-block-size: var(--size-tap);
 		}
 		.check input {

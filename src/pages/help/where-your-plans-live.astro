@@ -1,0 +1,17 @@
+---
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The help page "Where your plans live" (phase-4.md T25), static and with no client script. The
+// text is docs/help/where-your-plans-live.md, the one source: Astro renders it here at build time,
+// so the page is an ordinary built page (it gets its content security policy and its place in the
+// service worker's precache list like every other page). Only the frame around it is written in
+// src/layouts/HelpPage.astro.
+import { Content, getHeadings } from '../../../docs/help/where-your-plans-live.md';
+import HelpPage from '../../layouts/HelpPage.astro';
+import { helpStrings } from '../../lib/strings-help';
+
+const title = getHeadings().find((h) => h.depth === 1)?.text ?? 'Where your plans live';
+---
+
+<HelpPage title={`${title} · ${helpStrings.titleSuffix}`}>
+	<Content />
+</HelpPage>
