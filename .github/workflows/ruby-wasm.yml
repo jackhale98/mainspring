@@ -2,8 +2,10 @@
 #
 # The OpenSSL-free ruby.wasm (phase-4 T13): builds the interpreter with the recipe in
 # engine/ruby-wasm/ (wasi-sdk 22.0, wasi-vfs, ruby_wasm's full profile minus openssl), checks the
-# binary for OpenSSL, and runs the wasm engine's golden parity on it, in Node and in Chromium. The
-# app does not switch to it here: the engine built on it exists only inside this job.
+# binary for OpenSSL, checks that it is the interpreter the app ships (compare-release.mjs against
+# engine/ruby-wasm/release/), and runs the wasm engine's golden parity on it, in Node and in
+# Chromium. The app ships the binary pinned in engine/ruby-wasm/release/, which pin-release.mjs
+# takes from this workflow's artifact; the engine built here exists only inside this job.
 #
 # The one workflow allowed to use Ruby, as a build tool only (ADR-0020, amendment 2026-11-23):
 # - It never runs TaskJuggler natively, never computes a schedule outside the wasm engine and never
@@ -132,6 +134,15 @@ jobs:
         run: >
           node engine/ruby-wasm/check-binary.mjs "$OUT/ruby+stdlib.wasm" "$OUT/ruby.debug+stdlib.wasm"
           --compare "$STOCK/ruby.debug+stdlib.wasm" --json test-results/ruby-wasm-binary.json
+
+      # Code and every section but the data section byte for byte, and the packed files by SHA-256:
+      # the wasi-vfs heap snapshot's layout differs between machines (engine/ruby-wasm/README.md).
+      # After a change to the recipe the build is expected to differ: a notice says to pin it.
+      - name: The interpreter the app ships (engine/ruby-wasm/release/)
+        if: steps.mode.outputs.fetch_only != 'true'
+        run: >
+          node engine/ruby-wasm/compare-release.mjs "$OUT/ruby+stdlib.wasm" --report-if-recipe-changed
+          --json test-results/ruby-wasm-compare.json
 
       - name: Every OpenSSL marker in the stock binaries, stripped and debug (checks the check)
         if: steps.mode.outputs.fetch_only != 'true'

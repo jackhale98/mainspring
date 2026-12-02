@@ -8,9 +8,12 @@
 //   (npm run build:engine; npm run build runs it before astro build)
 //
 // Inputs: the .rb files under engine/tj/lib, engine/stubs/**, engine/bridge/** except
-// engine/bridge/native/, engine/tj/COPYING (so the bundle carries TaskJuggler's license),
-// dist/ruby+stdlib.wasm from @ruby/3.4-wasm-wasi (the PoC's binary, see poc/INVENTORY.md) and
-// engine/tj.pin.json. Package versions come from node_modules and must match package-lock.json.
+// engine/bridge/native/, engine/tj/COPYING (so the bundle carries TaskJuggler's license), the
+// OpenSSL-free interpreter pinned in engine/ruby-wasm/release/ (phase-4 T13: its SHA-256 and size
+// must be the ones pin.json names, and its NOTICE.txt goes into NOTICES.txt; see
+// engine/ruby-wasm/release.mjs) and engine/tj.pin.json. Package versions come from node_modules
+// and must match package-lock.json; @ruby/wasm-wasi, the JS side of the interpreter, must be the
+// ruby.wasm version the pinned binary was built with.
 //
 // Outputs in --out (relative to the current directory):
 //   ruby.<hash12>.wasm.gz        the Ruby interpreter
@@ -33,14 +36,14 @@
 // --check rebuilds in memory (the docs included) and exits 1 if --out differs (missing, different
 // or stale files).
 //
-// --ruby-wasm (or MAINSPRING_RUBY_WASM) builds on another interpreter binary instead of the
-// package's, for checking one (phase-4 T13: the OpenSSL-free build of engine/ruby-wasm/build.sh).
-// The manifest then records --ruby-wasm-version (or MAINSPRING_RUBY_WASM_VERSION, default
-// "<package version>+custom") as the rubyWasm version, and NOTICES.txt gains a line saying the
-// binary is not the package's; the rest of NOTICES.txt still describes the package's binary, so
-// such a build is for checks, not for release, until T13 updates the notices. Without either, the
-// build is exactly as before. The version label must carry a "+<build>" suffix (pages.yml refuses
-// to deploy a manifest whose rubyWasm version has one), and is an error without --ruby-wasm.
+// --ruby-wasm (or MAINSPRING_RUBY_WASM) builds on another interpreter binary instead of the pinned
+// one, for checking one: a fresh build of engine/ruby-wasm/build.sh (ruby-wasm.yml), or the stock
+// binary of @ruby/3.4-wasm-wasi (a devDependency, kept for comparisons). The manifest then records
+// --ruby-wasm-version (or MAINSPRING_RUBY_WASM_VERSION, default "<ruby.wasm version>+custom") as
+// the rubyWasm version, and NOTICES.txt gains a line saying the binary is not the pinned one and
+// not for release (its notices may not describe it). The version label must carry a "+<build>"
+// suffix (pages.yml refuses to deploy such an engine, scripts/ci/engine-release.mjs), and is an
+// error without --ruby-wasm.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -56,10 +59,10 @@ import {
 	withDocs,
 } from './bundle-lib.mjs';
 import { bootNodeEngine, syntaxDocsProblems } from './golden/run-wasm.mjs';
+import { RELEASE_DIR, readReleaseBinary } from './ruby-wasm/release.mjs';
 
 const ENGINE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(ENGINE, '..');
-const RUBY_WASM_FILE = 'dist/ruby+stdlib.wasm';
 
 /** Relative POSIX paths of the regular files under `dir`, sorted. */
 function walk(dir, prefix = '') {
@@ -113,7 +116,11 @@ function tjCommit() {
 	return pin.commit;
 }
 
-function notices({ commit, rubyWasmVersion, wasiShimVersion }) {
+/**
+ * NOTICES.txt for an engine on the pinned interpreter (`pin`, engine/ruby-wasm/release/pin.json).
+ * @param {{ commit: string, pin: { version: string, rubyWasm: string, ruby: string }, rubyRuntime: string, wasiShimVersion: string }} o
+ */
+function notices({ commit, pin, rubyRuntime, wasiShimVersion }) {
 	const nm = (...p) => path.join(REPO, 'node_modules', ...p);
 	const section = (title, text) => `\n${'='.repeat(78)}\n${title}\n${'='.repeat(78)}\n\n${text.trimEnd()}\n`;
 	const intro = `Mainspring engine: licenses and notices
@@ -136,19 +143,21 @@ tj-docs.*.json.gz
   Public License version 2 only) as above.
 
 ruby.*.wasm.gz
-  CRuby 3.4 compiled to WebAssembly by ruby.wasm (${RUBY_WASM_PACKAGE}
-  ${rubyWasmVersion}, file ${RUBY_WASM_FILE}). ruby.wasm is MIT licensed; the
-  interpreter and the libraries linked into it are listed in its NOTICE below.
+  CRuby ${pin.ruby} compiled to WebAssembly by ruby.wasm ${pin.rubyWasm}'s packager
+  without the openssl extension (version ${pin.version}), by Mainspring's
+  recipe in engine/ruby-wasm/ (the binary is pinned in engine/ruby-wasm/release/
+  with the CI run that built it). It contains no OpenSSL. The interpreter and
+  the libraries linked or packed into it are listed in its NOTICE below.
 
-The engine worker script contains @ruby/wasm-wasi ${rubyWasmVersion} (MIT, the same
-ruby.wasm project and copyright as the LICENSE below) and ${WASI_SHIM_PACKAGE}
-${wasiShimVersion} (dual-licensed MIT OR Apache-2.0; Mainspring uses it under MIT).
+The engine worker script contains @ruby/wasm-wasi ${rubyRuntime} (MIT, the same
+ruby.wasm project and copyright as ruby.wasm's LICENSE in the NOTICE below) and
+${WASI_SHIM_PACKAGE} ${wasiShimVersion} (dual-licensed MIT OR Apache-2.0; Mainspring
+uses it under MIT).
 `;
 	return (
 		intro +
 		section('TaskJuggler: COPYING', fs.readFileSync(path.join(ENGINE, 'tj', 'COPYING'), 'utf8')) +
-		section(`${RUBY_WASM_PACKAGE}: LICENSE`, fs.readFileSync(nm(RUBY_WASM_PACKAGE, 'dist', 'LICENSE'), 'utf8')) +
-		section(`${RUBY_WASM_PACKAGE}: NOTICE`, fs.readFileSync(nm(RUBY_WASM_PACKAGE, 'dist', 'NOTICE'), 'utf8')) +
+		section('ruby.*.wasm.gz: NOTICE', fs.readFileSync(path.join(RELEASE_DIR, 'NOTICE.txt'), 'utf8')) +
 		section(`${WASI_SHIM_PACKAGE}: LICENSE-MIT`, fs.readFileSync(nm(WASI_SHIM_PACKAGE, 'LICENSE-MIT'), 'utf8'))
 	);
 }
@@ -196,7 +205,7 @@ async function main() {
 	const versionLabel = values['ruby-wasm-version'] || process.env.MAINSPRING_RUBY_WASM_VERSION || '';
 	const label = values['ruby-wasm-version'] ? '--ruby-wasm-version' : 'MAINSPRING_RUBY_WASM_VERSION';
 	if (versionLabel && !customRuby) {
-		throw new Error(`${label} ${versionLabel} without --ruby-wasm (or MAINSPRING_RUBY_WASM): it would label the package's own binary`);
+		throw new Error(`${label} ${versionLabel} without --ruby-wasm (or MAINSPRING_RUBY_WASM): it would label the pinned binary`);
 	}
 	// A custom binary is never recorded as a release version: the "+<build>" suffix marks it, and
 	// pages.yml refuses to deploy a manifest whose rubyWasm version has one.
@@ -204,27 +213,30 @@ async function main() {
 		throw new Error(`${label} ${versionLabel} needs a "+<build>" suffix (e.g. 2.10.1+no-openssl): a custom binary is not a release`);
 	}
 	const out = path.resolve(values.out);
-	const rubyWasmVersion = packageVersion(RUBY_WASM_PACKAGE);
+	// The pinned interpreter, checked against pin.json even when --ruby-wasm replaces it: its pin
+	// says which ruby.wasm the JS side must be, and its NOTICE.txt is the engine's.
+	const release = readReleaseBinary();
+	const { pin } = release;
 	const wasiShimVersion = packageVersion(WASI_SHIM_PACKAGE);
 	const rubyRuntime = packageVersion('@ruby/wasm-wasi');
-	if (rubyRuntime !== rubyWasmVersion) {
-		throw new Error(`@ruby/wasm-wasi ${rubyRuntime} differs from ${RUBY_WASM_PACKAGE} ${rubyWasmVersion}`);
+	if (rubyRuntime !== pin.rubyWasm) {
+		throw new Error(`@ruby/wasm-wasi ${rubyRuntime} is installed, but the pinned interpreter was built with ruby.wasm ${pin.rubyWasm} (engine/ruby-wasm/release/pin.json)`);
 	}
 	const commit = tjCommit();
-	const rubyFile = customRuby ? path.resolve(customRuby) : path.join(REPO, 'node_modules', RUBY_WASM_PACKAGE, RUBY_WASM_FILE);
-	const recordedVersion = customRuby ? versionLabel || `${rubyWasmVersion}+custom` : rubyWasmVersion;
-	if (customRuby) {
+	const rubyFile = customRuby ? path.resolve(customRuby) : null;
+	const recordedVersion = customRuby ? versionLabel || `${pin.rubyWasm}+custom` : pin.version;
+	if (rubyFile) {
 		console.log(`build-bundle: interpreter ${path.relative(process.cwd(), rubyFile)}, recorded as ${RUBY_WASM_PACKAGE} ${recordedVersion} (not for release)`);
 	}
-	const baseNotices = notices({ commit, rubyWasmVersion, wasiShimVersion });
+	const baseNotices = notices({ commit, pin, rubyRuntime, wasiShimVersion });
 	const built = buildOutputs({
-		rubyWasm: fs.readFileSync(rubyFile),
+		rubyWasm: rubyFile ? fs.readFileSync(rubyFile) : release.raw,
 		bundleFiles: bundleFiles(),
 		tjCommit: commit,
 		rubyWasmVersion: recordedVersion,
 		wasiShimVersion,
-		notices: customRuby
-			? `NOTE: ruby.*.wasm.gz in this build is not the package's binary but ${path.basename(rubyFile)}, recorded\nas version ${recordedVersion}; see engine/ruby-wasm/README.md. Not for release.\n\n${baseNotices}`
+		notices: rubyFile
+			? `NOTE: ruby.*.wasm.gz in this build is not the pinned interpreter but ${path.basename(rubyFile)}, recorded\nas version ${recordedVersion}; the notices below describe the pinned one (engine/ruby-wasm/README.md).\nNot for release.\n\n${baseNotices}`
 			: baseNotices,
 	});
 	const { files, manifest } = withDocs(built, await engineDocs(built.files));

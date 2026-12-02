@@ -1,0 +1,97 @@
+{
+	"comment": "The interpreter the app ships (phase-4 T13). engine/ruby-wasm/release.mjs describes the fields; pin-release.mjs writes them from a ruby-wasm.yml artifact, except components, which are checked by hand against the sources the recipe pins (README.md, section 4) and by scripts/ci/licenses.mjs.",
+	"version": "2.10.1-no-openssl",
+	"rubyWasm": "2.10.1",
+	"ruby": "3.4.1",
+	"file": "ruby+stdlib.wasm.gz",
+	"sha256": "5b5249db6f68f3d05bd2433508f7cacd376f43e6fcadf31fdced22e3d8a0d066",
+	"bytes": 24917993,
+	"built": {
+		"workflow": ".github/workflows/ruby-wasm.yml",
+		"run": "https://github.com/jackhale98/mainspring/actions/runs/45285093072",
+		"commit": "228ba72cbf635d9a2359ba8f60ca411ddce469fb",
+		"artifact": "ruby-wasm-no-openssl",
+		"artifactDigest": "sha256:4f1e04d82682e59380132a17dc0c203e25d57fc90091a1c37a7e6f17df72d5b9"
+	},
+	"recipe": {
+		"build.sh": "feaf9dbc311dd51af7db9c2ea18579a05339f9a79924af183e765423edde19d4",
+		"build.rb": "13339accf71c45adfae85c3ca137b49069f18f7ff2e83d389dde8bfdcc83cb3c",
+		"Gemfile": "0dd9537b6a2fb6e64082be3cea32c532d15c66e0d3a33859b8b7e33ae303203c",
+		"Gemfile.lock": "392a2182cd4b13565524222060c7472f2a4e51057085acdbd08295f35d475082",
+		"inputs.json": "a50f1062043ff719d1c4a6d883872f6ca12ee410649a9002d071412ec89823dc"
+	},
+	"components": [
+		{
+			"name": "CRuby (interpreter, extensions, standard library)",
+			"version": "3.4.1",
+			"license": "Ruby OR BSD-2-Clause",
+			"where": "ruby-3.4.1.tar.gz: COPYING, BSDL; LEGAL lists the parts under other permissive terms (Onigmo BSD-2-Clause, ccan CC0 and MIT, coroutine MIT, dtoa, MT19937 BSD-3-Clause, and parse.c under the GPL with the Bison skeleton exception, redistributed under the Ruby licence)"
+		},
+		{
+			"name": "Gems packed with the standard library and in /bundle",
+			"version": "Ruby 3.4.1's default and bundled gems; js 2.10.1, logger 1.7.0",
+			"license": "(Ruby OR BSD-2-Clause) AND MIT AND BSD-2-Clause AND BSD-3-Clause AND Python-2.0",
+			"where": "each gemspec's licences, checked by gem-licenses.rb (every entry GPL-2.0 compatible; test-unit's BSDL and PSFL reviewed there); the expression lists every licence that occurs"
+		},
+		{
+			"name": "js gem (extension and lib)",
+			"version": "2.10.1",
+			"license": "MIT",
+			"where": "js-2.10.1.gem: gemspec, ruby.wasm's LICENSE"
+		},
+		{
+			"name": "LibYAML",
+			"version": "0.2.5",
+			"license": "MIT",
+			"where": "yaml-0.2.5.tar.gz: License"
+		},
+		{
+			"name": "zlib",
+			"version": "1.3.1",
+			"license": "Zlib",
+			"where": "zlib-1.3.1.tar.gz: zlib.h, LICENSE"
+		},
+		{
+			"name": "wasi-libc",
+			"version": "wasi-sdk 22.0 (wasi-libc 9e8c54231924)",
+			"license": "(Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT) AND MIT AND BSD-2-Clause AND CC0-1.0",
+			"where": "wasi-sdk-22.0/VERSION names the commit; its LICENSE: the whole multi-licensed, musl parts MIT, cloudlibc BSD-2-Clause, dlmalloc CC0, emmalloc MIT"
+		},
+		{
+			"name": "compiler-rt builtins",
+			"version": "LLVM 18.1.2 (26a1d6601d72), wasi-sdk 22.0's libclang_rt.builtins-wasm32.a",
+			"license": "Apache-2.0 WITH LLVM-exception AND (NCSA OR MIT)",
+			"where": "llvm-project at 26a1d6601d72 (wasi-sdk-22.0/VERSION, and the binary's producers section): compiler-rt/LICENSE.TXT, the Apache 2.0 licence with LLVM exceptions, plus the legacy licence (NCSA or MIT) for code from before the relicensing"
+		},
+		{
+			"name": "wasi-vfs",
+			"version": "0.6.2",
+			"license": "Apache-2.0 WITH LLVM-exception",
+			"where": "libwasi_vfs-wasm32-unknown-unknown.zip; the v0.6.2 tag's LICENSE and Cargo.toml"
+		},
+		{
+			"name": "Rust standard library (core, alloc, std) inside wasi-vfs",
+			"version": "rustc 1.92.0 (ded5c06cf 2025-12-08)",
+			"license": "MIT OR Apache-2.0",
+			"where": "rust-src-1.92.0 (sha256 as the 1.92.0 channel manifest lists it): library/{core,alloc,std}/Cargo.toml"
+		},
+		{
+			"name": "compiler_builtins (Rust, with its libm port) inside wasi-vfs",
+			"version": "0.1.160",
+			"license": "MIT AND Apache-2.0 WITH LLVM-exception AND (MIT OR Apache-2.0)",
+			"where": "rust-src-1.92.0: library/compiler-builtins/compiler-builtins/Cargo.toml and LICENSE.txt (libm: MIT)"
+		},
+		{
+			"name": "hashbrown (Rust) inside wasi-vfs",
+			"version": "0.15.5",
+			"license": "MIT OR Apache-2.0",
+			"where": "the crate, checksum as rust-src-1.92.0's library/Cargo.lock pins it: Cargo.toml"
+		},
+		{
+			"name": "wasi (Rust crate) inside wasi-vfs",
+			"version": "0.11.1+wasi-snapshot-preview1",
+			"license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
+			"where": "the crate, checksum as wasi-vfs v0.6.2's Cargo.lock pins it: Cargo.toml"
+		}
+	]
+}
