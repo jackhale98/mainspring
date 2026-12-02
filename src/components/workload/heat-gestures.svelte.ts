@@ -29,6 +29,7 @@
  */
 import { AxisScroll } from '../../lib/gesture/autoscroll';
 import { createGestureMachine } from '../../lib/gesture/machine';
+import { PressLog } from '../../lib/gesture/press-log';
 import type {
 	GestureInput,
 	GestureMachine,
@@ -149,8 +150,10 @@ export class HeatGestures {
 	#el: HTMLElement | null = null;
 	#session: Session | null = null;
 	#pointer: Pointer | null = null;
-	/** Where the primary pointer pressed: an edge it pressed near does not scroll until it moves toward it. */
-	#press: { readonly x: number; readonly y: number } | null = null;
+	/** Where each pointer pressed; the edge hold reads the dragging pointer's (an edge it pressed near does not scroll until it moves toward it). */
+	readonly #presses = new PressLog();
+	/** The pointer the machine captured for the drag in flight, or -1. */
+	#dragId = -1;
 	readonly #edgeX = new AxisScroll();
 	readonly #edgeY = new AxisScroll();
 	#timer: ReturnType<typeof setTimeout> | null = null;
@@ -195,8 +198,14 @@ export class HeatGestures {
 		): void => el.addEventListener(type, fn as EventListener, opts);
 		on('pointerdown', (e) => this.#feed(this.#input('down', e)));
 		on('pointermove', (e) => this.#move(e));
-		on('pointerup', (e) => this.#feed(this.#input('up', e)));
-		on('pointercancel', (e) => this.#feed(this.#input('cancel', e)));
+		on('pointerup', (e) => {
+			this.#feed(this.#input('up', e));
+			this.#presses.up(e.pointerId);
+		});
+		on('pointercancel', (e) => {
+			this.#feed(this.#input('cancel', e));
+			this.#presses.up(e.pointerId);
+		});
 		on('lostpointercapture', () => {
 			if (this.#machine.state === 'dragging') this.#feed({ type: 'reset' });
 		});
@@ -290,7 +299,7 @@ export class HeatGestures {
 		const kind = (
 			e.pointerType === 'touch' || e.pointerType === 'pen' ? e.pointerType : 'mouse'
 		) as PointerKind;
-		if (type === 'down' && e.isPrimary) this.#press = { x: e.clientX, y: e.clientY };
+		if (type === 'down') this.#presses.down(e.pointerId, e.clientX, e.clientY);
 		this.#pointer = {
 			id: e.pointerId,
 			kind,
@@ -364,6 +373,7 @@ export class HeatGestures {
 	#act(o: GestureOutput): void {
 		switch (o.type) {
 			case 'capture':
+				this.#dragId = o.id;
 				try {
 					this.#el?.setPointerCapture(o.id);
 				} catch {
@@ -371,6 +381,7 @@ export class HeatGestures {
 				}
 				return;
 			case 'release':
+				if (this.#dragId === o.id) this.#dragId = -1;
 				try {
 					if (this.#el?.hasPointerCapture(o.id)) this.#el.releasePointerCapture(o.id);
 				} catch {
@@ -556,7 +567,7 @@ export class HeatGestures {
 	// --- edge auto-scroll --------------------------------------------------------------------
 
 	#pump(): void {
-		const press = this.#press;
+		const press = this.#presses.at(this.#dragId);
 		const v0 = this.#h.visible();
 		if (press) {
 			this.#edgeX.begin(press.x, v0.x, v0.x + v0.w);

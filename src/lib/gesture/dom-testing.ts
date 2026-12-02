@@ -3,7 +3,7 @@
  * Helpers for tests of the DOM pointer wiring (jsdom): a pointer event with the fields the wiring
  * reads, and a scroll container whose geometry is set by the test (jsdom has no layout).
  * Test-only (imported by *.test.ts alone), so it has no test of its own. Its pointer events are
- * primary; a second-pointer path needs its own event.
+ * primary unless `primary: false` (a second finger, which the DOM does not call primary).
  */
 
 export interface PointerInit {
@@ -12,6 +12,8 @@ export interface PointerInit {
 	readonly id?: number;
 	readonly type?: 'mouse' | 'touch' | 'pen';
 	readonly buttons?: number;
+	/** The DOM's `isPrimary`; false for a second finger. Default true. */
+	readonly primary?: boolean;
 }
 
 /** A `pointerdown`, `pointermove`, `pointerup` or `pointercancel` at a client point. */
@@ -26,7 +28,7 @@ export function pointerEvent(name: string, p: PointerInit): PointerEvent {
 	Object.defineProperties(e, {
 		pointerId: { value: p.id ?? 1 },
 		pointerType: { value: p.type ?? 'mouse' },
-		isPrimary: { value: true },
+		isPrimary: { value: p.primary ?? true },
 	});
 	return e as unknown as PointerEvent;
 }

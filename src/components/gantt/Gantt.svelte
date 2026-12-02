@@ -1133,11 +1133,15 @@
 		.gantt {
 			--gantt-name-col: 7.75rem;
 			--gantt-divider-w: 0px;
-			/* The floating task pill and its gap, while it shows (invalid without it: no room kept). */
-			--gantt-pill-reserve: calc(var(--gantt-pill-h) + 2 * var(--space-2));
 		}
-		/* So that the last row can be scrolled up out from under the pill. */
+	}
+	/* The toolbar's task pill floats over the foot of the chart under 1300 px (GanttToolbar.svelte:
+	   a phone, a tablet, Split, and a desktop with the details docked): the scroller keeps its
+	   height and its gap as room, while it shows, so that the last row can be scrolled up out from
+	   under it. (Invalid without a pill: no room is kept.) */
+	@container gantt (max-width: 1299px) {
 		.scroller {
+			--gantt-pill-reserve: calc(var(--gantt-pill-h) + 2 * var(--space-2));
 			padding-block-end: var(--gantt-pill-reserve, 0px);
 		}
 	}

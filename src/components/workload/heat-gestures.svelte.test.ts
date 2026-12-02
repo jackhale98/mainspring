@@ -5,7 +5,7 @@
 // a band from the middle, or toward the edge, does.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUTOSCROLL_ARM_PX } from '../../lib/gesture/autoscroll';
-import { fakeScroller, pointerEvent } from '../../lib/gesture/dom-testing';
+import { fakeScroller, pointerEvent, type PointerInit } from '../../lib/gesture/dom-testing';
 import type { CellTask } from '../../lib/workload/types';
 import { HeatGestures, type HeatHost, type PressTarget } from './heat-gestures.svelte';
 
@@ -47,6 +47,18 @@ function rig() {
 	const stop = gestures.attach(overlay);
 	const send = (name: string, x: number, y: number): void =>
 		void overlay.dispatchEvent(pointerEvent(name, { x, y }));
+	/** Any pointer's event at a client point. */
+	const as = (name: string, x: number, y: number, init: Omit<PointerInit, 'x' | 'y'>): void =>
+		void overlay.dispatchEvent(pointerEvent(name, { x, y, ...init }));
+	/** Touch `id` waits out the long-press, then moves from the right band (x 288) away to x 220. */
+	const longPressAndAway = (id: number): void => {
+		vi.advanceTimersByTime(400);
+		for (let x = 288; x >= 220; x -= 2) {
+			as('pointermove', x, 200, { id, type: 'touch', primary: id === 1 });
+			vi.advanceTimersByTime(16);
+		}
+		vi.advanceTimersByTime(16 * 10);
+	};
 	/** A press at `from`, then the pointer to `to` in steps of 2 px, one animation frame each. */
 	const drag = (from: [number, number], to: [number, number]): void => {
 		send('pointerdown', ...from);
@@ -61,7 +73,7 @@ function rig() {
 		}
 		vi.advanceTimersByTime(16 * 10);
 	};
-	return { scroller, drag, stop };
+	return { scroller, drag, as, longPressAndAway, stop };
 }
 
 describe('the workload plot auto-scroll', () => {
@@ -106,6 +118,30 @@ describe('the workload plot auto-scroll', () => {
 		const { scroller, drag, stop } = rig();
 		drag([270, 200], [270 + AUTOSCROLL_ARM_PX + 6, 200]);
 		expect(scroller.scrollLeft).toBeGreaterThan(0);
+		stop();
+	});
+
+	it("holds by the dragging finger's press after a cancelled touch with another finger down", () => {
+		const { scroller, as, longPressAndAway, stop } = rig();
+		// Finger 1 (the DOM's primary) presses mid-plot, finger 2 joins and finger 1 is cancelled:
+		// the machine forgets both. Finger 3 then presses in the right band and is not DOM-primary.
+		as('pointerdown', 150, 200, { id: 1, type: 'touch' });
+		as('pointerdown', 100, 200, { id: 2, type: 'touch', primary: false });
+		as('pointercancel', 150, 200, { id: 1, type: 'touch', buttons: 0 });
+		as('pointerdown', 290, 200, { id: 3, type: 'touch', primary: false });
+		longPressAndAway(3);
+		expect(scroller.scrollLeft).toBe(0);
+		stop();
+	});
+
+	it("holds by the touch's press when a mouse presses between the touch press and its long-press", () => {
+		const { scroller, as, longPressAndAway, stop } = rig();
+		as('pointerdown', 290, 200, { id: 1, type: 'touch' });
+		vi.advanceTimersByTime(100);
+		as('pointerdown', 150, 200, { id: 2, type: 'mouse' });
+		as('pointerup', 150, 200, { id: 2, type: 'mouse' });
+		longPressAndAway(1);
+		expect(scroller.scrollLeft).toBe(0);
 		stop();
 	});
 });
