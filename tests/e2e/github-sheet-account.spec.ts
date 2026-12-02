@@ -90,7 +90,7 @@ test('Reconnect after a revoked token leads to signing in again, and the plan sy
 	await panel(page).getByRole('button', { name: 'Reconnect' }).click();
 	await expect(sheet(page)).toBeVisible();
 	await expect(sheet(page).getByRole('heading', { name: 'Reconnect to GitHub' })).toBeVisible();
-	await expect(body(page)).toContainText('GitHub no longer accepts your sign-in');
+	await expect(body(page)).toContainText('GitHub no longer accepts the sign-in of octo');
 	await expect(body(page)).toContainText('octo/home');
 	// The account that must sign in is named (N3).
 	await expect(body(page)).toContainText('Sign in as octo');

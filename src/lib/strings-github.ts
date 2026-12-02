@@ -168,6 +168,8 @@ export const githubStrings = {
 			hintSession:
 				'It is kept in memory for this session only and sent only to GitHub, never shown again.',
 			show: 'Show the token',
+			/** What the toggle shows (its name is `show`, which contains it). */
+			showShort: 'Show',
 			probe:
 				'To check that the token may write, Mainspring sends one empty object to a repository. Nothing in it is visible anywhere.',
 			submit: 'Sign in',

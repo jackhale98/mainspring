@@ -64,10 +64,10 @@
 	}
 </script>
 
-<div class="form" role="group" aria-labelledby="{uid}-label" data-testid="github-token-form">
+<div class="form" data-testid="github-token-form">
 	<p class="lead" data-testid="github-lead">{lead}</p>
 	<div class="field">
-		<label id="{uid}-label" for={ids.token}>{S.token.label}</label>
+		<label for={ids.token}>{S.token.label}</label>
 		<div class="entry">
 			<input
 				id={ids.token}
@@ -97,7 +97,8 @@
 				class="plain"
 				aria-pressed={shown}
 				aria-controls={ids.token}
-				onclick={() => (shown = !shown)}>{S.token.show}</button
+				aria-label={S.token.show}
+				onclick={() => (shown = !shown)}>{S.token.showShort}</button
 			>
 		</div>
 		<p class="hint" id={ids.hint}>{s.keep === 'session' ? S.token.hintSession : S.token.hint}</p>

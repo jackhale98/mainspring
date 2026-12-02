@@ -183,7 +183,7 @@ for (const scheme of ['light', 'dark'] as const) {
 			await shot(page, 'reconnect-panel', info, scheme);
 			await panel(page).getByRole('button', { name: 'Reconnect' }).click();
 			await expect(sheet(page)).toBeVisible();
-			await expect(body(page)).toContainText('GitHub no longer accepts your sign-in');
+			await expect(body(page)).toContainText('GitHub no longer accepts the sign-in of octo');
 			await shot(page, 'reconnect', info, scheme);
 			await tablet(page, 'reconnect', info, scheme, async () => {
 				await expect(sheet(page)).toBeVisible();
