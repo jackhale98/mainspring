@@ -242,12 +242,14 @@ jobs:
           - { project: desktop, shard: 3/5, browsers: chromium }
           - { project: desktop, shard: 4/5, browsers: chromium }
           - { project: desktop, shard: 5/5, browsers: chromium }
-          - { project: pixel-7, shard: 1/6, browsers: chromium }
-          - { project: pixel-7, shard: 2/6, browsers: chromium }
-          - { project: pixel-7, shard: 3/6, browsers: chromium }
-          - { project: pixel-7, shard: 4/6, browsers: chromium }
-          - { project: pixel-7, shard: 5/6, browsers: chromium }
-          - { project: pixel-7, shard: 6/6, browsers: chromium }
+          # 7 Pixel 7 shards (was 6): T22's rate-limit test and the help page's specs put all six at about 8.0 min, over the 480 s target.
+          - { project: pixel-7, shard: 1/7, browsers: chromium }
+          - { project: pixel-7, shard: 2/7, browsers: chromium }
+          - { project: pixel-7, shard: 3/7, browsers: chromium }
+          - { project: pixel-7, shard: 4/7, browsers: chromium }
+          - { project: pixel-7, shard: 5/7, browsers: chromium }
+          - { project: pixel-7, shard: 6/7, browsers: chromium }
+          - { project: pixel-7, shard: 7/7, browsers: chromium }
           # 20 iPhone shards (19 since T15's GitHub specs, 18 before): T17's settings.spec.ts and T19's csp.spec.ts, merged together, put one of the 19 shards at 480.1 s against the 480 s target (every shard was already at about 8.0 min), and 20 bring every shard under it.
           - { project: iphone-14, shard: 1/20, browsers: webkit }
           - { project: iphone-14, shard: 2/20, browsers: webkit }
