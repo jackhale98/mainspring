@@ -36,6 +36,10 @@ jobs:
           MAINSPRING_BASE: /mainspring/
       # Every URL the site uses for its own files must be under the base path.
       - run: node scripts/ci/base-path-scan.mjs dist /mainspring/
+      # Pages cannot send headers: every page carries the content security policy as a <meta> tag,
+      # with every inline script hashed (phase-4 T19, ADR-0020). No token or key shape ships.
+      - run: node scripts/ci/csp-check.mjs dist
+      - run: node scripts/ci/secret-scan.mjs --dist dist
       # Only a release engine is deployed: its interpreter must be the OpenSSL-free one pinned in
       # engine/ruby-wasm/release/ (SHA-256 and version), never a test build (--ruby-wasm, as
       # ruby-wasm.yml does, labelled "+<build>") or the stock binary (phase-4 T13).

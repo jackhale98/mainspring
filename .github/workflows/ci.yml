@@ -63,6 +63,9 @@ jobs:
           retention-days: 14
       # Production dependencies that can reach the built site must be GPL-2.0 compatible (ADR-0001).
       - run: node scripts/ci/licenses.mjs
+      # No file of the repository holds a token or key shape (phase-4.md 10.1, T19); the built site is
+      # scanned where it is built (the base-path job, pages.yml).
+      - run: node scripts/ci/secret-scan.mjs --repo
       # A skip on the iPhone 14 project (WebKit) hides bugs a phone shows; only the allowlist may skip
       # there (ADR-0016 section 2). Specs of batches not done yet are reported, not failed.
       - run: node scripts/ci/webkit-skips.mjs
@@ -136,6 +139,12 @@ jobs:
       - run: npx vitest run tests/engine/docs-asset.engine.test.ts
         env:
           ENGINE_DOCS: '1'
+      # The engine boots and matches its goldens where strings cannot become code, as a worker
+      # served with the CSP header refuses them (phase-4 T19, engine/bridge/wasm/tj_wasm_js.rb).
+      # Fails without the engine.
+      - run: npx vitest run tests/engine/no-eval.engine.test.ts
+        env:
+          ENGINE_NO_EVAL: '1'
       # The committed keyword table (src/lib/tjp/syntax/keywords.generated.ts) must match this
       # engine's syntax() and pinned TaskJuggler commit (phase-1 spec 6.3, 14.12). A different
       # engine build hash alone (bridge-only changes) prints a note and passes.
@@ -344,6 +353,9 @@ jobs:
       # It serves dist itself, as Pages does, and loads two pages to Engine Ready: about a minute.
       - name: JS sizes
         run: node scripts/js-sizes.mjs --serve --out test-results/js-sizes.json
+      # Every page of this build (dev pages included) carries the policy with its inline scripts
+      # hashed, and _headers matches it (phase-4 T19). The Pages build is checked by test:base-path.
+      - run: node scripts/ci/csp-check.mjs dist
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -538,8 +550,11 @@ jobs:
           exit 1
       # Builds the engine and the site as pages.yml does (MAINSPRING_BASE=/mainspring/, ADR-0006),
       # scans it for root-absolute URLs, serves it under /mainspring/ as GitHub Pages does and runs
-      # tests/base-path/: the engine reaches Ready and nothing is requested outside the base.
+      # tests/base-path/: the engine reaches Ready and nothing is requested outside the base. It also
+      # checks the content security policy of the build (scripts/ci/csp-check.mjs, phase-4 T19).
       - run: npm run test:base-path
+      # The build Pages deploys holds no token or key shape (phase-4.md 10.1).
+      - run: node scripts/ci/secret-scan.mjs --dist dist
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
