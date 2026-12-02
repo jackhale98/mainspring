@@ -18,11 +18,14 @@ interface Reply {
 let parent = '';
 let server: Server;
 let port = 0;
+/** The same site served as a host that applies its `_headers` (Cloudflare; phase-4 T19). */
+let headered: Server;
+let headeredPort = 0;
 
 /** A raw request, so that the path reaches the server exactly as written. */
-function get(path: string, method = 'GET'): Promise<Reply> {
+function get(path: string, method = 'GET', to = port): Promise<Reply> {
 	return new Promise((done, fail) => {
-		const req = request({ host: '127.0.0.1', port, path, method }, (res) => {
+		const req = request({ host: '127.0.0.1', port: to, path, method }, (res) => {
 			const chunks: Buffer[] = [];
 			res.on('data', (c: Buffer) => chunks.push(c));
 			res.on('end', () =>
@@ -43,6 +46,8 @@ beforeAll(async () => {
 		'_astro/app.js': 'export {};',
 		'engine/assets.json.gz': gzipSync('{"ok":true}'),
 		'about.html': '<h1>About</h1>',
+		_headers:
+			"# test\n/mainspring/*\n  X-Content-Type-Options: nosniff\n  Content-Security-Policy: default-src 'self'\n/mainspring/app/*\n  ! Content-Security-Policy\n",
 	};
 	for (const [name, data] of Object.entries(files)) {
 		mkdirSync(join(dir, name, '..'), { recursive: true });
@@ -52,10 +57,14 @@ beforeAll(async () => {
 	server = createPagesServer({ dir, base: '/mainspring/' });
 	await new Promise<void>((ready) => server.listen(0, '127.0.0.1', ready));
 	port = (server.address() as AddressInfo).port;
+	headered = createPagesServer({ dir, base: '/mainspring/', headers: true });
+	await new Promise<void>((ready) => headered.listen(0, '127.0.0.1', ready));
+	headeredPort = (headered.address() as AddressInfo).port;
 });
 
 afterAll(async () => {
 	await new Promise((closed) => server.close(closed));
+	await new Promise((closed) => headered.close(closed));
 	rmSync(parent, { recursive: true, force: true });
 });
 
@@ -113,5 +122,29 @@ describe('createPagesServer', () => {
 
 	it('refuses methods other than GET and HEAD', async () => {
 		expect((await get('/mainspring/', 'POST')).status).toBe(405);
+	});
+});
+
+describe('createPagesServer with headers', () => {
+	it('sends the headers each path matches in _headers, as Cloudflare applies them', async () => {
+		const home = await get('/mainspring/', 'GET', headeredPort);
+		expect(home.headers['x-content-type-options']).toBe('nosniff');
+		expect(home.headers['content-security-policy']).toBe("default-src 'self'");
+		const app = await get('/mainspring/app/', 'GET', headeredPort);
+		expect(app.headers['x-content-type-options']).toBe('nosniff');
+		expect(app.headers['content-security-policy']).toBeUndefined();
+	});
+
+	it('does not serve _headers itself, which Pages (no headers) serves as a file', async () => {
+		expect((await get('/mainspring/_headers', 'GET', headeredPort)).status).toBe(404);
+		const plain = await get('/mainspring/_headers');
+		expect(plain.status).toBe(200);
+		expect(plain.headers['content-security-policy']).toBeUndefined();
+	});
+
+	it('needs the build’s _headers', () => {
+		expect(() => createPagesServer({ dir: parent, base: '/mainspring/', headers: true })).toThrow(
+			/_headers is missing/,
+		);
 	});
 });

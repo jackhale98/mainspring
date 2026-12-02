@@ -8,13 +8,19 @@
 // - Files go out as stored, typed by extension, never with Content-Encoding: a .gz file is
 //   application/gzip, so the app has to gunzip the engine assets itself, as on Pages.
 // - No Jekyll: names that start with "_" (Astro's _astro/) are served like any other.
+// - With `headers` (`--headers`), it serves as a host that applies the build's `_headers` file
+//   does (Cloudflare; scripts/headers-file.mjs): every file response gets the headers its path
+//   matches, and `_headers` itself is not served. Pages ignores the file, so by default it is
+//   served like any other (phase-4 T19: the policy probed as a real header).
 //
 //   node scripts/serve-pages.mjs [--dir dist] [--base /mainspring/] [--port 4324] [--host localhost]
-import { createReadStream, statSync } from 'node:fs';
+//                                [--headers]
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { headersFor, parseHeaders } from './headers-file.mjs';
 
 /** Content types by extension, as GitHub Pages sends them; anything else is octet-stream. */
 export const CONTENT_TYPES = {
@@ -64,11 +70,16 @@ function lookup(root, rel) {
 
 /**
  * An HTTP server (not yet listening) for the site in `dir` under `base`.
- * @param {{ dir: string, base: string }} options base with both slashes, e.g. "/mainspring/"
+ * @param {{ dir: string, base: string, headers?: boolean }} options base with both slashes, e.g.
+ *   "/mainspring/"; `headers`: apply `<dir>/_headers` (module comment)
  * @returns {import('node:http').Server}
  */
-export function createPagesServer({ dir, base }) {
+export function createPagesServer({ dir, base, headers = false }) {
 	const root = resolve(dir);
+	const file = join(root, '_headers');
+	if (headers && !existsSync(file))
+		throw new Error(`serve-pages: ${file} is missing; build the site`);
+	const rules = headers ? parseHeaders(readFileSync(file, 'utf8')) : [];
 	return createServer((req, res) => {
 		const notFound = () => {
 			res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -93,6 +104,7 @@ export function createPagesServer({ dir, base }) {
 			return notFound();
 		}
 		if (rel.includes('\0')) return notFound();
+		if (headers && rel === '_headers') return notFound();
 		const found = lookup(root, rel);
 		if (found === null) return notFound();
 		if ('redirect' in found) {
@@ -101,11 +113,14 @@ export function createPagesServer({ dir, base }) {
 			return;
 		}
 		const type = CONTENT_TYPES[/** @type {keyof typeof CONTENT_TYPES} */ (extname(found.file))];
-		res.writeHead(200, {
+		/** @type {Record<string, string | number>} */
+		const head = {
 			'Content-Type': type ?? 'application/octet-stream',
 			'Content-Length': statSync(found.file).size,
 			'Cache-Control': 'max-age=600',
-		});
+		};
+		for (const { name, value } of headersFor(rules, url.pathname).values()) head[name] = value;
+		res.writeHead(200, head);
 		if (req.method === 'HEAD') res.end();
 		else createReadStream(found.file).pipe(res);
 	});
@@ -118,6 +133,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
 			base: { type: 'string', default: '/mainspring/' },
 			port: { type: 'string', default: '4324' },
 			host: { type: 'string', default: 'localhost' },
+			headers: { type: 'boolean', default: false },
 		},
 	});
 	const base = values.base;
@@ -125,8 +141,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
 		console.error('serve-pages: --base must be a path with both slashes, such as /mainspring/');
 		process.exit(2);
 	}
-	const server = createPagesServer({ dir: values.dir, base });
+	const server = createPagesServer({ dir: values.dir, base, headers: values.headers });
 	server.listen(Number(values.port), values.host, () => {
-		console.log(`serve-pages: ${values.dir} at http://${values.host}:${values.port}${base}`);
+		const how = values.headers ? ' with its _headers' : '';
+		console.log(`serve-pages: ${values.dir}${how} at http://${values.host}:${values.port}${base}`);
 	});
 }

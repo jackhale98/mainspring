@@ -6,6 +6,7 @@ import { resolveBase } from './scripts/astro-base.mjs';
 import { devPages } from './scripts/astro-dev-pages.mjs';
 import { buildId } from './scripts/astro-build-id.mjs';
 import { serviceWorker } from './scripts/astro-sw.mjs';
+import { csp } from './scripts/astro-csp.mjs';
 
 export default defineConfig({
 	output: 'static',
@@ -13,7 +14,9 @@ export default defineConfig({
 	base: resolveBase(),
 	trailingSlash: 'ignore',
 	// serviceWorker() after buildId(): it reads the build id from the version.json that one writes.
-	integrations: [svelte(), devPages(), buildId(), serviceWorker()],
+	// csp() before serviceWorker(): it writes the policy into the pages, whose SHA-256 the precache
+	// list holds (phase-4 T19).
+	integrations: [svelte(), devPages(), buildId(), csp(), serviceWorker()],
 	vite: {
 		worker: { format: 'es' },
 		// Emit every asset as a file; the engine assets must never be inlined.

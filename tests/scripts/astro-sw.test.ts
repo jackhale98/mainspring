@@ -77,6 +77,8 @@ beforeAll(() => {
 	put('engine/interp.000000000000.wasm.gz', 'old');
 	put('version.json', '{"id":"b"}');
 	put('sw.js', 'old worker');
+	// The host's headers (scripts/astro-csp.mjs): Cloudflare reads it and never serves it.
+	put('_headers', '/*\n  X-Content-Type-Options: nosniff\n');
 });
 
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -92,7 +94,7 @@ describe('urlOf', () => {
 });
 
 describe.each(['/', '/mainspring/'])('precacheList under %s', (base) => {
-	it('lists every file of the build but sw.js and version.json, with the base in every URL', () => {
+	it('lists every file of the build but sw.js, version.json and _headers, with the base in every URL', () => {
 		const { precache: p, skipped } = precacheList(dir, base, '3f2a91bc-202611131402');
 		expect(p.build).toBe('3f2a91bc-202611131402');
 		expect(p.base).toBe(base);
