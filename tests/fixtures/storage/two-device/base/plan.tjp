@@ -1,0 +1,6 @@
+# Storage fixture (tests/fixtures/storage/README.md): the base plan of the two-device scenario (16.1).
+# SPDX-License-Identifier: GPL-2.0-or-later
+project twodev "Two-device plan" 2026-03-02 - 2026-04-30
+
+include "people/team.tji"
+include "work/phase1/tasks.tji"
