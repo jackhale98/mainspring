@@ -17,7 +17,7 @@
 # with `Function(code)()`. Where the worker runs under a policy without
 # 'unsafe-eval', that throws EvalError, `require 'js'` raises and the engine
 # cannot start. A worker gets the policy of its own script's response, so this
-# happens where the host sends the CSP as a header (public/_headers on a host
+# happens where the host sends the CSP as a header (dist/_headers on a host
 # that applies it); a <meta> policy reaches only its page, never the worker.
 # Checked in Chromium, WebKit and Firefox (2026-12-02): with the header and
 # 'wasm-unsafe-eval' alone, all three stopped at js.rb's first JS.eval.
@@ -42,6 +42,9 @@ module TJWasmJS
     'return true;' => -> { JS.global[:JSON].call(:parse, 'true') },
     'return false;' => -> { JS.global[:JSON].call(:parse, 'false') }
   }.freeze
+
+  # The strings answered while js.rb loaded: all four, or the gem changed (checked below).
+  ANSWERED = []
 end
 
 class << JS
@@ -49,15 +52,25 @@ class << JS
 
   def eval(code)
     value = TJWasmJS::LOAD_VALUES[code]
-    value ? value.call : tj_gem_eval(code)
+    return tj_gem_eval(code) unless value
+
+    TJWasmJS::ANSWERED << code
+    value.call
   end
 end
 
 begin
-  require 'js'
+  loaded = require 'js'
 ensure
   class << JS
     alias_method :eval, :tj_gem_eval
     remove_method :tj_gem_eval
   end
+end
+
+# Loud, not silent, if a js gem other than the one this was written for loads (T19 review): a
+# string it evaluates that is not answered here would need 'unsafe-eval' under a header policy.
+if loaded && TJWasmJS::ANSWERED.uniq.sort != TJWasmJS::LOAD_VALUES.keys.sort
+  raise "tj_wasm_js: js.rb evaluated #{TJWasmJS::ANSWERED.uniq.inspect} while it loaded, " \
+        "not the four strings this patch answers; update engine/bridge/wasm/tj_wasm_js.rb"
 end

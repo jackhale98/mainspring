@@ -13,6 +13,10 @@
 // - `_headers` has one rule, for every path under the base, with the same policy as a header
 //   (every page's hashes, plus `frame-ancestors 'none'`) and the other security headers.
 //
+// - `connect-src` names no origin but the site, GitHub's API and the relay the build's environment
+//   configures (astro-csp.mjs `relayOriginFrom`, read the way the build reads it), so an origin
+//   slipped into the policy fails (T19 review).
+//
 // Inline styles are counted, not failed: the policy allows them ('unsafe-inline' in style-src).
 //
 //   node scripts/ci/csp-check.mjs [dist]
@@ -24,6 +28,7 @@ import {
 	PERMISSIONS_POLICY,
 	directives,
 	parsePolicy,
+	relayOriginFrom,
 	rawTextElements,
 	scriptHash,
 	startTags,
@@ -52,17 +57,12 @@ function samePolicy(a, b) {
 /** @param {Map<string, string[]>} p */
 const show = (p) => [...p].map(([n, s]) => `${n} ${s.join(' ')}`).join('; ');
 
-/** The relay origin a policy names in connect-src besides the site and GitHub's API, if any. */
-const relayIn = (/** @type {Map<string, string[]>} */ p) =>
-	(p.get('connect-src') ?? []).find(
-		(s) => s.startsWith('https://') && s !== 'https://api.github.com',
-	) ?? null;
-
 /**
  * What is wrong with one built page (empty when nothing), and what it holds inline.
  * @param {string} html @param {string} rel the page's path in the build, for messages
+ * @param {string | null} relayOrigin the relay the build configures (`relayOriginFrom`), if any
  */
-export function checkPage(html, rel) {
+export function checkPage(html, rel, relayOrigin = null) {
 	/** @type {string[]} */
 	const problems = [];
 	const tags = startTags(html);
@@ -113,7 +113,7 @@ export function checkPage(html, rel) {
 		if (!hashes.includes(h))
 			problems.push(`${rel}: ${h} is listed for no inline script of the page`);
 	}
-	const want = new Map(directives({ scriptHashes: hashes, relayOrigin: relayIn(policy) }));
+	const want = new Map(directives({ scriptHashes: hashes, relayOrigin }));
 	if (!samePolicy(policy, want)) {
 		problems.push(
 			`${rel}: the policy is not the intended one\n    got:  ${show(policy)}\n    want: ${show(want)}`,
@@ -176,38 +176,32 @@ export function builtBase(dir) {
 /**
  * Checks the build in `dir` (module comment).
  * @param {string} dir
+ * @param {string | null} relayOrigin the relay the build's environment configures, if any
  * @returns {{ problems: string[], lines: string[] }}
  */
-export function checkBuild(dir) {
+export function checkBuild(dir, relayOrigin = null) {
 	/** @type {string[]} */
 	const problems = [];
 	/** @type {string[]} */
 	const lines = [];
 	/** @type {Set<string>} */
 	const all = new Set();
-	/** @type {Set<string | null>} */
-	const relays = new Set();
 	const pages = listFiles(dir).filter((f) => f.endsWith('.html'));
 	if (pages.length === 0) problems.push(`${dir}: no pages; build the site first`);
 	for (const rel of pages) {
-		const r = checkPage(readFileSync(path.join(dir, rel), 'utf8'), rel);
+		const r = checkPage(readFileSync(path.join(dir, rel), 'utf8'), rel, relayOrigin);
 		problems.push(...r.problems);
 		r.hashes.forEach((h) => all.add(h));
-		if (r.policy) relays.add(relayIn(r.policy));
 		lines.push(
 			`${rel}: ${r.hashes.length} inline script(s), all hashed; inline styles: ` +
 				`${r.styles.elements} element(s), ${r.styles.attributes} attribute(s)`,
 		);
 	}
-	if (relays.size > 1)
-		problems.push(`the pages name different relay origins: ${[...relays].join(', ')}`);
 	const file = path.join(dir, HEADERS_FILE);
 	if (!existsSync(file)) problems.push(`${HEADERS_FILE} is missing from ${dir}`);
 	else {
 		const base = builtBase(dir);
-		problems.push(
-			...checkHeaders(readFileSync(file, 'utf8'), base, [...all], [...relays][0] ?? null),
-		);
+		problems.push(...checkHeaders(readFileSync(file, 'utf8'), base, [...all], relayOrigin));
 		lines.push(
 			`${HEADERS_FILE}: ${base}* with the policy of ${all.size} hash(es) and frame-ancestors`,
 		);
@@ -217,7 +211,10 @@ export function checkBuild(dir) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
 	const dir = process.argv[2] ?? 'dist';
-	const { problems, lines } = checkBuild(dir);
+	// The relay as the build read it: PUBLIC_ variables from the environment and the .env files.
+	const { loadEnv } = await import('vite');
+	const relay = relayOriginFrom(loadEnv('production', process.cwd(), 'PUBLIC_'));
+	const { problems, lines } = checkBuild(dir, relay);
 	for (const l of lines) console.log(`csp-check: ${l}`);
 	if (problems.length > 0) {
 		console.error(`csp-check: ${problems.length} problem(s):\n  ${problems.join('\n  ')}`);

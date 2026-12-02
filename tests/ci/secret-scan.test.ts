@@ -97,10 +97,26 @@ describe('textOf', () => {
 });
 
 describe('redact', () => {
-	it('keeps the first characters only, never the whole secret', () => {
+	it('shows the kind and length only, none of the secret part', () => {
 		const t = PLANTED['github-token']!;
-		expect(redact(t)).toBe(`${t.slice(0, 12)}…`);
-		expect(redact('AKIA0123')).toBe('AK…');
+		expect(redact(t)).toBe('ghp_… (40 characters)');
+		expect(redact(PLANTED['anthropic-key']!)).toBe('sk-… (103 characters)');
+		expect(redact(PLANTED['aws-access-key-id']!)).toBe('AKIA… (20 characters)');
+	});
+});
+
+describe('the boundaries of a match (T19 review)', () => {
+	it('finds a token joined to a name by _ or -, or followed by one', () => {
+		const t = PLANTED['github-token']!;
+		for (const text of [`GH_TOKEN_${t}`, `${t}_x`, `token-${t}-old`, `(${t})`]) {
+			expect(scanText(text, 'x').map((h) => [h.pattern, h.match])).toEqual([['github-token', t]]);
+		}
+	});
+
+	it('still ignores a longer run of letters or digits', () => {
+		const t = PLANTED['github-token']!;
+		expect(scanText(`x${t}`, 'x')).toEqual([]);
+		expect(scanText(fake('gh', 'p_', run(256)), 'x')).toEqual([]);
 	});
 });
 

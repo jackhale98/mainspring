@@ -37,31 +37,46 @@ import { listFiles } from '../astro-sw.mjs';
  * @typedef {{ file: string, match?: string, reason: string }} Allow
  */
 
-/** The credential shapes. Each is global; `\b` keeps a longer run of letters from matching. */
+/**
+ * The credential shapes. Each is global; the look-arounds keep a longer run of letters or digits from
+ * matching, but not `_` or `-`, so `GH_TOKEN_ghp_…` and `ghp_…_x` are still found (T19 review).
+ */
 export const PATTERNS = /** @type {const} */ ([
-	{ id: 'github-token', re: /\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,255}\b/g },
-	{ id: 'github-fine-grained-token', re: /\bgithub_pat_[A-Za-z0-9]{22}_[A-Za-z0-9]{59}\b/g },
+	{
+		id: 'github-token',
+		re: /(?<![A-Za-z0-9])(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,255}(?![A-Za-z0-9])/g,
+	},
+	{
+		id: 'github-fine-grained-token',
+		re: /(?<![A-Za-z0-9])github_pat_[A-Za-z0-9]{22}_[A-Za-z0-9]{59}(?![A-Za-z0-9])/g,
+	},
 	{
 		id: 'private-key',
 		re: /-----BEGIN (?:RSA |DSA |EC |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----/g,
 	},
-	{ id: 'aws-access-key-id', re: /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g },
+	{ id: 'aws-access-key-id', re: /(?<![A-Za-z0-9])(?:AKIA|ASIA)[0-9A-Z]{16}(?![A-Za-z0-9])/g },
 	{
 		id: 'aws-secret-access-key',
-		re: /\baws_?secret_?access_?key\b["']?\s*[:=]\s*["']?[A-Za-z0-9/+=]{40}\b/gi,
+		re: /(?<![A-Za-z0-9])aws_?secret_?access_?key(?![A-Za-z0-9])["']?\s*[:=]\s*["']?[A-Za-z0-9/+=]{40}(?![A-Za-z0-9])/gi,
 	},
-	{ id: 'google-api-key', re: /\bAIza[0-9A-Za-z_-]{35}(?![0-9A-Za-z_-])/g },
-	{ id: 'google-oauth-client-secret', re: /\bGOCSPX-[A-Za-z0-9_-]{28}(?![A-Za-z0-9_-])/g },
-	{ id: 'slack-token', re: /\bxox[abposr]-[0-9A-Za-z]{10,}-[0-9A-Za-z-]{10,}/g },
+	{ id: 'google-api-key', re: /(?<![A-Za-z0-9])AIza[0-9A-Za-z_-]{35}(?![0-9A-Za-z_-])/g },
+	{
+		id: 'google-oauth-client-secret',
+		re: /(?<![A-Za-z0-9])GOCSPX-[A-Za-z0-9_-]{28}(?![A-Za-z0-9_-])/g,
+	},
+	{ id: 'slack-token', re: /(?<![A-Za-z0-9])xox[abposr]-[0-9A-Za-z]{10,}-[0-9A-Za-z-]{10,}/g },
 	{
 		id: 'slack-webhook',
 		re: /https:\/\/hooks\.slack\.com\/services\/T[A-Z0-9]{8,}\/B[A-Z0-9]{8,}\/[A-Za-z0-9]{24}/g,
 	},
-	{ id: 'stripe-live-key', re: /\b(?:sk|rk)_live_[0-9A-Za-z]{24,}\b/g },
-	{ id: 'npm-token', re: /\bnpm_[A-Za-z0-9]{36}\b/g },
-	{ id: 'azure-storage-key', re: /\bAccountKey=[A-Za-z0-9+/]{86}==/g },
-	{ id: 'openai-key', re: /\bsk-(?:proj-)?[A-Za-z0-9_-]{20,}T3BlbkFJ[A-Za-z0-9_-]{20,}/g },
-	{ id: 'anthropic-key', re: /\bsk-ant-(?:api|admin)\d{2}-[A-Za-z0-9_-]{80,}/g },
+	{ id: 'stripe-live-key', re: /(?<![A-Za-z0-9])(?:sk|rk)_live_[0-9A-Za-z]{24,}(?![A-Za-z0-9])/g },
+	{ id: 'npm-token', re: /(?<![A-Za-z0-9])npm_[A-Za-z0-9]{36}(?![A-Za-z0-9])/g },
+	{ id: 'azure-storage-key', re: /(?<![A-Za-z0-9])AccountKey=[A-Za-z0-9+/]{86}==/g },
+	{
+		id: 'openai-key',
+		re: /(?<![A-Za-z0-9])sk-(?:proj-)?[A-Za-z0-9_-]{20,}T3BlbkFJ[A-Za-z0-9_-]{20,}/g,
+	},
+	{ id: 'anthropic-key', re: /(?<![A-Za-z0-9])sk-ant-(?:api|admin)\d{2}-[A-Za-z0-9_-]{80,}/g },
 ]);
 
 /**
@@ -76,8 +91,13 @@ export const PATTERNS = /** @type {const} */ ([
  */
 export const ALLOW = /** @type {readonly Allow[]} */ ([]);
 
-/** The first characters of a match, enough to find it, never the whole secret. @param {string} s */
-export const redact = (s) => `${s.slice(0, Math.min(12, Math.floor(s.length / 3)))}…`;
+/**
+ * The kind of a match and its length, enough to find it, and none of the secret part: the prefix up to
+ * the first `_` or `-` (`ghp_`, `sk-`), else the first four characters (T19 review).
+ * @param {string} s
+ */
+export const redact = (s) =>
+	`${/^[A-Za-z]{2,10}[_-]/.exec(s)?.[0] ?? s.slice(0, 4)}… (${s.length} characters)`;
 
 /**
  * The credential shapes in `text`, with their 1-based line numbers.

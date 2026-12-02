@@ -47,14 +47,34 @@ describe('checkBuild', () => {
 		]);
 	});
 
-	it('passes a build whose pages name the relay origin, and fails pages that disagree on it', () => {
+	it('passes the relay the build configures, and fails any other connect-src origin', () => {
 		dir = mkdtempSync(path.join(tmpdir(), 'csp-check-'));
 		put('index.html', `${HEAD}</head></html>`);
 		put('app/index.html', `${HEAD}</head></html>`);
 		applyPolicy(dir, '/', 'https://auth.example.org');
-		expect(checkBuild(dir).problems).toEqual([]);
+		expect(checkBuild(dir, 'https://auth.example.org').problems).toEqual([]);
+		// A build without a relay must not name one.
+		expect(problems()).toMatch(/index\.html: the policy is not the intended one/);
 		edit('index.html', (h) => h.replace('https://auth.example.org', 'https://other.example.org'));
-		expect(problems()).toMatch(/the pages name different relay origins/);
+		expect(checkBuild(dir, 'https://auth.example.org').problems.join('\n')).toMatch(
+			/^index\.html: the policy is not the intended one/m,
+		);
+	});
+
+	it('fails an origin slipped into connect-src of a build without a relay (T19 review)', () => {
+		dir = mkdtempSync(path.join(tmpdir(), 'csp-check-'));
+		put('index.html', `${HEAD}</head></html>`);
+		applyPolicy(dir, '/', null);
+		expect(problems()).toBe('');
+		edit('index.html', (h) =>
+			h.replace('https://api.github.com', 'https://api.github.com https://evil.example'),
+		);
+		edit('_headers', (h) =>
+			h.replace('https://api.github.com', 'https://api.github.com https://evil.example'),
+		);
+		const p = problems();
+		expect(p).toMatch(/index\.html: the policy is not the intended one/);
+		expect(p).toMatch(/_headers/);
 	});
 
 	it('fails an inline script added after the policy was made, naming it', () => {
