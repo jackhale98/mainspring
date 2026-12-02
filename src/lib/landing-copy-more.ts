@@ -115,7 +115,7 @@ export const more = {
 			},
 			{
 				q: 'Where do my plans live?',
-				a: 'In your browser tab, today. Changes stay there until saving arrives, so copy your text out before you close the tab. Saving to a folder and GitHub sync are coming, and your plan will always be a plain text file you own.',
+				a: 'In this browser, by default. Mainspring keeps each plan you open in your browser, so it is still there after a reload. You can also save a plan to a folder on your computer, in Chrome or Edge, or commit it to a GitHub repository. Browsers can clear their storage, so keep a copy in a folder or on GitHub, or export your files.',
 			},
 			{
 				q: 'Is it free?',
@@ -153,7 +153,7 @@ export const more = {
 		lead: 'The app opens with a sample plan. Edit the text and watch the Gantt and the dates change. No account and nothing to install.',
 		openApp: 'Open the app',
 		source: 'Read the source',
-		note: 'Early preview: changes stay in your browser tab until saving arrives. Copy your text before you close the tab.',
+		note: 'Early preview: plans are kept in your browser. Save a copy to a folder or GitHub, or export it, before you clear your browser’s data.',
 	},
 	footer: {
 		label: 'Site footer',

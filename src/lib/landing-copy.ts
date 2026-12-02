@@ -129,7 +129,7 @@ const top = {
 				body: 'Any editor and any tool can read it, now and later.',
 			},
 		] satisfies FeatureCopy[],
-		note: 'Mainspring does not commit for you yet. Copy the text into your repository today. Saving to a folder and GitHub sync are coming.',
+		note: 'Mainspring can commit your plan to a GitHub repository, with a message written from the change. Saving to a folder works in Chrome and Edge.',
 		pr: {
 			label:
 				'A pull request that changes one line of plan.tjp, from effort 5d to effort 8d. A note says the finish moves from Jan 6 to Jan 9.',

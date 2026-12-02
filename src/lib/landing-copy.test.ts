@@ -69,7 +69,7 @@ describe('landing copy: honesty', () => {
 	it('marks the schedule diff in the pull-request mock as coming', () => {
 		expect(landing.repo.pr.effectTag).toBe('Schedule diff');
 		expect(landing.repo.pr.caption).toContain('schedule diff is coming');
-		expect(landing.repo.note).toContain('does not commit for you yet');
+		expect(landing.repo.note).toContain('can commit your plan to a GitHub repository');
 	});
 
 	it('uses no hype words and no invented numbers of users or speed', () => {
