@@ -21,6 +21,7 @@
 import type { SyntaxNode } from '@lezer/common';
 import { cover, declsOf, elementAt, elementsOf, unitsOf, type Element } from './elements';
 import {
+	BIG,
 	emit,
 	lineMerge,
 	wholeConflict,
@@ -85,8 +86,6 @@ export function lined(texts: Tri<string>): Lined {
 }
 
 /** Merges three spans of one parent into `cx.out` (module comment). */
-/** Spans longer than this (UTF-16 units) pause after their line diff (rule 5). */
-const BIG = 20_000;
 
 export function* mergeSpan(cx: Cx, sp: Tri<Span>, parent: Parent, pre?: Lined): Step {
 	const { lines, regions } =

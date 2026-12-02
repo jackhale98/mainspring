@@ -2,7 +2,8 @@
 // Refinement (phase-4.md 6.4 rule 2, 8.3; types.ts): line conflicts inside a task, resource or
 // project block, or among a file's top-level statements, merged statement by statement.
 import { describe, expect, it } from 'vitest';
-import { merge1, resolveAll } from './testing';
+import { contextOf, merge1, resolveAll } from './testing';
+import { mergeFileSteps } from '../../sync/merge';
 
 const HEAD = 'project p "P" 2027-01-04 +3m\nresource dev "Dev"\nresource qa "QA"\n';
 const TASK = (lines: string): string => `${HEAD}task api "Build API" {\n${lines}}\n`;
@@ -285,5 +286,33 @@ describe('line endings and bytes', () => {
 		expect(resolveAll(added, 'theirs').get('plan.tjp')).toBe(
 			crlf(TASK('  effort 5d\n  priority 700\n')),
 		);
+	});
+});
+
+describe('pauses (types.ts rule 5; review round 6)', () => {
+	it('a nested block body of some thousands of characters pauses after its line diff', () => {
+		// A parent task of 80 subtasks (7,568 characters), both sides editing subtasks in it: its
+		// body is merged again inside the file's span. Above 4,000 characters (emit.ts `BIG`) that
+		// nested line diff is followed by a pause: 17 steps (16 at the former 20,000, where such a
+		// refinement took 8 to 14 ms in one step on fedora-20).
+		const sub = (i: number, e: string): string =>
+			`  task s${i} "Sub ${i}" {\n    effort ${e}\n    note "a note long enough to make the body big ${i}"\n  }\n`;
+		const plan = (edits: Record<number, string>): string =>
+			`project p "P" 2027-01-04 +3m\nresource dev "Dev"\ntask p "P" {\n  allocate dev\n` +
+			Array.from({ length: 80 }, (_, i) => sub(i, edits[i] ?? '1d')).join('') +
+			'}\n';
+		const ours = plan({ 3: '2d', 40: '4d' });
+		const gen = mergeFileSteps(
+			'plan.tjp',
+			plan({}),
+			ours,
+			plan({ 20: '3d', 70: '5d' }),
+			contextOf('plan.tjp', { 'plan.tjp': ours }),
+		);
+		let steps = 0;
+		let r = gen.next();
+		for (; !r.done; r = gen.next()) steps++;
+		expect(r.value.conflicts).toEqual([]);
+		expect(steps).toBeGreaterThanOrEqual(17);
 	});
 });

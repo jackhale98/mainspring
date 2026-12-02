@@ -27,6 +27,7 @@
 import type { SyntaxNode } from '@lezer/common';
 import type { Element } from './elements';
 import {
+	BIG,
 	emit,
 	emitMerged,
 	forcedIn,
@@ -194,7 +195,7 @@ function* statements(cx: Cx, e: Tri<Element>, parent: Parent): Step {
 		only && blockKind(only)
 			? { owner: cx.naming.owner(only, cx.sides[1].text), inBlock: true }
 			: parent;
-	const large = lines[0].to - lines[0].from > 20_000;
+	const large = lines[0].to - lines[0].from > BIG;
 	if (large) yield;
 	const clean = yield* linesClean(cx, lines);
 	if (large) yield;

@@ -78,7 +78,7 @@ export function finish(file: WorkspacePath, pending: readonly Pending[]): MergeC
 			ours: c.ours,
 			theirs: c.theirs,
 			at: { file, from: c.at.from, to: c.at.to },
-			atOurs: { file, from: c.atOurs.from, to: c.atOurs.to },
+			atOurs: c.atOurs ? { file, from: c.atOurs.from, to: c.atOurs.to } : null,
 			both: c.both,
 			only: c.only ?? null,
 		};
