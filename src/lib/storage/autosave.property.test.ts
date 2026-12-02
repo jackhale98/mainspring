@@ -322,7 +322,9 @@ const EXAMPLES: Array<[Op[]]> = [
 ];
 
 describe('autosave ordering (model test)', () => {
-	it("keeps the owner's text when a tab takes the plan back with an old save pending", async () => {
+	// The model's rule, not a store regression test: a tab that took the plan back sends no call
+	// for its old session (the app guarantees it; autosave.ts "No call after dispose").
+	it('the model sends no call for a session its tab has replaced (seed 1152986735)', async () => {
 		await run(LATE_AFTER_TAKEN_BACK);
 	});
 

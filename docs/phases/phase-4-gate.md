@@ -103,6 +103,13 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
   several" (passed 16 of 16 when repeated); `src/lib/gantt/hit.test.ts` "does not allocate per call"
   (passed alone; failed once in CI on 2026-12-01 at 4,054,304 of 4,000,000 bytes, now measured after a
   warm-up loop). The codec and autosave property tests got explicit 30 s timeouts.
+- **Store writes carry no session token (2026-12-02).** The autosave model test failed on seed
+  1152986735 because its fake slow save called the store after the same tab had taken the plan back; the
+  app never does that (reviewed path by path), so the model was fixed. One narrow window remains: in the
+  no-Web-Locks fallback, an "Open here instead" can be granted a few ms before the old session stops,
+  and a save over 3 s that settles in that gap would overwrite the plan and make the new session's next
+  save a silent no-op. Proposal for an ADR: `open(own)` returns a token that every write takes, so the
+  store enforces the rule instead of its callers.
 - **Unverified on real devices** (18.15, at the release): Safari's clipboard for "Copy Gantt as
   image"; T15's pickers and share sheet on an iPhone; whether Chrome or Safari still offers to save
   the GitHub token (the field is a masked text field outside a form; Firefox falls back to a password
