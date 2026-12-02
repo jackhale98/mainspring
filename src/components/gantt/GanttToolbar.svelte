@@ -4,7 +4,8 @@
 	toggle as pills with a glass background over the top left of the chart, and, at its foot, a
 	pill with the selected (or hovered) task and one with the legend of the today and status-date
 	lines. On a desktop and a tablet they are one slim band above the chart, so they never cover a
-	row; on a phone the chips are one compact row above the chart and the task line floats. Only DOM and tokens:
+	row; on a phone the chips are one compact row above the chart and the task line floats (it also
+	floats in a chart under 1300 px, and the legend yields under 1150 px: polish 20). Only DOM and tokens:
 	it holds no state; the Gantt owns the zoom. The chips are a plain group: each is a normal tab
 	stop (a toolbar role would promise arrow-key navigation that three chips do not need). The
 	critical-path chip is not `disabled` while the analysis does not exist (a disabled control
@@ -117,7 +118,7 @@
 	$effect(() => onpill?.(pillH));
 </script>
 
-<div class="bar" class:assigning={people?.assigning != null}>
+<div class="bar" class:assigning={people?.assigning != null} class:lined={!empty(line)}>
 	<div class="chips" role="group" aria-label={strings.gantt.toolbar} data-toolbar="gantt">
 		{#if lead}{@render lead()}{/if}
 		{#if add}<AddTaskMenu {...add} />{/if}
@@ -331,7 +332,7 @@
 	}
 	/* The band keeps the height of a two-line note while there is one, even when assign mode puts
 	   the note away, so that the chart below does not jump. */
-	@container gantt (min-width: 900px) {
+	@container gantt (min-width: 1300px) {
 		.bar:has(.task.wrap:not(.sr-only)) {
 			min-block-size: 68px;
 		}
@@ -398,10 +399,12 @@
 			--select-caret-end: 8px;
 		}
 	}
-	/* A narrow chart (Split beside the editor) has no room in the band for the selected task's
-	   line beside the chips and the view switcher: it floats over the foot of the chart, as on a
-	   phone, so it is never cut to a letter and nothing in the band moves. */
-	@container gantt (max-width: 899px) {
+	/* A chart under 1300 px (Split beside the editor, a tablet, a desktop with the details docked:
+	   1440 px wide is 1096 px of chart) has no room in the band for the selected task's line beside
+	   the chips and the view switcher (they take about 820 px; polish 20: the line was squeezed to
+	   an "F"): it floats over the foot of the chart, as on a phone, so it is never cut to a letter
+	   and nothing in the band moves. The Gantt keeps the last row clear of it (Gantt.svelte). */
+	@container gantt (max-width: 1299px) {
 		.task {
 			position: absolute;
 			z-index: 6;
@@ -446,14 +449,28 @@
 	.bar.assigning .task.wrap {
 		display: none;
 	}
-	/* A note that stands alone (nothing selected) needs its two lines more than the legend does, in
-	   a chart under 1600 px: a legend that shrank beside it would wrap into a column instead. */
-	@container gantt (max-width: 1599px) {
-		.bar:has(.task.wrap:not(.sr-only)) .legend li:not(.stale) {
+	/* The selected task's line (or a note that stands alone, which needs its two lines) needs its
+	   room more than the legend does, in a chart of 1300 to 1599 px (under it the line floats): the
+	   chips, the line and the legend together are more than the band, and a legend that shrank
+	   beside the line would be cut ("Status da…") or wrap into a column instead. It follows the
+	   selection, not the hover, so the legend does not flicker as the pointer crosses bars (review). */
+	@container gantt (min-width: 1300px) and (max-width: 1599px) {
+		.bar.lined .legend li:not(.stale) {
 			display: none;
 		}
-		.bar:has(.task.wrap:not(.sr-only)) .legend:not(:has(.stale)) {
+		.bar.lined .legend:not(:has(.stale)) {
 			display: none;
+		}
+		/* With nothing selected the legend stays, so a hovered task's pill has no room in the band:
+		   it floats over the chart's foot, as under 1300 px, and nothing in the band moves. */
+		.bar:not(.lined) .task.hover {
+			position: absolute;
+			z-index: 7;
+			inset-inline-start: var(--space-2);
+			inset-block-end: var(--space-2);
+			max-inline-size: calc(100% - 2 * var(--space-2));
+			box-shadow: var(--gantt-chip-shadow);
+			backdrop-filter: blur(6px);
 		}
 	}
 	/* Assign mode needs the room for its pill: the legend gives way to it (and to the task line). */
@@ -477,13 +494,21 @@
 		}
 	}
 	/* A narrow chart (Split, or a desktop with the details docked, where the view switcher also
-	   takes room) has no room for the legend lines: the selected task's line needs it more. Only
-	   the "last good schedule" notice stays, since that one is a state the user must see. */
-	@container gantt (max-width: 1049px) {
+	   takes room) has no room for the legend lines: the chips are about 820 px and the legend
+	   about 240 px beside them, which is 1095 px with the band's padding, so under 1150 px it is
+	   cut. Only the "last good schedule" notice stays, since that one is a state the user must see. */
+	@container gantt (max-width: 1149px) {
 		.legend li:not(.stale) {
 			display: none;
 		}
 		.legend:not(:has(.stale)) {
+			display: none;
+		}
+	}
+	/* The "last good schedule" notice beside the legend lines is another 150 px: the lines give way
+	   to it under 1300 px. */
+	@container gantt (max-width: 1299px) {
+		.legend:has(.stale) li:not(.stale) {
 			display: none;
 		}
 	}

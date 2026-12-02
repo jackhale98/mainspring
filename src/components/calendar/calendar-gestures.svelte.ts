@@ -26,6 +26,7 @@
  * Nothing here changes the plan.
  */
 import { AxisScroll } from '../../lib/gesture/autoscroll';
+import { PressLog } from '../../lib/gesture/press-log';
 import { createGestureMachine } from '../../lib/gesture/machine';
 import type {
 	GestureInput,
@@ -87,8 +88,10 @@ export class CalendarGestures {
 	readonly #machine: GestureMachine;
 	#el: HTMLElement | null = null;
 	#pointer: Pointer | null = null;
-	/** Where the primary pointer pressed: an edge it pressed near does not scroll until it moves toward it. */
-	#press: { readonly y: number } | null = null;
+	/** Where each pointer pressed; the edge hold reads the dragging pointer's (an edge it pressed near does not scroll until it moves toward it). */
+	readonly #presses = new PressLog();
+	/** The pointer the machine captured for the drag in flight, or -1. */
+	#dragId = -1;
 	readonly #edge = new AxisScroll();
 	#from = -1;
 	#last = -1;
@@ -123,8 +126,14 @@ export class CalendarGestures {
 		on('pointermove', (e) => {
 			if (this.#machine.state !== 'idle') this.#feed(this.#input('move', e));
 		});
-		on('pointerup', (e) => this.#feed(this.#input('up', e)));
-		on('pointercancel', (e) => this.#feed(this.#input('cancel', e)));
+		on('pointerup', (e) => {
+			this.#feed(this.#input('up', e));
+			this.#presses.up(e.pointerId);
+		});
+		on('pointercancel', (e) => {
+			this.#feed(this.#input('cancel', e));
+			this.#presses.up(e.pointerId);
+		});
 		// Only the host's own: a touch is implicitly captured by the day it began on, and that capture
 		// ends (and bubbles here) when the machine moves the capture to the host.
 		on('lostpointercapture', (e) => {
@@ -154,6 +163,7 @@ export class CalendarGestures {
 		document.addEventListener('visibilitychange', hidden);
 		window.addEventListener('keydown', escape, true);
 		return () => {
+			this.#presses.clear();
 			window.removeEventListener('blur', reset);
 			window.removeEventListener('pagehide', reset);
 			document.removeEventListener('visibilitychange', hidden);
@@ -191,7 +201,7 @@ export class CalendarGestures {
 		const kind = (
 			e.pointerType === 'touch' || e.pointerType === 'pen' ? e.pointerType : 'mouse'
 		) as PointerKind;
-		if (type === 'down' && e.isPrimary) this.#press = { y: e.clientY };
+		if (type === 'down') this.#presses.down(e.pointerId, e.clientX, e.clientY);
 		this.#pointer = {
 			id: e.pointerId,
 			kind,
@@ -244,6 +254,7 @@ export class CalendarGestures {
 	#act(o: GestureOutput): void {
 		switch (o.type) {
 			case 'capture':
+				this.#dragId = o.id;
 				try {
 					this.#el?.setPointerCapture(o.id);
 				} catch {
@@ -251,6 +262,7 @@ export class CalendarGestures {
 				}
 				return;
 			case 'release':
+				if (this.#dragId === o.id) this.#dragId = -1;
 				try {
 					if (this.#el?.hasPointerCapture(o.id)) this.#el.releasePointerCapture(o.id);
 				} catch {
@@ -338,7 +350,8 @@ export class CalendarGestures {
 			const r = list.getBoundingClientRect();
 			this.#box = { top: r.top, bottom: Math.max(r.top, r.bottom - (this.#h.covered?.() ?? 0)) };
 		} else this.#box = null;
-		if (this.#box && this.#press) this.#edge.begin(this.#press.y, this.#box.top, this.#box.bottom);
+		const press = this.#presses.at(this.#dragId);
+		if (this.#box && press) this.#edge.begin(press.y, this.#box.top, this.#box.bottom);
 		else this.#edge.reset();
 		if (this.#raf !== 0) return;
 		this.#lastFrame = performance.now();
@@ -347,7 +360,8 @@ export class CalendarGestures {
 			if (this.#machine.state !== 'dragging') return;
 			const dt = Math.min(64, now - this.#lastFrame);
 			this.#lastFrame = now;
-			const p = this.#pointer;
+			// Only the dragging pointer steers the edge scroll; another pointer's moves do not (review).
+			const p = this.#pointer?.id === this.#dragId ? this.#pointer : null;
 			const sc = this.#h.scroller();
 			const r = this.#box;
 			if (p && sc && r) {
