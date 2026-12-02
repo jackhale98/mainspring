@@ -4,11 +4,12 @@
 // saves that fail in the middle of their transaction (quota) and saves that are slow, crashes at
 // any point, the same tab opening the plan again (a new workspace, whose versions start at 0 again)
 // and another tab taking the plan by force (its own store instance; the old session's slow saves
-// still arrive). A crash reads the plan from another connection, as the next page load would: what
-// is stored is always the text of one whole workspace version of the newest session, never a mix of
-// two, never a version older than one stored before, never a session that lost the plan. At the
-// end, once saves succeed, the store has the owning session's text exactly. The real local store,
-// on fake-indexeddb. FC_SEED replays a run; FC_RUNS sets how many (default 100).
+// still arrive, unless its tab has opened the plan again: see `start`). A crash reads the plan from
+// another connection, as the next page load would: what is stored is always the text of one whole
+// workspace version of the newest session, never a mix of two, never a version older than one
+// stored before, never a session that lost the plan. At the end, once saves succeed, the store has
+// the owning session's text exactly. The real local store, on fake-indexeddb. FC_SEED replays a
+// run; FC_RUNS sets how many (default 100).
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import fc from 'fast-check';
@@ -17,7 +18,7 @@ import { createWorkspace, type Workspace } from '../workspace/workspace';
 import { createAutosave, type Autosave } from './autosave';
 import { createLocalStore } from './local-store';
 import type { LocalStore } from './store-types';
-import type { WorkspacePath } from './types';
+import { StorageFailure, storageError, type WorkspacePath } from './types';
 
 const SEED = process.env['FC_SEED'] === undefined ? {} : { seed: Number(process.env['FC_SEED']) };
 const RUNS = Number(process.env['FC_RUNS'] ?? 100);
@@ -139,7 +140,10 @@ async function run(ops: readonly Op[]): Promise<void> {
 	/** No state before this index may be stored any more (an older session's). */
 	let seen = 0;
 	let tab = 0;
-	const start = (store: LocalStore, ws: Workspace): Session => {
+	/** The session each tab's store instance serves now: the last one the tab started. */
+	const current: Array<Session | undefined> = [undefined, undefined];
+	const start = (t: number, ws: Workspace): Session => {
+		const store = tabs[t]!;
 		const doc = new Page();
 		const s: Session = {
 			store,
@@ -152,14 +156,27 @@ async function run(ops: readonly Op[]): Promise<void> {
 				save: async (files, snap) => {
 					const f = s.failing > 0 && files.size > 0 ? (s.failing--, poisoned(files)) : files;
 					if (s.lag > 0) await new Promise((r) => setTimeout(r, s.lag));
+					// A slow save's call arrives late here, but in the app nothing lies between autosave
+					// starting a save and the store call: plan-keeper's `save` calls `saveFiles` at once,
+					// autosave starts no save once disposed, and a tab opens the plan again only after its
+					// old session stopped. So every call of a session reaches its tab's store before the
+					// tab's next `open` with `own`, which the store's contract relies on: it counts each
+					// call after that open as the new session's (store-types.ts `saveFiles`, T4 review
+					// H1). A call the app cannot make is refused, as the epoch refuses a tab that lost
+					// the plan; a late call to a tab that has not opened the plan again still reaches
+					// the store, which must refuse it itself (M1).
+					if (current[t] !== s) {
+						throw new StorageFailure(storageError('not-owner', 'an old session of this tab'));
+					}
 					return store.saveFiles(id, f, snap.version);
 				},
 				page: { doc, win: new EventTarget() },
 			}),
 		};
+		current[t] = s;
 		return s;
 	};
-	let session = start(tabs[0], first);
+	let session = start(0, first);
 	/** Runs the fake clock until `p` settles (a slow save waits on a timer). */
 	const drive = async (p: Promise<unknown>): Promise<void> => {
 		let done = false;
@@ -185,7 +202,7 @@ async function run(ops: readonly Op[]): Promise<void> {
 		states.push(files);
 		seen = states.length - 1;
 		tab = t;
-		session = start(tabs[t]!, createWorkspace({ entry: 'plan.tjp', files }));
+		session = start(t, createWorkspace({ entry: 'plan.tjp', files }));
 	};
 	for (const o of ops) {
 		switch (o.op) {
@@ -243,7 +260,21 @@ async function run(ops: readonly Op[]): Promise<void> {
 	vi.useRealTimers();
 }
 
-/** The review's cases, always run first (T4 review H1 and M1). */
+/**
+ * FC_SEED=1152986735 (2026-12-02): a save of tab A's first session is slow, B takes the plan and A
+ * takes it back; the late save then reached A's store as a call of A's new session, which the app
+ * never makes (`start`'s `save`).
+ */
+const LATE_AFTER_TAKEN_BACK: Op[] = [
+	{ op: 'slow', ms: 1 },
+	{ op: 'edit', file: 0, text: '' },
+	{ op: 'flush', wait: false },
+	{ op: 'crash' },
+	{ op: 'steal' },
+	{ op: 'steal' },
+];
+
+/** The review's cases, always run first (T4 review H1 and M1), and the seeds that failed. */
 const EXAMPLES: Array<[Op[]]> = [
 	// H1: the tab saved up to version 2, opens the plan again (versions restart at 0) and types.
 	[
@@ -287,9 +318,14 @@ const EXAMPLES: Array<[Op[]]> = [
 			{ op: 'crash' },
 		],
 	],
+	[LATE_AFTER_TAKEN_BACK],
 ];
 
 describe('autosave ordering (model test)', () => {
+	it("keeps the owner's text when a tab takes the plan back with an old save pending", async () => {
+		await run(LATE_AFTER_TAKEN_BACK);
+	});
+
 	it('always stores one complete version of the owning session, in order, and the last one in the end', async () => {
 		await fc.assert(
 			fc.asyncProperty(fc.array(op, { maxLength: 40 }), (ops) => run(ops)),

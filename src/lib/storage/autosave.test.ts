@@ -156,6 +156,33 @@ describe('autosave', () => {
 		expect(saved).toEqual([]);
 	});
 
+	it('starts no queued save once disposed, and calls `save` at once when it starts one', async () => {
+		// The store counts every call after a tab opens the plan again as the new session's
+		// (store-types.ts `saveFiles`): an old session must make none then (FC_SEED=1152986735 in
+		// autosave.property.test.ts).
+		const ws = workspace();
+		const calls: string[] = [];
+		let settle: () => void = () => undefined;
+		const a = createAutosave({
+			workspace: ws,
+			save: (files) => {
+				calls.push([...files.keys()].join());
+				return new Promise<void>((r) => (settle = r));
+			},
+			page: null,
+		});
+		type(ws, 'a.tji', 'x');
+		const first = a.flush();
+		await Promise.resolve();
+		expect(calls).toEqual(['a.tji']);
+		type(ws, 'plan.tjp', 'y');
+		const queued = a.flush();
+		a.dispose();
+		settle();
+		await Promise.all([first, queued]);
+		expect(calls).toEqual(['a.tji']);
+	});
+
 	it('waits for an idle moment at most so long that a change is stored within a second (L2)', async () => {
 		vi.useFakeTimers();
 		const asked: number[] = [];
