@@ -9,16 +9,16 @@ All notable changes to Mainspring are recorded here. The format follows
 
 - Plans are kept in this browser. Each change is saved a moment after you make it, and the plan
   is still there after a reload.
-- A plan can live in a folder on your computer (Chrome and Edge). Save writes the changed files,
+- A plan can live in a folder on your computer (Chrome and Edge on a computer). Save writes the changed files,
   and a setting saves them automatically.
 - Open files and import a folder as a copy, in any browser. Export a plan as `.tjp`, or as a
   `.zip` when it has more than one file. On iPhone and iPad, Export uses the share sheet.
-- GitHub: sign in with the GitHub app or with a token, choose a repository, branch and folder,
+- GitHub: sign in with a token, or with the GitHub app where the build has a sign-in relay, choose a repository, branch and folder,
   and open a plan from it.
 - Commit a plan to GitHub as one commit. The commit message is written from the change to the
   schedule, and you can edit it. A commit is checked by the scheduler first.
 - A commit made offline waits in a queue and is sent when you are back online.
-- Save to GitHub saves a plan that is only in this browser into a new folder of a repository.
+- Save to GitHub saves a plan that is only in this browser into a folder of a repository that has no plan in it yet.
 - Pulling changes from GitHub merges them with your text, file by file and task by task.
 - A conflict view shows the changes side by side, and offers Keep mine, Take theirs, Edit, and
   Keep both where both can stay. It can also download both versions as a `.zip`.
@@ -39,7 +39,7 @@ All notable changes to Mainspring are recorded here. The format follows
 
 ### Changed
 
-- The status control in the top bar shows where the plan is kept and whether it is saved.
+- The status control in the top bar shows whether the plan is saved, and its panel says where the plan lives.
 - The scheduler now runs on an OpenSSL-free build of ruby.wasm.
 - The scheduler's compiled code is cached on Chromium browsers, so a repeat visit starts faster.
 - The landing page describes plan storage as it is now: in this browser, or in a folder or on

@@ -1,6 +1,6 @@
 # Where your plans live
 
-Mainspring keeps each plan in one of three places: this browser, a folder on your computer, or a GitHub repository. The line under the top bar always says where the open plan is.
+Mainspring keeps each plan in one of three places: this browser, a folder on your computer, or a GitHub repository. The status button in the top bar shows whether the plan is saved. Press it to see where the plan lives.
 
 If you only keep a plan in this browser, keep a copy somewhere else too.
 
@@ -14,21 +14,21 @@ If you only keep a plan in this browser, keep a copy somewhere else too.
 
 ## A folder on this computer
 
-- Chrome and Edge can open a folder and save into it.
+- Chrome and Edge on a computer can open a folder and save into it.
 - Save writes the changed files into the folder. Save with Ctrl or Cmd+S.
 - The setting "Save to the folder automatically" saves for you as you work. It is one setting for this browser, in Settings.
-- After a reload, the browser asks you to reconnect the folder. Edits you made meanwhile are kept, and they are saved once you reconnect.
+- After a reload, Mainspring may ask you to allow access to the folder again. Your edits stay in this browser meanwhile. Press Save to write them, or turn on saving automatically.
 - If another program changes a file in the folder, Mainspring reads it again when you come back to the page. If you also changed the plan, Mainspring merges the two.
 
-Safari, Firefox, and iPhone and iPad cannot open a folder. There you can open copies of files and export them.
+Safari, Firefox, Android, and iPhone and iPad cannot open a folder. There you can open copies of files and export them.
 
 ## A GitHub repository
 
 - Sign in to GitHub, then choose a repository, a branch and a folder. Open the plan from there.
 - Commit writes the changed files to the branch as one commit. The commit message is written from the change to the schedule. You can edit it.
-- Before a commit, Mainspring checks the schedule. If the plan has errors, the commit asks you first.
+- Before a commit, Mainspring checks the schedule. If the plan has errors, the Commit sheet lists them and the button reads Commit anyway.
 - Mainspring never deletes a file on GitHub. It never overwrites a commit that someone else made.
-- "Save to GitHub" saves a plan that is only in this browser into a new folder of a repository.
+- "Save to GitHub" saves a plan that is only in this browser into a folder of a repository that has no plan in it yet.
 
 ## Offline
 
@@ -43,7 +43,7 @@ Safari, Firefox, and iPhone and iPad cannot open a folder. There you can open co
 - A browser can clear a site's stored data when it runs short of space, or when you clear the site's data. Mainspring cannot stop that.
 - Safari may clear a site's stored data after about seven days without a visit to the site. This applies to Safari on a Mac, and to Safari on iPhone and iPad. It is most likely on iPhone and iPad.
 - Mainspring asks the browser to keep its storage. The browser may say no. Settings shows the answer, and how much space is used.
-- If Mainspring finds that the browser has cleared its stored plans, it says so. It then points you to GitHub or to Export.
+- If the browser has cleared the plans Mainspring kept, a notice under the top bar says so until you dismiss it. Plans in a folder or on GitHub are not affected.
 
 ## How to keep a copy
 
@@ -85,7 +85,7 @@ Sign out removes the GitHub token from this device. To revoke the Mainspring app
 ## Install
 
 - **Chrome and Edge on a computer or Android:** choose Install app in Settings, or accept the install prompt.
-- **Safari on a Mac:** add the app to the Dock.
+- **Safari on a Mac:** choose File, then Add to Dock. Settings does not show this.
 - **iPhone and iPad:** tap Share, then Add to Home Screen. Settings shows these steps.
 
-Installing is optional. The app works in the browser too.
+Installing is optional. The app works in the browser too. An app added to the Home Screen on iPhone or iPad keeps its own plans, apart from the browser's.

@@ -11,9 +11,9 @@ and `docs/phases/`.
 
 - **Plans in this browser.** Every plan you open is kept in this browser and saved as you
   work. It is still there after a reload. Nobody else can see it.
-- **A folder on your computer.** In Chrome and Edge, a plan can live in a folder. Save writes
+- **A folder on your computer.** In Chrome and Edge on a computer, a plan can live in a folder. Save writes
   the changed files into it. Other browsers can open copies of files and export them.
-- **GitHub.** Sign in, pick a repository, branch and folder, and open a plan. Commit writes
+- **GitHub.** Sign in with a token (or the GitHub app, where the build has a sign-in relay), pick a repository, branch and folder, and open a plan. Commit writes
   the changed files as one commit, after a schedule check, with a message written from the
   change. A commit made offline waits in a queue.
 - **Sync and conflicts.** Changes from GitHub or another copy are merged text, file by file and

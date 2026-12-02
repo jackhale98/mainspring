@@ -64,13 +64,8 @@ export const more = {
 		},
 		{
 			icon: 'folder',
-			title: 'Save and sync',
-			body: 'Save to a folder. Sync with GitHub and see a schedule diff before you commit.',
-		},
-		{
-			icon: 'download',
-			title: 'Install and work offline',
-			body: 'Install Mainspring as an app and keep working with no connection.',
+			title: 'Schedule diff',
+			body: 'See how a change on another branch moves the dates before you merge it.',
 		},
 		{
 			icon: 'layers',
@@ -123,7 +118,7 @@ export const more = {
 			},
 			{
 				q: 'Can I use my existing TaskJuggler files?',
-				a: 'Yes. Mainspring runs TaskJuggler 3.8.4 itself, and a plan is an ordinary .tjp file. Paste it into the editor today. Opening files from a folder is coming.',
+				a: 'Yes. Mainspring runs TaskJuggler 3.8.4 itself, and a plan is an ordinary .tjp file. Open your .tjp and .tji files, or a whole folder, from the plan menu. In Chrome and Edge on a computer you can open the folder itself and save back into it.',
 			},
 		],
 	},

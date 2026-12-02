@@ -25,8 +25,7 @@ describe('landing copy: honesty', () => {
 			'Visual editing',
 			'Workload and resources',
 			'Plan health checks',
-			'Save and sync',
-			'Install and work offline',
+			'Schedule diff',
 			'Scenarios and tracking',
 		]);
 	});
