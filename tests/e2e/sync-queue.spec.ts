@@ -157,3 +157,37 @@ test('a revoked sign-in: the commit waits, Reconnect sends it once signed in aga
 	expect(github.history('octo/plans')).toHaveLength(2);
 	expect(remote(github)['plan.tjp']).toContain('effort 5d');
 });
+
+test('a commit GitHub rate-limits waits for a retry, not for the person, and Sync now sends it once the limit is over (13.2)', async ({
+	page,
+	github,
+}) => {
+	await openPlan(page, TOKEN_A);
+	// The branch update is refused as a secondary limit for as long as the test says: the app tries
+	// again by itself a few times (after a failed commit, then on its backoff), each time refused.
+	github.rateLimited({ endpoint: 'updateRef', times: 50, retryAfter: 1 });
+	expect(await edit(page, EFFORT)).toBe('applied');
+	await openCommit(page);
+	await expect(sheet(page).getByTestId('commit-check')).toHaveText('The plan schedules.');
+	await sheet(page).getByRole('textbox', { name: 'Commit message' }).fill('Rate limited once');
+	await sheet(page).getByTestId('commit-button').click();
+	await expect(sheet(page)).toBeHidden();
+	await expect.poll(() => kind(page), { timeout: 30_000 }).toBe('queued');
+
+	// Waiting for a retry: the commit is listed, there is no Reconnect, and the panel passes axe.
+	await openPanel(page);
+	await expect(panel(page).getByTestId('sync-panel-body')).toContainText('Trying again');
+	await expect(panel(page).getByRole('button', { name: 'Reconnect' })).toHaveCount(0);
+	await expect(panel(page).getByTestId('queue-item')).toHaveCount(1);
+	await axeClean(page, 'the queue waiting for a retry');
+	expect(github.history('octo/plans')).toHaveLength(1);
+
+	// The limit is over: Sync now sends the commit once, with its message.
+	github.clearFailures();
+	await panel(page).getByRole('button', { name: 'Sync now' }).click();
+	await expect(control(page)).toHaveAttribute('data-kind', 'saved', { timeout: 60_000 });
+	const log = github.history('octo/plans');
+	expect(log).toHaveLength(2);
+	expect(github.repo('octo/plans').commit(log[0]!)?.message).toBe('Rate limited once');
+	expect(remote(github)['plan.tjp']).toContain('effort 5d');
+});

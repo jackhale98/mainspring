@@ -353,6 +353,11 @@ export class FakeGitHub {
 		this.failures.push({ spec, skip: spec.skip ?? 0, left: spec.times ?? 1 });
 	}
 
+	/** Drops every answer `failNext` and `rateLimited` still hold (a limit that is over). */
+	clearFailures(): void {
+		this.failures.length = 0;
+	}
+
 	/**
 	 * Rate limiting as GitHub answers it: with `retryAfter` (seconds) a secondary limit, 403 or 429
 	 * with `retry-after`; without it the primary limit, 403 with `x-ratelimit-remaining: 0`.
