@@ -562,17 +562,17 @@ The SHA-256 check must stay (hash a tee of the stream).
 | Autosave write | Within 1 s of the last change; no task over 50 ms on `fedora-res`, also at 4x CPU |
 | Reload to plan shown (outline from the index) | At most 100 ms more than opening the same sample today |
 | Folder save of `fedora-res` (all files changed) | Under 300 ms on desktop |
-| Merge and hints (6.4 rule 5) | 50 ms p90 desktop; no task over 50 ms at 4x |
-| Conflict view open, 50 conflicts | Under 300 ms desktop; at most 800 DOM nodes on Pixel 7 (enforced, deterministic) |
+| Merge and hints (6.4 rule 5) | No step over 12.5 ms desktop and no task over 50 ms at 4x; the whole merge 50 ms p90 desktop when clean, 75 ms p90 with a conflict (user, 2026-12-02, after T23's quiet-machine numbers) |
+| Conflict view open, 50 conflicts | Under 300 ms desktop; at most 1,800 DOM nodes on Pixel 7 (enforced, deterministic; was 800, raised by the user on 2026-12-02: 33 nodes per conflict, opening in 72 to 298 ms) |
 | Offline open, desktop, from cache | App shell under 1.5 s; engine ready under 4 s (build plan budgets) |
 | First open online | Unchanged: the service worker registers after the first result |
 
 ### 12.3 Accessibility (WCAG 2.2 AA)
 
-- **The status control** has a name that states the state ("Saved to GitHub 2 minutes ago", "3 changes not saved").
+- **The status control** has a name that states the state ("Sync status: Saved", "Sync status: 3 changes"); where the plan lives and when it was last saved are in its panel (amended 2026-12-02).
 - **Announcements** are polite and throttled: autosave is never announced; queued, conflict, blocked and failed states are announced once each.
-- **The conflict view.** Each conflict is a `fieldset` with a legend ("Build API, effort") and a radio group (Keep mine, Take theirs, Edit). The focus starts on the first unresolved conflict. Mine and theirs are told apart by words, not colour alone.
-- **Keyboard and targets.** Every flow works by keyboard, including the device-code Copy and the token field (password input, show and hide). Targets are 44 x 44 px on a coarse pointer.
+- **The conflict view.** Each conflict is a labelled group (a `section` with a heading, and a `radiogroup` named for the conflict, such as "effort of Build API") with Keep mine, Take theirs and Edit. The focus starts on the view's heading, which says how many conflicts there are. Mine and theirs are told apart by words, not colour alone (amended 2026-12-02).
+- **Keyboard and targets.** Every flow works by keyboard, including the device-code Copy and the token field (a masked text field, so password managers leave it alone, with show and hide; a screen-reader check is on the real-device smoke) (amended 2026-12-02). Targets are 44 x 44 px on a coarse pointer.
 - **axe** runs on every new state, light and dark, on desktop, Pixel 7 and iPhone 14.
 
 ## 13. Tests and CI

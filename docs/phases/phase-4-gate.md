@@ -18,6 +18,15 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
 | iPhone 14 skips | None outside the allowlist (5 of 6 entries); the four folder tests skip by capability (no `showDirectoryPicker` in WebKit) |
 | CI wall time | About 20 min; the target stays waived (18.19) |
 
+## Decisions taken on 2026-12-02 (user)
+
+- **Conflict view DOM budget raised to 1,800 nodes** for 50 conflicts (was 800; spec 12.2). T23 measured 1,670.
+- **Merge speed:** the per-step rule stays (12.5 ms desktop, no task over 50 ms at 4x); the whole merge is 50 ms p90
+  when clean and 75 ms p90 with a conflict (spec 12.2). T23: fedora-res 34.9 and 68.4 ms.
+- **12.3 amended to match what shipped:** focus on the conflict view's heading, labelled groups with radio groups,
+  the masked text token field (a screen-reader check joins the real-device smoke), and the status control's name.
+- **Landing copy:** bring it up to date before the staging release (Phases 2 and 3 features no longer "coming").
+
 ## Decisions taken on 2026-12-01 (user)
 
 - **Offline step 5 on iPhone 14.** The test of a commit made offline and sent back online (16.2 step 5)
@@ -45,40 +54,22 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
 ## Decisions waiting for the user
 
 1. **First-load allowance.** Settled by section 27 (caps as tripwires); kept here until the gate.
-2. **Merge speed (section 23).** The per-step rule looks met (steps of 3 to 8 ms typical), but the whole
-   merge on `fedora-res` measured about 42 ms of CPU clean and 60 ms with a conflict on a loaded
-   machine, against 50 ms p90. Numbers from a quiet machine are still owed. Proposal: keep the
-   per-step rule and relax the whole-merge figure.
-3. **New errors or warnings after a merge mean "needs review"** (the merge contract's G3, a
+2. **New errors or warnings after a merge mean "needs review"** (the merge contract's G3, a
    requirement on T7): an amendment to 18.9, which today only blocks a merge that does not schedule.
-4. **Two tasks or two resources appended at the same place by both sides** are a conflict with
+3. **Two tasks or two resources appended at the same place by both sides** are a conflict with
    "Keep both" (rule 3). Merging them without asking would be a spec change.
-5. **320 px phones.** The plan title has 36 px after the brand mark went. The next step would move the
+4. **320 px phones.** The plan title has 36 px after the brand mark went. The next step would move the
    project-settings button into the status card or the Plan tab.
-6. **`ruby/setup-ruby`** runs at its moving `v1` tag in `ruby-wasm.yml`; pin it to a commit the user
+5. **`ruby/setup-ruby`** runs at its moving `v1` tag in `ruby-wasm.yml`; pin it to a commit the user
    trusts.
-7. **Two ADRs are numbered 0016** (`0016-trial-shared-page.md`, `0016-ui-hardening.md`).
-8. **T17: "Save to the folder automatically" is one preference per browser,** not per plan as 18.6 reads
+6. **Two ADRs are numbered 0016** (`0016-trial-shared-page.md`, `0016-ui-hardening.md`).
+7. **T17: "Save to the folder automatically" is one preference per browser,** not per plan as 18.6 reads
    (spec section 33): a stored plan's location cannot be updated yet. Per plan needs a store method.
-9. **T17: the install hint shows on a visit after a plan was kept** (as the persistence request), never on a
+8. **T17: the install hint shows on a visit after a plan was kept** (as the persistence request), never on a
    first visit; showing it right after the first save is a one-line change (section 33).
-10. **T19 spec changes (section 34, ADR-0020 amendment of 2026-12-02):** `img-src` without `blob:`, and
-    `_headers` written to `dist/` at build time instead of `public/`, because its hashes come from the build.
-11. **Landing copy from Phases 2 and 3.** The landing page still lists Visual editing, Workload and resources
-    and Plan health checks as coming, and the hero says drag-and-drop is coming next; a test pins it.
-12. **Conflict view DOM budget (12.2; T23).** 50 conflicts mount 1,670 nodes (33 per conflict) on every device, against
-    800. Open time is 72 ms desktop, 150 ms Pixel 7, 298 ms iPhone 14. Trimming markup cannot reach 16 per conflict:
-    the options are windowing the groups (a redesign) or raising the budget. The timing spec asserts 1,800 until then.
-13. **Merge speed (decision 2), quiet-machine numbers (T23, load 0.9 to 1.4):** fedora-res clean 34.9 ms p90, with a
-    conflict 68.4 ms p90; Fedora 20 27.5 and 72; 1,000 tasks 62 and 123; the longest step 9.6 ms. Proposal unchanged:
-    keep the per-step rule (12.5 ms desktop) and relax the whole merge with a conflict to about 75 ms p90.
-14. **12.3 wording against what shipped (T23):** the conflict view's focus starts on its heading, not the first
-    unresolved conflict (deliberate, tested); its groups are labelled `section`s with a `radiogroup`, not `fieldset`
-    and `legend`; the token field is `type=text` masked with `-webkit-text-security` (so password managers leave it
-    alone; screen-reader echo untested), not `type=password`; the status control's name states the state ("Sync
-    status: 3 changes") but not where or when, which the panel says. Proposal: amend 12.3 to match, after a
-    screen-reader check of the token field on the real-device smoke.
-15. **iPhone 14 offline engine ready is 5.8 s** against 4 s (WebKit has no wasm code cache; recorded under ADR-0016).
+9. **T19 spec changes (section 34, ADR-0020 amendment of 2026-12-02):** `img-src` without `blob:`, and
+   `_headers` written to `dist/` at build time instead of `public/`, because its hashes come from the build.
+10. **iPhone 14 offline engine ready is 5.8 s** against 4 s (WebKit has no wasm code cache; recorded under ADR-0016).
     Desktop 2.0 s, Pixel 7 2.0 s.
 
 ## Open items and watch list
