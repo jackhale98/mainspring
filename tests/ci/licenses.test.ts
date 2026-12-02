@@ -3,11 +3,13 @@ import { describe, expect, it } from 'vitest';
 import {
 	BUILD_ONLY,
 	FONT_PACKAGES,
+	checkComponents,
 	checkLock,
 	classifyLicense,
 	parseSpdx,
 	resolveDep,
 } from '../../scripts/ci/licenses.mjs';
+import { readPin } from '../../engine/ruby-wasm/release.mjs';
 
 describe('classifyLicense', () => {
 	it.each([
@@ -115,7 +117,7 @@ function lock(rootDeps: string[], packages: Record<string, Entry>) {
 	};
 }
 
-const none = { buildOnly: new Map<string, string>(), embedded: [] };
+const none = { buildOnly: new Map<string, string>() };
 
 describe('resolveDep', () => {
 	const packages = {
@@ -214,7 +216,7 @@ describe('checkLock', () => {
 				'node_modules/aria-query': { license: 'Apache-2.0' },
 				'node_modules/other': { license: 'MIT', dependencies: { 'detect-libc': '*' } },
 			}),
-			{ buildOnly: new Map([['sharp', 'build-time image service']]), embedded: [] },
+			{ buildOnly: new Map([['sharp', 'build-time image service']]) },
 		);
 		expect(report.buildOnlyRoots).toEqual(['sharp']);
 		expect(report.buildOnlyPackages.sort()).toEqual([
@@ -231,7 +233,7 @@ describe('checkLock', () => {
 	it('fails a build-only package that is declared as a direct dependency', () => {
 		const report = checkLock(
 			lock(['typescript'], { 'node_modules/typescript': { license: 'Apache-2.0' } }),
-			{ buildOnly: new Map([['typescript', 'compiler']]), embedded: [] },
+			{ buildOnly: new Map([['typescript', 'compiler']]) },
 		);
 		expect(report.failures).toEqual([
 			expect.objectContaining({ path: 'node_modules/typescript', reason: expect.any(String) }),
@@ -241,7 +243,6 @@ describe('checkLock', () => {
 	it('warns about stale build-only entries', () => {
 		const report = checkLock(lock([], {}), {
 			buildOnly: new Map([['gone', 'no longer used']]),
-			embedded: [],
 		});
 		expect(report.failures).toEqual([]);
 		expect(report.warnings).toEqual([expect.stringContaining('"gone"')]);
@@ -255,28 +256,47 @@ describe('checkLock', () => {
 		]);
 	});
 
-	it('reports embedded exceptions without failing, and warns when the version moves', () => {
-		const embedded = [
-			{
-				package: '@example/engine-wasm',
-				version: '2.10.1',
-				component: 'OpenSSL',
-				license: 'Apache-2.0',
-				reason: 'ADR-0001 open issue',
-			},
-		];
-		const at = (version: string) =>
-			checkLock(
-				lock(['@example/engine-wasm'], {
-					'node_modules/@example/engine-wasm': { version, license: 'MIT' },
-				}),
-				{ buildOnly: new Map(), embedded },
-			);
-		const same = at('2.10.1');
-		expect(same.failures).toEqual([]);
-		expect(same.warnings).toEqual([]);
-		expect(same.exceptions).toEqual([expect.objectContaining({ installed: '2.10.1' })]);
-		expect(at('2.11.0').warnings).toEqual([expect.stringContaining('recheck')]);
+	it('has no exception list: OpenSSL went with the stock binary (T13)', async () => {
+		const mod: Record<string, unknown> = await import('../../scripts/ci/licenses.mjs');
+		expect(mod['EMBEDDED_EXCEPTIONS']).toBeUndefined();
+		expect(checkLock(lock([], {}))).not.toHaveProperty('exceptions');
+	});
+});
+
+describe("checkComponents (the engine's interpreter, engine/ruby-wasm/release/pin.json)", () => {
+	const c = (license: string) => ({ name: 'x', version: '1', license });
+
+	it('accepts the pinned components, the LLVM exception and choices with a compatible branch', () => {
+		const pinned = readPin().components;
+		expect(checkComponents(pinned)).toEqual({ checked: pinned.length, failures: [] });
+		for (const name of ['compiler-rt', 'wasi-vfs', 'Rust standard library', 'compiler_builtins']) {
+			expect(
+				pinned.some((p: { name: string }) => p.name.startsWith(name)),
+				name,
+			).toBe(true);
+		}
+		expect(
+			checkComponents([c('Apache-2.0 WITH LLVM-exception AND (NCSA OR MIT)')]).failures,
+		).toEqual([]);
+		expect(checkComponents([c('Ruby OR BSD-2-Clause')]).failures).toEqual([]);
+	});
+
+	it('fails Apache-2.0 without the exception, as OpenSSL 3 is, and an unreadable expression', () => {
+		expect(
+			checkComponents([c('Apache-2.0'), c('MIT AND Apache-2.0'), c('MIT OR')]).failures,
+		).toEqual([
+			expect.objectContaining({ license: 'Apache-2.0', reason: 'not GPL-2.0 compatible' }),
+			expect.objectContaining({ license: 'MIT AND Apache-2.0', reason: 'not GPL-2.0 compatible' }),
+			expect.objectContaining({ reason: expect.stringContaining('not a valid SPDX expression') }),
+		]);
+	});
+
+	it('lists no OpenSSL', () => {
+		expect(
+			readPin()
+				.components.map((p: { name: string }) => p.name)
+				.join(' '),
+		).not.toMatch(/openssl/i);
 	});
 });
 

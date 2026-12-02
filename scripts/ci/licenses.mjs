@@ -5,12 +5,17 @@
 // It walks the production dependency tree recorded in package-lock.json (every package without
 // the `dev` flag), starting at the root's `dependencies`. Packages in BUILD_ONLY run only in
 // Node at build time and never reach dist/; the walk does not enter them, so they and anything
-// reachable only through them are reported as build-only and not checked. Code that ships
-// inside an npm package but is not itself an npm package (OpenSSL in ruby.wasm) is listed in
-// EMBEDDED_EXCEPTIONS and reported on every run without failing it.
+// reachable only through them are reported as build-only and not checked.
+//
+// It also checks the code inside the engine's interpreter, which is not an npm package: the
+// OpenSSL-free ruby.wasm pinned in engine/ruby-wasm/release/ (phase-4 T13) lists the components
+// linked or packed into it with their SPDX licences (pin.json `components`), and each must be
+// GPL-2.0 compatible by the same rules. There is no exception list: since T13 nothing that ships
+// is let through on a recorded decision (the stock binary's OpenSSL was the last one).
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readPin } from '../../engine/ruby-wasm/release.mjs';
 
 /**
  * SPDX ids that are compatible with GPL-2.0 (ADR-0001: "MIT, BSD, ISC and similar", plus the
@@ -97,22 +102,6 @@ export const BUILD_ONLY = new Map([
 			'toolbar audit, like aria-query.',
 	],
 ]);
-
-/**
- * Code with an incompatible license that ships inside a compatible npm package. Reported on
- * every run, never a failure: each one is an open issue with its own decision.
- */
-export const EMBEDDED_EXCEPTIONS = [
-	{
-		package: '@ruby/3.4-wasm-wasi',
-		version: '2.10.1',
-		component: 'OpenSSL 3.2.0, statically linked into ruby.wasm and ruby+stdlib.wasm',
-		license: 'Apache-2.0',
-		reason:
-			'ADR-0001 open issue, blocks any public release: Mainspring never loads it, but it ships ' +
-			'in public/engine/ruby.*.wasm.gz. See THIRD_PARTY_NOTICES.md.',
-	},
-];
 
 /** Split an SPDX expression into tokens: `(`, `)`, `AND`, `OR`, `WITH` and ids. */
 export function tokenize(expr) {
@@ -243,19 +232,13 @@ export function resolveDep(packages, from, name) {
  * @param {{ packages?: Record<string, any> }} lock
  * @param {{
  *   buildOnly?: Map<string, string>,
- *   embedded?: Array<{ package: string, version: string, component: string, license: string, reason: string }>,
  *   fonts?: Set<string>,
  *   readLicense?: (path: string) => unknown,
  * }} [options]
  */
 export function checkLock(
 	lock,
-	{
-		buildOnly = BUILD_ONLY,
-		embedded = EMBEDDED_EXCEPTIONS,
-		fonts = FONT_PACKAGES,
-		readLicense = (_path) => undefined,
-	} = {},
+	{ buildOnly = BUILD_ONLY, fonts = FONT_PACKAGES, readLicense = (_path) => undefined } = {},
 ) {
 	const packages = lock.packages ?? {};
 	const root = packages[''] ?? {};
@@ -337,25 +320,35 @@ export function checkLock(
 		.map(([p]) => p)
 		.filter((p) => p.includes('node_modules/') && !shipped.has(p));
 
-	const exceptions = embedded.map((e) => {
-		const path = resolveDep(packages, '', e.package);
-		const version = path === null ? null : packages[path].version;
-		if (version !== null && version !== e.version) {
-			warnings.push(
-				`${e.package} is ${version}, but its embedded exception was recorded for ${e.version}; recheck it`,
-			);
-		}
-		return { ...e, installed: version };
-	});
-
 	return {
 		checked,
 		failures,
 		warnings,
-		exceptions,
 		buildOnlyRoots: [...buildOnlySeen].sort(),
 		buildOnlyPackages,
 	};
+}
+
+/**
+ * Check the components of the engine's interpreter (engine/ruby-wasm/release/pin.json): each
+ * `license` is an SPDX expression and must be GPL-2.0 compatible, as a package's would.
+ * @param {Array<{ name: string, version: string, license: string }>} components
+ * @returns {{ checked: number, failures: Array<{ name: string, version: string, license: string, reason: string }> }}
+ */
+export function checkComponents(components) {
+	const failures = [];
+	for (const c of components) {
+		const result = classifyLicense(c.license);
+		if (!result.ok) {
+			failures.push({
+				name: c.name,
+				version: c.version,
+				license: result.expression,
+				reason: result.reason ?? '',
+			});
+		}
+	}
+	return { checked: components.length, failures };
 }
 
 function readInstalledLicense(root, path) {
@@ -375,13 +368,20 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
 			`${report.buildOnlyPackages.length} production packages are build-only ` +
 			`(through ${report.buildOnlyRoots.join(', ') || 'none'}).`,
 	);
-	for (const e of report.exceptions) {
-		console.log(
-			`licenses: known exception, not a failure: ${e.component} in ${e.package}@${e.installed ?? 'missing'} ` +
-				`is ${e.license}. ${e.reason}`,
+	for (const w of report.warnings) console.warn(`licenses: warning: ${w}`);
+	const engine = checkComponents(readPin().components);
+	console.log(
+		`licenses: ${engine.checked} components of the engine's interpreter checked ` +
+			'(engine/ruby-wasm/release/pin.json).',
+	);
+	if (engine.failures.length > 0) {
+		console.error(
+			"licenses: components of the engine's interpreter with a license that is not GPL-2.0 compatible:\n" +
+				engine.failures
+					.map((f) => `  ${f.name} ${f.version}: ${f.license} (${f.reason})`)
+					.join('\n'),
 		);
 	}
-	for (const w of report.warnings) console.warn(`licenses: warning: ${w}`);
 	if (report.failures.length > 0) {
 		console.error(
 			'licenses: packages that can ship with a license that is not GPL-2.0 compatible:\n' +
@@ -392,7 +392,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
 					)
 					.join('\n'),
 		);
-		process.exit(1);
 	}
+	if (report.failures.length > 0 || engine.failures.length > 0) process.exit(1);
 	console.log('licenses: ok');
 }
