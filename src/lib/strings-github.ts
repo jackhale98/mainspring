@@ -113,7 +113,7 @@ export const githubStrings = {
 			'signed-out': (repo: string, login: string | null) =>
 				`GitHub no longer accepts the sign-in${login ? ` of ${login}` : ''}, so ${repo} cannot be reached. Sign in${login ? ` as ${login}` : ' again'} to go on. Your changes are kept in this browser meanwhile.`,
 			denied: (repo: string, login: string | null) =>
-				`${login ? `The account ${login}` : 'The signed-in account'} cannot reach ${repo} any more. Sign in with ${login ? `${login} once it can, or with another account that can` : 'an account that can'}. Your changes are kept in this browser meanwhile.`,
+				`${login ? `The account ${login}` : 'The signed-in account'} cannot reach ${repo} any more. Sign in ${login ? `as ${login} once it has access again` : 'again with the account this plan was opened with, once it has access'}. Your changes are kept in this browser meanwhile.`,
 		},
 		accounts: {
 			heading: 'Signed in on this device',

@@ -143,6 +143,12 @@
 	}
 	.entry .input {
 		flex: 1 1 auto;
+		min-inline-size: 0;
+	}
+	/* "Show" keeps its width beside the field: it wrapped to "Sho / w" on an iPhone (T15 merge). */
+	.entry button {
+		flex: none;
+		white-space: nowrap;
 	}
 	/* Drawn as dots, but a text field: no password manager offers to save it (module comment). */
 	.masked {

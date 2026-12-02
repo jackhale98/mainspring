@@ -237,7 +237,7 @@ test('Save to GitHub… puts a plan in a folder without plan files as one commit
 	await expect(fileButton(page, 'open-github')).toBeVisible();
 });
 
-test('a plan file another device puts in the folder after the list was read is refused by GitHub, and nothing is overwritten', async ({
+test('a plan file another device puts in the folder after the list was read is refused at the head, and nothing is overwritten', async ({
 	page,
 	github,
 }) => {

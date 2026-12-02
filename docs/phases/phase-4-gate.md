@@ -9,9 +9,9 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
 | Item | Now |
 | --- | --- |
 | Last green commit on main | `a7b49f3f` (branch run 46790142364, 2026-12-02; T13, the OpenSSL-free engine; main fast-forwarded; the next Pages deploy ships it) |
-| Merged on the branch, CI pending | None |
+| Merged on the branch, CI pending | T15 GitHub part (sign-in, repository pick, Save to GitHub, Reconnect) |
 | Done and on main | T1 (ADR-0019, ADR-0020 and amendments), T3 (interfaces), T4 (plans kept in the browser), T5 (folder provider, import, export), T8 (GitHub provider and its fake), T15a (plan chooser, folder controls), T27a and T27b (New file), T7 (sync controller), T11 (service worker, offline, update flow), T14 part two (Commit sheet, queue, needs review, Ctrl/Cmd+S), T12 (wasm code cache; uncompressed on Chromium only), T16 (conflict view), the merge follow-ups (moves, resources at two levels, declarations, the oracle; round 6: no final newline, overlapping pairs, step size), T6 (merge), T13 (the app ships the pinned OpenSSL-free ruby.wasm; no licence exception), T14 part one (sync status control and panel; polish 22), T18 (export of the Gantt as PNG and of tasks as CSV) |
-| In progress | T15 GitHub part (sign-in, repo pick; review fixes), T13 hardening (attestation, pin checks) |
+| In progress | T13 hardening (attestation, pin checks) |
 | Not started | T17 (settings, install), T19 (CSP), T20 (the rest of the fixtures), T21 to T24, T25, T26; polish 20 and 21 |
 | Waiting on the user | T10 (register the GitHub App, the worker's host); the decisions below |
 | First-load bytes | Visual-first 335,532 of 340,000; Text-first 442,750 of 445,000 (CI-style build, 2026-11-24). Phase 4 has added about 5,970 (Visual) and 6,100 (Text) of the 6,000 allowed (section 24): the allowance is used up with T11, T14 part two and T15 still to come |
@@ -104,5 +104,7 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
   (passed alone; failed once in CI on 2026-12-01 at 4,054,304 of 4,000,000 bytes, now measured after a
   warm-up loop). The codec and autosave property tests got explicit 30 s timeouts.
 - **Unverified on real devices** (18.15, at the release): Safari's clipboard for "Copy Gantt as
-  image"; T15's pickers and share sheet on an iPhone.
+  image"; T15's pickers and share sheet on an iPhone; whether Chrome or Safari still offers to save
+  the GitHub token (the field is a masked text field outside a form; Firefox falls back to a password
+  field and may offer); sign-in and the write probe against real GitHub.
 - **Before the release:** the user re-records the goldens on Ruby 3.4.

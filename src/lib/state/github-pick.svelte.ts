@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
+ * Over 400 lines: the pick is one state machine (repository, branch, folder, plan, save), and its
+ * steps share the cancellation and offline handling; splitting it would spread that over files.
+ *
  * Picking where a plan comes from or goes to on GitHub, as the sheet holds it (phase-4.md 7.3, 11.1,
  * 18.22; T15): the repository the account can write to, a branch (the default first), a folder and,
  * where a folder holds several `.tjp` files, which plan. Runes, so that the components

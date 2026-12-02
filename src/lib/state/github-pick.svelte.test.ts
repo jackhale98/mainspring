@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: GPL-2.0-or-later
+// Over 400 lines: one test per step and state of the pick (github-pick.svelte.ts), on one fake.
 // Picking a repository, a branch and a folder, then opening or saving (github-pick.svelte.ts;
 // phase-4.md 7.3, 18.22; T15), in the app state, on the fake GitHub: the repositories the account can
 // write to (archived ones are listed and cannot be picked), the default branch first, the folders with a
