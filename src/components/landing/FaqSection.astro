@@ -3,6 +3,7 @@
 // A short FAQ. All answers are shown, so a reader scans them without clicking and the page needs
 // no script.
 import { landing } from '../../lib/landing-copy';
+import { sitePath } from '../../lib/site-path';
 import Accent from './Accent.astro';
 
 const f = landing.faq;
@@ -19,6 +20,11 @@ const f = landing.faq;
 				<div class="qa">
 					<h3>{item.q}</h3>
 					<p>{item.a}</p>
+					{item.link && (
+						<p class="more">
+							<a href={sitePath(item.link.path)}>{item.link.label}</a>
+						</p>
+					)}
 				</div>
 			))}
 		</div>
@@ -51,6 +57,17 @@ const f = landing.faq;
 		margin: 0;
 		color: var(--lp-muted);
 		line-height: 1.65;
+	}
+	.qa .more {
+		margin-top: var(--space-3);
+	}
+	.qa .more a {
+		display: inline-block;
+		padding-block: 0.6rem;
+		color: var(--lp-text);
+		font-weight: 600;
+		text-decoration-color: var(--lp-brass);
+		text-underline-offset: 0.25em;
 	}
 	@media (min-width: 48rem) {
 		.grid {

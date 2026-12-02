@@ -1089,7 +1089,9 @@ popovers. This amends 11.1, where the chooser was "as desktop" on a tablet and t
   nothing once installed), Updates (version, Check for updates, Reload: `app.flush()`, then
   `updates.reloadAsking(app.reloadQuestion)`), Folder plans (only where `showDirectoryPicker` exists) and GitHub (T15's
   `SignInState` and words, with Sign out). The engine popover's Offline line moved into Settings (`AppUpdates.offline` and
-  its first-load strings are gone). No link to "Where your plans live": that help page does not exist yet (T25).
+  its first-load strings are gone). Storage links to "Where your plans live" (the help page, T25 wiring: a static page at
+  `help/where-your-plans-live/`, rendered at build time from `docs/help/where-your-plans-live.md`), opened in a new tab
+  (`target="_blank" rel="noopener"`); the landing page's FAQ answer links to it too.
 - **"Save to the folder automatically" (18.6) is one preference of this browser**
   (`state/folder-autosave.ts`), not one per plan: the store has no way to update a stored plan's `location` (the
   `relocate` proposal is not built), and a Settings toggle reads as global. A folder plan's controller starts with it

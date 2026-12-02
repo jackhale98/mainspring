@@ -109,3 +109,37 @@ test('the app boots, schedules a sample and requests nothing outside the base pa
 	expect(outside, 'requests outside the base path').toEqual([]);
 	expect(failed, 'failed requests').toEqual([]);
 });
+
+test('the help page is served under the base path, and the landing page links to it', async ({
+	page,
+	baseURL,
+}) => {
+	if (!baseURL) throw new Error('playwright.base-path.config.ts sets baseURL');
+	const site = new URL(baseURL);
+	const base = site.pathname;
+	const outside: string[] = [];
+	page.on('request', (request) => {
+		const url = new URL(request.url());
+		if (url.origin === site.origin && !url.pathname.startsWith(base)) outside.push(url.href);
+	});
+
+	// The landing page's FAQ answer links to it.
+	await page.goto('./');
+	await expect(
+		page.getByRole('link', { name: 'Read more about where your plans live' }),
+	).toHaveAttribute('href', `${base}help/where-your-plans-live/`);
+
+	// The page, its styles and its links all sit under the base.
+	await page.goto('help/where-your-plans-live/');
+	await expect(
+		page.getByRole('heading', { level: 1, name: 'Where your plans live' }),
+	).toBeVisible();
+	const hrefs = await page
+		.locator('a[href^="/"]')
+		.evaluateAll((links) => links.map((a) => a.getAttribute('href') ?? ''));
+	expect(hrefs.length, 'root-relative links on the help page').toBeGreaterThan(0);
+	expect(hrefs.filter((href) => !href.startsWith(base))).toEqual([]);
+	await page.getByRole('link', { name: 'Open app' }).click();
+	await expect(page).toHaveURL(new RegExp(`${base}app/?$`));
+	expect(outside, 'requests outside the base path').toEqual([]);
+});
