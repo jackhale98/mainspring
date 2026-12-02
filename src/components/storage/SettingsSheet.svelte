@@ -211,10 +211,6 @@
 			<SettingsAccounts {sign} />
 		{/snippet}
 		{@render section('github', S.github.heading, githubBody)}
-
-		<div class="actions foot">
-			<button type="button" onclick={close}>{S.close}</button>
-		</div>
 	</div>
 </Sheet>
 
@@ -230,6 +226,10 @@
 		gap: var(--space-2);
 		padding-block-end: var(--space-4);
 		border-block-end: 1px solid var(--color-border);
+	}
+	section:last-of-type {
+		padding-block-end: 0;
+		border-block-end: 0;
 	}
 	h3 {
 		margin: 0;
@@ -265,9 +265,6 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-2);
-	}
-	.actions.foot {
-		justify-content: flex-end;
 	}
 	.check {
 		display: grid;

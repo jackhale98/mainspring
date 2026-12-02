@@ -75,7 +75,7 @@ test.describe('opening and closing', () => {
 	test('the close button closes it, and the focus is not lost', async ({ page }) => {
 		await openApp(page, SAMPLE);
 		await openSettingsFromDetails(page);
-		await settings(page).getByRole('button', { name: S.close, exact: true }).last().click();
+		await settings(page).getByRole('button', { name: 'Close', exact: true }).click();
 		await expect(settings(page)).toBeHidden();
 		const where = await page.evaluate(() => document.activeElement?.tagName ?? '');
 		expect(where).not.toBe('BODY');

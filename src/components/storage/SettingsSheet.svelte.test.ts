@@ -12,6 +12,7 @@ import type { AppState } from '../../lib/state/app.svelte';
 import type { AppUpdates } from '../../lib/state/updates.svelte';
 import { githubClient } from '../../lib/storage/github/github-shared';
 import { githubRig } from '../../lib/storage/testing/github-rig';
+import { strings } from '../../lib/strings';
 import { settingsStrings as S } from '../../lib/strings-settings';
 import SettingsSheet from './SettingsSheet.svelte';
 
@@ -269,7 +270,7 @@ describe('open and closed', () => {
 	it('closing sets settingsOpen false', async () => {
 		const s = setup();
 		const close = [...document.querySelectorAll('button')].find(
-			(b) => b.textContent?.trim() === S.close,
+			(b) => b.textContent?.trim() === strings.editor.close,
 		);
 		close?.click();
 		await later(300);

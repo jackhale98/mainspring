@@ -7,7 +7,6 @@
  */
 export const settingsStrings = {
 	title: 'Settings',
-	close: 'Close',
 
 	offline: {
 		heading: 'Offline',

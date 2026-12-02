@@ -41,7 +41,10 @@ export async function stubInstallPrompt(page: Page): Promise<void> {
 			'click',
 			() => {
 				clicking = true;
-				setTimeout(() => (clicking = false), 0);
+				// A task after this one (a message), not a microtask: a prompt shown after an await that took a task is seen.
+				const c = new MessageChannel();
+				c.port1.onmessage = () => (clicking = false);
+				c.port2.postMessage(0);
 			},
 			true,
 		);
