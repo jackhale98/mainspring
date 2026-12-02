@@ -1,4 +1,3 @@
-# The disjoint merge of device A and device B (16.1): the expected merged text, the oracle.
 # The work of the two-device plan (16.1): task x is edited on both devices, t is deleted on one.
 task x "Build X" {
   effort 5d

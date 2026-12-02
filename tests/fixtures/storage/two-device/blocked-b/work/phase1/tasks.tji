@@ -1,4 +1,3 @@
-# Device B (blocked case): adds depends on t to x. Merged with blocked-a, it names a task that is gone.
 # The work of the two-device plan (16.1): task x is edited on both devices, t is deleted on one.
 task x "Build X" {
   effort 3d

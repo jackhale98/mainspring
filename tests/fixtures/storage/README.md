@@ -33,3 +33,7 @@ is edited on both devices, and task `t` is deleted on one side.
 
 The blocked merge is not a fixture: it has a dangling `depends t`, so it must not schedule. The
 spec makes it at run time from the two sides.
+
+Each side's `tasks.tji` differs from `base/` only by its edit: no comment of its own, which would be a
+second edit at the top of the file and turn the disjoint pair into a conflict.
+`src/lib/storage/two-device.fixtures.test.ts` checks the pairs with the real merge.
