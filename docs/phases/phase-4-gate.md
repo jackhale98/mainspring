@@ -8,11 +8,11 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
 
 | Item | Now |
 | --- | --- |
-| Last green commit on main | `c37e6867` (branch run 46808612107, 2026-12-02; T15 GitHub part, the autosave model-test fix; main fast-forwarded) |
+| Last green commit on main | `19b58c2a` (2026-12-02; T17, T19, a 20th iPhone shard; main fast-forwarded) |
 | Merged on the branch, CI pending | None |
-| Done and on main | T1 (ADR-0019, ADR-0020 and amendments), T3 (interfaces), T4 (plans kept in the browser), T5 (folder provider, import, export), T8 (GitHub provider and its fake), T15a (plan chooser, folder controls), T15 GitHub part (sign-in, repository pick, Save to GitHub, Reconnect), T27a and T27b (New file), T7 (sync controller), T11 (service worker, offline, update flow), T14 part two (Commit sheet, queue, needs review, Ctrl/Cmd+S), T12 (wasm code cache; uncompressed on Chromium only), T16 (conflict view), the merge follow-ups (moves, resources at two levels, declarations, the oracle; round 6: no final newline, overlapping pairs, step size), T6 (merge), T13 (the app ships the pinned OpenSSL-free ruby.wasm; no licence exception), T14 part one (sync status control and panel; polish 22), T18 (export of the Gantt as PNG and of tasks as CSV) |
+| Done and on main | T17 (Settings, the install hint with the iOS steps, Save to the folder automatically, Reload from Settings), T19 (the CSP as a meta tag on every page and as `dist/_headers`, inline-script hashes, csp-check, the secret scan, the bridge patch that loads the js gem without eval), T1 (ADR-0019, ADR-0020 and amendments), T3 (interfaces), T4 (plans kept in the browser), T5 (folder provider, import, export), T8 (GitHub provider and its fake), T15a (plan chooser, folder controls), T15 GitHub part (sign-in, repository pick, Save to GitHub, Reconnect), T27a and T27b (New file), T7 (sync controller), T11 (service worker, offline, update flow), T14 part two (Commit sheet, queue, needs review, Ctrl/Cmd+S), T12 (wasm code cache; uncompressed on Chromium only), T16 (conflict view), the merge follow-ups (moves, resources at two levels, declarations, the oracle; round 6: no final newline, overlapping pairs, step size), T6 (merge), T13 (the app ships the pinned OpenSSL-free ruby.wasm; no licence exception), T14 part one (sync status control and panel; polish 22), T18 (export of the Gantt as PNG and of tasks as CSV) |
 | In progress | T13 hardening (attestation, pin checks; reviewed, waiting on the user's check of the attest action's commit) |
-| Not started | T17 (settings, install), T19 (CSP), T20 (the rest of the fixtures), T21 to T24, T25, T26; polish 20 and 21 |
+| Not started | T20 (the rest of the fixtures), T21 to T24, T25, T26; polish 20 and 21 |
 | Waiting on the user | T10 (register the GitHub App, the worker's host); the decisions below |
 | First-load bytes | Visual-first 335,532 of 340,000; Text-first 442,750 of 445,000 (CI-style build, 2026-11-24). Phase 4 has added about 5,970 (Visual) and 6,100 (Text) of the 6,000 allowed (section 24): the allowance is used up with T11, T14 part two and T15 still to come |
 | iPhone 14 skips | None outside the allowlist (5 of 6 entries); the four folder tests skip by capability (no `showDirectoryPicker` in WebKit) |
@@ -58,9 +58,22 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
 6. **`ruby/setup-ruby`** runs at its moving `v1` tag in `ruby-wasm.yml`; pin it to a commit the user
    trusts.
 7. **Two ADRs are numbered 0016** (`0016-trial-shared-page.md`, `0016-ui-hardening.md`).
+8. **T17: "Save to the folder automatically" is one preference per browser,** not per plan as 18.6 reads
+   (spec section 33): a stored plan's location cannot be updated yet. Per plan needs a store method.
+9. **T17: the install hint shows on a visit after a plan was kept** (as the persistence request), never on a
+   first visit; showing it right after the first save is a one-line change (section 33).
+10. **T19 spec changes (section 34, ADR-0020 amendment of 2026-12-02):** `img-src` without `blob:`, and
+    `_headers` written to `dist/` at build time instead of `public/`, because its hashes come from the build.
 
 ## Open items and watch list
 
+- **T17 and T19, merged 2026-12-02** (CI green on 19b58c2a). Reviews: T17 approved with small fixes (the
+  hint's chunks now wait for the first result and skip an ended hint or an installed app; a failed load retries
+  from Settings), T19 approved with small fixes after reproduction (csp-check now fails any `connect-src`
+  origin but the build's relay; the secret scan finds tokens joined by `_` or `-` and prints kind and length
+  only; the bridge patch raises on a changed js gem). Golden parity held; the engine boots with string eval
+  disallowed. Watch: iPhone `offline.spec.ts:32` failed once locally at the "edit reschedules offline" step
+  and passed on rerun; the relay path of the CSP is untested until a build has a relay (T10).
 - **Engine switch (T13 finish), merged 2026-12-02.** The app ships the pinned OpenSSL-free ruby.wasm
   (CI run 45285093072, main@228ba72c; artifact digest verified by the reviewer). `ruby.*.wasm.gz`
   9,058,728 → 7,400,615 bytes (raw 30,635,497 → 24,917,993); engine precache 9.51 → 7.85 MB; golden
