@@ -9,10 +9,9 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
 | Item | Now |
 | --- | --- |
 | Last green commit on main | `e0e99fa3` (2026-12-02; T21, polish 20 and 21, the gesture size fix; main fast-forwarded) |
-| Merged on the branch, CI pending | None |
+| Merged on the branch, CI pending | T23 (perf and a11y audit specs: `phase4-timing`, `phase4-a11y`, `phase4-vitals`; no source change) |
 | Done and on main | T21 (13.1 and 8.1 audited; gaps filled; 8.1 #8 asserted end to end), polish 20 (the Gantt toolbar fits at every width; the legend follows the selection) and 21 (the edge scroll follows the dragging pointer), T22 (13.2, 16.1 and 16.2 audited against the specs; the one gap, a rate-limited commit, added), T25 help page in the app (`help/where-your-plans-live/`, linked from Settings and the landing FAQ), T20 (two-device fixtures, checked with the real merge), T25 docs part (help page `docs/help/where-your-plans-live.md` fact-checked against the code, README, CHANGELOG, landing copy: the schedule diff replaces save, sync and offline as coming), T17 (Settings, the install hint with the iOS steps, Save to the folder automatically, Reload from Settings), T19 (the CSP as a meta tag on every page and as `dist/_headers`, inline-script hashes, csp-check, the secret scan, the bridge patch that loads the js gem without eval), T1 (ADR-0019, ADR-0020 and amendments), T3 (interfaces), T4 (plans kept in the browser), T5 (folder provider, import, export), T8 (GitHub provider and its fake), T15a (plan chooser, folder controls), T15 GitHub part (sign-in, repository pick, Save to GitHub, Reconnect), T27a and T27b (New file), T7 (sync controller), T11 (service worker, offline, update flow), T14 part two (Commit sheet, queue, needs review, Ctrl/Cmd+S), T12 (wasm code cache; uncompressed on Chromium only), T16 (conflict view), the merge follow-ups (moves, resources at two levels, declarations, the oracle; round 6: no final newline, overlapping pairs, step size), T6 (merge), T13 (the app ships the pinned OpenSSL-free ruby.wasm; no licence exception), T14 part one (sync status control and panel; polish 22), T18 (export of the Gantt as PNG and of tasks as CSV) |
 | Also in progress | T13 hardening (attestation, pin checks; reviewed, waiting on the user's check of the attest action's commit) |
-| In progress | T23 (perf and a11y audit) |
 | Not started | T24 (staging deploy workflow), T26 |
 | Waiting on the user | T10 (register the GitHub App, the worker's host); the decisions below |
 | First-load bytes | Visual-first 346,615 of 350,000; Text-first 454,905 of 455,000 (CI-style build, 2026-12-02, after the gesture size fix). Text-first has 95 bytes of headroom: the next first-load change needs a trim or the user's word on the cap (18.16) |
@@ -67,9 +66,33 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
     `_headers` written to `dist/` at build time instead of `public/`, because its hashes come from the build.
 11. **Landing copy from Phases 2 and 3.** The landing page still lists Visual editing, Workload and resources
     and Plan health checks as coming, and the hero says drag-and-drop is coming next; a test pins it.
+12. **Conflict view DOM budget (12.2; T23).** 50 conflicts mount 1,670 nodes (33 per conflict) on every device, against
+    800. Open time is 72 ms desktop, 150 ms Pixel 7, 298 ms iPhone 14. Trimming markup cannot reach 16 per conflict:
+    the options are windowing the groups (a redesign) or raising the budget. The timing spec asserts 1,800 until then.
+13. **Merge speed (decision 2), quiet-machine numbers (T23, load 0.9 to 1.4):** fedora-res clean 34.9 ms p90, with a
+    conflict 68.4 ms p90; Fedora 20 27.5 and 72; 1,000 tasks 62 and 123; the longest step 9.6 ms. Proposal unchanged:
+    keep the per-step rule (12.5 ms desktop) and relax the whole merge with a conflict to about 75 ms p90.
+14. **12.3 wording against what shipped (T23):** the conflict view's focus starts on its heading, not the first
+    unresolved conflict (deliberate, tested); its groups are labelled `section`s with a `radiogroup`, not `fieldset`
+    and `legend`; the token field is `type=text` masked with `-webkit-text-security` (so password managers leave it
+    alone; screen-reader echo untested), not `type=password`; the status control's name states the state ("Sync
+    status: 3 changes") but not where or when, which the panel says. Proposal: amend 12.3 to match, after a
+    screen-reader check of the token field on the real-device smoke.
+15. **iPhone 14 offline engine ready is 5.8 s** against 4 s (WebKit has no wasm code cache; recorded under ADR-0016).
+    Desktop 2.0 s, Pixel 7 2.0 s.
 
 ## Open items and watch list
 
+- **T23 audit, 2026-12-02** (quiet machine, ffaf0b06). 12.1: Visual-first 344,440 and Text-first 452,680 on the
+  production build (the CI build with dev pages is about 2 KB more: 346,615 and 454,905 after the gesture fix);
+  several lazy chunks within 1 to 2% of their caps (commit-sheet 5,049 of 5,100, conflict-view 9,712 of 9,900,
+  github 11,622 of 11,800). 12.2: autosave stored in 419 to 495 ms (1x and 4x), its own work about 2 ms; the 4x
+  longest task (74 ms desktop) is the editor's keystroke handling, not the save; reload +67 ms; folder save 21 to
+  43 ms; conflict view open 72 to 298 ms; offline shell 215 to 231 ms, engine ready 2.0 s (desktop, Pixel 7).
+  12.3: announcements, keyboard (token field, device-code Copy), 44 px targets and axe in light and dark pass on
+  all three projects. Lighthouse is not installed here; in-page vitals: `/app/` desktop FCP/LCP 208 ms, CLS 0.011;
+  mobile (4x CPU, slow 4G) FCP/LCP 4,168 ms, blocking 671 ms. Phase 3's `health-checks` chunk (10.6 KB) is in
+  the Visual first load: a candidate to cut in Phase 6.
 - **T17 and T19, merged 2026-12-02** (CI green on 19b58c2a). Reviews: T17 approved with small fixes (the
   hint's chunks now wait for the first result and skip an ended hint or an installed app; a failed load retries
   from Settings), T19 approved with small fixes after reproduction (csp-check now fails any `connect-src`
