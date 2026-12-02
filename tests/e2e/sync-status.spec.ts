@@ -127,6 +127,8 @@ test('changes this browser refuses are said not kept, in the control and the pan
 
 	await openByKeyboard(page);
 	await expect(panel(page)).toContainText(/only in this tab/i);
+	// Never silent loss (phase-4.md 8.1 #8): the failure comes with Export.
+	await expect(panel(page).locator('button[data-action="export"]')).toBeVisible();
 	await axeOpen(page, 'not kept');
 	const copy = panel(page).getByRole('button', { name: storageStrings.notice.copyText });
 	await copy.focus();
