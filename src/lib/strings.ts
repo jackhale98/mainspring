@@ -251,8 +251,6 @@ export const historyStrings = {
 	sheet: {
 		title: 'History',
 		open: 'Undo history',
-		/** The status card's row, and Undo's hint for a keyboard (the context menu key). */
-		openHint: 'Press and hold Undo, or use this row',
 		intro: 'Choose a change to go back to it. Redo can step forward again.',
 		empty: 'Nothing to undo yet.',
 		latest: 'Latest',
@@ -438,7 +436,6 @@ export const gestureStrings = {
 		progressStart: (name: string, percent: number) =>
 			`Progress of ${name}: ${percent}%. Left and right change it by 5, Enter finishes.`,
 		progressNow: (percent: number) => `${percent}%`,
-		progressDone: 'Progress set.',
 		today: 'Scrolled to today.',
 		noToday: 'Today is not on the chart.',
 		nothingToDo: 'Nothing to do there.',
@@ -450,7 +447,6 @@ export const gestureStrings = {
 			parent === null
 				? `Top level, position ${position}`
 				: `Inside ${parent}, position ${position}`,
-		rowOpens: 'Opens when held here',
 		/** Said when a person is booked from the palette by key. */
 		assigned: (person: string, task: string) => `${person} booked on ${task}.`,
 	},
@@ -641,7 +637,6 @@ export const inspectorStrings = {
 		less: (what: string) => `Less ${what}`,
 	},
 	dateHint: 'For example 2026-03-02 or 2026-03-02-09:00, in the project’s time zone.',
-	dateClear: (what: string) => `Clear ${what}`,
 	constraintStart:
 		'A fixed start is a constraint: the task stays there even if work before it moves.',
 	constraintEnd: 'A fixed end is a constraint: the task stays there even if work around it moves.',
@@ -658,7 +653,6 @@ export const inspectorStrings = {
 	flagAdd: 'Add a flag',
 	flagRemove: (flag: string) => `Remove flag ${flag}`,
 	flagNew: 'New flag',
-	flagDeclare: 'Declare and add',
 	flagNewHint: 'Declares the flag in the plan, then adds it to this task.',
 	responsibleNone: 'Nobody',
 	responsibleInherited: (names: string) => `Also responsible, from a parent task: ${names}`,
@@ -789,22 +783,18 @@ export const strings = {
 		title: 'This app',
 		build: 'Build',
 		check: 'Check for updates',
+		/** The app details' entries to Settings and the browser's install prompt (T17). */
+		settings: 'Settings…',
+		install: 'Install app',
 		checking: 'Checking…',
 		current: 'Up to date',
-		unknown: 'Could not check',
 		confirmReload: 'Reloading discards your changes to this plan. Reload anyway?',
 		/** The update's Reload while a save or a commit runs (ADR-0012 amendment). */
 		confirmSaving: 'A save or a commit is still running, and reloading stops it. Reload anyway?',
 		/** The update's Reload while the conflict view is open (ADR-0012 amendment). */
 		confirmConflict: 'Reloading closes the conflict view. Reload anyway?',
-		/** The popover's offline line (phase-4.md 9.1): the service worker has the app and the engine. */
-		offline: 'Offline',
-		offlineReady: 'Ready to work offline',
-		offlinePreparing: 'Getting ready to work offline',
 		/** Reload with a newer build announced, offline and with nothing waiting (T11 re-review). */
 		offlineLater: 'You are offline: the new version loads the next time you are online.',
-		/** The first install of the service worker failed (review L5); it is tried again later. */
-		offlineFailed: 'Not available offline yet; Mainspring tries again later',
 	},
 	home: {
 		openApp: 'Open the app',
@@ -1275,8 +1265,6 @@ export const strings = {
 					.filter((p) => p !== null)
 					.join(' '),
 			popoverTitle: 'Plan status',
-			/** A new build is out: the popover's prominent button. */
-			newVersion: 'New version',
 		},
 		timingTitle: 'Last run',
 		/** Under the timings: the round trip is not all scheduling. */

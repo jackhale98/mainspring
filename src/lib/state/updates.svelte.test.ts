@@ -174,17 +174,4 @@ describe('AppUpdates with a service worker (ADR-0012 #6)', () => {
 		expect(await reachable()).toBe(false);
 		expect(offline).toHaveBeenCalledWith('https://x.test/app', { cache: 'reload' });
 	});
-
-	it('says whether the app is ready to work offline, where it can be', () => {
-		const w = worker();
-		const u = new AppUpdates({ build, url: '/v', worker: w });
-		expect(u.offline).toBe('preparing');
-		w.offlineFailed = true;
-		expect(u.offline).toBe('failed');
-		w.offlineReady = true;
-		expect(u.offline).toBe('ready');
-		w.supported = false;
-		expect(u.offline).toBeNull();
-		expect(new AppUpdates({ build, url: '/v' }).offline).toBeNull();
-	});
 });

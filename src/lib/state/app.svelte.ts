@@ -246,6 +246,8 @@ export class AppState implements AppStorageState {
 	emptiedAt = $state(0);
 	/** The New plan sheet (NewPlanSheet.svelte). */
 	newPlanOpen = $state(false);
+	/** The Settings sheet (components/storage/SettingsSheet.svelte, T17): the Sync panel and the app's details open it. */
+	settingsOpen = $state(false);
 	/**
 	 * The GitHub sheet (components/storage/GitHubSheet.svelte, T15), open while this is set: Open from
 	 * GitHub…, Save to GitHub… and Reconnect, which the sync controller asks for when a plan's sign-in is
@@ -812,6 +814,7 @@ export class AppState implements AppStorageState {
 							lossy: this.#where.lossy,
 							zones: this.#zones,
 							signIn: (a) => (this.githubAsk = a),
+							prefs: this.#prefs,
 						})
 					: null,
 			)

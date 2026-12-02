@@ -73,13 +73,6 @@ export class AppUpdates {
 		return this.#worker?.updateWaiting ? 'available' : this.#checked;
 	}
 
-	/** The popover's offline line: null where nothing can work offline. */
-	get offline(): 'ready' | 'preparing' | 'failed' | null {
-		const w = this.#worker;
-		if (!w?.supported) return null;
-		return w.offlineReady ? 'ready' : w.offlineFailed ? 'failed' : 'preparing';
-	}
-
 	start(): void {
 		this.#watch ??= watchForUpdates({
 			current: this.build,

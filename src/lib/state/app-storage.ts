@@ -103,7 +103,7 @@
  * Contract notes (T11; lib/app/pwa.svelte.ts implements them):
  * - `pwa` is an `AppPwa`: the `PwaState` fields, plus `supported` (a service worker can run here),
  *   `install()` (Chromium's kept prompt, in a tap; `installable` is 6.6's name for "can install"),
- *   `estimate()` (usage and quota for Settings), `planKept()` (the persistence request: after a
+ *   `planKept()` (the persistence request: after a
  *   plan is kept on a later visit, once per browser; again after an install), `start()` (the
  *   registration, after the first result) and the update's `checkForUpdate` and `activateUpdate`.
  * - AppState's own members: `reloadQuestion` (why the update's Reload asks first: changes only in

@@ -20,16 +20,27 @@
 	own (FilesQuestions.svelte, T15), not notices.
 	A lazy chunk: App.svelte mounts it the first time one of them applies. The control (T14) says
 	where the open plan is kept; the Sync panel offers the same actions (`plan-actions.ts`).
+
+	The same chunk mounts Settings and the one install hint (T17: components/storage/SettingsHost.svelte,
+	whose own chunk loads when Settings is asked for, or for the hint after the first result of a
+	visit after plans were kept, unless it was ended or the app is installed: `AppPwa.hintMay`), so that a
+	first load holds no mount of its own for them (phase-4.md 27: the first-load caps are tripwires,
+	and this chunk is already where the notice slot's lazy pieces start).
 -->
 <script lang="ts">
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { copyOpenText, openHere, type Copied } from '../../lib/state/plan-actions';
+	import type { AppUpdates } from '../../lib/state/updates.svelte';
+	import { strings } from '../../lib/strings';
 	import { storageStrings } from '../../lib/strings-storage';
+	import LazyMount from './LazyMount.svelte';
 
 	interface Props {
 		app: AppState;
+		/** Passed on to Settings (its Updates section). */
+		updates?: AppUpdates | undefined;
 	}
-	let { app }: Props = $props();
+	let { app, updates }: Props = $props();
 	const S = storageStrings.notice;
 
 	const k = $derived(app.keeping);
@@ -54,6 +65,8 @@
 	let tried = $state(false);
 	/** The file whose text "Copy the text" copied (or failed to), and how that went. */
 	let copied = $state<Copied | null>(null);
+	/** The Settings chunk failed while only the hint wanted it: not tried again for the hint. */
+	let hintFailed = $state(false);
 
 	/** "Open here instead" takes the open plan; Try again opens the one that could not be opened. */
 	async function open(retry: string | null): Promise<void> {
@@ -67,6 +80,20 @@
 	}
 </script>
 
+<!-- Settings and the install hint (T17). -->
+<LazyMount
+	when={app.settingsOpen || (app.pwa.hintMay && !hintFailed)}
+	load={() => import('../storage/SettingsHost.svelte')}
+	props={{ app, updates }}
+	onfail={() => {
+		// Only an asked-for Settings says it failed; asking again tries the import again (T17 review).
+		hintFailed = true;
+		if (app.settingsOpen) {
+			app.settingsOpen = false;
+			app.edits?.say(strings.keep.loadFailed, true);
+		}
+	}}
+/>
 {#if kind}
 	<div class="notice" role="status" data-testid="plan-notice" data-kind={kind}>
 		<p>{S[kind]}</p>

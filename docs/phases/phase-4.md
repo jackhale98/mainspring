@@ -1076,3 +1076,30 @@ popovers. This amends 11.1, where the chooser was "as desktop" on a tablet and t
   hardening to follow (a build attestation, a pin script that checks the run and digest).
 - Rust's `compiler_builtins` is covered by the LLVM-exception acceptance (user, 2026-12-02).
 
+
+## 33. Amendments from T17 (Settings, the install hint, the update Reload, 2026-12-02)
+
+- **Settings is the shared modal bottom `Sheet` on every layout** (`components/storage/SettingsSheet.svelte`; centred on
+  a desktop, full height on a tablet and a phone, as the Commit and GitHub sheets: sections 28, 29, 31), opened by
+  `AppState.settingsOpen`. It is reached from the Sync panel's **Settings…** (11.1) and from the app's details (the engine
+  pill, a phone's status button), which also offer **Install app** while the browser keeps its prompt. There is no other
+  "app menu".
+- **Sections:** Offline (only where a service worker runs: "Ready to work offline", "Getting ready…", "Not available
+  offline yet"), Storage (persistence, usage over quota, what is kept where), Install (the button, the iOS steps, or
+  nothing once installed), Updates (version, Check for updates, Reload: `app.flush()`, then
+  `updates.reloadAsking(app.reloadQuestion)`), Folder plans (only where `showDirectoryPicker` exists) and GitHub (T15's
+  `SignInState` and words, with Sign out). The engine popover's Offline line moved into Settings (`AppUpdates.offline` and
+  its first-load strings are gone). No link to "Where your plans live": that help page does not exist yet (T25).
+- **"Save to the folder automatically" (18.6) is one preference of this browser**
+  (`state/folder-autosave.ts`), not one per plan: the store has no way to update a stored plan's `location` (the
+  `relocate` proposal is not built), and a Settings toggle reads as global. A folder plan's controller starts with it
+  (`attachSync({ prefs })`) and the toggle acts on the open plan at once (`SyncController.setAutoSave?`, new, optional;
+  turned on with changes waiting, it saves them). A stored `Location.autoSave` is no longer read for a folder.
+- **The install hint** (`SettingsInstallHint.svelte`) is one dismissable line under the top bar. 18.21 says both "after the
+  first save" and "nothing on the first visit"; it is read as the persistence request is (9.4, `AppPwa.returning`): it shows
+  on a visit after plans were kept, with a plan kept, where Chromium kept its prompt or the device is an iPhone or iPad. Any
+  of its buttons, or an install, ends it for good (`mainspring.install-hint`). Its chunk is mounted by the notice chunk
+  (`PlanNotice.svelte`), so a first load holds no mount of its own.
+- **First load.** Text-first 454,211 to 454,292 bytes gzip (+81; the cap 455,000): the mount's gate, the entries in the app's
+  details, less the Offline line and `AppPwa.estimate` (read in Settings now). Caps added: `settings` (5,400),
+  `settings-host` (2,000), `sign-in-text` (1,700); `sync-panel` raised 3,600 to 3,700 and `plan-notice` 1,400 to 1,450.

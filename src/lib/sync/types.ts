@@ -378,6 +378,12 @@ export interface SyncController {
 	draft(signal?: AbortSignal): Promise<CommitDraft | null>;
 	/** "Reconnect" or sign-in refresh; must run inside a user gesture (types.ts `requestAccess`). */
 	reconnect(): Promise<SyncOutcome>;
+	/**
+	 * Turns "Save to the folder automatically" on or off for a folder plan now (18.6, T17: the
+	 * Settings toggle); `location.autoSave` follows. Nothing for a plan elsewhere. Optional: a
+	 * controller with no such setting (a browser-only plan's) leaves it out.
+	 */
+	setAutoSave?(on: boolean): void;
 	/** Stops listening (online, focus, visibility) and cancels open calls (`cancelled`). */
 	dispose(): void;
 }

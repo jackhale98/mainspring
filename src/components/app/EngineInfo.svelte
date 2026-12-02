@@ -8,6 +8,7 @@
 	works by touch, where a tooltip would not.
 -->
 <script lang="ts">
+	import type { AppState } from '../../lib/state/app.svelte';
 	import type { EngineInfo } from '../../lib/state/status';
 	import type { AppUpdates } from '../../lib/state/updates.svelte';
 	import { strings } from '../../lib/strings';
@@ -19,8 +20,9 @@
 		/** This app's build and whether a newer one is deployed (ADR-0012). */
 		updates?: AppUpdates | undefined;
 		onreload?: (() => void) | undefined;
+		app?: Pick<AppState, 'settingsOpen' | 'pwa'> | undefined;
 	}
-	let { info, updates, onreload }: Props = $props();
+	let { info, updates, onreload, app }: Props = $props();
 	const id = $props.id();
 	const label = $derived(
 		[info.version, info.last === null ? null : strings.status.lastRun(info.last)]
@@ -44,7 +46,7 @@
 	title={strings.status.engineDetailsTitle}
 	testid="engine-info-details"
 >
-	<EngineDetails {info} {updates} {onreload} />
+	<EngineDetails {info} {updates} {onreload} {app} />
 </Popover>
 
 <style>

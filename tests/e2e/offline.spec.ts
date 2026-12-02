@@ -11,15 +11,15 @@
 // `quotaServiceWorker`) shows that the published file is kept instead and the app still opens
 // offline, and that a first install that cannot keep the engine at all says so (review L5).
 import type { Page } from '@playwright/test';
-import { strings } from '../../src/lib/strings';
+import { settingsStrings } from '../../src/lib/strings-settings';
 import { offlineCommitScenario, offlineScenario } from './lib/offline-scenario';
 import { skipOnWebKitIfAllowlisted } from './lib/webkit-allowlist';
 import {
-	closeAppDetails,
+	closeSettings,
 	engineBoots,
 	engineCacheEntry,
 	expect,
-	openAppDetails,
+	openSettings,
 	publishedInterpreter,
 	quotaServiceWorker,
 	readyOffline,
@@ -89,10 +89,10 @@ test('a first install that cannot keep the engine says the app is not available 
 	site.override('sw.js', quotaServiceWorker('every'));
 	await page.goto(START);
 	await scheduled(page);
-	await openAppDetails(page);
-	await expect(page.getByTestId('offline-state')).toHaveText(strings.update.offlineFailed, {
+	await openSettings(page);
+	await expect(page.getByTestId('settings-offline')).toHaveText(settingsStrings.offline.failed, {
 		timeout: READY_TIMEOUT_MS,
 	});
-	await closeAppDetails(page);
+	await closeSettings(page);
 	expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull();
 });

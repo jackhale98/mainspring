@@ -1,13 +1,14 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
 	What the engine popover lists (phase-2.md 9.4; ADR-0012): the last run's timings with the note
-	that the round trip is not all scheduling, "This app" (the build, whether it is ready to work
-	offline, phase-4.md 9.1; Check for updates, Reload),
+	that the round trip is not all scheduling, "This app" (the build; Check for updates, Reload, Settings…
+	and, where the browser offers it, Install app: T17; whether it is ready to work offline is in Settings, phase-4.md 9.1),
 	and the versions the bundle is made of. Desktop's EngineInfo and the phone's StatusButton
 	both show exactly this, in their own popover. The buttons are 44 px tall where the pointer is
 	coarse, and wherever the owner sets `--details-tap` (the phone's popover always does).
 -->
 <script lang="ts">
+	import type { AppState } from '../../lib/state/app.svelte';
 	import type { EngineInfo } from '../../lib/state/status';
 	import type { AppUpdates } from '../../lib/state/updates.svelte';
 	import { buildLabel } from '../../lib/app/build';
@@ -18,8 +19,18 @@
 		/** This app's build and whether a newer one is deployed (ADR-0012). */
 		updates?: AppUpdates | undefined;
 		onreload?: (() => void) | undefined;
+		/**
+		 * Gives the details Settings… and, while the browser's install prompt is kept, Install app (T17).
+		 * The popover closes first, so that a modal sheet opens over nothing; the prompt is called in the tap.
+		 */
+		app?: Pick<AppState, 'settingsOpen' | 'pwa'> | undefined;
 	}
-	let { info, updates, onreload }: Props = $props();
+	let { info, updates, onreload, app }: Props = $props();
+
+	function from(e: MouseEvent, f: () => void): void {
+		(e.currentTarget as HTMLElement).closest<HTMLElement>('[popover]')?.hidePopover();
+		f();
+	}
 
 	const updateText = $derived(
 		updates === undefined
@@ -49,16 +60,6 @@
 	<dl>
 		<dt>{strings.update.build}</dt>
 		<dd>{buildLabel(updates.build)}</dd>
-		{#if updates.offline}
-			<dt>{strings.update.offline}</dt>
-			<dd data-testid="offline-state" data-state={updates.offline}>
-				{updates.offline === 'ready'
-					? strings.update.offlineReady
-					: updates.offline === 'failed'
-						? strings.update.offlineFailed
-						: strings.update.offlinePreparing}
-			</dd>
-		{/if}
 	</dl>
 	<div class="app-actions">
 		<button type="button" onclick={() => void updates.checkNow()} disabled={updates.checking}>
@@ -69,6 +70,26 @@
 		</button>
 		<span class="update-state" role="status">{updateText}</span>
 	</div>
+	{#if app}
+		<div class="app-actions">
+			{#if app.pwa.installable}
+				<button
+					type="button"
+					data-testid="app-install"
+					onclick={(e) => from(e, () => void app.pwa.install())}
+				>
+					{strings.update.install}
+				</button>
+			{/if}
+			<button
+				type="button"
+				data-testid="app-settings"
+				onclick={(e) => from(e, () => (app.settingsOpen = true))}
+			>
+				{strings.update.settings}
+			</button>
+		</div>
+	{/if}
 {/if}
 {#if info && info.versions.length > 0}
 	<h3>{strings.status.versionsTitle}</h3>

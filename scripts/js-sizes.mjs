@@ -107,14 +107,29 @@ export const CHUNK_CAPS = [
 	// The notice under the top bar (read-only, could not open, cleared, not kept, and changes another
 	// tab refused with "Copy the text", T4 re-check N1; 1,308 bytes on 2026-11-23; 1,302 on
 	// 2026-11-24 with T5's "which plan?" question).
-	{ name: 'plan-notice', pattern: /^PlanNotice\./, cap: 1_400, lazy: true },
+	// T17 (2026-12-02): the same chunk mounts Settings and the install hint (the host), so that a first
+	// load holds no mount of its own for them: 1,343 bytes.
+	{ name: 'plan-notice', pattern: /^PlanNotice\./, cap: 1_450, lazy: true },
+	// Settings and the install hint (T17, phase-4.md 9.2, 11.1, 18.21): the host (the hint, and the mount of
+	// the sheet), loaded when Settings is asked for and on a visit after plans were kept; never by a first
+	// visit (1,856 bytes on 2026-12-02).
+	{ name: 'settings-host', pattern: /^SettingsHost\./, cap: 2_000, lazy: true },
+	// The Settings sheet: offline, storage, install, updates, folder plans and the accounts of GitHub, with
+	// the state behind them (settings.svelte.ts, settings-view.ts, folder-autosave.ts) and its copy
+	// (strings-settings.ts); fetched by the first press of Settings…, never by a first load (5,121 bytes on
+	// 2026-12-02).
+	{ name: 'settings', pattern: /^SettingsSheet\./, cap: 5_400, lazy: true },
+	// What Settings and the sheet for signing in share: the problems' words (sign-in-text.ts) with the copy
+	// they use (strings-github.ts), named after one of its modules (1,548 bytes on 2026-12-02).
+	{ name: 'sign-in-text', pattern: /^sign-in-text\./, cap: 1_700, lazy: true },
 	// The Sync panel behind the status control (T14, phase-4.md 11.1): a popover or a bottom sheet with
 	// the state's sentence, the location and the actions that exist, and its copy (strings-sync.ts), fetched
 	// by the first press of the control and by no first load (2,445 bytes on 2026-11-24; 2,897 on
 	// 2026-11-30 with T15's Export and Save to folder… buttons and their waiting state; 3,326 on
 	// 2026-12-01 with T14 part two's provider buttons, the queue and the note under them, whose
 	// lists and review views are the chunks below).
-	{ name: 'sync-panel', pattern: /^SyncPanel\./, cap: 3_600, lazy: true },
+	// Raised from 3,600 to 3,700 for T17 (2026-12-02): the Settings… button (3,612 bytes).
+	{ name: 'sync-panel', pattern: /^SyncPanel\./, cap: 3_700, lazy: true },
 	// The Commit sheet (T14 part two): the message, the files, the check line, "Commit anyway", the
 	// question and the problem views, and its copy (strings-commit.ts); fetched by the panel's Commit or
 	// Ctrl or Cmd+S, never by a first load (4,049 bytes on 2026-12-01; 4,944 with the draft taken again when the text

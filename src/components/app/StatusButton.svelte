@@ -179,7 +179,7 @@
 			</fieldset>
 		{/if}
 	</div>
-	<EngineDetails info={s?.engine ?? null} {updates} onreload={reload} />
+	<EngineDetails info={s?.engine ?? null} {updates} onreload={reload} {app} />
 </Popover>
 
 <style>

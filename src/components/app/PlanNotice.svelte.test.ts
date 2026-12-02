@@ -40,6 +40,9 @@ function setup(o: { refused: boolean; quota?: boolean }) {
 		workspace: { texts: () => TEXT },
 		openStored,
 		reloadPage: vi.fn(),
+		// Settings and the install hint are the notice chunk's too (T17): neither is asked for here.
+		settingsOpen: false,
+		pwa: { returning: false },
 	});
 	const target = document.createElement('div');
 	document.body.append(target);
