@@ -90,6 +90,16 @@
  *   read as its base. T15's sign-in and repository views call it; the e2e hook `?hooks=sync` too.
  * - AppState's own members: `unkept`, `checkNow()` (the runner's check of the text now).
  *
+ * Contract notes (T15, the GitHub part; state/github-*.svelte.ts, components/storage/GitHubSheet.svelte):
+ * - `githubAsk` is set while the GitHub sheet is open (state/github-ask.ts): Open from GitHub…, Save to
+ *   GitHub… (the chooser's and the Sync panel's buttons set it in the tap) and Reconnect, which the sync
+ *   controller sets when a GitHub plan's sign-in is gone or its account is shut out (`signIn` option,
+ *   attach.ts). `done(ok)` answers the asker; the sheet clears it.
+ * - `openGitHub(loc, { choose, report })` takes a `report` of how it ended (`GitHubOpen`), so that the sheet
+ *   words a folder without a plan itself; without one a failure is said in the toasts' line. The location
+ *   is checked first (storage/github/location.ts). `saveTo` a GitHub location writes every file into a
+ *   folder without plan files as one commit (plan-files-github.ts) and stores the plan anew there.
+ *
  * Contract notes (T11; lib/app/pwa.svelte.ts implements them):
  * - `pwa` is an `AppPwa`: the `PwaState` fields, plus `supported` (a service worker can run here),
  *   `install()` (Chromium's kept prompt, in a tap; `installable` is 6.6's name for "can install"),

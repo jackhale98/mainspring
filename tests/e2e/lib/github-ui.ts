@@ -14,8 +14,10 @@ import { pressFileButton } from './plan-chooser';
 
 /** Not a GitHub token shape, so the secret scan never sees it. */
 export const TOKEN = 'SECRET-e2e-gh-sheet-3f6a91';
-export const PLAN = 'project p "P" 2027-01-04 +3m\ntask t "T" {\n  effort 3d\n}\n';
-export const OTHER = 'project q "Q" 2027-01-04 +3m\ntask u "U" {\n  effort 2d\n}\n';
+export const PLAN =
+	'project p "P" 2027-01-04 +3m\nresource r "R"\ntask t "T" {\n  effort 3d\n  allocate r\n}\n';
+export const OTHER =
+	'project q "Q" 2027-01-04 +3m\nresource r "R"\ntask u "U" {\n  effort 2d\n  allocate r\n}\n';
 
 /** Repositories of one account: plans in two folders, an archived one and an empty one. */
 export function seed(github: FakeGitHub, token: string = TOKEN): void {

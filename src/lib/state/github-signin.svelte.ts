@@ -75,6 +75,8 @@ export class SignInState {
 	device = $state.raw<DeviceView | null>(null);
 	/** Repositories a token reaches but can only read: said under the list, never blocking. */
 	readOnlyRepos = $state.raw<readonly string[]>([]);
+	/** The kind of the sign-in just removed by Sign out, for the note that names what is left on GitHub. */
+	signedOut = $state<'app' | 'token' | null>(null);
 	/** The device flow, or the token check, was ended by the person: nothing says it failed. */
 	#abort: AbortController | null = null;
 	#serial = 0;
@@ -255,7 +257,9 @@ export class SignInState {
 	async signOut(account: string): Promise<void> {
 		try {
 			const gh = await this.#deps.client();
+			const kind = this.accounts.find((a) => a.account === account)?.kind ?? null;
 			await gh.auth.signOut(account);
+			this.signedOut = kind;
 			this.accounts = this.accounts.filter((a) => a.account !== account);
 			if (this.accounts.length === 0 && this.screen === 'accounts') this.screen = this.first();
 		} catch (e) {

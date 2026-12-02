@@ -172,6 +172,18 @@ export const CHUNK_CAPS = [
 	// named after it; then the two chunks together keep this cap. 10,399 bytes on 2026-11-30. Since
 	// T7 the page's one client (github-shared.ts) is its entry and the chunk is named after it.
 	{ name: 'github', pattern: /^github-(client|hook|shared)\./, cap: 11_500, lazy: true },
+	// The GitHub sheet (T15, phase-4.md 7.3, 11.1): Open from GitHub…, Save to GitHub… and Reconnect, the
+	// sign-in (token, device flow), the repository, branch and folder steps, and the flows behind them
+	// (state/github-*.svelte.ts), fetched when `githubAsk` is first set, never by a first load (10,713
+	// bytes on 2026-12-02).
+	{ name: 'github-sheet', pattern: /^GitHubSheet\./, cap: 11_200, lazy: true },
+	// What the sheet and plan-files-github share: the sheet's copy (strings-github.ts, 3,942 bytes on
+	// 2026-12-02 with the location checks, named after one of its modules). Optional: a build that folds
+	// it into one of the chunks has it under that chunk's cap.
+	{ name: 'github-strings', pattern: /^location\./, cap: 4_300, lazy: true, optional: true },
+	// Open from GitHub and Save to GitHub… as the app does them (plan-files-github.ts), fetched from
+	// plan-files by the first use of either (1,498 bytes on 2026-12-02).
+	{ name: 'plan-files-github', pattern: /^plan-files-github\./, cap: 1_700, lazy: true },
 	// The sync controller of a plan at a folder or on GitHub (T7, phase-4.md 6.3, 12.1): the core, the
 	// merge flow, the queue, the check, the commit message and its copy (attach.ts is its entry),
 	// fetched when such a plan opens, never by a first load. 9,254 bytes on 2026-11-30; 10,531 in CI on

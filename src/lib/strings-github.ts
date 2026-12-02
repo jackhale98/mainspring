@@ -28,7 +28,7 @@ function names(repos: readonly string[]): string {
 }
 
 /** "plans/demo" or, for the root, "the top folder". */
-const folderName = (dir: string): string => (dir === '' ? 'the top folder' : dir);
+const folderName = (dir: string): string => (dir === '' ? 'the top folder' : `“${dir}”`);
 
 /** Where GitHub lets a person review and revoke what an app may do (10.1). */
 export const GITHUB_APP_SETTINGS = 'https://github.com/settings/apps/authorizations';

@@ -19,7 +19,7 @@
 	import { tick } from 'svelte';
 	import type { GitHubFlow } from '../../lib/state/github-flow.svelte';
 	import type { SignInProblem } from '../../lib/state/github-signin.svelte';
-	import { githubStrings as G } from '../../lib/strings-github';
+	import { GITHUB_APP_SETTINGS, githubStrings as G } from '../../lib/strings-github';
 	import Icon from '../Icon.svelte';
 	import GitHubNote from './GitHubNote.svelte';
 
@@ -48,6 +48,7 @@
 	// The heading takes the focus when the screen changes (not at the first screen: the sheet's own).
 	let shown = '';
 	$effect(() => {
+		if (!s.loaded) return;
 		const now = s.screen;
 		if (shown !== '' && shown !== now) void tick().then(() => heading?.focus());
 		shown = now;
@@ -128,10 +129,24 @@
 	{/if}
 {/snippet}
 
+{#snippet signedOutNote()}
+	{#if s.signedOut}
+		<p class="hint" role="status" data-testid="github-signed-out">
+			{S.accounts.signOutNote}
+			{#if s.signedOut === 'app'}
+				<a href={GITHUB_APP_SETTINGS} target="_blank" rel="noopener noreferrer"
+					>{S.accounts.reviewApp}<span class="sr-only">. {S.device.opensNewTab}</span></a
+				>
+			{/if}
+		</p>
+	{/if}
+{/snippet}
+
 <div class="signin" data-testid="github-signin" data-screen={s.loaded ? s.screen : 'loading'}>
 	{#if !s.loaded}
 		<GitHubNote kind="loading" text={S.accounts.loading} />
 	{:else if s.screen === 'accounts'}
+		{@render signedOutNote()}
 		<h3 tabindex="-1" bind:this={heading}>{S.accounts.heading}</h3>
 		<ul class="accounts">
 			{#each s.accounts as a (a.account)}
@@ -162,6 +177,7 @@
 		>
 		{@render problem()}
 	{:else if s.screen === 'choose'}
+		{@render signedOutNote()}
 		<h3 tabindex="-1" bind:this={heading}>{S.choose.heading}</h3>
 		<p class="lead" data-testid="github-lead">{lead}</p>
 		<div class="methods">
@@ -227,6 +243,7 @@
 			<button type="button" class="secondary" onclick={() => s.back()}>{S.device.cancel}</button>
 		</div>
 	{:else}
+		{@render signedOutNote()}
 		<h3 tabindex="-1" bind:this={heading}>{S.token.heading}</h3>
 		<p class="lead" data-testid="github-lead">{lead}</p>
 		<form class="form" novalidate onsubmit={submit} data-testid="github-token-form">

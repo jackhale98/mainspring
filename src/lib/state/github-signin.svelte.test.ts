@@ -257,6 +257,7 @@ describe('Sign out', () => {
 		await s.signOut(account);
 		expect(s.accounts).toEqual([]);
 		expect(s.screen).toBe('choose');
+		expect(s.signedOut).toBe('token');
 		expect(await r.client.store.accounts()).toEqual([]);
 	});
 });

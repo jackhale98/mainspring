@@ -135,13 +135,6 @@
 					>
 				</div>
 			{/if}
-			{#if flow.step !== 'working' && flow.step !== 'plan'}
-				<div class="foot">
-					<button type="button" class="plain" data-action="cancel" onclick={() => flow?.close()}
-						>{G.buttons.cancel}</button
-					>
-				</div>
-			{/if}
 		</div>
 	{/if}
 </Sheet>
@@ -201,10 +194,6 @@
 		margin: 0;
 		line-height: var(--leading);
 		overflow-wrap: anywhere;
-	}
-	.foot {
-		display: flex;
-		justify-content: flex-end;
 	}
 
 	/* What the steps share, once: headings, buttons, rows and fields (the steps' own styles are local). */

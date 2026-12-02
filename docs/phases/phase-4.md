@@ -1033,3 +1033,36 @@ popovers. This amends 11.1, where the chooser was "as desktop" on a tablet and t
   - A view closed while Apply runs says how it went (a message), and its choices are cleared.
   - "No conflicts are left" is said in the header, the status control reads "Conflict" and the panel button "Apply the merge…" when editing made yours the same as theirs.
   - Edit… of an attribute keeps the file's line ends, leaves out a `#` or `//` comment where the statement shares its line, starts from theirs where yours is deleted, and says when your text changed since it was begun. Apply reads "Apply" until every conflict has a choice.
+
+## 31. Amendments from T15 (the GitHub part: sign-in, repository pick, Reconnect, 2026-12-02)
+
+- **One sheet for all three** (`components/storage/GitHubSheet.svelte`): Open from GitHub…, Save to GitHub… and
+  Reconnect are the shared modal bottom `Sheet` on every layout (centred on a desktop, full height on a tablet
+  and a phone), as the Commit sheet is (section 29); 11.1's desktop "Dialog" is read that way. The plan chooser
+  lists the two GitHub rows in its "Open and save" group (renamed from "Files"); "Save to GitHub…" is also a
+  button of the Sync panel for a plan only in this browser. A GitHub row says "You are offline. GitHub needs a
+  connection." while the browser is offline, and the sheet says it at the top of every step.
+- **The device flow is offered only where the build has a relay** (`PUBLIC_GITHUB_RELAY_ORIGIN` and
+  `PUBLIC_GITHUB_APP_CLIENT_ID`, T10); without them the sheet shows the token form alone and says nothing of
+  another way. The end-to-end test of the device flow runs only in a build that has them (it skips itself
+  otherwise); its logic is unit-tested against the fake in every build.
+- **Tokens.** The token field is `type=password`, `autocomplete=off`, with no name; the field and the state are
+  emptied when Sign in is pressed, so the token is in no attribute, text, message or log, whatever the answer
+  (`github-sheet.spec.ts` looks for it in the document, the fields, the storage, the address and the console).
+  A session-only sign-in is a choice on both sign-in screens.
+- **Repositories** are listed with their reason when they cannot be used (archived; read only for the account) and
+  cannot be picked. `permissions.push` is a hint (T8); a token's real permission is the sign-in's write probe, and a
+  write GitHub refuses is said as `permission`.
+- **Folders.** Open lists the folders that hold a `.tjp` file and takes a typed one; Save suggests a folder from the
+  plan's name, says which folders are taken (a plan file in it or below it) and refuses them before any write; the
+  provider's own check (`planNames`) is the authority. A folder with no plan offers "New plan here" (a new plan,
+  saved into that folder). A repository with no commit is said plainly: the Git Data API cannot make a first commit.
+- **Which plan (18.22)** is asked inside the sheet, and the choice is remembered by the stored plan of that location.
+- **Reconnect (section 29).** `SyncController.reconnect()` asks the provider; a GitHub plan that is still `signed-out`
+  or `denied` opens the sheet in its Reconnect mode and waits. Only the plan's own account reconnects it (another
+  valid sign-in is kept and said not to be it). A sheet closed without signing in leaves "Still not connected".
+- **Accounts.** Sign out removes the account from this device (and, for an app sign-in, links GitHub's settings to
+  revoke the app); the account list lets a person continue as another account. Settings (T17) will show the same list.
+- **Fake GitHub.** `seedRepo({ archived: true })` (listed as archived, 403 on every write) and mutable token
+  `contents`/`repos`, for these tests.
+

@@ -142,7 +142,7 @@ test('says a folder holds no plan, and starts one there', async ({ page, github 
 	await typeFolder(page, 'plans/fresh');
 	await goButton(page, 'open').click();
 	const problem = page.getByTestId('github-problem');
-	await expect(problem).toContainText('plans/fresh holds no plan file');
+	await expect(problem).toContainText('“plans/fresh” holds no plan file');
 	await problem.getByRole('button', { name: 'New plan here' }).click();
 	await expect(sheet(page)).toBeHidden();
 	await expect(currentPlan(page)).toHaveText('home/plans/fresh');
@@ -369,7 +369,7 @@ test('Reconnect with the wrong account says so and keeps the sheet open', async 
 	await expect(page.getByTestId('github-signin-problem')).toBeVisible();
 	await expect(sheet(page)).toBeVisible();
 	// Cancel leaves the plan as it was: not connected, nothing lost.
-	await sheet(page).getByRole('button', { name: 'Cancel' }).click();
+	await sheet(page).getByRole('button', { name: 'Close' }).click();
 	await expect(sheet(page)).toBeHidden();
 	await expect(chip(page)).toBeVisible();
 });
@@ -399,6 +399,7 @@ test('the device flow shows a code and signs in, where the build has a relay', a
 }, info) => {
 	await openApp(page, SAMPLE);
 	await openSheet(page, 'open-github');
+	await expect(signIn(page)).not.toHaveAttribute('data-screen', 'loading');
 	const hasRelay =
 		(await signIn(page)
 			.getByRole('button', { name: /Sign in with GitHub/ })
@@ -412,6 +413,7 @@ test('the device flow shows a code and signs in, where the build has a relay', a
 		.getByRole('button', { name: /Sign in with GitHub/ })
 		.click();
 	const code = page.getByTestId('device-code');
+	await expect.poll(() => github.device.flows[0]?.userCode ?? '').not.toBe('');
 	await expect(code).toHaveText(github.device.flows[0]!.userCode);
 	await expect(signIn(page).getByRole('link', { name: /Open GitHub/ })).toHaveAttribute(
 		'href',
