@@ -109,6 +109,46 @@ describe('decodePlanFile and encodePlanFile', () => {
 	);
 });
 
+describe('line ends and astral characters, generated (13.1; T20: no fixture has a lone CR)', () => {
+	// A code point from the whole astral range, a lone CR, a CR with its LF, a BOM, or any scalar.
+	const astral = fc.integer({ min: 0x10000, max: 0x10ffff }).map((c) => String.fromCodePoint(c));
+	const text = fc
+		.array(
+			fc.oneof(
+				astral,
+				fc.constantFrom('\r', '\r\n', '\n', '﻿', 'a'),
+				fc.string({ unit: 'grapheme', maxLength: 4 }),
+			),
+			{ maxLength: 20 },
+		)
+		.map((p) => p.join(''));
+
+	it(
+		'keeps every CR, lone or not, and every astral character, through bytes and back',
+		() => {
+			fc.assert(
+				fc.property(text, (s) => {
+					const b = encodePlanFile(s);
+					const d = decodePlanFile(b);
+					expect(d).toEqual({ text: s, lossy: false });
+					expect(d.text.split('\r').length).toBe(s.split('\r').length);
+					expect([...d.text].length).toBe([...s].length);
+					expect(encodePlanFile(d.text)).toEqual(b);
+				}),
+				{ numRuns: RUNS, ...SEED },
+			);
+		},
+		SLOW,
+	);
+
+	it('writes an astral character as four bytes, and is lossy when cut inside one', () => {
+		expect(encodePlanFile('\u{10FFFF}')).toEqual(bytes(0xf4, 0x8f, 0xbf, 0xbf));
+		for (const cut of [1, 2, 3]) {
+			expect(decodePlanFile(encodePlanFile('a\u{1F600}').slice(0, 1 + cut)).lossy).toBe(true);
+		}
+	});
+});
+
 describe('snapshots and the lossy flag (18.11)', () => {
 	it('decodes a snapshot and flags its files that were not valid UTF-8', () => {
 		const d = decodeSnapshot({
