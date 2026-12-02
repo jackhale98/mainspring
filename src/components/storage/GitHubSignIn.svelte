@@ -128,7 +128,7 @@
 	{/if}
 {/snippet}
 
-<div class="signin" data-testid="github-signin" data-screen={s.screen}>
+<div class="signin" data-testid="github-signin" data-screen={s.loaded ? s.screen : 'loading'}>
 	{#if !s.loaded}
 		<GitHubNote kind="loading" text={S.accounts.loading} />
 	{:else if s.screen === 'accounts'}
