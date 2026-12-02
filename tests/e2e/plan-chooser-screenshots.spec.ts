@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pictures of the plan chooser and its questions (SCREENSHOTS=1; phase-4.md 11.1, 18.11, 18.22, T15),
 // light and dark, on a desktop (1440 x 900), a tablet (820 x 1180 on the desktop project), the Pixel 7
-// and the iPhone 14: the chooser open (a plan kept here, the Files group, the samples), the "Which
+// and the iPhone 14: the chooser open (a plan kept here, the Open and save group, the samples), the "Which
 // plan?" dialog when opened files hold two plans, and the question before Save to… or Export writes a
 // file that had bytes that are not UTF-8:
 // docs/phases/screenshots/phase-4/t15-<what>-<device>-<scheme>.png. Without SCREENSHOTS=1 the tests

@@ -53,7 +53,7 @@ test.describe('New plan', () => {
 		await sheet(page).getByLabel('Time zone').selectOption({ label: zone });
 	}
 
-	test('the chooser lists New plan… first, then the Files group and the Samples', async ({
+	test('the chooser lists New plan… first, then the Open and save group and the Samples', async ({
 		page,
 	}) => {
 		await open(page);
@@ -66,9 +66,9 @@ test.describe('New plan', () => {
 					: ((e.querySelector('.name') ?? e).textContent?.trim() ?? ''),
 			),
 		);
-		expect(order.slice(0, 2)).toEqual(['New plan…', 'group:Files']);
+		expect(order.slice(0, 2)).toEqual(['New plan…', 'group:Open and save']);
 		expect(order).toContain('group:Samples');
-		expect(order.indexOf('group:Samples')).toBeGreaterThan(order.indexOf('group:Files'));
+		expect(order.indexOf('group:Samples')).toBeGreaterThan(order.indexOf('group:Open and save'));
 		expect(order.at(order.indexOf('group:Samples') + 1)).toBe('Proof-of-concept plan');
 		// The open plan is marked, and nothing is kept yet (no "Your plans" group).
 		await expect(chooserPanel(page).locator('[aria-current="true"]')).toHaveText(

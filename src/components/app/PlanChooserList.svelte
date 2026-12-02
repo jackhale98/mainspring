@@ -2,7 +2,7 @@
 <!--
 	The plan chooser's list (phase-4.md 11.1; T15), the same in the popover and in the phone's sheet:
 	"New plan…", "Your plans" (kept in this browser, most recently changed first, each with where it
-	lives), the Files group (Open folder…, Open files…, Import folder…, Save to folder…, Export plan
+	lives), the Open and save group (Open folder…, Open files…, Import folder…, Save to folder…, Export plan
 	files: the buttons this browser can do, `fileActions`) and the Samples.
 
 	Every row is a real button. The file buttons call `onfile` straight from their click handler,

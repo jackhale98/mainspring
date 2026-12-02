@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The plan chooser (phase-4.md 4, 11.1, 12.3, 13.4, 25; T15), on every project: the plan chip opens
 // it (a popover on a desktop, a full-height sheet on a tablet and a phone); it lists New plan…, the
-// plans kept here, the Files group and the samples, marks the open plan, and opens a plan by a tap;
+// plans kept here, the Open and save group and the samples, marks the open plan, and opens a plan by a tap;
 // the file buttons are the ones this browser can do (a capability, not a project), and each opens its
 // picker from its own tap (`filechooser` fires, and the folder picker's stand-in sees a user
 // activation); it is operable by keyboard (arrows, Home and End, Enter; Escape closes and the focus
