@@ -171,6 +171,29 @@ test.describe('the Gantt toolbar is not cut off (polish 20)', () => {
 		}
 	});
 
+	test('the legend holds still as the pointer crosses bars with nothing selected (review)', async ({
+		page,
+	}, info) => {
+		test.skip(info.project.name !== 'desktop', 'the desktop project');
+		// A chart of 1300 to 1599 px, where the selected task's line takes the legend's room.
+		await page.setViewportSize({ width: 1780, height: 860 });
+		await open(page);
+		const legend = page.locator('.legend').first();
+		await expect(legend).toBeVisible();
+		const row = await nameCell(page).nth(1).boundingBox();
+		const chart = await page.getByTestId('gantt-overlay').boundingBox();
+		if (!row || !chart) throw new Error('no row or chart');
+		const y = row.y + row.height / 2;
+		let hovered = false;
+		for (let x = chart.x + 10; x < chart.x + 400; x += 20) {
+			await page.mouse.move(x, y);
+			if (await page.locator('p.task.hover').isVisible()) hovered = true;
+			await expect(legend).toBeVisible();
+		}
+		expect(hovered, 'the sweep crossed a bar').toBe(true);
+		await expectFits(page, '1780 px, a bar hovered, nothing selected');
+	});
+
 	test('a tablet', async ({ page }, info) => {
 		test.skip(info.project.name !== 'desktop', 'the tablet is the desktop project at 820 px');
 		await page.setViewportSize({ width: 820, height: 1180 });

@@ -163,6 +163,7 @@ export class CalendarGestures {
 		document.addEventListener('visibilitychange', hidden);
 		window.addEventListener('keydown', escape, true);
 		return () => {
+			this.#presses.clear();
 			window.removeEventListener('blur', reset);
 			window.removeEventListener('pagehide', reset);
 			document.removeEventListener('visibilitychange', hidden);
@@ -359,7 +360,8 @@ export class CalendarGestures {
 			if (this.#machine.state !== 'dragging') return;
 			const dt = Math.min(64, now - this.#lastFrame);
 			this.#lastFrame = now;
-			const p = this.#pointer;
+			// Only the dragging pointer steers the edge scroll; another pointer's moves do not (review).
+			const p = this.#pointer?.id === this.#dragId ? this.#pointer : null;
 			const sc = this.#h.scroller();
 			const r = this.#box;
 			if (p && sc && r) {

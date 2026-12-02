@@ -118,7 +118,7 @@
 	$effect(() => onpill?.(pillH));
 </script>
 
-<div class="bar" class:assigning={people?.assigning != null}>
+<div class="bar" class:assigning={people?.assigning != null} class:lined={!empty(line)}>
 	<div class="chips" role="group" aria-label={strings.gantt.toolbar} data-toolbar="gantt">
 		{#if lead}{@render lead()}{/if}
 		{#if add}<AddTaskMenu {...add} />{/if}
@@ -449,17 +449,28 @@
 	.bar.assigning .task.wrap {
 		display: none;
 	}
-	/* A line in the band (the selected or hovered task's, or a note that stands alone, which needs
-	   its two lines) needs its room more than the legend does, in a chart of 1300 to 1599 px (under
-	   it the line floats): the chips, the line and the legend together are more than the band, and
-	   a legend that shrank beside the line would be cut ("Status da…") or wrap into a column
-	   instead. The legend is back when no line shows. */
+	/* The selected task's line (or a note that stands alone, which needs its two lines) needs its
+	   room more than the legend does, in a chart of 1300 to 1599 px (under it the line floats): the
+	   chips, the line and the legend together are more than the band, and a legend that shrank
+	   beside the line would be cut ("Status da…") or wrap into a column instead. It follows the
+	   selection, not the hover, so the legend does not flicker as the pointer crosses bars (review). */
 	@container gantt (min-width: 1300px) and (max-width: 1599px) {
-		.bar:has(.task:not(.sr-only)) .legend li:not(.stale) {
+		.bar.lined .legend li:not(.stale) {
 			display: none;
 		}
-		.bar:has(.task:not(.sr-only)) .legend:not(:has(.stale)) {
+		.bar.lined .legend:not(:has(.stale)) {
 			display: none;
+		}
+		/* With nothing selected the legend stays, so a hovered task's pill has no room in the band:
+		   it floats over the chart's foot, as under 1300 px, and nothing in the band moves. */
+		.bar:not(.lined) .task.hover {
+			position: absolute;
+			z-index: 7;
+			inset-inline-start: var(--space-2);
+			inset-block-end: var(--space-2);
+			max-inline-size: calc(100% - 2 * var(--space-2));
+			box-shadow: var(--gantt-chip-shadow);
+			backdrop-filter: blur(6px);
 		}
 	}
 	/* Assign mode needs the room for its pill: the legend gives way to it (and to the task line). */

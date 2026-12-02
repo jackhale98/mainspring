@@ -119,4 +119,18 @@ describe('the Gantt auto-scroll during a bar drag', () => {
 		expect(scroller.scrollLeft).toBe(0);
 		stop();
 	});
+
+	it("does not scroll toward another pointer's moves during a touch drag (review)", () => {
+		const { scroller, as, stop } = rig();
+		// Finger 1 drags in the middle of the chart; a mouse moves in the right band meanwhile.
+		as('pointerdown', 150, { id: 1, type: 'touch' });
+		vi.advanceTimersByTime(400);
+		as('pointermove', 152, { id: 1, type: 'touch' });
+		for (let i = 0; i < 20; i++) {
+			as('pointermove', 295, { id: 2, type: 'mouse', primary: false });
+			vi.advanceTimersByTime(16);
+		}
+		expect(scroller.scrollLeft).toBe(0);
+		stop();
+	});
 });
