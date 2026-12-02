@@ -45,7 +45,10 @@
 #   arguments is not used.
 # - TjTime#to_s reads @time.sec directly; it differs only for offsets with
 #   seconds, which since 1970 means Africa/Monrovia until 1972-01-07.
-require 'js'
+#
+# The js gem is loaded by tj_wasm_js.rb, which keeps its load from evaluating
+# strings as JavaScript (a CSP without 'unsafe-eval', ADR-0020).
+require_relative 'tj_wasm_js'
 
 module TJWasmTZ
   DAY = 86_400
