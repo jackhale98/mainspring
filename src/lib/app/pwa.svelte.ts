@@ -19,8 +19,8 @@
  * - **Persistence** (9.4). `persisted` is `navigator.storage.persisted()`. `planKept()` asks for
  *   persistence when a plan is kept here, but never on a first visit (Firefox shows a prompt): only
  *   when plans were already kept on an earlier visit (the eviction marker, storage/marker.ts, was
- *   set when this page started), and once per browser; an install asks too. `estimate()` gives
- *   usage and quota for Settings.
+ *   set when this page started), and once per browser; an install asks too. Usage and quota
+ *   for Settings are read there (state/settings.svelte.ts), not in a first load.
  */
 import { INITIAL_PWA_STATE, type PwaState } from '../../pwa/messages';
 import { MARKER_KEY } from '../storage/marker';
@@ -180,16 +180,6 @@ export class AppPwa implements PwaState {
 	 * the question is the one the person just confirmed.
 	 */
 	readonly ask = (): boolean => this.#o.ask?.(this.#answered) ?? true;
-
-	/** Bytes used and available for this site (Settings, 9.4); null when the browser cannot say. */
-	async estimate(): Promise<{ usage: number; quota: number } | null> {
-		try {
-			const e = await globalThis.navigator.storage.estimate();
-			return { usage: e.usage ?? 0, quota: e.quota ?? 0 };
-		} catch {
-			return null;
-		}
-	}
 
 	dispose(): void {
 		this.#win?.removeEventListener('beforeinstallprompt', this.#onPrompt);

@@ -8,6 +8,7 @@ import { folderProvider } from '../storage/folder-shared';
 import { githubClient } from '../storage/github/github-shared';
 import { githubRig } from '../storage/testing/github-rig';
 import { memoryHandles } from '../storage/testing/fake-fsa';
+import type { PrefStorage } from '../state/storage';
 import type { GitHubLocation, ProviderLocation } from '../storage/types';
 import { attachSync, providerOf } from './attach';
 import type { Controller } from './controller.svelte';
@@ -50,5 +51,31 @@ describe('attach', () => {
 		expect(c.location).toEqual(r.loc);
 		expect(c.core.base.revision).toBe(stored.base!.revision);
 		expect(await c.sync()).toMatchObject({ kind: 'synced' });
+	});
+
+	it('starts a folder plan with the preference "Save to the folder automatically" (18.6, T17)', async () => {
+		const r = await syncRig(PLAN, 'folder');
+		folderProvider(r.provider as never);
+		const d = await r.device();
+		d.dispose();
+		const stored = (await d.store.open(d.c.core.d.id, { own: true }))!;
+		const make = async (prefs: PrefStorage | null) => {
+			const c = await attachSync({
+				id: d.c.core.d.id,
+				location: r.loc as ProviderLocation,
+				workspace: d.ws,
+				runner: d.runner as never,
+				store: d.store,
+				flush: () => Promise.resolve(true),
+				stored: { base: stored.base!, queue: stored.queue, conflict: stored.conflict },
+				lossy: new Set(),
+				prefs,
+			});
+			made.push(c);
+			return c;
+		};
+		expect((await make(null)).location).toMatchObject({ kind: 'folder', autoSave: false });
+		const on = { getItem: () => '1', setItem: () => undefined };
+		expect((await make(on)).location).toMatchObject({ kind: 'folder', autoSave: true });
 	});
 });

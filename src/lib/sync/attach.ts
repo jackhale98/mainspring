@@ -4,7 +4,9 @@
  * lazy chunk's entry. The provider is the page's one (folder-shared.ts, github/shared.ts), fetched
  * with its own chunk only for a plan that lives there.
  */
+import { readFolderAutoSave } from '../state/folder-autosave';
 import type { GitHubAsk } from '../state/github-ask';
+import type { PrefStorage } from '../state/storage';
 import type { StoredSync } from '../state/plan-keeper';
 import type { LocalStore } from '../storage/store-types';
 import type {
@@ -28,6 +30,11 @@ export interface AttachOptions {
 	readonly stored: StoredSync;
 	readonly lossy: ReadonlySet<WorkspacePath>;
 	readonly zones?: ZoneOffsets;
+	/**
+	 * Where the preferences are: a folder plan starts with "Save to the folder automatically" as it
+	 * is there (18.6, T17).
+	 */
+	readonly prefs?: PrefStorage | null;
 	/** Shows the GitHub sheet to sign in again (state/github-ask.ts), when Reconnect finds the sign-in gone. */
 	readonly signIn?: (ask: GitHubAsk) => void;
 }
@@ -45,9 +52,12 @@ export async function providerOf(
 }
 
 export async function attachSync(o: AttachOptions): Promise<Controller> {
+	const loc = o.location;
 	return new Controller({
 		id: o.id,
-		location: o.location,
+		// The preference is the folder's setting (18.6); a stored plan's own `autoSave` is not read.
+		location:
+			loc.kind === 'folder' ? { ...loc, autoSave: readFolderAutoSave(o.prefs ?? null) } : loc,
 		workspace: o.workspace,
 		runner: o.runner,
 		store: o.store,

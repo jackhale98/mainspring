@@ -91,6 +91,14 @@ describe('AppPwa', () => {
 		expect(await pwa.install()).toBe('unavailable');
 	});
 
+	it('calls the prompt in the same task as install(), with nothing awaited before it', () => {
+		const { pwa, win } = rig();
+		const { e, prompt } = promptEvent('accepted');
+		win.dispatchEvent(e);
+		void pwa.install();
+		expect(prompt).toHaveBeenCalledTimes(1);
+	});
+
 	it('knows when it runs installed, and asks for persistence after an install', async () => {
 		expect(rig({ standalone: true }).pwa.installed).toBe(true);
 		const { pwa, win, worker } = rig();
@@ -214,13 +222,6 @@ describe('AppPwa', () => {
 		await tick();
 		expect(load).toHaveBeenCalledTimes(2);
 		expect(worker.calls).toEqual(['persist false']);
-	});
-
-	it('says how much storage the site uses, or null when the browser cannot', async () => {
-		vi.stubGlobal('navigator', { storage: { estimate: async () => ({ usage: 12, quota: 34 }) } });
-		expect(await rig().pwa.estimate()).toEqual({ usage: 12, quota: 34 });
-		vi.stubGlobal('navigator', {});
-		expect(await rig().pwa.estimate()).toBeNull();
 	});
 
 	it('stops listening when disposed', () => {

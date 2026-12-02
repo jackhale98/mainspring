@@ -259,7 +259,8 @@
 	});
 	/**
 	 * The notice under the top bar (PlanNotice.svelte, lazy): read-only, could not open, cleared,
-	 * changes the store or another tab refused. Where the plan is kept is the top bar's sync status
+	 * changes the store or another tab refused. Its chunk also holds Settings and the install hint
+	 * (T17), which are loaded when Settings is asked for and on a visit after plans were kept. Where the plan is kept is the top bar's sync status
 	 * control (T14), on every layout; the notice says in words what the control's icon cannot.
 	 */
 	const planNotice = $derived(
@@ -445,7 +446,11 @@
 <div class="app" data-layout={kind}>
 	<TopBar {app} {theme} layout={kind} {mode} {drawer} {updates} onmode={(m) => modes.set(m)} />
 	<div class="notice-slot">
-		<LazyMount when={planNotice} load={() => import('./app/PlanNotice.svelte')} props={{ app }} />
+		<LazyMount
+			when={planNotice || app.settingsOpen || app.pwa.returning}
+			load={() => import('./app/PlanNotice.svelte')}
+			props={{ app, updates }}
+		/>
 	</div>
 	{#if phone}
 		<!-- A phone's messages are one compact line under the top bar, in the flow (Toasts.svelte). -->

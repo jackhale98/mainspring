@@ -17,6 +17,8 @@ export const syncStrings = {
 		folderAuto: 'Automatically, a moment after each change',
 		github: 'When you commit (Ctrl or Cmd+S)',
 	},
+	/** The panel's entry to the Settings sheet (T17). */
+	settings: 'Settings…',
 	/** The panel's file buttons (T15); the chooser has the same two. */
 	saveTo: 'Save to folder…',
 	saveToGitHub: 'Save to GitHub…',

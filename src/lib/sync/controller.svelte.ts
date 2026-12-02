@@ -77,7 +77,11 @@ export interface ControllerOptions extends SyncDeps {
 }
 
 export class Controller implements SyncController {
-	readonly location: Location;
+	/** The location; a folder's `autoSave` follows `setAutoSave` (T17). */
+	#location = $state.raw<Location>(null as unknown as Location);
+	get location(): Location {
+		return this.#location;
+	}
 	readonly core: SyncCore;
 	#v = $state.raw<CoreView>(null as unknown as CoreView);
 	readonly status = $derived(statusOf(this.#v, this.#online()));
@@ -94,7 +98,7 @@ export class Controller implements SyncController {
 	readonly started: Promise<void>;
 
 	constructor(o: ControllerOptions) {
-		this.location = o.location;
+		this.#location = o.location;
 		this.#autoSaveMs = o.folderAutoSaveMs ?? FOLDER_AUTOSAVE_MS;
 		this.#signIn = o.signIn;
 		this.core = new SyncCore(o);
@@ -209,6 +213,21 @@ export class Controller implements SyncController {
 			if (!this.core.disposed) this.core.recount();
 		}, RECOUNT_MS);
 		this.#autoSaveSoon();
+	}
+
+	/**
+	 * Turns "Save to the folder automatically" on or off for this plan now (18.6; the setting is
+	 * Settings', T17). A folder only; turned on with changes waiting, it saves them a moment later.
+	 */
+	setAutoSave(on: boolean): void {
+		const loc = this.#location;
+		if (loc.kind !== 'folder' || (loc.autoSave === true) === on) return;
+		this.#location = { ...loc, autoSave: on };
+		if (!on && this.#autoSave !== null) {
+			clearTimeout(this.#autoSave);
+			this.#autoSave = null;
+		}
+		if (on && this.#v.changes > 0) this.#autoSaveSoon();
 	}
 
 	/** 18.6: a folder saves itself only when the person turned that on (off by default). */

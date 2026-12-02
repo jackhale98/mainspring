@@ -20,16 +20,26 @@
 	own (FilesQuestions.svelte, T15), not notices.
 	A lazy chunk: App.svelte mounts it the first time one of them applies. The control (T14) says
 	where the open plan is kept; the Sync panel offers the same actions (`plan-actions.ts`).
+
+	The same chunk mounts Settings and the one install hint (T17: components/storage/SettingsHost.svelte,
+	whose own chunk loads when Settings is asked for, or on a visit after plans were kept), so that a
+	first load holds no mount of its own for them (phase-4.md 27: the first-load caps are tripwires,
+	and this chunk is already where the notice slot's lazy pieces start).
 -->
 <script lang="ts">
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { copyOpenText, openHere, type Copied } from '../../lib/state/plan-actions';
+	import type { AppUpdates } from '../../lib/state/updates.svelte';
+	import { strings } from '../../lib/strings';
 	import { storageStrings } from '../../lib/strings-storage';
+	import LazyMount from './LazyMount.svelte';
 
 	interface Props {
 		app: AppState;
+		/** Passed on to Settings (its Updates section). */
+		updates?: AppUpdates | undefined;
 	}
-	let { app }: Props = $props();
+	let { app, updates }: Props = $props();
 	const S = storageStrings.notice;
 
 	const k = $derived(app.keeping);
@@ -67,6 +77,16 @@
 	}
 </script>
 
+<!-- Settings and the install hint (T17). -->
+<LazyMount
+	when={app.settingsOpen || app.pwa.returning}
+	load={() => import('../storage/SettingsHost.svelte')}
+	props={{ app, updates }}
+	onfail={() => {
+		app.settingsOpen = false;
+		app.edits?.say(strings.keep.loadFailed, true);
+	}}
+/>
 {#if kind}
 	<div class="notice" role="status" data-testid="plan-notice" data-kind={kind}>
 		<p>{S[kind]}</p>

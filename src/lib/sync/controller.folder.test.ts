@@ -93,6 +93,45 @@ describe('"Save to the folder automatically" (18.6)', () => {
 	});
 });
 
+describe('turning "Save to the folder automatically" on and off while the plan is open (T17)', () => {
+	it('on, the next change is written a moment later and the location says so; off, it is not', async () => {
+		const r = await syncRig(PLAN, 'folder');
+		const d = await r.device({ autoSaveMs: 10, autoSaveOn: false });
+		opened.push(d);
+		expect(d.c.location).toMatchObject({ kind: 'folder', autoSave: false });
+		d.c.setAutoSave(true);
+		expect(d.c.location).toMatchObject({ autoSave: true });
+		d.type('plan.tjp', 'effort 3d', 'effort 6d');
+		await vi.waitFor(() => expect(remoteTexts(r)['plan.tjp']).toContain('effort 6d'));
+
+		d.c.setAutoSave(false);
+		expect(d.c.location).toMatchObject({ autoSave: false });
+		d.type('plan.tjp', 'effort 6d', 'effort 7d');
+		await new Promise((x) => setTimeout(x, 60));
+		expect(remoteTexts(r)['plan.tjp']).toContain('effort 6d');
+	});
+
+	it('turned off before the moment is over, a change already waiting is not written', async () => {
+		const r = await syncRig(PLAN, 'folder');
+		const d = await r.device({ autoSaveMs: 30 });
+		opened.push(d);
+		d.type('plan.tjp', 'effort 3d', 'effort 6d');
+		d.c.setAutoSave(false);
+		await new Promise((x) => setTimeout(x, 120));
+		expect(remoteTexts(r)['plan.tjp']).toBe(PLAN['plan.tjp']);
+	});
+
+	it('turned on with changes already waiting, saves them', async () => {
+		const r = await syncRig(PLAN, 'folder');
+		const d = await r.device({ autoSaveMs: 10, autoSaveOn: false });
+		opened.push(d);
+		d.type('plan.tjp', 'effort 3d', 'effort 6d');
+		await vi.waitFor(() => expect(d.c.status.kind).toBe('changes'));
+		d.c.setAutoSave(true);
+		await vi.waitFor(() => expect(remoteTexts(r)['plan.tjp']).toContain('effort 6d'));
+	});
+});
+
 describe('a resolved conflict (8.3; T16 review M1)', () => {
 	it('is checked by the engine: a merge that does not schedule says so, and Save is not blocked (18.9)', async () => {
 		const { fs, d } = await rig();

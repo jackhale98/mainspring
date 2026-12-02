@@ -132,6 +132,8 @@ export interface DeviceOptions {
 	readonly page?: Page | null;
 	/** A folder with "Save to the folder automatically" on (18.6), after this many ms. */
 	readonly autoSaveMs?: number;
+	/** With `autoSaveMs`: whether the setting starts on (default); false starts it off (T17's toggle). */
+	readonly autoSaveOn?: boolean;
 	/** What the app does when Reconnect needs the GitHub sheet (T15). */
 	readonly signIn?: (ask: GitHubAsk) => void;
 }
@@ -211,7 +213,9 @@ async function open(
 	const runner = new FakeRunner(ws);
 	if (o.judge) runner.judge = o.judge;
 	const location: ProviderLocation =
-		o.autoSaveMs !== undefined && loc.kind === 'folder' ? { ...loc, autoSave: true } : loc;
+		o.autoSaveMs !== undefined && loc.kind === 'folder'
+			? { ...loc, autoSave: o.autoSaveOn ?? true }
+			: loc;
 	const c = new Controller({
 		id,
 		location,

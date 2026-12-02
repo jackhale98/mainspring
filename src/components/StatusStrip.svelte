@@ -157,7 +157,7 @@
 					<span aria-hidden="true">{`${strings.update.available} · ${strings.update.reload}`}</span>
 				</button>
 			{/if}
-			{#if s.engine}<EngineInfo info={s.engine} {updates} onreload={reload} />{/if}
+			{#if s.engine}<EngineInfo info={s.engine} {updates} onreload={reload} {app} />{/if}
 		</div>
 		<div id="unlocated-popover" class="popover" popover="auto" bind:this={popover}>
 			<h2>{strings.status.unlocatedTitle}</h2>

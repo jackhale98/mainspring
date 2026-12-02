@@ -184,20 +184,33 @@ export async function closeAppDetails(page: Page): Promise<void> {
 }
 
 /**
- * Waits until the popover says "Ready to work offline", and that the page is controlled. With
- * `shot`, a screenshot of the open popover is saved there first.
+ * Opens Settings (T17) from the app's details: the popover's "Settings…" on every layout (the sheet
+ * is the shared bottom Sheet everywhere). The popover closes as the sheet opens.
+ */
+export async function openSettings(page: Page): Promise<void> {
+	await openAppDetails(page);
+	await page.getByTestId('app-settings').click();
+	await expect(page.getByTestId('settings-sheet')).toBeVisible();
+	await expect(page.getByTestId('engine-info-details')).toBeHidden();
+}
+
+/** Closes Settings with Escape and waits until it has gone. */
+export async function closeSettings(page: Page): Promise<void> {
+	await page.keyboard.press('Escape');
+	await expect(page.getByTestId('settings-sheet')).toBeHidden();
+}
+
+/**
+ * Waits until Settings says "Ready to work offline", and that the page is controlled. With `shot`,
+ * a screenshot of the open Settings sheet is saved there first.
  */
 export async function readyOffline(page: Page, shot?: string): Promise<void> {
-	await openAppDetails(page);
-	await expect(page.getByTestId('offline-state')).toHaveText('Ready to work offline', {
+	await openSettings(page);
+	await expect(page.getByTestId('settings-offline')).toHaveText('Ready to work offline', {
 		timeout: READY_TIMEOUT_MS,
 	});
-	if (shot) {
-		// The line sits low in a phone's popover: bring it into view for the picture (review L4).
-		await page.getByTestId('offline-state').scrollIntoViewIfNeeded();
-		await page.screenshot({ path: shot });
-	}
-	await closeAppDetails(page);
+	if (shot) await page.screenshot({ path: shot });
+	await closeSettings(page);
 	await expect
 		.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
 		.toBe(true);

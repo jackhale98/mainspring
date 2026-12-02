@@ -16,8 +16,8 @@
 	  Export plan files.
 
 	While the controller works the buttons stay, but ask nothing (`aria-disabled`, so that the focus
-	stays on the one pressed). What a tap came to is said under them in a polite live region. The
-	Settings dialog (T17) goes where marked at the end.
+	stays on the one pressed). What a tap came to is said under them in a polite live region.
+	The Settings… button (T17) is last.
 -->
 <script lang="ts">
 	import type { AppState } from '../../lib/state/app.svelte';
@@ -276,7 +276,18 @@
 			{app.filesLoad === 'failed' ? S.prepareFailed : S.preparing}
 		</p>
 	{/if}
-	<!-- [slot: settings] the Settings dialog (T17). -->
+	<!-- The Settings sheet (T17): offline, storage, install, updates, folder plans, GitHub accounts. -->
+	<div class="actions" data-testid="sync-settings-row">
+		<button
+			type="button"
+			data-testid="sync-settings"
+			aria-haspopup="dialog"
+			onclick={() => {
+				app.settingsOpen = true;
+				close?.();
+			}}>{S.settings}</button
+		>
+	</div>
 </div>
 
 <style>
