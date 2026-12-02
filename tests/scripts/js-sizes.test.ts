@@ -139,6 +139,8 @@ describe('checkBudgets', () => {
 				'plan-files.a.js',
 				'export-files.a.js',
 				'github-hook.a.js',
+				'GitHubSheet.a.js',
+				'plan-files-github.a.js',
 				'PlanChooser.a.js',
 				'FilesQuestions.a.js',
 				'attach.a.js',

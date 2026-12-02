@@ -1,0 +1,290 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/**
+ * Signing in to GitHub, as the sign-in sheet holds it (phase-4.md 7.3, 10.1, 11.1, 18.2; T15): the
+ * accounts signed in on this device, the GitHub App's device flow where the build has a relay
+ * (`client.app`, T10; without one only the token is offered), "Use a token instead", and Sign out.
+ * Runes, so that the component (components/storage/GitHubSignIn.svelte) only draws them and this is
+ * tested without a page, against the fake GitHub. Part of the sheet's lazy chunk.
+ *
+ * - **The token** is typed into a field the component empties at once (`withToken` takes it as an
+ *   argument and keeps it nowhere): it is never in this state, in a problem, in a log or in a
+ *   message. It goes to `auth.signInWithToken`, which stores it in IndexedDB (or in memory for a
+ *   session-only sign-in) and checks it with the write probe (token-sign-in.ts). What was wrong with
+ *   it is data (`SignInProblem`), worded by strings-github.ts.
+ * - **The device flow** shows the code from the relay, which the person enters at github.com/login/device,
+ *   and polls until GitHub says yes, no or too late (device-flow.ts). It is cancelled by Cancel, by
+ *   going back and by closing the sheet; a flow that ended (expired, denied, failed) offers a new code.
+ * - **Reconnect** (`expect`): after a revoked or expired token the same account has to sign in again.
+ *   A sign-in as another account is kept (it is valid) but does not reconnect the plan: it says so.
+ * - **Offline** nothing here asks GitHub (`offline` problem from the client); the accounts are read
+ *   from the device, so Sign out works.
+ */
+import type { StorageError } from '../storage/types';
+import type { AccountInfo } from '../storage/store-types';
+import type { GitHubClient } from '../storage/github/github-client';
+import type { DeviceFlow, TokenProblem } from '../storage/github/auth';
+import type { RepoChoice } from '../storage/github/listing';
+import { isStorageFailure } from '../storage/types';
+
+/** Why a sign-in did not work (strings-github.ts words each). Never holds a token. */
+export type SignInProblem =
+	| { readonly kind: 'token'; readonly problems: readonly TokenProblem[] }
+	| { readonly kind: 'failed'; readonly error: StorageError }
+	/** A valid sign-in, but not the account the plan was opened with (Reconnect). */
+	| { readonly kind: 'other-account'; readonly login: string }
+	| { readonly kind: 'denied' }
+	| { readonly kind: 'expired' };
+
+/** Which screen of the sign-in is showing. */
+export type SignInScreen = 'accounts' | 'choose' | 'device' | 'token';
+
+/** What the person sees of a device flow in progress. */
+export interface DeviceView {
+	/** The code to enter at `uri`. */
+	readonly code: string;
+	readonly uri: string;
+	/** When the code stops working (ms since the epoch). */
+	readonly expiresAt: number;
+	readonly phase: 'starting' | 'waiting' | 'slow' | 'over';
+}
+
+/** An account as the list shows it. */
+export interface AccountRow extends AccountInfo {
+	/** The stored sign-in works without signing in again (auth.ts `usable`). */
+	readonly usable: boolean;
+}
+
+export interface SignInDeps {
+	readonly client: () => Promise<GitHubClient>;
+	/** The sign-in succeeded: the account, and the repositories a token reached (none for the device flow). */
+	readonly signedIn: (account: AccountInfo, repos: readonly RepoChoice[] | null) => void;
+	/** Reconnect: only this account (its id) reconnects the plan; `repo` is `owner/name`. */
+	readonly expect?: { readonly account: string; readonly repo: string };
+}
+
+export class SignInState {
+	accounts = $state.raw<readonly AccountRow[]>([]);
+	/** The accounts were read from the device. */
+	loaded = $state(false);
+	screen = $state<SignInScreen>('choose');
+	/** Whether the device flow exists in this build (the relay is configured). */
+	deviceFlow = $state(false);
+	keep = $state<'device' | 'session'>('device');
+	busy = $state(false);
+	problem = $state.raw<SignInProblem | null>(null);
+	device = $state.raw<DeviceView | null>(null);
+	/** Repositories a token reaches but can only read: said under the list, never blocking. */
+	readOnlyRepos = $state.raw<readonly string[]>([]);
+	/** The kind of the sign-in just removed by Sign out, for the note that names what is left on GitHub. */
+	signedOut = $state<'app' | 'token' | null>(null);
+	/** The device flow, or the token check, was ended by the person: nothing says it failed. */
+	#abort: AbortController | null = null;
+	#serial = 0;
+	readonly #deps: SignInDeps;
+
+	constructor(deps: SignInDeps) {
+		this.#deps = deps;
+	}
+
+	/** Reads the accounts and the build's sign-in options; the first screen follows from them. */
+	async load(): Promise<void> {
+		const serial = ++this.#serial;
+		let rows: AccountRow[] = [];
+		try {
+			const gh = await this.#deps.client();
+			this.deviceFlow = gh.auth.deviceFlow;
+			rows = await Promise.all(
+				(await gh.store.accounts()).map(async (a) => ({
+					...a,
+					usable: await gh.auth.usable(a.account),
+				})),
+			);
+		} catch (e) {
+			if (serial === this.#serial) this.problem = failure(e);
+		}
+		if (serial !== this.#serial) return;
+		this.accounts = this.#deps.expect ? [] : rows;
+		this.loaded = true;
+		this.screen = this.accounts.length > 0 ? 'accounts' : this.first();
+	}
+
+	/** The first sign-in screen when there is no account to continue as. */
+	first(): SignInScreen {
+		return this.deviceFlow ? 'choose' : 'token';
+	}
+
+	/** The screen before this one, or null when there is none. */
+	get before(): SignInScreen | null {
+		switch (this.screen) {
+			case 'accounts':
+				return null;
+			case 'choose':
+				return this.accounts.length > 0 ? 'accounts' : null;
+			case 'device':
+				return 'choose';
+			case 'token':
+				return this.deviceFlow ? 'choose' : this.accounts.length > 0 ? 'accounts' : null;
+		}
+	}
+
+	/** Whether Back goes somewhere. */
+	get canBack(): boolean {
+		return this.before !== null;
+	}
+
+	/** Back from the device flow or the token form. */
+	back(): void {
+		const to = this.before;
+		if (to === null) return;
+		this.stopDevice();
+		this.problem = null;
+		this.screen = to;
+	}
+
+	showToken(): void {
+		this.problem = null;
+		this.screen = 'token';
+	}
+
+	showAnother(): void {
+		this.problem = null;
+		this.screen = this.first();
+	}
+
+	/**
+	 * Signs in with a token. The text is not kept: the caller has emptied its field before asking.
+	 * Resolves when the answer is in; the result is on `problem` or goes to `signedIn`.
+	 */
+	async withToken(token: string): Promise<void> {
+		if (this.busy) return;
+		this.busy = true;
+		this.problem = null;
+		const serial = this.#serial;
+		const ask = new AbortController();
+		this.#abort = ask;
+		try {
+			const gh = await this.#deps.client();
+			const e = this.#deps.expect;
+			const r = await gh.auth.signInWithToken(token, {
+				keep: this.keep,
+				signal: ask.signal,
+				...(e ? { repo: e.repo } : {}),
+			});
+			if (serial !== this.#serial || ask.signal.aborted) return;
+			if (r.status === 'refused') this.problem = { kind: 'token', problems: r.problems };
+			else if (r.status === 'failed') this.problem = { kind: 'failed', error: r.error };
+			else {
+				this.readOnlyRepos = r.problems.flatMap((p) => (p.kind === 'read-only' ? p.repos : []));
+				this.#done(r.account, r.repos);
+			}
+		} catch (e) {
+			if (serial === this.#serial && !ask.signal.aborted) this.problem = failure(e);
+		} finally {
+			if (this.#abort === ask) this.#abort = null;
+			if (serial === this.#serial) this.busy = false;
+		}
+	}
+
+	/** Asks the relay for a code and waits for the person to approve it on GitHub. */
+	async beginDevice(): Promise<void> {
+		if (this.busy) return;
+		this.stopDevice();
+		this.busy = true;
+		this.problem = null;
+		this.screen = 'device';
+		const serial = this.#serial;
+		const ask = new AbortController();
+		this.#abort = ask;
+		this.device = null;
+		try {
+			const gh = await this.#deps.client();
+			const flow: DeviceFlow = await gh.auth.startDeviceFlow(ask.signal);
+			if (serial !== this.#serial || ask.signal.aborted) return;
+			this.device = {
+				code: flow.userCode,
+				uri: flow.verificationUri,
+				expiresAt: flow.expiresAt,
+				phase: 'waiting',
+			};
+			this.busy = false;
+			const out = await flow.wait({
+				keep: this.keep,
+				signal: ask.signal,
+				onState: (s) => {
+					if (this.device && serial === this.#serial) {
+						this.device = { ...this.device, phase: s === 'slow-down' ? 'slow' : 'waiting' };
+					}
+				},
+			});
+			if (serial !== this.#serial || ask.signal.aborted) return;
+			switch (out.status) {
+				case 'signed-in':
+					this.#done(out.account, null);
+					return;
+				case 'expired':
+					this.problem = { kind: 'expired' };
+					break;
+				case 'denied':
+					this.problem = { kind: 'denied' };
+					break;
+				case 'failed':
+					this.problem = { kind: 'failed', error: out.error };
+					break;
+			}
+			if (this.device) this.device = { ...this.device, phase: 'over' };
+		} catch (e) {
+			if (serial === this.#serial && !ask.signal.aborted) {
+				this.problem = failure(e);
+				this.device = null;
+				this.screen = 'choose';
+			}
+		} finally {
+			if (this.#abort === ask) this.#abort = null;
+			if (serial === this.#serial) this.busy = false;
+		}
+	}
+
+	/** Ends a device flow that is waiting (Cancel, Back, the sheet closing). */
+	stopDevice(): void {
+		this.#abort?.abort();
+		this.#abort = null;
+		this.#serial++;
+		this.device = null;
+		this.busy = false;
+	}
+
+	/** Deletes the account's sign-in from this device. */
+	async signOut(account: string): Promise<void> {
+		try {
+			const gh = await this.#deps.client();
+			const kind = this.accounts.find((a) => a.account === account)?.kind ?? null;
+			await gh.auth.signOut(account);
+			this.signedOut = kind;
+			this.accounts = this.accounts.filter((a) => a.account !== account);
+			if (this.accounts.length === 0 && this.screen === 'accounts') this.screen = this.first();
+		} catch (e) {
+			this.problem = failure(e);
+		}
+	}
+
+	dispose(): void {
+		this.stopDevice();
+	}
+
+	#done(account: AccountInfo, repos: readonly RepoChoice[] | null): void {
+		const e = this.#deps.expect;
+		if (e && account.account !== e.account) {
+			this.problem = { kind: 'other-account', login: account.login };
+			if (this.screen === 'device') this.screen = 'choose';
+			return;
+		}
+		this.problem = null;
+		this.#deps.signedIn(account, repos);
+	}
+}
+
+/** A thrown failure as a problem; anything that is not a storage failure is a server failure. */
+function failure(e: unknown): SignInProblem {
+	if (isStorageFailure(e)) return { kind: 'failed', error: e.error };
+	return { kind: 'failed', error: { kind: 'server', retryAfterMs: null, detail: 'sign-in' } };
+}

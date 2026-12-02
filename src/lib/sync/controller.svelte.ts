@@ -17,6 +17,7 @@
  *   bytes still ask (the save answers `confirm`, which the setting does not answer).
  */
 import { onReturn } from '../storage/folder-changes';
+import type { GitHubAsk } from '../state/github-ask';
 import type { Location } from '../storage/types';
 import type { CommitDraft, ConflictState, MergeReview, Resolution, SaveOptions } from './types';
 import type { ResolveOptions } from './types';
@@ -67,6 +68,12 @@ export interface ControllerOptions extends SyncDeps {
 	readonly syncAtStart?: boolean;
 	/** Default `FOLDER_AUTOSAVE_MS` (tests). */
 	readonly folderAutoSaveMs?: number;
+	/**
+	 * Shows the GitHub sheet (state/github-ask.ts) when Reconnect finds a GitHub plan's sign-in gone or
+	 * its account shut out of the repository: the person signs in again there, and `done(true)` lets the
+	 * Reconnect go on (T15). Without it Reconnect only asks the provider.
+	 */
+	readonly signIn?: (ask: GitHubAsk) => void;
 }
 
 export class Controller implements SyncController {
@@ -82,12 +89,14 @@ export class Controller implements SyncController {
 	#recount: ReturnType<typeof setTimeout> | null = null;
 	#autoSave: ReturnType<typeof setTimeout> | null = null;
 	readonly #autoSaveMs: number;
+	readonly #signIn: ((ask: GitHubAsk) => void) | undefined;
 	#lastFocus = -Infinity;
 	readonly started: Promise<void>;
 
 	constructor(o: ControllerOptions) {
 		this.location = o.location;
 		this.#autoSaveMs = o.folderAutoSaveMs ?? FOLDER_AUTOSAVE_MS;
+		this.#signIn = o.signIn;
 		this.core = new SyncCore(o);
 		this.core.onView((v) => {
 			this.#v = v;
@@ -166,8 +175,24 @@ export class Controller implements SyncController {
 		return this.core.draft(signal);
 	}
 
-	reconnect(): Promise<SyncOutcome> {
-		return this.core.reconnect();
+	/**
+	 * Asks the provider for access again (a folder's permission, a token's refresh). A GitHub plan
+	 * whose sign-in is gone, or whose account is shut out of the repository, then opens the sign-in
+	 * sheet (`signIn`, T15) and waits for it: once the account has signed in again the access is asked
+	 * for once more and the plan syncs; if the person closes the sheet it answers as before, so the
+	 * panel says "Still not connected".
+	 */
+	async reconnect(): Promise<SyncOutcome> {
+		const o = await this.core.reconnect();
+		const loc = this.location;
+		if (o.kind !== 'needs-access' || loc.kind !== 'github' || !this.#signIn) return o;
+		if (o.access !== 'signed-out' && o.access !== 'denied') return o;
+		const why = o.access;
+		const ask = this.#signIn;
+		const ok = await new Promise<boolean>((done) =>
+			ask({ mode: 'reconnect', location: loc, why, done }),
+		);
+		return ok && !this.core.disposed ? this.core.reconnect() : o;
 	}
 
 	dispose(): void {

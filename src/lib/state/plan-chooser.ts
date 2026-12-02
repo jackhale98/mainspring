@@ -7,7 +7,9 @@
  *   "Import folder…" needs a directory input (`webkitdirectory`) and a device that can use it:
  *   Safari on an iPhone or iPad has the attribute and no folder to pick, so touch-first Apple
  *   devices are told apart (`appleTouch`; a platform check only because the property lies).
- *   "Open files…" and "Export plan files" are in every browser.
+ *   "Open files…" and "Export plan files" are in every browser. "Open from GitHub…" and "Save to
+ *   GitHub…" (T15) need no capability: they open the GitHub sheet (`AppState.githubAsk`, a state change
+ *   in the tap; the sheet's chunk loads after it), and say there when the device is offline.
  * - **Pickers open in the tap.** A picker needs a user gesture, and iOS Safari counts one only while
  *   the tap's own task is running. `runFileAction` therefore calls the picker or clicks the hidden
  *   `<input type=file>` synchronously, with nothing awaited before it, and never from a `<select>`
@@ -18,7 +20,14 @@ import type { Location } from '../storage/types';
 import type { AppState } from './app.svelte';
 
 /** The buttons that open, save and export files. */
-export type FileAction = 'open-folder' | 'open-files' | 'import-folder' | 'save-to' | 'export';
+export type FileAction =
+	| 'open-folder'
+	| 'open-files'
+	| 'import-folder'
+	| 'open-github'
+	| 'save-to'
+	| 'save-to-github'
+	| 'export';
 
 export interface Capabilities {
 	/** `showDirectoryPicker`: open a folder and save into it in place. */
@@ -70,6 +79,14 @@ export function canSaveTo(
 	return caps.folder && location.kind === 'browser' && !readOnly;
 }
 
+/**
+ * Whether "Save to GitHub…" makes sense: for a plan that lives only in this browser (a sample's copy
+ * too), in a tab that holds it. GitHub needs no capability of the browser, only a connection (T15).
+ */
+export function canSaveToGitHub(location: Location, readOnly: boolean): boolean {
+	return location.kind === 'browser' && !readOnly;
+}
+
 /** What the open plan decides about the file buttons. */
 export interface PlanState {
 	readonly location: Location;
@@ -82,7 +99,9 @@ export function fileActions(caps: Capabilities, plan: PlanState): readonly FileA
 	if (caps.folder) out.push('open-folder');
 	out.push('open-files');
 	if (caps.importFolder) out.push('import-folder');
+	out.push('open-github');
 	if (canSaveTo(plan.location, plan.readOnly, caps)) out.push('save-to');
+	if (canSaveToGitHub(plan.location, plan.readOnly)) out.push('save-to-github');
 	out.push('export');
 	return out;
 }
@@ -93,7 +112,7 @@ export interface Pickers {
 	readonly folder: Pick<HTMLInputElement, 'click'>;
 }
 
-export type FilesApp = Pick<AppState, 'openFolder' | 'saveToFolder' | 'exportPlan'>;
+export type FilesApp = Pick<AppState, 'openFolder' | 'saveToFolder' | 'exportPlan' | 'githubAsk'>;
 
 /**
  * Does `action`, starting its picker now: call it from the button's click handler and nothing else
@@ -111,8 +130,14 @@ export function runFileAction(app: FilesApp, action: FileAction, pickers: Picker
 		case 'import-folder':
 			pickers.folder.click();
 			return;
+		case 'open-github':
+			app.githubAsk = { mode: 'open' };
+			return;
 		case 'save-to':
 			void app.saveToFolder();
+			return;
+		case 'save-to-github':
+			app.githubAsk = { mode: 'save' };
 			return;
 		case 'export':
 			void app.exportPlan();

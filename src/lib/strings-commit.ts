@@ -66,7 +66,8 @@ export const commitStrings = {
 			granted: 'This place can be used. Commit again.',
 			prompt: 'Allow access to the folder again, then commit.',
 			'signed-out': 'You are signed out of GitHub. Reconnect to commit.',
-			denied: 'This account cannot use this repository.',
+			denied:
+				'This account cannot use this repository. Reconnect to sign in with an account that can.',
 		},
 		failed: {
 			offline: 'You are offline. Commit again when you are back online.',

@@ -39,7 +39,7 @@
  *   asks GitHub for the repository's branches (one item): 404 or 403 is `denied`, a final 401
  *   `signed-out`; offline, it answers as `access` does.
  */
-import { isWorkspacePath } from '../../workspace/paths';
+import { foldPath, isWorkspacePath } from '../../workspace/paths';
 import {
 	isPlanFile,
 	isStorageFailure,
@@ -60,16 +60,25 @@ import { bytesToBase64, gitBlobSha } from './bytes';
 import { branchRef } from './endpoints';
 import { isSha } from './errors';
 import { isFileEntry, type Entry } from './listing';
-import { BLOB_TIMEOUT_MS, createGitObjects, fail, pool, type CommitInfo } from './objects';
+import {
+	BLOB_TIMEOUT_MS,
+	createGitObjects,
+	fail,
+	pool,
+	type CommitInfo,
+	type GitObjects,
+} from './objects';
 import type { GitTreeWrite } from './schemas';
 
 export interface GitHubProvider extends StorageProvider<GitHubLocation> {
 	/**
 	 * Every file under `dir` whose name ends in `.tjp` or `.tji` in any case, sorted: "Save to
 	 * GitHub…" writes only into a folder without them (7.3). A folder that is not there has none.
-	 * Rejects as `read` does.
+	 * `at` is the commit to look at (default the head), so a check and the write after it share a
+	 * base (`WriteRequest.createOnly`; T15 review B1). Folders that differ from `dir` only by case
+	 * count too, named from the repository root (L3). Rejects as `read` does.
 	 */
-	planNames(loc: GitHubLocation, signal?: AbortSignal): Promise<WorkspacePath[]>;
+	planNames(loc: GitHubLocation, signal?: AbortSignal, at?: string): Promise<WorkspacePath[]>;
 }
 
 export interface ProviderOptions {
@@ -103,6 +112,44 @@ interface Upload {
 	readonly bytes: Uint8Array;
 	readonly sha: string;
 	readonly mode: '100644' | '100755';
+}
+
+/** Whether a path is a plan file, in any case of its suffix. */
+const isPlanName = (path: string): boolean => /\.tj[pi]$/i.test(path);
+
+/**
+ * The plan files `loc.dir` holds at the tree `root`, sorted, and those of every folder that differs
+ * from it only by case, in it or in a folder on its way (`Plans/` beside `plans/`: the two are one
+ * folder on a case-insensitive checkout, T15 review L3). Names are relative to `loc.dir` for the
+ * folder itself and relative to the repository for the others. Empty when the folder is not there.
+ */
+async function planNamesAt(
+	git: GitObjects,
+	loc: GitHubLocation,
+	root: string,
+	signal?: AbortSignal,
+): Promise<WorkspacePath[]> {
+	let level: { sha: string; path: string }[] = [{ sha: root, path: '' }];
+	for (const seg of loc.dir === '' ? [] : loc.dir.split('/')) {
+		const next: { sha: string; path: string }[] = [];
+		for (const c of level) {
+			const t = await git.tree(loc, c.sha, false, signal);
+			for (const e of t.entries) {
+				if (e.type === 'tree' && foldPath(e.path) === foldPath(seg)) {
+					next.push({ sha: e.sha, path: c.path === '' ? e.path : `${c.path}/${e.path}` });
+				} else if (t.truncated) throw fail('too-large', 'github: tree truncated');
+			}
+		}
+		level = next;
+	}
+	const out: string[] = [];
+	for (const c of level) {
+		for (const e of await git.files(loc, c.sha, signal)) {
+			if (e.type === 'blob' && isPlanName(e.path))
+				out.push(c.path === loc.dir ? e.path : `${c.path}/${e.path}`);
+		}
+	}
+	return out.sort();
 }
 
 export function createGitHubProvider(o: ProviderOptions): GitHubProvider {
@@ -194,6 +241,9 @@ export function createGitHubProvider(o: ProviderOptions): GitHubProvider {
 		if (problem) return failed('too-large', `github: past the ${problem} limit`);
 
 		const byPath = new Map(entries.map((e) => [e.path, e]));
+		if (req.createOnly && [...req.files.keys()].some((p) => byPath.has(p))) {
+			return failed('server', 'github: a written path is already at the base');
+		}
 		if ([...req.files.keys()].some((p) => folderIsFile(p, byPath))) {
 			return failed('server', 'github: a folder of a written path is a file');
 		}
@@ -319,15 +369,11 @@ export function createGitHubProvider(o: ProviderOptions): GitHubProvider {
 				throw e;
 			}
 		},
-		async planNames(loc, signal) {
-			const sha = await git.head(loc, signal);
+		async planNames(loc, signal, at) {
+			const sha = at ?? (await git.head(loc, signal));
 			if (sha === null) throw fail('not-found', 'github: no such branch');
 			const c = await git.commit(loc, sha, signal);
-			const entries = await git.files(loc, await git.dir(loc, c.tree, signal), signal);
-			return entries
-				.filter((e) => e.type === 'blob' && /\.tj[pi]$/i.test(e.path))
-				.map((e) => e.path)
-				.sort();
+			return planNamesAt(git, loc, c.tree, signal);
 		},
 	};
 }

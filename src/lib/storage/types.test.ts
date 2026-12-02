@@ -152,7 +152,9 @@ describe('locations and providers (6.1)', () => {
 			message: 'Plan: add parts/people.tji',
 		};
 		expect([...req.files.keys()]).toEqual(['parts/people.tji']);
-		expectTypeOf<keyof WriteRequest>().toEqualTypeOf<'base' | 'files' | 'message' | 'parents'>();
+		expectTypeOf<keyof WriteRequest>().toEqualTypeOf<
+			'base' | 'files' | 'message' | 'parents' | 'createOnly'
+		>();
 		expectTypeOf<keyof StorageProvider<FolderLocation>>().toEqualTypeOf<
 			'kind' | 'access' | 'requestAccess' | 'head' | 'read' | 'write'
 		>();

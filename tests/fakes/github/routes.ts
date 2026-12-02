@@ -80,7 +80,7 @@ function repoJson(f: FakeGitHub, r: GitRepo, t: TokenRecord): Record<string, unk
 		url: repoUrl(r),
 		default_branch: r.defaultBranch,
 		visibility: r.isPrivate ? 'private' : 'public',
-		archived: false,
+		archived: r.archived,
 		disabled: false,
 		permissions: {
 			admin: false,
@@ -193,6 +193,7 @@ function repoFor(
 		const by = c.token.kind === 'app' ? 'integration' : 'personal access token';
 		return err(403, `Resource not accessible by ${by}`);
 	}
+	if (need === 'write' && r.archived) return err(403, 'Repository was archived so is read-only.');
 	if (git && r.empty) return err(409, 'Git Repository is empty.');
 	return r;
 }

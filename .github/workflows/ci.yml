@@ -239,24 +239,26 @@ jobs:
           - { project: pixel-7, shard: 4/6, browsers: chromium }
           - { project: pixel-7, shard: 5/6, browsers: chromium }
           - { project: pixel-7, shard: 6/6, browsers: chromium }
-          - { project: iphone-14, shard: 1/18, browsers: webkit }
-          - { project: iphone-14, shard: 2/18, browsers: webkit }
-          - { project: iphone-14, shard: 3/18, browsers: webkit }
-          - { project: iphone-14, shard: 4/18, browsers: webkit }
-          - { project: iphone-14, shard: 5/18, browsers: webkit }
-          - { project: iphone-14, shard: 6/18, browsers: webkit }
-          - { project: iphone-14, shard: 7/18, browsers: webkit }
-          - { project: iphone-14, shard: 8/18, browsers: webkit }
-          - { project: iphone-14, shard: 9/18, browsers: webkit }
-          - { project: iphone-14, shard: 10/18, browsers: webkit }
-          - { project: iphone-14, shard: 11/18, browsers: webkit }
-          - { project: iphone-14, shard: 12/18, browsers: webkit }
-          - { project: iphone-14, shard: 13/18, browsers: webkit }
-          - { project: iphone-14, shard: 14/18, browsers: webkit }
-          - { project: iphone-14, shard: 15/18, browsers: webkit }
-          - { project: iphone-14, shard: 16/18, browsers: webkit }
-          - { project: iphone-14, shard: 17/18, browsers: webkit }
-          - { project: iphone-14, shard: 18/18, browsers: webkit }
+          # 19 iPhone shards (was 18, which passed `shard-plan check` on its own): T15's new GitHub specs (github-sheet.spec.ts and github-sheet-account.spec.ts, about 120 s of iPhone time in all) push the 18 shards back over the 480 s target (12 of them, by the measured durations), and 19 bring every shard under it.
+          - { project: iphone-14, shard: 1/19, browsers: webkit }
+          - { project: iphone-14, shard: 2/19, browsers: webkit }
+          - { project: iphone-14, shard: 3/19, browsers: webkit }
+          - { project: iphone-14, shard: 4/19, browsers: webkit }
+          - { project: iphone-14, shard: 5/19, browsers: webkit }
+          - { project: iphone-14, shard: 6/19, browsers: webkit }
+          - { project: iphone-14, shard: 7/19, browsers: webkit }
+          - { project: iphone-14, shard: 8/19, browsers: webkit }
+          - { project: iphone-14, shard: 9/19, browsers: webkit }
+          - { project: iphone-14, shard: 10/19, browsers: webkit }
+          - { project: iphone-14, shard: 11/19, browsers: webkit }
+          - { project: iphone-14, shard: 12/19, browsers: webkit }
+          - { project: iphone-14, shard: 13/19, browsers: webkit }
+          - { project: iphone-14, shard: 14/19, browsers: webkit }
+          - { project: iphone-14, shard: 15/19, browsers: webkit }
+          - { project: iphone-14, shard: 16/19, browsers: webkit }
+          - { project: iphone-14, shard: 17/19, browsers: webkit }
+          - { project: iphone-14, shard: 18/19, browsers: webkit }
+          - { project: iphone-14, shard: 19/19, browsers: webkit }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

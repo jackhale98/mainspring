@@ -642,6 +642,17 @@
 			app.lossyQuestion?.answer(false);
 		}}
 	/>
+	<!-- Open from GitHub…, Save to GitHub… and Reconnect (T15): sign in, pick a repository and a folder. -->
+	<LazyMount
+		when={app.githubAsk !== null}
+		load={() => import('./storage/GitHubSheet.svelte')}
+		props={{ app }}
+		onfail={() => {
+			app.githubAsk?.done?.(false);
+			app.githubAsk = null;
+			app.edits?.say(strings.keep.loadFailed, true);
+		}}
+	/>
 </div>
 
 <style>

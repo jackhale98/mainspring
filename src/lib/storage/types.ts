@@ -176,6 +176,13 @@ export interface WriteRequest {
 	 * tree is `base`'s.
 	 */
 	readonly files: ReadonlyMap<WorkspacePath, Uint8Array>;
+	/**
+	 * github: the write only creates. It fails (`server`, nothing written) when a written path is in
+	 * `base`'s tree, so a file that is there is never replaced, even if the caller's check missed it
+	 * (T15 review B1: "Save to GitHub…"). The branch update is a fast-forward from `base` as always, so
+	 * a branch that moved is `moved`. A folder provider ignores it (its stamp check is the same rule).
+	 */
+	readonly createOnly?: boolean;
 	/** The commit message (subject, a blank line, the body); required for github, null for a folder. */
 	readonly message: string | null;
 	/**

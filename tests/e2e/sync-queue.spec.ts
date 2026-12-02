@@ -6,7 +6,7 @@
 //   tests/e2e/offline.spec.ts, does not exist yet);
 // - discarding a queued commit asks first and offers Export; the text stays in the plan;
 // - a revoked sign-in is "Sign in · 1 waiting" with Reconnect, which sends the queue once the
-//   account is signed in again (sign-in itself is T15's: the hook stands in).
+//   account is signed in again through the GitHub sheet (T15).
 // `context.setOffline` does not stop a routed request in Chromium, so the fake goes offline too: the
 // controller keys on `navigator.onLine` and the `online` event, and the fake fails what slips by.
 import type { Page } from '@playwright/test';
@@ -137,16 +137,22 @@ test('a revoked sign-in: the commit waits, Reconnect sends it once signed in aga
 		'Sign in again to send them.',
 	);
 	await expect(panel(page).getByTestId('queue-item')).toHaveCount(1);
-	// Still revoked: Reconnect says so and changes nothing.
+	// Still revoked: Reconnect asks for the sign-in (T15's sheet); closed without one it changes nothing.
 	await panel(page).getByRole('button', { name: 'Reconnect' }).click();
+	const signIn = page.getByTestId('github-sheet');
+	await expect(signIn).toBeVisible();
+	await signIn.getByRole('button', { name: 'Close' }).click();
+	await expect(signIn).toBeHidden();
+	await openPanel(page);
 	await expect(panel(page).getByTestId('sync-note')).toHaveText('Still not connected.');
 	expect(github.history('octo/plans')).toHaveLength(1);
 
-	// Signed in again (T15's view; the hook stands in), then Reconnect.
-	await closePanel(page);
-	expect(await call(page, 'signInWithToken', TOKEN_B)).not.toBeNull();
-	await openPanel(page);
+	// Signed in again through the sheet, as the same account: the queue goes out at once.
 	await panel(page).getByRole('button', { name: 'Reconnect' }).click();
+	await expect(signIn).toBeVisible();
+	await signIn.getByLabel('Fine-grained token', { exact: true }).fill(TOKEN_B);
+	await signIn.getByRole('button', { name: 'Sign in', exact: true }).click();
+	await expect(signIn).toBeHidden();
 	await expect(control(page)).toHaveAttribute('data-kind', 'saved', { timeout: 60_000 });
 	expect(github.history('octo/plans')).toHaveLength(2);
 	expect(remote(github)['plan.tjp']).toContain('effort 5d');

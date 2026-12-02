@@ -4,6 +4,7 @@
  * lazy chunk's entry. The provider is the page's one (folder-shared.ts, github/shared.ts), fetched
  * with its own chunk only for a plan that lives there.
  */
+import type { GitHubAsk } from '../state/github-ask';
 import type { StoredSync } from '../state/plan-keeper';
 import type { LocalStore } from '../storage/store-types';
 import type {
@@ -27,6 +28,8 @@ export interface AttachOptions {
 	readonly stored: StoredSync;
 	readonly lossy: ReadonlySet<WorkspacePath>;
 	readonly zones?: ZoneOffsets;
+	/** Shows the GitHub sheet to sign in again (state/github-ask.ts), when Reconnect finds the sign-in gone. */
+	readonly signIn?: (ask: GitHubAsk) => void;
 }
 
 /** The page's provider for `loc`'s kind. */
@@ -55,5 +58,6 @@ export async function attachSync(o: AttachOptions): Promise<Controller> {
 		conflict: o.stored.conflict,
 		lossy: o.lossy,
 		...(o.zones ? { zones: o.zones } : {}),
+		...(o.signIn ? { signIn: o.signIn } : {}),
 	});
 }

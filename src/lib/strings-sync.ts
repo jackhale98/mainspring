@@ -19,6 +19,7 @@ export const syncStrings = {
 	},
 	/** The panel's file buttons (T15); the chooser has the same two. */
 	saveTo: 'Save to folder…',
+	saveToGitHub: 'Save to GitHub…',
 	exportPlan: 'Export plan files',
 	/** Those buttons wait for the lazy part behind them (a tap then opens its picker at once). */
 	preparing: 'Getting ready…',

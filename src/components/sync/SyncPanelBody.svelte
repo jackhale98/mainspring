@@ -248,18 +248,26 @@
 	<div class="actions" data-testid="sync-files">
 		{#each files as f (f)}
 			<!-- Straight from the click: the folder picker or the share sheet needs the tap (plan-chooser.ts). -->
+			<!-- Save to GitHub… needs no chunk first: it opens the sheet, which loads its own (T15). -->
+			{@const cold = f !== 'save-to-github' && app.filesLoad !== 'ready'}
 			<button
 				type="button"
 				data-action={f}
-				class:blocked={app.filesLoad !== 'ready'}
-				aria-disabled={app.filesLoad !== 'ready' ? 'true' : undefined}
-				aria-describedby={app.filesLoad !== 'ready' ? 'sync-files-note' : undefined}
-				onclick={() =>
-					void (app.filesLoad !== 'ready'
-						? app.warmFiles()
-						: f === 'save-to'
-							? app.saveToFolder()
-							: app.exportPlan())}>{f === 'save-to' ? S.saveTo : S.exportPlan}</button
+				class:blocked={cold}
+				aria-disabled={cold ? 'true' : undefined}
+				aria-describedby={cold ? 'sync-files-note' : undefined}
+				onclick={() => {
+					if (f === 'save-to-github') {
+						app.githubAsk = { mode: 'save' };
+						close?.();
+					} else
+						void (cold ? app.warmFiles() : f === 'save-to' ? app.saveToFolder() : app.exportPlan());
+				}}
+				>{f === 'save-to'
+					? S.saveTo
+					: f === 'save-to-github'
+						? S.saveToGitHub
+						: S.exportPlan}</button
 			>
 		{/each}
 	</div>

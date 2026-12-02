@@ -90,8 +90,8 @@ test('opens from the chip with New plan… first, then Files and the samples, an
 		),
 	);
 	expect(order[0]).toBe('new-plan');
-	expect(order.indexOf('group:Files')).toBeGreaterThan(0);
-	expect(order.indexOf('group:Samples')).toBeGreaterThan(order.indexOf('group:Files'));
+	expect(order.indexOf('group:Open and save')).toBeGreaterThan(0);
+	expect(order.indexOf('group:Samples')).toBeGreaterThan(order.indexOf('group:Open and save'));
 	// The open plan is marked (a check, aria-current), once.
 	await expect(chooserPanel(page).locator('[aria-current="true"]')).toHaveCount(1);
 	await expect(chooserPanel(page).locator(`[data-plan="${SAMPLE}"]`)).toHaveAttribute(
@@ -101,6 +101,9 @@ test('opens from the chip with New plan… first, then Files and the samples, an
 	// Open files and Export are in every browser; the folder buttons only where it has the API.
 	await expect(fileButton(page, 'open-files')).toBeVisible();
 	await expect(fileButton(page, 'export')).toBeVisible();
+	// GitHub needs no capability of the browser (T15): open anywhere, save for a plan only in this browser.
+	await expect(fileButton(page, 'open-github')).toBeVisible();
+	await expect(fileButton(page, 'save-to-github')).toBeVisible();
 	const folders = await hasFolderApi(page);
 	await expect(fileButton(page, 'open-folder')).toHaveCount(folders ? 1 : 0);
 	await expect(fileButton(page, 'save-to')).toHaveCount(folders ? 1 : 0);

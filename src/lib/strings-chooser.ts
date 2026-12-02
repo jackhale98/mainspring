@@ -23,7 +23,7 @@ export const chooserStrings = {
 	/** The row of the plan that is open. */
 	open: 'Open now',
 	/** The group of the buttons that open, save and export files. */
-	files: 'Files',
+	files: 'Open and save',
 	actions: {
 		'open-folder': {
 			label: 'Open folder…',
@@ -37,15 +37,25 @@ export const chooserStrings = {
 			label: 'Import folder…',
 			hint: 'Open a copy of a whole folder. Changes stay in this browser.',
 		},
+		'open-github': {
+			label: 'Open from GitHub…',
+			hint: 'Open a plan folder from a repository. Changes are sent with Commit.',
+		},
 		'save-to': {
 			label: 'Save to folder…',
 			hint: 'Move this plan into an empty folder on this computer.',
+		},
+		'save-to-github': {
+			label: 'Save to GitHub…',
+			hint: 'Move this plan into a folder of a repository, as one commit.',
 		},
 		export: {
 			label: 'Export plan files',
 			hint: 'Download the plan as one file, or a zip of its files.',
 		},
 	},
+	/** What the two GitHub rows say instead of their hint while the device is offline (T11, T15). */
+	githubOffline: 'You are offline. GitHub needs a connection.',
 	/** "Export plan files" where the share sheet takes over (a phone). */
 	exportShare: 'Share the plan files, or save them to your device.',
 	/** The buttons that need a lazy part wait for it (a tap then opens the picker at once). */

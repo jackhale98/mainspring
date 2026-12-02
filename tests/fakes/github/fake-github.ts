@@ -63,8 +63,9 @@ export interface TokenRecord {
 	readonly token: string;
 	readonly login: string;
 	readonly kind: 'pat' | 'app';
-	readonly contents: 'read' | 'write';
-	readonly repos: 'all' | ReadonlySet<string>;
+	/** Tests may change what a token can do after it was made. */
+	contents: 'read' | 'write';
+	repos: 'all' | ReadonlySet<string>;
 	expiresAt: number | null;
 	revoked: boolean;
 }
@@ -236,6 +237,8 @@ export class FakeGitHub {
 		readonly name: string;
 		readonly private?: boolean;
 		readonly defaultBranch?: string;
+		/** Archived: it lists with `archived: true` and refuses every write (403). */
+		readonly archived?: boolean;
 		/** No commit at all: the git endpoints answer 409. */
 		readonly empty?: boolean;
 		readonly files?: Files;
@@ -248,6 +251,7 @@ export class FakeGitHub {
 			opts.name,
 			opts.private ?? true,
 			opts.defaultBranch ?? 'main',
+			opts.archived ?? false,
 		);
 		this.repos.set(repo.fullName.toLowerCase(), repo);
 		if (opts.empty !== true) {

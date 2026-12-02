@@ -298,7 +298,7 @@ describe('Save to… a folder', () => {
 		]);
 	});
 
-	it('leaves GitHub and the browser to their own tasks', async () => {
+	it('leaves the browser alone, and a GitHub target to the signed-in account (T15)', async () => {
 		const b = browser();
 		const a = await ready(b.tab());
 		expect(await a.saveTo({ kind: 'browser' })).toEqual({ kind: 'browser-only' });
@@ -311,7 +311,7 @@ describe('Save to… a folder', () => {
 				branch: 'main',
 				dir: '',
 			}),
-		).toMatchObject({ kind: 'failed', error: { kind: 'unsupported' } });
+		).toEqual({ kind: 'needs-access', access: 'signed-out' });
 	});
 });
 

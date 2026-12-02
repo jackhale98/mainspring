@@ -245,6 +245,17 @@ describe('Commit', () => {
 		f.stop();
 		h.stop();
 	});
+
+	it('offers Reconnect for an account that cannot reach the repository too (T15 review L1)', async () => {
+		const g = rig({ save: { kind: 'needs-access', access: 'denied' } });
+		const h = new CommitFlow(g.app);
+		h.start();
+		await vi.waitFor(() => expect(h.draft).not.toBeNull());
+		await h.send(false);
+		expect(h.problem?.reconnect).toBe(true);
+		expect(h.problem?.text).toContain('Reconnect');
+		h.stop();
+	});
 });
 
 describe('a question the panel got (M2)', () => {
