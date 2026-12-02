@@ -236,7 +236,8 @@ run. Feeding the packer a tree written in sorted order on tmpfs might make the b
 tried, since proving it needs two runners.
 
 **Golden parity on the pinned binary.** `npm run test:golden` (Chromium 156): 72 of 72 plans in each
-of four runs on 2026-12-02 (and in three on the stock binary, interleaved). The keyword docs asset
+of six runs on 2026-12-02, two of them after merging the dev branch (and in five on the stock binary,
+interleaved). The keyword docs asset
 keeps the stock engine's hash (`951e36ef993e`).
 
 **Sizes.**
@@ -258,6 +259,7 @@ Chromium 156.0.8078.4 and WebKit 27.2 (Playwright), 4 vCPU. Medians in ms.
 | Same visits: the first `upstream-fedora-20` schedule, worker ms | 2.9 to 5.3 | 2,413 | 2,409 |
 | Same visits: the two later runs | 2.9 to 5.3 | 1,927 | 1,865 |
 | Chromium, golden harness, the `upstream-fedora-20` "fresh page" row (ABBA, 3 runs each) | 1.8 to 3.7 | 2,670 (2,728 / 2,670 / 2,643) | 2,523 (2,953 / 2,523 / 2,401) |
+| Same row after the restart and the merge (ABBA, 2 runs each) | 6 to 17 | 6,128 / 4,751 | 5,315 / 4,515 |
 | Same runs: `fedora-res` in the long-lived worker | 1.8 to 3.7 | 3,549 | 3,408 |
 | Chromium desktop, repeat visit with the code cache (`engine-repeat-visit.spec.ts`, `gantt-200`, first schedule; 6 visits each) | 1.4 to 1.8 | 2,238 | 2,210 |
 | Same, under a controlled load (three busy loops) | 2.4 to 8.5 | 3,031 | 2,627 |
@@ -275,16 +277,19 @@ the first Fedora schedule was the same to 4 ms. Both binaries come from the same
 else. The wave 2 figures came from a binary built locally from a scratch copy of the recipe
 (24,917,147 bytes), not this one, in two rounds under load 3 to 4.
 
-**One signal to watch: the repeat visit under uncontrolled load.** In the first two alternations of
+**The repeat visit under heavy load: the load, not the binary.** In the first two alternations of
 `engine-repeat-visit.spec.ts` (load 1.6 to 9.7, other agents busy), three of four runs on the pinned
 binary were slow on their first repeat visits (2.6 to 3.8 s, boots 0.8 to 1.35 s, at least one boot
-long task in each run), while all four stock runs were fast. It did not happen again: not on a quiet machine, not under
-a controlled load (above), not in the spike harness, and not in a probe of the warm-up visit, where
-both binaries write their first code cache (about 3.3 MB) at about 2.7 s and grow it to about 4.5 MB
-over three visits. The slow runs improved visit by visit, the pattern of a code cache written before
-the hot code had tiered up; the spec's warm-up visit, which closes as soon as the cache appears, is
-the likely cause under load. The timing tier on `main` (`repeat-visit.json`) will show whether it
-recurs.
+long task in each run), while all four stock runs were fast. It did not happen on a quiet machine,
+under a controlled load (above), in the spike harness, or in a probe of the warm-up visit, where both
+binaries write their first code cache (about 3.3 MB) at about 2.7 s and grow it to about 4.5 MB over
+three visits. After a container restart (the T13 branch merged with the dev branch at `f26add56`),
+one more alternation ran at load 10.7 to 13.9: the stock binary failed the spec's no-long-task
+assertion in its first run (long tasks 2, 0, 2; first schedules 4,589 / 3,406 / 4,081 ms) as the
+pinned one did in its first (1, 0, 1; 4,356 / 3,553 / 4,575 ms), and both passed in their second runs
+(new 3,110 / 2,538 / 2,479 ms; stock 2,391 / 2,430 / 2,502 ms). So the boot long tasks follow the
+machine's load for both binaries; the spec's header already says so, and CI's timing job waits for a
+quiet machine (`PERF_MAX_LOAD`).
 
 ## 4. Licences of what the new build ships
 

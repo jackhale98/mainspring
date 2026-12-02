@@ -247,9 +247,10 @@ carries out decision 1. The evidence is in `engine/ruby-wasm/README.md`, section
   - The repeat visit with the code cache is the same on a quiet machine, and no slower under a
     controlled load.
 - **WebKit.** It is about the same, with a boot about 130 ms shorter.
-- **A signal to watch.** In two early alternations on a busy machine, three repeat-visit runs on the
-  new binary were slow, with boot long tasks. They did not recur under controlled conditions. The
-  timing tier on `main` will show whether they come back.
+- **The repeat visit under heavy load.** In two early alternations on a busy machine, three
+  repeat-visit runs on the new binary were slow, with boot long tasks. They did not recur under
+  controlled conditions, and in a later alternation at load 11 to 14 the stock binary failed the
+  same no-long-task assertion as the new one. The long tasks follow the load, not the binary.
 
 **Consequences.**
 - Each new interpreter adds about 7.4 MB to the repository's history. Interpreters change rarely.
