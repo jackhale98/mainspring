@@ -57,7 +57,6 @@ import { moveRef, resizeRef } from '../../lib/gantt/preview';
 import type { GestureLabel } from '../../lib/gantt/paint/gestures';
 import type { Box } from '../../lib/gantt/viewport';
 import { AxisScroll } from '../../lib/gesture/autoscroll';
-import { PressLog } from '../../lib/gesture/press-log';
 import { MAX_PX_PER_DAY, MIN_PX_PER_DAY } from '../../lib/gantt/scale';
 import type { WorkingTime } from '../../lib/schedule/working-time';
 import { gestureStrings } from '../../lib/strings';
@@ -141,7 +140,8 @@ export class GanttGestures {
 	#session: Session | null = null;
 	#pointer: Pointer | null = null;
 	/** Where each pointer pressed; the edge hold reads the dragging pointer's (an edge it pressed near does not scroll until it moves toward it). */
-	readonly #presses = new PressLog();
+	/** Each pointer's press by id (polish 21; a plain map: this class is in the first load). */
+	readonly #presses = new Map<number, { x: number; y: number }>();
 	/** The pointer the controller captured for the drag in flight, or -1. */
 	#dragId = -1;
 	readonly #edgeX = new AxisScroll();
@@ -227,7 +227,7 @@ export class GanttGestures {
 		on('pointercancel', (e) => {
 			if (this.#assignPress === e.pointerId) this.#assignPress = null;
 			else this.#feed(this.#input('cancel', e));
-			this.#presses.up(e.pointerId);
+			this.#presses.delete(e.pointerId);
 		});
 		on('lostpointercapture', () => {
 			if (this.#ctl.state === 'dragging') this.#feed({ type: 'reset' });
@@ -340,7 +340,7 @@ export class GanttGestures {
 				return;
 			}
 		}
-		this.#presses.down(e.pointerId, e.clientX, e.clientY);
+		this.#presses.set(e.pointerId, { x: e.clientX, y: e.clientY });
 		this.#feed(this.#input('down', e));
 	}
 
@@ -369,7 +369,7 @@ export class GanttGestures {
 			return;
 		}
 		this.#feed(this.#input('up', e));
-		this.#presses.up(e.pointerId);
+		this.#presses.delete(e.pointerId);
 	}
 
 	#leave(): void {
@@ -626,7 +626,7 @@ export class GanttGestures {
 
 	/** Each frame of a drag: scroll toward a near edge of the visible chart, and move with it. */
 	#pump(): void {
-		const press = this.#presses.at(this.#dragId);
+		const press = this.#presses.get(this.#dragId);
 		if (press) {
 			const v = this.#h.visible();
 			this.#edgeX.begin(press.x, v.left, v.right);

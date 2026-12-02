@@ -4,7 +4,6 @@ export * from './controller';
 export * from './long-press';
 export * from './machine';
 export * from './pinch';
-export * from './press-log';
 export * from './snap';
 export * from './types';
 export * from './button-hold';

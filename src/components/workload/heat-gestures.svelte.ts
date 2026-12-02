@@ -29,7 +29,6 @@
  */
 import { AxisScroll } from '../../lib/gesture/autoscroll';
 import { createGestureMachine } from '../../lib/gesture/machine';
-import { PressLog } from '../../lib/gesture/press-log';
 import type {
 	GestureInput,
 	GestureMachine,
@@ -151,7 +150,8 @@ export class HeatGestures {
 	#session: Session | null = null;
 	#pointer: Pointer | null = null;
 	/** Where each pointer pressed; the edge hold reads the dragging pointer's (an edge it pressed near does not scroll until it moves toward it). */
-	readonly #presses = new PressLog();
+	/** Each pointer's press by id (polish 21). */
+	readonly #presses = new Map<number, { x: number; y: number }>();
 	/** The pointer the machine captured for the drag in flight, or -1. */
 	#dragId = -1;
 	readonly #edgeX = new AxisScroll();
@@ -200,11 +200,11 @@ export class HeatGestures {
 		on('pointermove', (e) => this.#move(e));
 		on('pointerup', (e) => {
 			this.#feed(this.#input('up', e));
-			this.#presses.up(e.pointerId);
+			this.#presses.delete(e.pointerId);
 		});
 		on('pointercancel', (e) => {
 			this.#feed(this.#input('cancel', e));
-			this.#presses.up(e.pointerId);
+			this.#presses.delete(e.pointerId);
 		});
 		on('lostpointercapture', () => {
 			if (this.#machine.state === 'dragging') this.#feed({ type: 'reset' });
@@ -300,7 +300,7 @@ export class HeatGestures {
 		const kind = (
 			e.pointerType === 'touch' || e.pointerType === 'pen' ? e.pointerType : 'mouse'
 		) as PointerKind;
-		if (type === 'down') this.#presses.down(e.pointerId, e.clientX, e.clientY);
+		if (type === 'down') this.#presses.set(e.pointerId, { x: e.clientX, y: e.clientY });
 		this.#pointer = {
 			id: e.pointerId,
 			kind,
@@ -568,7 +568,7 @@ export class HeatGestures {
 	// --- edge auto-scroll --------------------------------------------------------------------
 
 	#pump(): void {
-		const press = this.#presses.at(this.#dragId);
+		const press = this.#presses.get(this.#dragId);
 		const v0 = this.#h.visible();
 		if (press) {
 			this.#edgeX.begin(press.x, v0.x, v0.x + v0.w);
