@@ -19,7 +19,7 @@ export interface TraceEvent {
 	dur?: number;
 	/** Thread CPU time in microseconds. */
 	tdur?: number;
-	args?: { name?: string };
+	args?: { name?: string; data?: { type?: string } };
 }
 
 export interface MaxTask {
