@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Fidelity plan 1130184382
+project fid "Fidelity plan" 2026-01-05 +6m {
+	now 2026-01-05-09:00
+	timezone "UTC"
+	timeformat "%Y-%m-%d"
+}
+macro LEN [ 3d ]
+macro PRIO [
+      priority 600  
+  ]
+macro DEPT [ test.design, test.build ]
+macro SUF [ phase ]
+flags blocked, later, urgent
+resource ana "Ana" {
+	leaves annual 2026-02-23 +2d, sick 2026-02-10
+}
+resource bob "Bob" {
+	managers ana
+}
+resource cy "Cy" {
+	managers bob
+	rate 85.5
+	workinghours fri 9:00 - 15:00
+	leaves annual 2026-03-02 - 2026-03-06
+}
+task test "Test" {
+	task docs "Docs" {
+		# TODO later
+		task api 'Api' {
+			allocate cy,
+				bob
+			note "ask the owner"
+
+			/* first line
+			   second line */
+
+			task infra "Infra" { # TODO later
+				note "ask the owner"
+				effort ${LEN}
+			}
+		}
+	}
+
+	task design "Build ${SUF}" { # TODO later
+		duration 2h
+	}
+	task plan "Plan" {
+		effort 4h
+		start 2026-02-19
+		allocate ana
+		minstart 2026-01-29
+	}
+	# see ticket
+	task build "Build" { # rough
+		scheduling asap
+		duration 6h
+		${PRIO}
+		allocate ana, cy
+	}
+
+	# kept as is
+	task sync "Sync" {
+		note "later"
+		task docs "Docs" {
+			duration 7h
+			depends ${DEPT}
+			responsible bob # rough
+		}
+	}
+}
+task deploy "Deploy" {
+	flags later
+	note "base note"
+	task qa "Qa" {
+		effort 1d
+		allocate bob, ana
+	}
+}
+supplement task test {
+	flags later
+}
+supplement task test.docs.api.infra {
+	note "added in a supplement"
+}
+supplement task deploy {
+	note "added in a supplement"
+}

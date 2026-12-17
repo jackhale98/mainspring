@@ -13,6 +13,9 @@
 //   Take theirs put it at the top level, so `allocate rev` stopped covering it (dupes.ts).
 // - alloc: a declaration taken off a run's end was emitted after the run's conflict: Take theirs
 //   used the resource before its declaration, error `resource_id_expected` (ends.ts).
+// - sharedFix (nightly 2026-12-10, tests/fixtures/merge/shared-fix): a parent and its child
+//   renamed, and one `removeAttr note` made by both sides that fixes one of the base's two
+//   `attr_overwrite` warnings; the clean merge keeps the other one, as each side does.
 import fs from 'node:fs';
 import path from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -43,7 +46,11 @@ const EOF = 'project p "P" 2027-01-04 +1m';
 const eofTask = (id: string, effort: string): string =>
 	`\ntask ${id} "${id}" {\n  duration ${effort}\n}`;
 
+const fixture = (name: string): string =>
+	fs.readFileSync(path.join(REPO, 'tests/fixtures/merge/shared-fix', `${name}.tjp`), 'utf8');
+
 const CASES: Record<string, readonly [string, string, string]> = {
+	sharedFix: [fixture('base'), fixture('ours'), fixture('theirs')],
 	// Round 6: a side deleted the last block of a file without a final line break.
 	// The review's shape: the deleting side holds no task (its own `no_tasks`), and a joined
 	// line reads `+1mtask a` (one bad duration).

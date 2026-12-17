@@ -7,7 +7,10 @@
 // - no message (error, fatal or warning, as level and id) appears more often than the two edits
 //   bring together: count(merged) <= max(0, count(ours) + count(theirs) - count(base)) (phase-4.md
 //   26, with its floor, as the sync controller counts, sync/check.ts). That is what would
-//   have caught a value said twice in one block (`attr_overwrite`, review H1);
+//   have caught a value said twice in one block (`attr_overwrite`, review H1). Where both sides
+//   made an edit alike, the merge takes it once, so `base` there is the base with those common
+//   edits made (src/lib/tjp/merge/common-testing.ts; nightly 2026-12-10: a warning both sides fixed
+//   alike was subtracted twice);
 // - for statements typed into one block by both sides (typed-testing.ts: weekdays, purge, one-line
 //   bodies, `{` on its own line, tasks without ids), the two sides' statements put at the end of
 //   the block in either order schedule alike: a clean merge says the edits are independent. That
@@ -38,6 +41,7 @@ import {
 	twoSides,
 	type TwoSides,
 } from '../../src/lib/tjp/merge/sides-testing';
+import { commonEdits } from '../../src/lib/tjp/merge/common-testing';
 import { contextOf, filesOf } from '../../src/lib/tjp/merge/testing';
 import { typedSides, type TypedSides } from '../../src/lib/tjp/merge/typed-testing';
 import { blockSides } from '../../src/lib/tjp/merge/blocks-testing';
@@ -75,6 +79,27 @@ const schedule = (
 		revision: ++revision,
 		options: now ? { now } : {},
 	}) as ScheduleResult;
+
+/**
+ * The schedule the counts are bounded from: the base with the edits both sides made alike, which
+ * the merge takes once (src/lib/tjp/merge/common-testing.ts), or the base itself when they have
+ * none, or when the common edits alone change whether the plan schedules (a reference that stops
+ * scheduling early would count less and allow more).
+ */
+function reference(
+	base: Readonly<Record<string, string>>,
+	a: Readonly<Record<string, string>>,
+	b: Readonly<Record<string, string>>,
+	entry: string,
+	now: string | null,
+): ScheduleResult {
+	const rb = schedule(base, entry, now);
+	const common = commonEdits(base, a, b);
+	if (JSON.stringify(Object.entries(common).sort()) === JSON.stringify(Object.entries(base).sort()))
+		return rb;
+	const rc = schedule(common, entry, now);
+	return rc.ok === rb.ok ? rc : rb;
+}
 
 const counts = (r: ScheduleResult): Map<string, number> => {
 	const out = new Map<string, number>();
@@ -156,9 +181,12 @@ describe('merged plans schedule (13.1)', () => {
 				return;
 			}
 			merged++;
-			const [rb, ra, rt, rm] = [p.files, s.a.files, s.b.files, Object.fromEntries(m.files)].map(
-				(f) => schedule(f, p.entry, p.c.now),
-			) as [ScheduleResult, ScheduleResult, ScheduleResult, ScheduleResult];
+			const [rb, ra, rt, rm] = [
+				reference(p.files, s.a.files, s.b.files, p.entry, p.c.now),
+				...[s.a.files, s.b.files, Object.fromEntries(m.files)].map((f) =>
+					schedule(f, p.entry, p.c.now),
+				),
+			] as [ScheduleResult, ScheduleResult, ScheduleResult, ScheduleResult];
 			const [cb, ca, ct, cm] = [rb, ra, rt, rm].map(counts) as [
 				Map<string, number>,
 				Map<string, number>,

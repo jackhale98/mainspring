@@ -1,2 +1,3 @@
 tests/fixtures/tjp/** -text
 tests/fixtures/storage/** -text
+tests/fixtures/merge/** -text
