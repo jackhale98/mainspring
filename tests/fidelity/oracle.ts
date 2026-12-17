@@ -402,7 +402,8 @@ export function factsFromIndex(snap: WorkspaceSnapshot, index: SymbolIndex): Fac
  * the text that was scheduled. For the text after an edit, `changes` maps each hint's line through the edit
  * the way the app carries hints to the current text (run-lines.ts `lineMap`): a line the edit changed, split
  * or joined loses its hint, while whole lines inserted or deleted next to it keep it, and a hint is only used
- * while its line reads as it was scheduled.
+ * while its line reads as it was scheduled. Unlike the app's `hintsNow` (run-view.ts), it keeps the hints
+ * after a change to a macro definition: no case here makes one, since P5 fails any edit that touches a macro.
  */
 export function goldenHints(
 	result: Omit<ScheduleResult, 'revision' | 'timings'>,
