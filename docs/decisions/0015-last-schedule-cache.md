@@ -100,8 +100,11 @@ ADR-0017 and ADR-0020 (engine assets by content hash); ADR-0019 #5, #12 and #17.
      - any file contains a `${now}` or `${today}` macro reference (`/\$\{\s*(?:now|today)\b/`).
    - **The run's window:**
      - `seenAt` is the wall time when the writer first saw the record.
-     - `ranFrom` is `seenAt − roundTripMs − shownMs − 60 s`: the earliest moment the engine can have
-       read the clock. The minute pads clock skew between the threads.
+     - `ranFrom` is `min(sentAt, seenAt − roundTripMs − shownMs) − 60 s`: the earliest moment the
+       engine can have read the clock. `sentAt` is the wall time (`Date.now()`) the request was sent,
+       a new field of `RunTimings` (T28a review): the round trip is measured with `performance.now`,
+       which may not advance while a device sleeps, and a writer may first see a record late, so the
+       second term alone is not a lower bound. The minute pads clock skew between the threads.
    - **Errors go in the safe direction.** A plan whose `now` line happens to equal the current hour is
      treated as day-bound, which only costs a run. The symbol index was rejected for this decision: a
      `now` written through a macro, or a `now` inside an unused macro, can mislead it in the unsafe
@@ -252,8 +255,9 @@ ADR-0017 and ADR-0020 (engine assets by content hash); ADR-0019 #5, #12 and #17.
 - **`checked()` may be answered from the cache.** A commit right after a reopen needs no run.
 - **Golden parity is unaffected:** no engine, bridge or protocol change. A new engine test checks
   that a result read back from the cache deep-equals a fresh run of every golden plan.
-- **Tests that measure an engine run after reloading a stored plan** opt out with
-  `?schedule-cache=off`. Samples are not cached, so the sample-based timing specs are unaffected.
+- **Tests that measure an engine run after reloading a plan** opt out with `?schedule-cache=off`.
+  Samples are cached too (decision 2), so this includes every spec that opens the same sample twice
+  in one test and expects a run (T28c lists them).
 - **ADR-0019 #12 is superseded** (amendment below).
 
 ## Alternatives considered
