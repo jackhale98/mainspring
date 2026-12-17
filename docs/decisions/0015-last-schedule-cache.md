@@ -209,6 +209,10 @@ ADR-0017 and ADR-0020 (engine assets by content hash); ADR-0019 #5, #12 and #17.
      IndexedDB holds at most one waiting write per plan (review, 2026-12-17).
    - **The key** is computed from `ws.texts()` in the same task, after checking the version again.
    - **`pagehide` forces nothing.** A missed write costs one run at the next open.
+   - **Main-thread cost (A7; user, 2026-12-17).** The put's structured clone runs on the main thread,
+     once, in the idle task. For `fedora-res` (549 KB as JSON) it took 39–52 ms at 4x CPU (median
+     43 ms over 9 quiet desktop-emulation runs; 7 ms at 1x). Accepted with a 60 ms limit for that
+     task, measured by the timing tier; the write stays on the main thread.
 
 10. **What the UI says.**
     - The status line is unchanged ("Scheduled", or as the result says): it is the engine's schedule
@@ -281,7 +285,7 @@ ADR-0017 and ADR-0020 (engine assets by content hash); ADR-0019 #5, #12 and #17.
   engine alone. But it misses the worker's JavaScript, and needs `manifest.json` fetched before the
   boot. A finer identity can come later (open question 3).
 - **Writing from the engine worker** (off the main thread, from the bridge's JSON). Needs a protocol
-  change. Kept as the fallback if the main-thread write misses its budget on large plans.
+  change. Not needed: the main-thread write was accepted at 60 ms (decision 9; user, 2026-12-17).
 - **The plan database, Dexie, `localStorage` or the Cache API.** Respectively: a version bump with
   the old-tab hazard; Apache-2.0 (ADR-0019 #5); too small and synchronous; needs `JSON.stringify`
   on the main thread.

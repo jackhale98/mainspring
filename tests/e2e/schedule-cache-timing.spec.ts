@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The last-schedule cache's main-thread cost (phase-4.md 35 A7; ADR-0015 #9), in the timing tier:
-// on `fedora-res` (a 549 KB result) at 4x CPU, the task that writes the entry (the key's
-// JSON.stringify and TextEncoder in the writer's idle task, then the put's structured clone) and
-// the task that reads it back on a reload (IndexedDB's deserialisation in the get's success task)
-// stay within 50 ms. The read's key runs in the app's start-up task, so that task is recorded, not
-// asserted. Chromium only (tracing and throttling); desktop asserts, Pixel 7 records. Writes
+// on `fedora-res` (a 549 KB result) at 4x CPU, the writer's key task (JSON.stringify and
+// TextEncoder in its idle task) and the tasks that read the entry back on a reload (IndexedDB's
+// deserialisation in the get's success task) stay within 50 ms, and the put's task (its structured
+// clone, the one idle-time save) within 60 ms (user, 2026-12-17: it measured 39-52 ms). The read's
+// key runs in the app's start-up task, so that task is recorded, not asserted. Chromium only (tracing and throttling); desktop asserts, Pixel 7 records. Writes
 // test-results/schedule-cache-timing-<project>.json with the environment and prints the same.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,8 +17,9 @@ import { tasksOfMarks, type MarkedTask } from './lib/trace-max-task';
 
 test.setTimeout(READY_TIMEOUT_MS * 3);
 
-/** A7's limit: no main-thread task over 50 ms from the key, the read or the write. */
+/** A7's limits: no main-thread task over 50 ms from the key or the read, nor over 60 ms from the put. */
 const LIMIT_MS = 50;
+const PUT_LIMIT_MS = 60;
 const KEY = 'mainspring:cache-key';
 const PUT = 'mainspring:cache-put';
 const GET = 'mainspring:cache-get';
@@ -89,7 +90,7 @@ async function traced(
 }
 
 test(
-	'the last-schedule cache on fedora-res at 4x CPU: its write and read tasks stay within 50 ms (A7)',
+	'the last-schedule cache on fedora-res at 4x CPU: its key and read tasks stay within 50 ms, its put within 60 ms (A7)',
 	{ tag: '@timing' },
 	async ({ page, browserName }, info) => {
 		test.skip(browserName !== 'chromium', 'Tracing and CPU throttling are Chromium only');
@@ -134,6 +135,8 @@ test(
 		];
 		const readTasks = [read.find((t) => t.mark === GET), read.find((t) => t.mark === GOT)];
 		const asserted = [...writeTasks, ...readTasks].map((t) => t?.taskMs ?? null);
+		const put = writeTasks[1]?.taskMs ?? null;
+		const others = [writeTasks[0], ...readTasks].map((t) => t?.taskMs ?? Infinity);
 		const report = {
 			environment: env,
 			note: 'taskMs: the main-thread task holding each mark (all it ran, not only the cache); putSyncMs: the put call alone (the structured clone). The read key shares the start-up task, so it is recorded, not asserted.',
@@ -143,7 +146,9 @@ test(
 				hit: hit[0] ?? null,
 				readKeyTask: read.find((t) => t.mark === KEY) ?? null,
 			},
-			maxAssertedMs: Math.max(...asserted.map((v) => v ?? Infinity)),
+			putMs: put,
+			putLimitMs: PUT_LIMIT_MS,
+			maxOtherMs: Math.max(...others),
 			limitMs: LIMIT_MS,
 		};
 		recordFile(`schedule-cache-timing-${info.project.name}`, report);
@@ -152,6 +157,9 @@ test(
 			asserted.every((v) => v !== null),
 			'each mark is in a main-thread task',
 		).toBe(true);
-		if (!isTouch(info)) expect(report.maxAssertedMs).toBeLessThanOrEqual(LIMIT_MS);
+		if (!isTouch(info)) {
+			expect(report.putMs, 'the put task').toBeLessThanOrEqual(PUT_LIMIT_MS);
+			expect(report.maxOtherMs, 'the key and read tasks').toBeLessThanOrEqual(LIMIT_MS);
+		}
 	},
 );
