@@ -99,3 +99,64 @@ export function maxMainThreadTask(trace: unknown, since = 0): MaxTask {
 		startUs: longest.ts ?? null,
 	};
 }
+
+/** The main-thread task that ran a mark, and the largest event inside it. */
+export interface MarkedTask {
+	/** The mark's name (`performance.mark`, category `blink.user_timing`). */
+	mark: string;
+	/** The holding event's name (`RunTask`, a microtask checkpoint, ...); null when none holds it. */
+	task: string | null;
+	/** Wall-clock milliseconds of the task; null when no main-thread task holds the mark. */
+	taskMs: number | null;
+	/** Thread CPU time of the task in milliseconds; null without `tdur`. */
+	taskCpuMs: number | null;
+	/** The largest event inside the task that is not the task itself, by name. */
+	what: string;
+}
+
+/**
+ * For each mark `performance.mark` left in the trace (by name, every occurrence in order), the
+ * outermost event on its renderer main thread that holds it: the top-level task, or a microtask
+ * checkpoint that Blink runs outside one. What a piece of page code cost the thread, whatever else
+ * ran with it.
+ */
+export function tasksOfMarks(trace: unknown, names: readonly string[]): MarkedTask[] {
+	const events = traceEventsOf(trace);
+	const mainThreads = new Set<string>();
+	for (const e of events)
+		if (e.ph === 'M' && e.name === 'thread_name' && e.args?.name === 'CrRendererMain')
+			mainThreads.add(`${e.pid}:${e.tid}`);
+	const on = (e: TraceEvent) => mainThreads.has(`${e.pid}:${e.tid}`);
+	const spans = events.filter(
+		(e) => e.ph === 'X' && on(e) && e.ts !== undefined && e.dur !== undefined,
+	);
+	const holds = (x: TraceEvent, ts: number) =>
+		ts >= (x.ts ?? 0) && ts <= (x.ts ?? 0) + (x.dur ?? 0);
+	const wanted = new Set(names);
+	const marks = events
+		.filter((e) => !!e.name && wanted.has(e.name) && e.ph !== 'X' && e.ts !== undefined && on(e))
+		.sort((a, b) => (a.ts ?? 0) - (b.ts ?? 0));
+	return marks.map((m) => {
+		const ts = m.ts ?? 0;
+		let t: TraceEvent | null = null;
+		for (const x of spans)
+			if (x.pid === m.pid && x.tid === m.tid && holds(x, ts) && (x.dur ?? 0) > (t?.dur ?? -1))
+				t = x;
+		let best: TraceEvent | null = null;
+		if (t)
+			for (const e of spans) {
+				if (e === t || e.pid !== t.pid || e.tid !== t.tid || TASK_NAMES.has(e.name ?? '')) continue;
+				if (!holds(t, e.ts ?? 0) || (e.dur ?? 0) >= (t.dur ?? 0)) continue;
+				if (!best || (e.dur ?? 0) > (best.dur ?? 0)) best = e;
+			}
+		return {
+			mark: m.name ?? '',
+			task: t?.name ?? null,
+			taskMs: t ? (t.dur ?? 0) / 1000 : null,
+			taskCpuMs: t?.tdur === undefined ? null : t.tdur / 1000,
+			what: best
+				? `${best.name}${best.args?.data?.type ? ` ${best.args.data.type}` : ''} ${((best.dur ?? 0) / 1000).toFixed(1)} ms`
+				: 'none',
+		};
+	});
+}
