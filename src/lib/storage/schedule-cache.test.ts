@@ -5,7 +5,7 @@
 // zones and the off switches. Lookups, writes, limits and quota are in schedule-cache.keep.test.ts,
 // the database in schedule-cache-db.test.ts, the property test in schedule-cache.property.test.ts.
 import { createHash } from 'node:crypto';
-import { IDBFactory } from 'fake-indexeddb';
+import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 import type { ScheduleRequest, ScheduleResult, WorkspacePath } from '../../engine/protocol';
 import { makeResult } from '../../engine/testing/fake-worker';
@@ -281,10 +281,13 @@ describe('the off switches (ADR-0015 #13)', () => {
 		expect(open).not.toHaveBeenCalled();
 	});
 
-	it('is on otherwise, and refuses a request with options, retain or fast unread', async () => {
+	it('is on otherwise, opens its database at once, and refuses a request with options, retain or fast unread', async () => {
 		const factory = new IDBFactory();
 		const open = vi.spyOn(factory, 'open');
+		const get = vi.spyOn(IDBObjectStore.prototype, 'get');
 		const cache = createScheduleCache({ factory, identity: ID });
+		// Warmed when made, so that the first lookup finds the connection (WebKit, ADR-0015 #8).
+		expect(open).toHaveBeenCalledTimes(1);
 		expect(await cache.lookup('sample:poc-sample', { ...request, retain: true })).toBeNull();
 		expect(
 			await cache.lookup('sample:poc-sample', {
@@ -292,8 +295,10 @@ describe('the off switches (ADR-0015 #13)', () => {
 				options: { now: '2026-01-05T09:00:00Z' },
 			}),
 		).toBeNull();
-		expect(open).not.toHaveBeenCalled();
+		expect(get).not.toHaveBeenCalled();
 		expect(await cache.lookup('sample:poc-sample', request)).toBeNull();
+		expect(get).toHaveBeenCalledTimes(1);
 		expect(open).toHaveBeenCalledTimes(1);
+		get.mockRestore();
 	});
 });

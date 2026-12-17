@@ -5,7 +5,7 @@
  * line), with an index on `ranFrom` so that trimming to the newest entries reads keys, never the
  * stored results. Part of the `schedule-cache` chunk; nothing else imports it.
  *
- * - **The connection** opens with the first call and is kept; when the browser closes it (storage
+ * - **The connection** opens with `warm` or the first call and is kept; when the browser closes it (storage
  *   cleared) or another tab asks for a newer version, it is closed and the next call opens it
  *   again. An open that has not settled after `OPEN_TIMEOUT_MS` (WebKit's can hang, ADR-0015 #8)
  *   rejects with a `TimeoutError`, the next call opens again, and a connection that still arrives
@@ -60,6 +60,14 @@ export class ScheduleDb {
 			throw e;
 		}));
 		return p;
+	}
+
+	/**
+	 * Starts opening the connection now, so that the first `get` finds it open: WebKit's first open
+	 * in a page can take most of the lookup's 500 ms (ADR-0015 #8). A failure is the next call's.
+	 */
+	warm(): void {
+		this.#open().catch(() => undefined);
 	}
 
 	/** One transaction on `last`; resolves with the request's result once it has committed. */

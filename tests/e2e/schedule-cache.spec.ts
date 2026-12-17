@@ -379,8 +379,8 @@ test.describe('A9: the engine details', () => {
 		expect(await schedules(page)).toBe(0);
 
 		let d = await details(page, info);
-		await expect(d).toContainText(REUSED);
-		await expect(d.getByRole('heading', { name: 'Last run' })).toHaveCount(0);
+		// The reuse line stands in place of the timings, under the same heading (ADR-0015 #10).
+		await expect(d.getByTestId('engine-reused')).toHaveText(REUSED);
 		await expect(d.getByText('Scheduler total')).toHaveCount(0);
 		const axe = await new AxeBuilder({ page })
 			.include('[data-testid="engine-info-details"]')
@@ -392,7 +392,7 @@ test.describe('A9: the engine details', () => {
 
 		await firstEdit(page);
 		d = await details(page, info);
-		await expect(d.getByRole('heading', { name: 'Last run' })).toBeVisible();
+		await expect(d.getByRole('heading', { name: 'Last run', exact: true })).toBeVisible();
 		await expect(d.getByText('Scheduler total')).toBeVisible();
 		await expect(d).not.toContainText(REUSED);
 	});

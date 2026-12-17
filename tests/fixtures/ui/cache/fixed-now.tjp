@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Feature: a tiny plan with a fixed `now` and no `${now}` or `${today}`, for the last-schedule
+# Feature: a tiny plan with a fixed `now` and none of the clock's macros, for the last-schedule
 # cache specs (schedule-cache.spec.ts; ADR-0015 #5): its result does not depend on the clock, so a
 # stored copy is reused on any later day. Opened through "Open files…", not registered as a sample.
 project cachefixed "Cache, fixed now" 2026-03-02 - 2026-04-30 {

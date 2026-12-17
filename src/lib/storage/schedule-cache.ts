@@ -322,6 +322,8 @@ export const createScheduleCache: CreateScheduleCacheFn = (o = {}) => {
 		return OFF;
 	}
 	const db = new ScheduleDb(factory);
+	// The cache is made when a plan opens, while it is read: the lookup then finds the connection.
+	db.warm();
 	const now = o.now ?? Date.now;
 	const storage = globalThis.navigator?.storage;
 	const estimate = o.estimate ?? (storage?.estimate ? () => storage.estimate() : null);

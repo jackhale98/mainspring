@@ -2,7 +2,7 @@
 // The last-schedule cache's database (ADR-0015 #7; schedule-cache-db.ts) on fake-indexeddb: its
 // name, version and store, values under their key as stored, trimming to the newest `ranFrom`
 // (never the entry just written), delete, clear, another tab's upgrade, and a failed open tried
-// again by the next call.
+// again by the next call, and `warm`.
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, it, vi } from 'vitest';
 import { makeResult } from '../../engine/testing/fake-worker';
@@ -110,6 +110,32 @@ describe('ScheduleDb', () => {
 		await expect(db.get(IDS[0]!)).rejects.toThrow('blocked');
 		fail = false;
 		expect(await db.get(IDS[0]!)).toBeUndefined();
+	});
+
+	it('warm opens the connection the next calls use, and a failed warm is tried again', async () => {
+		const factory = new IDBFactory();
+		const open = factory.open.bind(factory);
+		let opens = 0;
+		let fail = true;
+		factory.open = (name: string, version?: number) => {
+			opens += 1;
+			if (fail) throw new DOMException('blocked', 'SecurityError');
+			return open(name, version);
+		};
+		const failed = new ScheduleDb(factory);
+		failed.warm();
+		await new Promise((r) => setTimeout(r, 0));
+		fail = false;
+		expect(await failed.get(IDS[0]!)).toBeUndefined();
+		expect(opens).toBe(2);
+
+		opens = 0;
+		const db = new ScheduleDb(factory);
+		db.warm();
+		expect(opens).toBe(1);
+		await db.put(IDS[0]!, entry(1), 20);
+		expect(await db.get(IDS[0]!)).toEqual(entry(1));
+		expect(opens).toBe(1);
 	});
 
 	it('rejects an open that has not settled after OPEN_TIMEOUT_MS, opens again, and closes a late connection (review, 2026-12-17)', async () => {

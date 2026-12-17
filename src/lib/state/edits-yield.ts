@@ -14,3 +14,23 @@ export function afterPaint(timers: KeyTimers): Promise<void> {
 		else go();
 	});
 }
+
+/** What `afterFirstPaint` reads of `performance`. */
+export type PaintTimeline = Pick<Performance, 'getEntriesByName'>;
+
+/**
+ * Resolves once the page has had its first contentful paint: at once when it already has (a
+ * reload paints the static shell before the app starts), else as `afterPaint`. A lazy chunk that
+ * must never delay the first paint waits for this (the schedule cache, phase-4.md 35 A10, which
+ * `js-sizes.mjs` checks against the same entry): the next frame can come long after a reload's
+ * first paint while the app renders, more than the cache's 500 ms on WebKit.
+ */
+export function afterFirstPaint(
+	timers: KeyTimers,
+	perf: PaintTimeline | undefined = globalThis.performance,
+): Promise<void> {
+	if ((perf?.getEntriesByName?.('first-contentful-paint').length ?? 0) > 0) {
+		return Promise.resolve();
+	}
+	return afterPaint(timers);
+}
