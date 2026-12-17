@@ -2,11 +2,13 @@
 // The oracle of the fidelity suite is itself tested: what the printer records must be what it wrote,
 // the printer's record and the index must agree on every range, the generated plans must parse
 // cleanly, and the zones must fall where 7.2 puts new text.
+import { ChangeSet } from '@codemirror/state';
 import { describe, expect, it } from 'vitest';
+import type { ScheduleResult, TaskResult } from '../../src/engine/protocol';
 import { buildIndex } from '../../src/lib/tjp/index';
 import { syntaxIssues } from '../../src/lib/tjp/tree';
 import { createWorkspace } from '../../src/lib/workspace/workspace';
-import { attachedFrom, factsFromIndex } from './oracle';
+import { attachedFrom, factsFromIndex, goldenHints } from './oracle';
 import {
 	bodyInsertZone,
 	canonSem,
@@ -191,5 +193,56 @@ describe('zones follow 7.1 and 7.2', () => {
 		const body = f.byId.get('t')?.body;
 		const z = body ? bodyInsertZone(body, 9) : null;
 		expect(z && text.slice(z.to).startsWith('# about effort')).toBe(true);
+	});
+});
+
+describe('goldenHints carries hints through an edit as the app does', () => {
+	const text = [
+		'project p "P" 2026-01-05 +3m',
+		'task d "D" {',
+		'  task "A"',
+		'  task "B"',
+		'}',
+		'',
+	].join('\n');
+	const task = (id: string, parent: string | null, line: number): TaskResult => ({
+		id,
+		name: id,
+		parent,
+		source: { file: 'plan.tjp', line, column: null },
+		milestone: false,
+		scenarios: {},
+	});
+	const result: Omit<ScheduleResult, 'revision' | 'timings'> = {
+		ok: true,
+		project: null,
+		tasks: [task('d', null, 2), task('d._Task_2', 'd', 3), task('d._Task_3', 'd', 4)],
+		resources: [],
+		bookings: [],
+		messages: [],
+	};
+	const lines = (spec: { from: number; to?: number; insert: string }): Record<string, number> => {
+		const ws = createWorkspace({ entry: 'plan.tjp', files: { 'plan.tjp': text } });
+		const snap0 = ws.snapshot();
+		const changes = { 'plan.tjp': ChangeSet.of(spec, text.length) };
+		const base = { 'plan.tjp': snap0.files.get('plan.tjp')?.version ?? 0 };
+		expect(ws.apply({ id: 'e', intent: { type: 'test' }, base, changes })).toBe('applied');
+		const hints = goldenHints(result, snap0, { snap: ws.snapshot(), changes });
+		return Object.fromEntries(hints.tasks.map((h) => [h.id, h.line]));
+	};
+
+	it('keeps the hint of a line that a whole line is inserted before (nightly 2026-12-17)', () => {
+		// setAttr priority on `d` inserts its line at the start of the line of `task "A"`.
+		const at = text.indexOf('  task "A"');
+		expect(lines({ from: at, insert: '  priority 7\n' })).toEqual({
+			d: 2,
+			'd._Task_2': 4,
+			'd._Task_3': 5,
+		});
+	});
+
+	it('drops the hint of a line the edit changed, and keeps the others', () => {
+		const at = text.indexOf('"A"');
+		expect(lines({ from: at, to: at + 3, insert: '"Z"' })).toEqual({ d: 2, 'd._Task_3': 4 });
 	});
 });
