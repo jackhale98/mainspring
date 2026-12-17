@@ -86,6 +86,10 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
     accept). The property test now bounds from the common edits (`common-testing.ts`); the app could
     do the same with one more engine run in sync (a spec 26 change). Recommended: after the Phase 4
     gate.
+12. **Tabled (user, 2026-12-17): the merge as a portable tool.** A TaskJuggler-aware git merge
+    driver, mergetool and schedule check outside the app. Suggested path when it is taken up: after
+    the Phase 4 gate, an internal package (grammar, index, workspace, merge) with a one-file
+    `git-merge-tjp` command and an ADR; a repo of its own only once it has an outside user.
 
 ## Open items and watch list
 
