@@ -502,6 +502,9 @@
 		border-block-end: 1px solid var(--color-gantt-border);
 		font-size: var(--text-sm);
 	}
+	.adding .line + label {
+		margin-block-start: var(--space-2);
+	}
 	.adding .line {
 		display: flex;
 		flex-wrap: wrap;
