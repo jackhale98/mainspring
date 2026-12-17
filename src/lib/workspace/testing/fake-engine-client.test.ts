@@ -25,4 +25,13 @@ describe('FakeEngineClient early outcomes', () => {
 		c.done(1);
 		expect(() => c.schedule(request(2))).toThrow(/revision 1, which was never sent/);
 	});
+
+	it('holds nothing for a cancel of a revision not sent, as the real client', async () => {
+		const c = new FakeEngineClient();
+		c.cancel(1);
+		expect(c.cancelled).toEqual([1]);
+		const two = c.schedule(request(2));
+		c.done(2);
+		await expect(two).resolves.toMatchObject({ status: 'done' });
+	});
 });

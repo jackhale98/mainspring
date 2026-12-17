@@ -151,7 +151,9 @@ export class FakeEngineClient implements EngineClient {
 
 	cancel(revision: Revision): void {
 		this.cancelled.push(revision);
-		this.settle(revision, { status: 'cancelled', revision });
+		// As the real client (queue.ts): a revision not sent, such as a start run still asking the
+		// last-schedule cache when its runner is disposed, has nothing to cancel, and holds nothing.
+		if (this.#open.has(revision)) this.settle(revision, { status: 'cancelled', revision });
 	}
 
 	onState(listener: (s: EngineState) => void): () => void {
