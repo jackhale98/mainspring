@@ -4,7 +4,8 @@
 // written and when (2 s after the last eligible record, in an idle task, not while a run is open,
 // never a cached record or an older one, a sample's text as opened only), `ranFrom` and `clock`,
 // the identity and day rules on reopen (A2, A3), the quota rules (A8), drop, the timeout and
-// errors as misses.
+// errors as misses. (Over 400 lines: every case runs on one rig of runner, client and database;
+// schedule-cache.test.ts has the pure rules.)
 import { IDBFactory, IDBObjectStore as FDBObjectStore } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ScheduleRequest, ScheduleResult } from '../../engine/protocol';

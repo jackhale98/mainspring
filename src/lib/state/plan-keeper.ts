@@ -28,6 +28,9 @@
  *   read-only tab too; `Kept` writes the plan's schedule while this tab holds the lock, under the
  *   plan's id (for a plan opened unstored, once its first save stored it), and stops when the
  *   plan closes or the lock goes; `remove` drops the entry.
+ *
+ * (About 410 lines: `Kept` owns the autosave, the lock and the cache's writer together, because
+ * each one stops when the lock goes; splitting them would pass that state between modules.)
  */
 import type { ScheduleRequest, ScheduleResult } from '../../engine/protocol';
 import { strings } from '../strings';

@@ -4,7 +4,8 @@
 // unstored stored whole by its first save with the sample's preferences copied once, a lost lock
 // that stops the saves, and changes that a lost plan leaves unstored, which are reported (T4
 // re-check N1), and its part of the last-schedule cache (ADR-0015: the lookup, the writer while
-// the lock is held, drop on remove). On fake-indexeddb and the fake lock manager.
+// the lock is held, drop on remove). On fake-indexeddb and the fake lock manager. (Over 400 lines:
+// the cases share one rig of store, locks and host; a second file would repeat it.)
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
