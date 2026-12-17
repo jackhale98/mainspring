@@ -31,11 +31,24 @@
  * engine-specialist): `ScheduleChecker` below, which `ScheduleRunner` extends (T7). So does
  * `OtherScheduler` (T7, phase-4.md 26): the two other sides of a merge, scheduled on the runner's
  * client in its revision sequence, for the "needs review" count.
+ *
+ * The last schedule of an unchanged plan (ADR-0015; phase-4.md 35.1, T28a contract, T28b
+ * implements it): the start run may be answered by `ScheduleRunnerOptions.first` instead of the
+ * engine, and its record is then `RunRecord.cached`. Contract notes (T28a), against 35.1:
+ * - `RunRecord.timings` is null for a cached record (ADR-0015 #12), not only `RunnerState.timings`:
+ *   nothing ran in this session, and the result's own `timings` are an earlier run's.
+ * - The runner bounds the wait for `first` itself (`FIRST_WAIT_MS`): the 500 ms of ADR-0015 #8 must
+ *   cover loading the cache chunk too, which the cache's own `lookup` timeout cannot see.
+ * - 35.1's "once a newer run has been sent" is made exact: a miss is sent unless a newer revision
+ *   was taken on the client meanwhile, which the client's rule needs (a revision above all before).
+ * - While `first` is awaited the start run counts as open, as if sent: `pending` is true, and
+ *   `checked` and `scheduleOther` wait for it.
  */
 import type { EngineClient, EngineState } from '../../engine/client';
 import type {
 	EngineError,
 	Revision,
+	ScheduleRequest,
 	ScheduleResult,
 	Timings,
 	WorkspacePath,
@@ -99,7 +112,19 @@ export interface RunRecord {
 	/** Engine hints in the lines that were sent; `state.hints` has them mapped. */
 	readonly hints: EngineHints;
 	readonly finish: Finish | null;
-	readonly timings: RunTimings;
+	/** Null exactly when `cached`: no run of this session produced the result. */
+	readonly timings: RunTimings | null;
+	/**
+	 * Shown from the last-schedule cache (`ScheduleRunnerOptions.first`), not run in this session
+	 * (ADR-0015 #8). In every other way it is a record like any: the start run's `revision`, with
+	 * `result.revision` set to it; `workspaceVersion` the snapshot whose request was answered;
+	 * placed and derived as an engine result; `latest` false when a newer run was open as the answer
+	 * arrived; and it answers `checked` (6.5). Its `timings` are null, so `RunnerState.timings` is
+	 * null while it is `latest`. The result's own `timings` are those of the earlier run and are
+	 * never shown. Absent on every record the engine sent in this session; the cache never writes a
+	 * cached record (ADR-0015 #9).
+	 */
+	readonly cached?: true;
 }
 
 export interface RunnerFailure {
@@ -142,6 +167,8 @@ export interface RunnerState {
 	/**
 	 * The timings of the newest outcome: the latest result's, or null when a newer run failed
 	 * (its round trip is `failure.roundTripMs`), so a failed run never shows an older run's times.
+	 * Null too while `latest` is `cached` (ADR-0015 #10: the engine details say the schedule was
+	 * reused); the first engine result after it brings them back.
 	 */
 	readonly timings: RunTimings | null;
 	readonly failure: RunnerFailure | null;
@@ -245,6 +272,35 @@ export interface ScheduleRunnerOptions {
 	/** Schedule the workspace at once when the runner starts; default true. */
 	runAtStart?: boolean;
 	/**
+	 * An answer to the start run from somewhere other than the engine: the last-schedule cache
+	 * (ADR-0015 #8; storage/schedule-cache.ts). `AppState`'s `#load` passes `Opening.cached` here
+	 * and leaves `runAtStart` as it is.
+	 *
+	 * - **When.** Only the start run asks, and only once: never without `runAtStart`, never for a
+	 *   later run. It is called while `createScheduleRunner` runs (the start run is posted in the
+	 *   constructor), so it must not use the runner.
+	 * - **The request.** The start run takes its revision from the client's sequence and builds its
+	 *   request from its snapshot (`scheduleRequestOf`), as every run does. `first` gets exactly that
+	 *   request, the one a miss sends. Only `files` and `entry` say which text it is.
+	 * - **The answer.** A result for exactly that request's text, or null to send the request. A
+	 *   rejection or a throw counts as null, and so does no answer within `FIRST_WAIT_MS` of the call
+	 *   (the chunk loading and the database opening included); an answer after that is dropped.
+	 * - **While it waits** the start run is open as if it were sent: `pending` is true, nothing is
+	 *   shown ("Starting engine…" or "Scheduling…"), `changed('now')` at the same version sends
+	 *   nothing, and `scheduleOther` waits for it.
+	 * - **A hit** settles the start run as an outcome `done` with `{ ...result, revision }`, never
+	 *   going to the client: shown as an engine result is (placed in the snapshot whose request was
+	 *   answered, mapped through the edits made since), recorded with `cached: true` and `timings`
+	 *   null. `latest` is false when a newer run is open by then; an answer that arrives after a
+	 *   newer result is ignored, as any older outcome is.
+	 * - **A miss** sends the request to the client then, with the revision it already has, unless a
+	 *   newer revision was taken on the client meanwhile (a change sent a newer run): the client
+	 *   would refuse it, so the start run settles `superseded` and is never sent. The round trip of a
+	 *   request sent after a miss starts when it is sent.
+	 * - **Disposed** while it waits: the answer is dropped and nothing is sent.
+	 */
+	first?: (request: ScheduleRequest) => Promise<ScheduleResult | null>;
+	/**
 	 * How long one idle task may keep scanning files (default `SLICE_MS`); every other step ends
 	 * its task. 0 takes one step per task (tests).
 	 */
@@ -252,6 +308,11 @@ export interface ScheduleRunnerOptions {
 }
 
 export const DEFAULT_DEBOUNCE_MS = 300;
+/**
+ * The longest the start run waits for `ScheduleRunnerOptions.first` before it sends its request
+ * (ADR-0015 #8: IndexedDB can hang in WebKit).
+ */
+export const FIRST_WAIT_MS = 500;
 /**
  * A pause in typing that must pass before the index follows the text. Rebuilding it after every
  * keystroke put a 15 to 40 ms task between keystrokes on large plans (T21 audit).
