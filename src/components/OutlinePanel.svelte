@@ -28,8 +28,21 @@
 			| undefined;
 		/** The empty state's pointer to Text (the phone's Plan tab: the editor is another tab). */
 		ontext?: (() => void) | undefined;
+		/**
+		 * The phone's Plan tab: a tap on a task only selects it (so the + menu can add after it or
+		 * under it) and the selected row has "Show in text". Resources keep revealing on a tap.
+		 */
+		selectOnly?: boolean;
 	}
-	let { app, showTitle = true, views, showResources = true, add, ontext }: Props = $props();
+	let {
+		app,
+		showTitle = true,
+		views,
+		showResources = true,
+		add,
+		ontext,
+		selectOnly = false,
+	}: Props = $props();
 </script>
 
 <div class="panel">
@@ -53,7 +66,8 @@
 				errors={app.errors}
 				emptyText={strings.outline.noTasks}
 				ontoggle={(k) => app.toggleNode(k)}
-				onselect={(n) => app.revealNode(n)}
+				onselect={(n) => (selectOnly ? app.selectTask(n.key) : app.revealNode(n))}
+				onreveal={selectOnly ? (n) => app.revealNode(n) : undefined}
 				view={views?.tasks}
 			/>
 		{/if}

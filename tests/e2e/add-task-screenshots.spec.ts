@@ -94,7 +94,6 @@ test.describe('add task screenshots', () => {
 			await expect(plan.getByRole('treeitem').first()).toBeVisible();
 			await shoot(page, 'pixel-7', 'plan-tab-idle');
 			await plan.locator('[role="treeitem"][data-key="task:launch"]').tap();
-			await page.getByRole('tab', { name: 'Plan', exact: true }).tap();
 			await plan.getByTestId('add-task').tap();
 			await expect(page.getByRole('menuitem', { name: 'Add subtask' })).toBeVisible();
 			await shoot(page, 'pixel-7', 'plan-tab-menu');

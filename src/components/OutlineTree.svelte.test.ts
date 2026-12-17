@@ -48,7 +48,7 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-function show(view = newOutlineView(), onselect = vi.fn()) {
+function show(view = newOutlineView(), onselect = vi.fn(), onreveal?: (n: unknown) => void) {
 	const target = document.createElement('div');
 	document.body.append(target);
 	mounted.push(
@@ -62,6 +62,7 @@ function show(view = newOutlineView(), onselect = vi.fn()) {
 				emptyText: 'none',
 				ontoggle: () => undefined,
 				onselect,
+				onreveal,
 				view,
 			},
 		}),
@@ -97,5 +98,52 @@ describe('OutlineTree view', () => {
 		const { target } = show();
 		expect(target.querySelector<HTMLElement>('.scroller')?.scrollTop).toBe(0);
 		expect(target.querySelectorAll('[aria-selected="true"]')).toHaveLength(0);
+	});
+});
+
+describe('OutlineTree with a separate "Show in text" (the phone Plan tab)', () => {
+	const reveal = (target: HTMLElement) =>
+		target.querySelectorAll<HTMLButtonElement>('button.reveal');
+
+	it('has no button until a row is selected, then one on that row only', async () => {
+		const { target } = show(newOutlineView(), vi.fn(), vi.fn());
+		expect(reveal(target)).toHaveLength(0);
+		target.querySelector<HTMLElement>('[data-key="task:b"]')?.click();
+		await tick();
+		const buttons = reveal(target);
+		expect(buttons).toHaveLength(1);
+		expect(buttons[0]?.closest('[role="treeitem"]')?.getAttribute('data-key')).toBe('task:b');
+		expect(buttons[0]?.getAttribute('aria-label')).toBe('Show in text');
+	});
+
+	it('a tap only selects; the button alone reveals', async () => {
+		const onselect = vi.fn();
+		const onreveal = vi.fn();
+		const { target } = show(newOutlineView(), onselect, onreveal);
+		target.querySelector<HTMLElement>('[data-key="task:b"]')?.click();
+		await tick();
+		expect(onselect).toHaveBeenCalledOnce();
+		expect(onreveal).not.toHaveBeenCalled();
+		reveal(target)[0]?.click();
+		expect(onreveal).toHaveBeenCalledOnce();
+		expect(onselect).toHaveBeenCalledOnce();
+	});
+
+	it("a key on the button is the button's, not the row's", async () => {
+		const onselect = vi.fn();
+		const { target } = show(newOutlineView(), onselect, vi.fn());
+		target.querySelector<HTMLElement>('[data-key="task:b"]')?.click();
+		await tick();
+		const ev = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+		reveal(target)[0]?.dispatchEvent(ev);
+		expect(ev.defaultPrevented).toBe(false);
+		expect(onselect).toHaveBeenCalledOnce();
+	});
+
+	it('without onreveal (outline drawer, sidebar) there is no button', async () => {
+		const { target } = show();
+		target.querySelector<HTMLElement>('[data-key="task:b"]')?.click();
+		await tick();
+		expect(reveal(target)).toHaveLength(0);
 	});
 });

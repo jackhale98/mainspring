@@ -3,7 +3,7 @@
 // a syntax error is marked, and the page has no axe violations in either colour scheme. The full
 // end-to-end suite is T20's (tests/e2e/text-mode.spec.ts).
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { settledValue } from './lib/settle';
 
 const READY_TIMEOUT_MS = 120_000;
@@ -26,6 +26,17 @@ const finish = (page: Page) => page.getByRole('group', { name: 'Plan status' }).
 async function showOutline(page: Page): Promise<void> {
 	const tab = page.getByRole('tab', { name: 'Plan', exact: true });
 	if (await tab.isVisible()) await tab.click();
+}
+
+/**
+ * Selects an outline row and shows its declaration. On a phone's Plan tab a tap only selects
+ * (polish 23): the selected row's "Show in text" button opens the Text tab.
+ */
+async function revealInText(page: Page, row: Locator): Promise<void> {
+	await row.click();
+	if (await page.getByRole('tab', { name: 'Plan', exact: true }).isVisible()) {
+		await row.getByRole('button', { name: /in text$/ }).click();
+	}
 }
 
 test.describe('text mode', () => {
@@ -105,10 +116,10 @@ test.describe('text mode', () => {
 	}) => {
 		await openApp(page);
 		await showOutline(page);
-		await page
-			.getByRole('tree', { name: 'Tasks' })
-			.getByRole('treeitem', { name: /Rollout/ })
-			.click();
+		await revealInText(
+			page,
+			page.getByRole('tree', { name: 'Tasks' }).getByRole('treeitem', { name: /Rollout/ }),
+		);
 		await expect(page.locator('.cm-activeLine')).toBeVisible();
 		await expect(page.locator('.cm-activeLine')).toContainText('task rollout');
 		// A mouse or keyboard user gets the editor; on touch, focus would raise the keyboard.

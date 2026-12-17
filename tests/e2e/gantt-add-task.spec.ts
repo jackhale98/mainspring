@@ -5,6 +5,7 @@
 // are open (the phone's sheet) with the name focused and selected; the text has the new task; the
 // name typed is a second undo step. The control is a 44 px target on a coarse pointer and has an
 // accessible name. The screenshots are add-task-screenshots.spec.ts.
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { openHistoryFromUndo } from './lib/finger';
 import { READY_TIMEOUT_MS, Rig, isTouch } from './lib/gantt-rig';
@@ -254,7 +255,6 @@ test.describe('Add task (+) on the Plan tab', () => {
 		const before = await rig.text();
 		await openPlan(page, rig);
 		await page.locator('#panel-plan').locator('[role="treeitem"][data-key="task:launch"]').tap();
-		await page.getByRole('tab', { name: 'Plan', exact: true }).tap();
 		await expect(planAdd(page)).toHaveAttribute('aria-haspopup', 'menu');
 		await planAdd(page).tap();
 		await page.getByRole('menuitem', { name: 'Add task after' }).tap();
@@ -263,6 +263,101 @@ test.describe('Add task (+) on the Plan tab', () => {
 			before.replace(
 				'  responsible dev1\n}\n\n',
 				'  responsible dev1\n}\n\ntask new_task "New task"\n\n',
+			),
+		);
+		await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+		await page.getByTestId('undo').click();
+		await expect.poll(() => rig.text()).toBe(before);
+	});
+
+	test('a tap selects the row and stays on the Plan tab; Show in text is its own button', async ({
+		page,
+	}, info) => {
+		const rig = await Rig.open(page, info);
+		await openPlan(page, rig);
+		const tab = (name: string) => page.getByRole('tab', { name, exact: true });
+		const item = (key: string) =>
+			page.locator('#panel-plan').locator(`[role="treeitem"][data-key="${key}"]`);
+		const show = (key: string) => item(key).getByRole('button', { name: /in text$/ });
+		await expect(page.locator('#panel-plan').getByRole('button', { name: /in text$/ })).toHaveCount(
+			0,
+		);
+		await item('task:launch').tap();
+		await expect(item('task:launch')).toHaveAttribute('aria-selected', 'true');
+		await expect(tab('Plan')).toHaveAttribute('aria-selected', 'true');
+		await expect(tab('Text')).toHaveAttribute('aria-selected', 'false');
+		// One button, on the selected row only: a whole tap target, named for the task.
+		await expect(page.locator('#panel-plan').getByRole('button', { name: /in text$/ })).toHaveCount(
+			1,
+		);
+		await expect(show('task:launch')).toBeVisible();
+		const box = await show('task:launch').boundingBox();
+		expect(box?.width).toBeGreaterThanOrEqual(44);
+		expect(box?.height).toBeGreaterThanOrEqual(44);
+		// heading-order is the Plan panel's own h3 ("Tasks") with no h2 above it in this scope: not this
+		// change's, and a page-wide scope would not see it.
+		const axe = await new AxeBuilder({ page })
+			.include('#panel-plan')
+			.disableRules(['heading-order'])
+			.analyze();
+		expect(axe.violations).toEqual([]);
+		// The selection is the app's: the Gantt has it too.
+		await tab('Gantt').tap();
+		await expect(rig.row('task:launch')).toHaveAttribute('aria-selected', 'true');
+		await tab('Plan').tap();
+		await expect(item('task:launch')).toHaveAttribute('aria-selected', 'true');
+		// Another tap moves the selection and the button with it; still no jump.
+		await item('task:design').tap();
+		await expect(show('task:design')).toBeVisible();
+		await expect(show('task:launch')).toHaveCount(0);
+		await expect(tab('Plan')).toHaveAttribute('aria-selected', 'true');
+		// The button opens the Text tab at the task's declaration.
+		await show('task:design').tap();
+		await expect(tab('Text')).toHaveAttribute('aria-selected', 'true');
+		await expect(page.locator('.cm-activeLine')).toContainText('task design', {
+			timeout: READY_TIMEOUT_MS,
+		});
+	});
+
+	test('keyboard: Enter selects and stays; Tab reaches Show in text, which opens the text', async ({
+		page,
+	}, info) => {
+		const rig = await Rig.open(page, info);
+		await openPlan(page, rig);
+		const item = page.locator('#panel-plan').locator('[role="treeitem"][data-key="task:launch"]');
+		await item.focus();
+		await page.keyboard.press('Enter');
+		await expect(item).toHaveAttribute('aria-selected', 'true');
+		await expect(page.getByRole('tab', { name: 'Plan', exact: true })).toHaveAttribute(
+			'aria-selected',
+			'true',
+		);
+		await page.keyboard.press('Tab');
+		await expect(item.getByRole('button', { name: /in text$/ })).toBeFocused();
+		await page.keyboard.press('Enter');
+		await expect(page.getByRole('tab', { name: 'Text', exact: true })).toHaveAttribute(
+			'aria-selected',
+			'true',
+		);
+		await expect(page.locator('.cm-activeLine')).toContainText('task launch', {
+			timeout: READY_TIMEOUT_MS,
+		});
+	});
+
+	test('a task selected: Add subtask puts it under that task; Undo removes it', async ({
+		page,
+	}, info) => {
+		const rig = await Rig.open(page, info);
+		const before = await rig.text();
+		await openPlan(page, rig);
+		await page.locator('#panel-plan').locator('[role="treeitem"][data-key="task:design"]').tap();
+		await planAdd(page).tap();
+		await page.getByRole('menuitem', { name: 'Add subtask' }).tap();
+		await expectNameReady(page, 'task:design.new_task');
+		expect(await rig.text()).toBe(
+			before.replace(
+				'    depends !docs\n  }\n}\n',
+				'    depends !docs\n  }\n  task new_task "New task"\n}\n',
 			),
 		);
 		await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
