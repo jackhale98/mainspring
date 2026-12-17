@@ -89,6 +89,7 @@ export class FakeRunner {
 				processMs: 0,
 				longestTaskMs: 0,
 				shownMs: 0,
+				sentAt: 0,
 			},
 		};
 		this.#latest = record;

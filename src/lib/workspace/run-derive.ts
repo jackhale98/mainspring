@@ -56,6 +56,8 @@ export interface Sent {
 	readonly snapshot: WorkspaceSnapshot;
 	/** `Timers.now()` when it was sent. */
 	readonly at: number;
+	/** `Date.now()` when it was sent (`RunTimings.sentAt`). */
+	readonly wall: number;
 }
 
 /** A result that arrived and waits to be shown. */
@@ -67,6 +69,8 @@ export interface Arrival {
 	readonly at: number;
 	/** `Timers.now()` when its round trip started (`RunTimings.roundTripMs`). */
 	readonly started: number;
+	/** The answer of `ScheduleRunnerOptions.first`, not the engine's (`RunRecord.cached`). */
+	readonly cached?: true;
 }
 
 /** What showing a result produced, for the runner's record of it. */

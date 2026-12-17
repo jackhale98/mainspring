@@ -25,7 +25,7 @@ function setup(files: Record<string, string> = { 'plan.tjp': PLAN }): {
 function arrival(ws: Workspace, over: Parameters<typeof result>[1] = {}, revision = 1): Arrival {
 	const snapshot = ws.snapshot();
 	return {
-		sent: { revision, snapshot, at: 0 },
+		sent: { revision, snapshot, at: 0, wall: 0 },
 		started: 0,
 		result: result(revision, over),
 		latest: true,
