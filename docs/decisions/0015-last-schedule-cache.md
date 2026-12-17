@@ -178,7 +178,8 @@ ADR-0017 and ADR-0020 (engine assets by content hash); ADR-0019 #5, #12 and #17.
    - **The engine still boots.** The client starts its worker when it is created, so the first edit
      schedules normally (an ordinary full request with the next revision).
    - **A miss, a read error, or no answer within 500 ms of the engine being ready** (IndexedDB can
-     hang in WebKit; the 500 ms includes opening the database) sends the request to the client:
+     hang in WebKit; once the engine is ready, the 500 ms include opening the database) sends the
+     request to the client:
      today's behaviour. A late answer is dropped.
      - Amended (user, 2026-12-17): the 500 ms count from the engine's `ready`, not from the call.
        While the engine boots no run can start, so waiting for the cache then costs nothing. On

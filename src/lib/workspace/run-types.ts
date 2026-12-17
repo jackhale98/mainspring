@@ -37,8 +37,9 @@
  * engine, and its record is then `RunRecord.cached`. Contract notes (T28a), against 35.1:
  * - `RunRecord.timings` is null for a cached record (ADR-0015 #12), not only `RunnerState.timings`:
  *   nothing ran in this session, and the result's own `timings` are an earlier run's.
- * - The runner bounds the wait for `first` itself (`FIRST_WAIT_MS`): the 500 ms of ADR-0015 #8 must
- *   cover loading the cache chunk too, which the cache's own `lookup` timeout cannot see.
+ * - The runner bounds the wait for `first` itself (`FIRST_WAIT_MS`, counted from the engine's
+ *   `ready` since ADR-0015 #8 was amended, user 2026-12-17): the 500 ms must cover loading the
+ *   cache chunk too, which the cache's own `lookup` timeout cannot see.
  * - 35.1's "once a newer run has been sent" is made exact: a miss is sent unless a newer revision
  *   was taken on the client meanwhile, which the client's rule needs (a revision above all before).
  * - While `first` is awaited the start run counts as open, as if sent: `pending` is true, and

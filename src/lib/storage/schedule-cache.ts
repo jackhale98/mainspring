@@ -87,9 +87,9 @@
  *   `seenAt − roundTripMs − shownMs`, less 60 s (ADR-0015 #5 as amended, T28a review). Never later
  *   than ADR-0015's value, so the change can only cost a run.
  * - `lookup`'s own timeout stays (it never leaves a caller waiting), but the 500 ms rule of #8 is
- *   the runner's (`FIRST_WAIT_MS`, run-types.ts), which also covers loading this chunk. Since the
- *   runner's 500 ms count from the engine being ready (user, 2026-12-17), `lookup`'s own bound is
- *   the hang limit, `LOOKUP_TIMEOUT_MS`: a slow open while the engine boots still answers.
+ *   the runner's (`FIRST_WAIT_MS`, run-types.ts), counted from the engine being ready (user,
+ *   2026-12-17), and it covers loading this chunk. `lookup`'s own bound is the hang limit,
+ *   `LOOKUP_TIMEOUT_MS`: a slow open while the engine boots still answers.
  *
  * ## Implementation notes (T28b)
  *

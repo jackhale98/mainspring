@@ -24,9 +24,10 @@
  *   already received are ignored.
  * - The start run may be answered by `first` (the last-schedule cache, ADR-0015 #8; run-types.ts
  *   `ScheduleRunnerOptions.first`): it asks once, with the request it would send, and waits while
- *   the engine boots and at most `FIRST_WAIT_MS` after it is ready (user, 2026-12-17). A hit is settled as the engine's outcome `done` would be and recorded
- *   `cached`; a miss sends the request then, or settles `superseded` when a newer run was sent
- *   meanwhile (its revision is above the start run's).
+ *   the engine boots and at most `FIRST_WAIT_MS` after it is ready (user, 2026-12-17). A hit is
+ *   settled as the engine's outcome `done` would be and recorded `cached`; a miss sends the
+ *   request then, or settles `superseded` when a newer run was sent meanwhile (its revision is
+ *   above the start run's).
  *
  * Results
  * - A result is shown in an idle task, in one published state with its engine diagnostics:

@@ -259,7 +259,10 @@ describe('reusable (ADR-0015 #4, #5)', () => {
 
 describe('the off switches (ADR-0015 #13)', () => {
 	const request: ScheduleRequest = { ...REQ, revision: 1 };
-	afterEach(() => vi.unstubAllGlobals());
+	afterEach(() => {
+		vi.unstubAllGlobals();
+		vi.restoreAllMocks();
+	});
 
 	async function answersAsEmpty(cache: ScheduleCache): Promise<void> {
 		expect(await cache.lookup('sample:poc-sample', request)).toBeNull();
@@ -299,6 +302,5 @@ describe('the off switches (ADR-0015 #13)', () => {
 		expect(await cache.lookup('sample:poc-sample', request)).toBeNull();
 		expect(get).toHaveBeenCalledTimes(1);
 		expect(open).toHaveBeenCalledTimes(1);
-		get.mockRestore();
 	});
 });

@@ -250,6 +250,34 @@ describe('a miss', () => {
 		expect(client.requests.map((q) => q.revision)).toEqual([2, 3]);
 	});
 
+	it('arms no wait once answered: a hit before the engine is ready sends nothing after it', async () => {
+		const versions = await client.ready();
+		let booted: () => void = () => undefined;
+		client.ready = () => new Promise((resolve) => (booted = () => resolve(versions)));
+		const r = start();
+		answer(stored());
+		await shown();
+		booted();
+		await flush();
+		vi.advanceTimersByTime(FIRST_WAIT_MS * 2);
+		await flush();
+		expect(client.requests).toEqual([]);
+		expect(r.state.latest).toMatchObject({ revision: 1, cached: true });
+	});
+
+	it('counts a ready() that throws as ready: a miss after FIRST_WAIT_MS', async () => {
+		client.ready = () => {
+			throw new Error('no worker');
+		};
+		start();
+		vi.advanceTimersByTime(FIRST_WAIT_MS - 1);
+		await flush();
+		expect(client.requests).toEqual([]);
+		vi.advanceTimersByTime(1);
+		await flush();
+		expect(client.requests.map((q) => q.revision)).toEqual([1]);
+	});
+
 	it('settles superseded, never sent, when an edit sent a newer run meanwhile', async () => {
 		const r = start();
 		applyEdit(ws, 'setAttr', 'effort 2d', 'effort 3d');

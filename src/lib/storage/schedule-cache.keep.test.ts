@@ -6,7 +6,7 @@
 // the identity and day rules on reopen (A2, A3), the quota rules (A8), drop, the timeout and
 // errors as misses. (Over 400 lines: every case runs on one rig of runner, client and database;
 // schedule-cache.test.ts has the pure rules.)
-import { IDBFactory, IDBObjectStore as FDBObjectStore } from 'fake-indexeddb';
+import { IDBDatabase, IDBFactory, IDBObjectStore as FDBObjectStore } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ScheduleRequest, ScheduleResult } from '../../engine/protocol';
 import { createScheduleRunner, type ScheduleRunner } from '../workspace/schedule-runner';
@@ -55,6 +55,7 @@ beforeEach(() => {
 afterEach(() => {
 	for (const s of stops) s();
 	runner?.dispose();
+	vi.restoreAllMocks();
 	vi.useRealTimers();
 	delete process.env.TZ;
 });
@@ -357,13 +358,29 @@ describe('failures are misses, never shown (ADR-0015 #7, #8)', () => {
 		expect(got).toBeNull();
 	});
 
-	it('waits past 500 ms by default: a hung open answers null at its own limit', async () => {
+	it('waits past 500 ms by default: a hung open answers null at the open limit', async () => {
 		expect(LOOKUP_TIMEOUT_MS).toBeGreaterThan(OPEN_TIMEOUT_MS);
 		factory.open = () => ({}) as IDBOpenDBRequest;
 		const cache = cacheOf();
 		let got: ScheduleResult | null | undefined;
 		void cache.lookup(PLAN_ID, requestNow()).then((r) => (got = r));
 		vi.advanceTimersByTime(OPEN_TIMEOUT_MS - 1);
+		await settle();
+		expect(got).toBeUndefined();
+		vi.advanceTimersByTime(1);
+		await settle();
+		expect(got).toBeNull();
+	});
+
+	it('answers null at LOOKUP_TIMEOUT_MS when the database opens but the read never ends', async () => {
+		const cache = cacheOf();
+		await settle();
+		vi.spyOn(IDBDatabase.prototype, 'transaction').mockImplementation(
+			() => ({ objectStore: () => ({ get: () => ({}) }) }) as unknown as IDBTransaction,
+		);
+		let got: ScheduleResult | null | undefined;
+		void cache.lookup(PLAN_ID, requestNow()).then((r) => (got = r));
+		vi.advanceTimersByTime(LOOKUP_TIMEOUT_MS - 1);
 		await settle();
 		expect(got).toBeUndefined();
 		vi.advanceTimersByTime(1);

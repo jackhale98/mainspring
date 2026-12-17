@@ -163,7 +163,7 @@ test(
 			},
 			putMs: put,
 			putLimitMs: PUT_LIMIT_MS,
-			maxOtherMs: Math.max(...others),
+			maxOtherMs: chromium ? Math.max(...others) : null,
 			limitMs: LIMIT_MS,
 		};
 		recordFile(`schedule-cache-timing-${info.project.name}`, report);
