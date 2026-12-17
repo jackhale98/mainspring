@@ -11,7 +11,10 @@
  *   entry file. The id is the given one (`id-collision` when any resource has it,
  *   TaskJuggler's resource_exists; `invalid-value` when it is not an id) or a slug of the name
  *   with an `_n` suffix on collision. Names holding `${`, `$(` or a line break are `unsafe-text`.
- *   Attribute values are checked as `setResourceAttr` checks them.
+ *   Attribute values are checked as `setResourceAttr` checks them. `members` go in the body after
+ *   the attributes (so they inherit them), one `resource <id> "<name>"` line each, under the same
+ *   name and id rules; a member id is slugged around existing resources, every given id and the
+ *   ids chosen before it, and a given id that repeats another given one is `id-collision`.
  * - `deleteResource` removes the block with its attached comments, the `supplement resource`
  *   blocks of its subtree, and every `allocate`, `responsible` and `managers` item naming the
  *   subtree (7.2 list rules: a list left empty goes with its line). `unfixable-reference` for
@@ -105,33 +108,70 @@ function siblingsOf(
 	);
 }
 
+/** The printed name, or the refusal `checkSafeText` and `printString` give (module comment). */
+function printedName(name: string, at: readonly SourceRange[]): string | Refused {
+	const unsafe = checkSafeText(name, at);
+	if (unsafe) return unsafe;
+	const printed = printString(name);
+	return printed.ok ? printed.value : refused('unsafe-text', at);
+}
+
+/**
+ * The ids of a new resource and its members (module comment): given ids are checked, the others
+ * slugged around existing resources, every given id and the ids chosen before.
+ */
+function newIds(
+	ctx: EditContext,
+	wanted: ReadonlyArray<{ readonly name: string; readonly id?: string | undefined }>,
+	at: readonly SourceRange[],
+): string[] | Refused {
+	const given = new Set<string>();
+	for (const w of wanted) {
+		if (w.id === undefined) continue;
+		if (!isId(w.id)) return refused('invalid-value', at);
+		const other = ctx.index.resources.get(w.id);
+		if (other) return refused('id-collision', [other.decl.header]);
+		if (given.has(w.id)) return refused('id-collision', at);
+		given.add(w.id);
+	}
+	const used = new Set<string>();
+	const taken = (id: string): boolean =>
+		ctx.index.resources.has(id) || given.has(id) || used.has(id);
+	return wanted.map((w) => {
+		const id = w.id ?? slugId(w.name, taken);
+		used.add(id);
+		return id;
+	});
+}
+
 export function planAddResource(ctx: EditContext, intent: IntentOf<'addResource'>): IntentPlan {
 	const parent = parentOf(ctx, intent.parent);
 	if (isRefused(parent)) return parent;
 	const at = parent ? [parent.decl.header] : [];
-	const unsafe = checkSafeText(intent.name, at);
-	if (unsafe) return unsafe;
-	const name = printString(intent.name);
-	if (!name.ok) return refused('unsafe-text', at);
-	const taken = (id: string): boolean => ctx.index.resources.has(id);
-	let id = intent.id;
-	if (id !== undefined) {
-		if (!isId(id)) return refused('invalid-value', at);
-		const other = ctx.index.resources.get(id);
-		if (other) return refused('id-collision', [other.decl.header]);
-	} else id = slugId(intent.name, taken);
+	const members = intent.members ?? [];
+	const names: string[] = [];
+	for (const n of [intent.name, ...members.map((m) => m.name)]) {
+		const printed = printedName(n, at);
+		if (isRefused(printed)) return printed;
+		names.push(printed);
+	}
+	const ids = newIds(ctx, [intent, ...members], at);
+	if (isRefused(ids)) return ids;
+	const [id = ''] = ids;
 	const group = checkNewParent(ctx, parent, []);
 	if (group) return group;
 	const where = childPlace(ctx, parent, siblingsOf(ctx, parent), intent.index, () =>
 		firstRoot(ctx),
 	);
 	if (isRefused(where)) return where;
-	const body = attrStatements(ctx, id, intent.attrs ?? [], where.file.path, at);
-	if (isRefused(body)) return body;
+	const attrs = attrStatements(ctx, id, intent.attrs ?? [], where.file.path, at);
+	if (isRefused(attrs)) return attrs;
+	// Members inherit the new resource's managers, so its check covers theirs (manager-loops.ts).
 	const own = managersIn(intent.attrs ?? []);
 	const loop = managerLoop(ctx, { added: { id, parent: parent?.id ?? null, own } });
 	if (loop) return loop;
-	const header = `resource ${id} ${name.value}`;
+	const [header = '', ...memberLines] = ids.map((r, i) => `resource ${r} ${names[i] ?? ''}`);
+	const body = [...attrs, ...memberLines];
 	const text = body.length > 0 ? `${header} {\n${body.map((l) => `\t${l}`).join('\n')}\n}` : header;
 	const indent = targetIndent(where.file, where.owner);
 	if (indent === null) return refused('unknown-target', where.owner ? [where.owner] : []);
