@@ -14,7 +14,7 @@ import { createLocalStore } from '../storage/local-store';
 import { createAcquire } from '../storage/lock';
 import type { CacheKey, ScheduleCache } from '../storage/schedule-cache';
 import { fakeLocks } from '../storage/testing/fake-locks';
-import type { Sample } from '../workspace/samples';
+import { NEW_PLAN_ID, type Sample } from '../workspace/samples';
 import { FakeEngineClient, flush, result } from '../workspace/testing/fake-engine-client';
 import { AppState } from './app.svelte';
 import type { ListedStorage } from './storage';
@@ -76,7 +76,7 @@ afterEach(() => {
 	for (const a of apps) a.dispose();
 });
 
-function browser() {
+function browser(samples: readonly Sample[] = [ONE]) {
 	const idb = factory();
 	const prefs = memory();
 	const locks = fakeLocks();
@@ -84,7 +84,7 @@ function browser() {
 		const client = new FakeEngineClient();
 		const app = new AppState({
 			client,
-			samples: [ONE],
+			samples,
 			confirm: () => true,
 			keyTarget: null,
 			initial: null,
@@ -124,6 +124,18 @@ describe('a sample (ADR-0015 #2)', () => {
 		expect(client.requests[0]).toEqual(fake.asked[0]?.request);
 		client.done(client.requests[0]!.revision);
 		await until(() => app.run?.latest?.cached === undefined && app.run?.latest !== null);
+	});
+
+	it('neither asks nor writes for the new-plan id (review, 2026-12-17)', async () => {
+		const { app, client } = browser([{ ...ONE, id: NEW_PLAN_ID }]).tab();
+		await until(() => client.requests.length === 1);
+		client.done(client.requests[0]!.revision);
+		await until(() => app.run?.latest !== null && app.run?.latest !== undefined);
+		// The chunk's import settles first: the writer would have started by now.
+		await import('../storage/schedule-cache');
+		await flush();
+		expect(fake.asked).toEqual([]);
+		expect(fake.events).toEqual([]);
 	});
 });
 

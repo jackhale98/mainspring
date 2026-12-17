@@ -28,6 +28,7 @@
 import type { LocalStore, StoredPlan } from '../storage/store-types';
 import type { StorageError, WorkspaceId } from '../storage/types';
 import type { ScheduleRunner } from '../workspace/run-types';
+import { NEW_PLAN_ID } from '../workspace/samples';
 import type { Workspace } from '../workspace/workspace';
 import { planKey } from './app-storage';
 import type { Acquire, KeeperHost, Kept, Opening, PlanKeeper } from './plan-keeper';
@@ -158,7 +159,9 @@ export class Keeping {
 	opened(ws: Workspace, o: Opening, runner: ScheduleRunner | null = null): void {
 		this.#runner = runner;
 		const from = o.unstored?.from;
-		if (runner && from && 'sample' in from) {
+		// The new-plan id is a `Sample` id too (sampleOpening casts it to SampleId), but no sample's:
+		// it has no cache entry (ADR-0015 #2; review, 2026-12-17).
+		if (runner && from && 'sample' in from && from.sample !== (NEW_PLAN_ID as string)) {
 			const live = (this.#unwrite = () => undefined);
 			import('../storage/schedule-cache').then(
 				(m) =>
