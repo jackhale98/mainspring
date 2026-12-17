@@ -548,12 +548,19 @@
 			z-index: 7;
 		}
 	}
-	/* 360 px, after the phone rules above: the six controls need the gaps tightened and the band's side
-	   padding. (The zoom chip's own padding is the `shrink` form's rule: src/styles/toolbar.css.) */
+	/* Under 400 px, after the phone rules above: the six controls need the gaps tightened and the
+	   band's side padding, but the "+" keeps clear of the panel's rounded edge (10 px; it was 4, on a
+	   real iPhone 2026-12-17). At 360 px only 6 px is left over. (The zoom chip's own padding is the
+	   `shrink` form's rule: src/styles/toolbar.css.) */
 	@media (max-width: 399px) {
 		.chips {
 			gap: var(--space-1);
-			padding-inline: 4px;
+			padding-inline: 10px;
+		}
+	}
+	@media (max-width: 369px) {
+		.chips {
+			padding-inline: 6px;
 		}
 	}
 </style>

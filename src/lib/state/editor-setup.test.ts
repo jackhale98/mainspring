@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// @vitest-environment jsdom
 import { historyField } from '@codemirror/commands';
 import { EditorState } from '@codemirror/state';
+import { foldedRanges } from '@codemirror/language';
 import { EditorView, keymap } from '@codemirror/view';
 import { describe, expect, it, vi } from 'vitest';
 import { strings } from '../strings';
 import { workspaceExtensions } from '../tjp/cm';
+import { tjpLanguageSupport } from '../tjp/cm/language';
 import { createWorkspace } from '../workspace/workspace';
-import { editorSetup } from './editor-setup';
+import { editorSetup, toggleFoldAt } from './editor-setup';
 
 describe('editorSetup', () => {
 	const state = EditorState.create({ doc: 'task t "T"\n', extensions: [editorSetup('plan.tjp')] });
@@ -54,5 +57,58 @@ describe('editorSetup', () => {
 			},
 		);
 		expect(ws.state('plan.tjp').doc.toString()).toContain('project');
+	});
+});
+
+describe('toggleFoldAt (a click or tap on a line number)', () => {
+	const doc = [
+		'task a "A" {',
+		'  task b "B" {',
+		'    effort 1d',
+		'  }',
+		'}',
+		'resource r "R"',
+		'',
+	].join('\n');
+	const view = (): EditorView =>
+		new EditorView({
+			state: EditorState.create({
+				doc,
+				extensions: [tjpLanguageSupport(), editorSetup('plan.tjp')],
+			}),
+		});
+	const folds = (v: EditorView): Array<[number, number]> => {
+		const out: Array<[number, number]> = [];
+		foldedRanges(v.state).between(0, v.state.doc.length, (a, b) => void out.push([a, b]));
+		return out;
+	};
+	const lineStart = (v: EditorView, n: number): number => v.state.doc.line(n).from;
+
+	it('folds a block from its first line, and the same tap unfolds it', () => {
+		const v = view();
+		try {
+			expect(toggleFoldAt(v, lineStart(v, 1))).toBe(true);
+			expect(folds(v)).toHaveLength(1);
+			expect(v.state.doc.lineAt(folds(v)[0]![0]).number).toBe(1);
+			expect(toggleFoldAt(v, lineStart(v, 1))).toBe(true);
+			expect(folds(v)).toEqual([]);
+		} finally {
+			v.destroy();
+		}
+	});
+
+	it('ignores a line that cannot fold, and an inner fold leaves its parent alone', () => {
+		const v = view();
+		try {
+			expect(toggleFoldAt(v, lineStart(v, 6))).toBe(false);
+			expect(toggleFoldAt(v, lineStart(v, 3))).toBe(false);
+			expect(toggleFoldAt(v, lineStart(v, 2))).toBe(true);
+			expect(folds(v).map(([a]) => v.state.doc.lineAt(a).number)).toEqual([2]);
+			// The closing line of the folded inner block is not a fold of its own.
+			expect(toggleFoldAt(v, lineStart(v, 5))).toBe(false);
+			expect(folds(v)).toHaveLength(1);
+		} finally {
+			v.destroy();
+		}
 	});
 });

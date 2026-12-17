@@ -205,12 +205,20 @@
 		outline: 3px solid var(--color-focus);
 		outline-offset: -3px;
 	}
+	/* One row with the editor's Format and Docs (EditorPanel.svelte): a long file name shrinks the
+	   select (its text is cut), never pushes the buttons off the row. */
 	.phone {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--space-1);
+		gap: var(--space-2);
 		min-inline-size: 0;
+	}
+	.phone .select {
+		min-inline-size: 0;
+	}
+	.phone .select :global(select) {
+		max-inline-size: 100%;
+		text-overflow: ellipsis;
 	}
 	.add.phone {
 		min-inline-size: var(--size-tap);

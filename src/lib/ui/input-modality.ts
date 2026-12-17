@@ -53,3 +53,19 @@ export function trackInputModality(doc: Document): () => void {
 		root.removeAttribute(INPUT_ATTR);
 	};
 }
+
+/**
+ * Whether a focused element's ring shows: `:focus-visible`, and not after a pointer. For what CSS
+ * cannot reach, the rings the canvas views draw for the focus (the Gantt's bar, a lane, a heat
+ * cell), which follow the same rule as the CSS one in layouts/Base.astro.
+ */
+export function showsRing(el: Element | null): boolean {
+	if (!el) return false;
+	if (el.ownerDocument.documentElement.getAttribute(INPUT_ATTR) === 'pointer') return false;
+	try {
+		return el.matches(':focus-visible');
+	} catch {
+		// A browser without `:focus-visible` shows every focus.
+		return true;
+	}
+}

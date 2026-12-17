@@ -23,6 +23,7 @@
 	and selection, and they only work together (as Gantt.svelte does); the logic is in lib/workload.
 -->
 <script lang="ts">
+	import { showsRing } from '../../lib/ui/input-modality';
 	import { flushSync, onMount, tick, untrack, type Snippet } from 'svelte';
 	import { GanttEnv } from '../gantt/gantt-env.svelte';
 	import { ctrlWheel } from '../gantt/ctrl-wheel';
@@ -647,8 +648,7 @@
 								{focusNonce}
 								{onkey}
 								onfocuschange={(inside, c) => {
-									focusVisible =
-										inside && (document.activeElement?.matches(':focus-visible') ?? true);
+									focusVisible = inside && showsRing(document.activeElement);
 									if (c && model) focusRef = refOf(c);
 								}}
 							/>

@@ -131,16 +131,20 @@
 				type="button"
 				onclick={() => ctl?.format()}
 				title="{C.format.label} ({keys(C.format)})"
+				aria-label={strings.editor.format}
 				aria-keyshortcuts={keys(C.format).replaceAll(' ', '+')}
+				data-narrow="icon-phone"
 			>
-				<Icon name="format" size={15} />{strings.editor.format}
+				<Icon name="format" size={15} /><span class="lbl">{strings.editor.format}</span>
 			</button>
 			<button
 				type="button"
 				onclick={() => app.openDocs()}
 				title="{C.showDocs.label} ({keys(C.showDocs)})"
+				aria-label={strings.editor.docs}
+				data-narrow="icon-phone"
 			>
-				<Icon name="book" size={15} />{strings.editor.docs}
+				<Icon name="book" size={15} /><span class="lbl">{strings.editor.docs}</span>
 			</button>
 		</div>
 	</div>
@@ -177,6 +181,23 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
+	}
+	/* On a phone the file select, "+", Format and Docs share one row: the two actions are their
+	   icons (data-narrow="icon-phone", src/styles/toolbar.css), and the row keeps clear of the
+	   panel's edges and rounded corners (a real iPhone, 2026-12-17: they sat on the border). */
+	@media (max-width: 599px) {
+		.toolbar {
+			flex-wrap: nowrap;
+			padding: var(--space-2) var(--space-3);
+		}
+		.note {
+			flex: 1 1 0;
+			min-inline-size: 0;
+			overflow: hidden;
+			text-align: end;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
 	}
 	.actions button:not([data-testid]) {
 		display: inline-flex;

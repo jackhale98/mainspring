@@ -325,6 +325,10 @@
 	}
 	/* A phone: one compact row; the line floats at the foot of the heatmap (Workload.svelte). */
 	@media (max-width: 599px) {
+		/* Clear of the panel's edge and the view switcher's rule above (a real iPhone, 2026-12-17). */
+		.chips {
+			padding: var(--space-2) var(--space-3);
+		}
 		.zoom-radios,
 		.unit-radios {
 			display: none;

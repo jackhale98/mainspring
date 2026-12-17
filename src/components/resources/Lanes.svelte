@@ -24,6 +24,7 @@
 	lib/workload.
 -->
 <script lang="ts">
+	import { showsRing } from '../../lib/ui/input-modality';
 	import { flushSync, onMount, untrack, type Snippet } from 'svelte';
 	import { ctrlWheel } from '../gantt/ctrl-wheel';
 	import { GanttEnv } from '../gantt/gantt-env.svelte';
@@ -730,8 +731,7 @@
 								{focusNonce}
 								{onkey}
 								onfocuschange={(inside, c) => {
-									focusVisible =
-										inside && (document.activeElement?.matches(':focus-visible') ?? true);
+									focusVisible = inside && showsRing(document.activeElement);
 									if (c && model) focusRef = refOf(c);
 								}}
 							/>

@@ -52,6 +52,7 @@
 	under the pointer, and paints once when the wheel has been still for a moment.
 -->
 <script lang="ts">
+	import { showsRing } from '../../lib/ui/input-modality';
 	import { flushSync, onMount, tick, untrack, type Snippet } from 'svelte';
 	import { createTimeZoneHost } from '../../engine/timezone';
 	import { finishScenario } from '../../lib/schedule/finish';
@@ -156,6 +157,8 @@
 	let pxPerDay = $state(ZOOM_PRESETS[DEFAULT_ZOOM]);
 	let scrollLeft = $state(0);
 	let scrollTop = $state(0);
+	/** Whether the focused row's bar is ringed: the focus came by the keyboard (lib/ui/input-modality.ts). */
+	let ringFocus = $state(false);
 	let scrollerW = $state(0);
 	let scrollerH = $state(0);
 	/** Probes: the name column's own width, the divider's, and a rem, in px. */
@@ -832,6 +835,8 @@
 						oncancelrename={() => interactions.cancelRename()}
 						onkeycmd={(e, k) => interactions.key(e, k)}
 						onfocusrow={(k) => {
+							// The bar's focus ring follows the row's: a keyboard's, not a tap's.
+							ringFocus = k !== null && showsRing(document.activeElement);
 							m.focusKey = k;
 							interactions.focusMoved(k);
 						}}
@@ -876,7 +881,7 @@
 						pending={m.pendingGhosts}
 						link={links.state}
 						selectedLink={m.selectedLinkIndex}
-						focusRow={m.focusRow}
+						focusRow={ringFocus ? m.focusRow : null}
 						within={{ left: scrollLeft, right: scrollLeft + viewW }}
 						palette={m.paletteView}
 					/>
