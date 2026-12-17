@@ -37,7 +37,8 @@ import {
 } from './lib/sw-rig';
 import { READY_TIMEOUT_MS } from './lib/text-mode';
 
-const START = 'app?sample=gantt-200&mode=visual';
+// The visits measure the engine's first schedule, so the last-schedule cache (ADR-0015) is off for them.
+const START = 'app?sample=gantt-200&mode=visual&schedule-cache=off';
 const RUNS = 3;
 
 interface LongTask {

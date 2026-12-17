@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Feature: the same tiny plan with no `now` line, so the scheduler reads the clock, for the
+# last-schedule cache specs (schedule-cache.spec.ts; ADR-0015 #5): its stored copy is reused only on
+# the local day it ran. Opened through "Open files…", not registered as a sample.
+project cacheclock "Cache, clock now" 2026-03-02 - 2026-04-30
+
+resource ana "Ana"
+
+task alpha "Alpha" {
+  effort 5d
+  allocate ana
+}
+task beta "Beta" {
+  depends alpha
+  effort 3d
+  allocate ana
+}

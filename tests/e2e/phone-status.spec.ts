@@ -280,7 +280,8 @@ test.describe('the phone status button', () => {
 			const failed = await page.context().newPage();
 			await failed.emulateMedia({ colorScheme: scheme });
 			await failed.route('**/engine/*.wasm.gz', (route) => route.abort());
-			await failed.goto('/app?sample=upstream-tutorial&mode=visual');
+			// No cached schedule: the picture is of a scheduler that never ran.
+			await failed.goto('/app?sample=upstream-tutorial&mode=visual&schedule-cache=off');
 			await expect(status(failed)).toHaveAttribute('data-glyph', 'error', {
 				timeout: READY_TIMEOUT_MS,
 			});

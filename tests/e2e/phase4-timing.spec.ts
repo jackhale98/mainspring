@@ -221,7 +221,10 @@ test(
 		const reload: Array<{ row: number | null; scheduled: number | null }> = [];
 		// The sample, opened four times: nothing is kept yet.
 		for (let i = 0; i < 4; i++) {
-			await page.goto(`/app?sample=fedora-res&mode=${isTouch(info) ? 'text' : 'split'}`);
+			// The cache (ADR-0015) is off here: the numbers are the engine's first run, as before T28.
+			await page.goto(
+				`/app?sample=fedora-res&mode=${isTouch(info) ? 'text' : 'split'}&schedule-cache=off`,
+			);
 			sample.push(await marks());
 		}
 		// A plan kept from the sample, after one edit, and its reloads.
@@ -252,7 +255,8 @@ test(
 			)
 			.toBe(true);
 		for (let i = 0; i < 4; i++) {
-			await page.reload();
+			// A reload of the kept copy with the cache off (a `reload` would keep the address without it).
+			await page.goto(`/app?mode=${isTouch(info) ? 'text' : 'split'}&schedule-cache=off`);
 			reload.push(await marks());
 		}
 		const env = await perfEnvironment(page, info);
