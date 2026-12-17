@@ -6,7 +6,7 @@
 //
 //   0. reported only: the JS a returning visit fetches, a stored plan restored on start (T4 review
 //      M3; phase-4.md 12.1), in Visual and Text mode;
-//   1. the JS a first load fetches in Visual mode (350,000 bytes gzip) and in Text mode (456,500; 455,000 until the user raised it on 2026-12-17 for T28 and that day's phone fixes): tripwires against creep, not budgets (user, 2026-11-30; phase-4.md 27),
+//   1. the JS a first load fetches in Visual mode (360,000 bytes gzip) and in Text mode (470,000): alarms for a large jump (a library pulled into the first load), not budgets; small fixes need no sign-off under them (user, 2026-12-17: "it doesn't save us that much"). Tripwires against creep, not budgets (user, 2026-11-30; phase-4.md 27),
 //      measured in a browser against a preview: enforced (exit 1). The code-split CodeMirror chunk
 //      is fetched in Text and Split, never in Visual: enforced too. So is the keyword docs asset
 //      (`engine/tj-docs.*.json.gz`, ADR-0017): a Visual-first load never requests it (a Text-first
@@ -43,8 +43,8 @@ import zlib from 'node:zlib';
  * the zip writer for "Download both versions") measured 719,805, with T15 and T17 still to come.
  */
 export const TOTAL_CAP = 780_000;
-export const VISUAL_FIRST_CAP = 350_000;
-export const TEXT_FIRST_CAP = 456_500;
+export const VISUAL_FIRST_CAP = 360_000;
+export const TEXT_FIRST_CAP = 470_000;
 /**
  * All the People views' lazy chunks together (the heatmap, the lanes, the Calendar, the Resources
  * table, the person details and what they share; found from the built graph, `viewChunkSet`). The
