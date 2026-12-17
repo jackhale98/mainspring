@@ -7,7 +7,13 @@
 import path from 'node:path';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { REPO } from '../golden/corpus';
-import { READY_TIMEOUT_MS, cursorAtEndOf, openApp, showOutline } from './lib/text-mode';
+import {
+	READY_TIMEOUT_MS,
+	cursorAtEndOf,
+	openApp,
+	revealInText,
+	showOutline,
+} from './lib/text-mode';
 
 const DIR = path.join(REPO, 'docs', 'phases', 'screenshots', 'phase-2');
 const note = (page: Page) => page.locator('.editor p.note');
@@ -88,10 +94,10 @@ test.describe('unified undo', () => {
 		await expect(page.locator('.cm-activeLine')).toContainText('# later');
 		// Another file: the outline puts the cursor on a task in lib/tasks.tji.
 		await showOutline(page);
-		await page
-			.getByRole('tree', { name: 'Tasks' })
-			.getByRole('treeitem', { name: /Vorbereitung/ })
-			.click();
+		await revealInText(
+			page,
+			page.getByRole('tree', { name: 'Tasks' }).getByRole('treeitem', { name: /Vorbereitung/ }),
+		);
 		await activeFile(page, 'lib/tasks.tji', phone);
 		// On touch the editor does not take the focus: the window's binding handles the key.
 		await page.keyboard.press('ControlOrMeta+z');
