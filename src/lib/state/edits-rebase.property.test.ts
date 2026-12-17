@@ -10,14 +10,18 @@
 //   and no other. A slot: the tasks end in the order a call on v0 alone gives, which holds only if
 //   the neighbours (the others by marker) are the ones the view saw.
 // - liveness: when nothing touched the target, the call resolves. A leave: no change overlapped or
-//   met its span. An id: the declaration still starts where its start maps to, still with its id. A
-//   slot: that holds for the moved task and the others (the ids, minus the moved one) are the same
-//   list in the same order.
+//   met its span. An id: no change deleted the declaration's first character, and it still starts
+//   where its start maps to, still with its id. A move of the task itself deletes its text and writes
+//   it again elsewhere, which touches it: where a deleted position maps is where the deletion closed
+//   up, not the copy, and mapping it change by change (here) or through the changes composed (the
+//   dispatcher) can land in different places (ADR-0018 decision 2: the start must map exactly onto
+//   the fresh declaration). A slot: the id rule holds for the moved task and the others (the ids,
+//   minus the moved one) are the same list in the same order.
 // Typing is a comment line at the start of a line or of the file, or letters in a resource's name
 // (some of them the length of an item and its ", ", which moves an item onto the old range of
 // another).
 //
-// The examples below stay (the rename shift, the id chain).
+// The examples below stay (the rename shift, the id chain, the target's own move).
 import fc from 'fast-check';
 import type { ChangeSet } from '@codemirror/state';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -158,16 +162,19 @@ interface Tracked {
 	overlapped: boolean;
 	/** A change touched the closed interval [from, to] (overlapped, or met an end). */
 	met: boolean;
+	/** A change deleted the character at `from` (a declaration's first: the task moved or deleted). */
+	deleted: boolean;
 }
 
 function track(h: Harness, from: number, to: number): Tracked {
-	const t: Tracked = { from, to, overlapped: false, met: false };
+	const t: Tracked = { from, to, overlapped: false, met: false, deleted: false };
 	h.ws.subscribe((_s, _o, info) => {
 		for (const tr of info.transactions) {
 			const cs: ChangeSet = tr.changes;
 			cs.iterChanges((fromA, toA) => {
 				if (fromA < t.to && toA > t.from) t.overlapped = true;
 				if (fromA <= t.to && toA >= t.from) t.met = true;
+				if (fromA <= t.from && toA > t.from) t.deleted = true;
 			});
 			t.from = cs.mapPos(t.from, 1);
 			t.to = cs.mapPos(t.to, -1);
@@ -318,7 +325,7 @@ async function run(sc: Scenario): Promise<void> {
 
 	const before = h.text();
 	// What the oracle saw before the call itself changes the text.
-	const { overlapped, met } = span;
+	const { overlapped, met, deleted } = span;
 	const o = await h.edits.dispatch(intent, { ...LABEL, basedOn: v0 });
 
 	// Liveness: when nothing touched the target, the call resolves.
@@ -329,7 +336,7 @@ async function run(sc: Scenario): Promise<void> {
 			break;
 		case 'id': {
 			const id = idOf(t0, sc.t) ?? '';
-			required = before.startsWith(`task ${id} "T${sc.t}"`, span.from);
+			required = !deleted && before.startsWith(`task ${id} "T${sc.t}"`, span.from);
 			break;
 		}
 		case 'slot': {
@@ -397,6 +404,21 @@ const examples: Array<[Scenario]> = [
 	],
 	[{ kind: 'slot', t: 1, index: 2, ops: [{ op: 'effort', t: 3, n: 2 }, { op: 'undo' }] }],
 	[{ kind: 'slot', t: 1, index: 2, ops: [{ op: 'move', t: 3, index: 0 }] }],
+	// The target moved itself, then a rename elsewhere (so its start is checked) and sibling moves:
+	// change by change its old start lands on its copy again, through the composed changes it does
+	// not. The move touched it, so a refusal is allowed.
+	[
+		{
+			kind: 'id',
+			t: 2,
+			ops: [
+				{ op: 'move', t: 2, index: 2 },
+				{ op: 'move', t: 4, index: 1 },
+				{ op: 'rename', t: 1, to: 'u1' },
+				{ op: 'move', t: 3, index: 0 },
+			],
+		},
+	],
 ];
 
 describe('a call planned on an old index (ADR-0018)', () => {
