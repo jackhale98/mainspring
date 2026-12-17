@@ -39,7 +39,8 @@ const COLD_RUNS = 5;
 const EDITOR = /^Editor for /;
 
 /** Caps. Sizes are exact; times are about ten times the budgets. */
-const MAX_JS_GZIP_BYTES = 450_000;
+/** The Text-first first-load cap (scripts/js-sizes.mjs `TEXT_FIRST_CAP`, user 2026-12-17). */
+const MAX_JS_GZIP_BYTES = 470_000;
 const MAX_FCP_MS = 15_000;
 const MAX_ENGINE_READY_MS = 60_000;
 const MAX_KEY_P50_MS = 100;
