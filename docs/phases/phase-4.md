@@ -31,7 +31,7 @@ The MVP is the build plan's "complete loop for one person": open a plan from a f
 - **No GitLab or Bitbucket.** No branch switcher, schedule diff between branches, pull requests or history browser (Later).
 - **No real-time co-editing** (D9). Two devices meet only through the provider.
 - **Files are not created or deleted from views** (amended 2026-11-23, section 21: "New file…" creates a `.tji`; nothing deletes or renames one). Edits never add or remove a file (`workspace.ts`). Phase 4 writes only the files that changed. The one exception is "Save to…", which writes every file of a plan that is not stored anywhere yet. Mainspring never deletes a file on a provider.
-- **No last-schedule cache** for instant open. ADR-0015 is reserved for it (18.12).
+- **No schedule cache beyond ADR-0015** (amended 2026-12-17, section 35). Only stored plans are cached, and only the engine's own result for identical text and build (and, for a plan whose `now` comes from the clock, the same day). A cached schedule is never synced, exported or committed, and is never shown for other text.
 - **No templates gallery** (Phase 6 onboarding). "New plan…" stays as built (ADR-0013).
 - **No change to `engine/tj/`, the bridge protocol or the edit API's intents.** Merges are text. A resolution is text, applied through `Workspace.apply` as one change.
 - **No schedule outside the browser engine.** The schedule check is the app's own runner result for the exact text being committed.
@@ -100,6 +100,7 @@ src/lib/storage/
   import.ts, export-files.ts  # open files, import folder, export .tjp/.zip, share
   github/             # auth.ts, api.ts (REST), provider.ts, credentials.ts (7.3)
   net.ts              # fetch wrapper with the host allowlist (10.1)
+  schedule-cache.ts   # last schedule per stored plan (ADR-0015, T28); lazy, loaded by the keeper
 src/lib/sync/
   types.ts            # 6.3 status, controller (T3)
   merge.ts            # workspace three-way merge (6.4)
@@ -684,6 +685,7 @@ Every task runs in its own worktree, and its report includes end-to-end evidence
 | 5 | T15 (GitHub), T14 (commit, queue) | T11, then T12 | T17 |
 | 6 | T22 gate specs on the running UI | T13 finish, T19 | T23 |
 | 7 | T21 to T24 complete; T25; T26; stop for approval | | |
+| 7a | T28 (last-schedule cache), after the CI fix and the two Nightly engine bugs, before T24 and T26 (user, 2026-12-17) | | |
 
 ## 15. Risks
 
@@ -778,7 +780,7 @@ The gate also records: JS sizes; 12.2 timings; the code-cache spike result; the 
 | 18.9 | Schedule check strictness | A merge that does not schedule cannot be committed (no override). An ordinary commit of a plan with engine errors needs a confirmation naming the errors ("Commit anyway"). Saving to the browser or a folder is never blocked | T7, T14 |
 | 18.10 | History shape | Queued commits stay separate commits. Fast-forward when possible, else a merge commit with both parents. Never a force push | T7, T8 |
 | 18.11 | Invalid UTF-8 on save (ADR-0003 #1) | Unchanged files are never written. A changed file that had invalid bytes asks first: "plan.tji will be saved with replacement characters where it had bytes that are not UTF-8" | T4 |
-| 18.12 | Last-schedule cache for instant open (build plan, State; ADR-0015 held) | Not in Phase 4; ADR-0015 decides it on its own | Scope |
+| 18.12 | Last-schedule cache for instant open (build plan, State) | **Decided 2026-12-17 (user):** in Phase 4 as T28. Reuse only for the same text, the same engine build and, for a plan whose `now` comes from the clock, the same day (ADR-0015, section 35) | T28 |
 | 18.13 | **The release and OpenSSL (ADR-0001)** | Build ruby.wasm without the openssl extension (T13, feasibility in wave 1) and ship only that build, on staging and on Pages. Accepting OpenSSL by ADR is the fallback, not recommended | T13, gate |
 | 18.14 | Which origin is "staging" | Cloudflare static assets (`wrangler.jsonc`) on a staging hostname you choose; the Pages preview stays a preview. You provide the Cloudflare account and hostname | T10, T24, T26 |
 | 18.15 | Release items left open from Phase 3 | Re-record the goldens on Ruby 3.4 before the release. A 15-minute real-device smoke by you on staging (iPhone home-screen app, Android Chrome: open, edit, commit, offline). The full device pass stays in Phase 6 | T26 |
@@ -797,7 +799,7 @@ The gate also records: JS sizes; 12.2 timings; the code-cache spike result; the 
 3. **D2, D3 and the tech stack** (copy Mycelium's modules "unchanged", isomorphic-git, lightning-fs, Dexie, PKCE through the worker) conflict with ADR-0001 (Dexie is Apache-2.0; relicensing) and with the recommendations of 18.2 to 18.5. The caller's "no backend" also differs from D3, which keeps the worker. This spec uses it only for sign-in.
 4. **The Storage table's "GitHub (also GitLab, Bitbucket)"**: Phase 4 does GitHub only.
 5. **"Chrome Android 132+"** for folders cannot be checked under Pixel 7 emulation, which is desktop Chromium and always has the API. It is unverified until Phase 6.
-6. **"Dexie caches … the last schedule per plan"** (State) overlaps the held ADR-0015 (18.12).
+6. **"Dexie caches … the last schedule per plan, so a reopened plan shows instantly before the engine finishes"** (State). Settled by ADR-0015: IndexedDB without Dexie (ADR-0019 #5), and on a hit the engine does not schedule at all (user, 2026-12-17).
 7. **"Recent workspaces" and "plan picker per folder"** are v1, but persistence needs a "Your plans" list and folders need an entry choice. Both are minimal here (18.22).
 8. **"The staging origin"** is defined nowhere (18.14). A deploy there is a release, which ADR-0001 blocks until OpenSSL is gone (18.13).
 9. **Export** is MVP and was moved to Phase 4 by phase-2 18.10, but it is not in the Phase 4 bullets (18.20).
@@ -1130,3 +1132,104 @@ measurements. What changes here:
   as its kind and length only; the bridge patch raises unless the gem evaluated exactly its four
   strings.
 
+
+## 35. Amendment: reusing the last schedule (user, 2026-12-17; ADR-0015)
+
+The user asked: "The app should also cache the schedule. Every time I open it recalculates even if I don't change anything." The user then decided:
+- the rule: "same text, same engine, same day";
+- the timing: in Phase 4 now, after the CI fix and the two Nightly engine bugs, before T24 and T26.
+
+The build plan's text (Architecture, State), quoted word for word: "Dexie (IndexedDB) caches workspaces, sync bases and the last schedule per plan, so a reopened plan shows instantly before the engine finishes." The deviations are in ADR-0015, "Conflicts recorded". The Phase 4 gate criteria (section 16) are unchanged.
+
+### 35.1 Interfaces (merged first, T28a)
+
+```ts
+// src/lib/workspace/run-types.ts (additions)
+export interface ScheduleRunnerOptions {
+  /**
+   * An answer to the start run from somewhere other than the engine (ADR-0015 #8). It is called at
+   * most once, with exactly the request the start run would send. It returns a result for that
+   * request, or null to send it. It may reject (treated as null). Once a newer run has been sent, a
+   * null settles the start run `superseded`, and the request is never sent.
+   */
+  first?: (request: ScheduleRequest) => Promise<ScheduleResult | null>;
+}
+export interface RunRecord {
+  /** Shown from the last-schedule cache, not run in this session; `RunnerState.timings` is null for it. */
+  readonly cached?: true;
+}
+
+// src/lib/state/plan-keeper.ts (addition)
+export interface Opening { readonly cached?: (request: ScheduleRequest) => Promise<ScheduleResult | null> }
+
+// src/lib/storage/schedule-cache.ts (lazy chunk `schedule-cache`)
+export interface CacheIdentity { readonly build: string; readonly host: string }   // BUILD.id, navigator.userAgent
+export interface CachedSchedule {
+  readonly v: 1; readonly text: string;            // SHA-256 hex of the canonical form (ADR-0015 #3)
+  readonly build: string; readonly host: string;
+  readonly ranFrom: number;                         // ms since the epoch (ADR-0015 #5)
+  readonly clock: boolean;                          // day-bound
+  readonly result: ScheduleResult;
+}
+export function textKey(request: Pick<ScheduleRequest, 'files' | 'entry'>): Promise<string>;
+export function isClockBound(result: ScheduleResult, files: Readonly<Record<string, string>>,
+  ranFrom: number, seenAt: number): boolean;
+export function reusable(e: CachedSchedule, id: CacheIdentity, text: string, now: number): boolean;
+export interface ScheduleCache {
+  /** The stored result for exactly `request`; null on a miss, any error, or after `timeoutMs` (500). Never rejects. */
+  lookup(plan: WorkspaceId, request: ScheduleRequest): Promise<ScheduleResult | null>;
+  /** Writes the runner's eligible records for this plan (ADR-0015 #9). Owner tab only; returns a stop. */
+  keep(plan: WorkspaceId, ws: Workspace, runner: ScheduleRunner): () => void;
+  /** Best effort; never rejects. */
+  drop(plan: WorkspaceId): Promise<void>;
+}
+export function createScheduleCache(o?: { factory?: IDBFactory; identity?: CacheIdentity;
+  now?: () => number; estimate?: () => Promise<StorageEstimate>; timeoutMs?: number;
+  maxEntries?: number }): ScheduleCache;
+```
+
+No change is made to `src/engine/protocol.ts`, the worker messages, the bridge or `engine/tj/`.
+
+### 35.2 Tasks
+
+| # | Task | Owner | Files | Depends on |
+| --- | --- | --- | --- | --- |
+| T28a | The interfaces of 35.1: types and contract comments only | `engine-specialist` | `run-types.ts`, `plan-keeper.ts` (type), `src/lib/storage/schedule-cache.ts` (types) | ADR-0015 approved; the CI fix and the two Nightly engine bugs merged |
+| T28b | The runner's `first` hook and `cached` records; the cache module (key, clock rule, read, write, limits, off switches); the keeper wiring (`Opening.cached`, the writer in `Kept`, drop on remove); the engine details' reuse line; the service worker's wait after a cached result; the `schedule-cache` chunk cap in `js-sizes.mjs`; unit tests beside each module; the engine deep-equal test; the timing measurements | `engine-specialist`; `reviewer` with reproduction (the engine test and the e2e run counting worker messages); one UI look by the main session (phone screenshot) | `schedule-runner.ts`, `run-types.ts`, `src/lib/storage/schedule-cache*.ts`, `plan-keeper.ts`, `keeping.svelte.ts`, `app.svelte.ts`, `status.ts`, `strings.ts`, `App.svelte`, `scripts/js-sizes.mjs` | T28a; the user's cap decision before merge |
+| T28c | The property test and `schedule-cache.spec.ts`; touched specs that reload a stored plan, adjusted | `test-writer` | `src/lib/storage/schedule-cache.property.test.ts`, `tests/e2e/schedule-cache.spec.ts`, touched specs | T28a; alongside T28b |
+
+Two tracks at most: T28b and T28c, after T28a merges.
+
+### 35.3 Acceptance criteria (T28)
+
+| # | Criterion | How it is shown |
+| --- | --- | --- |
+| A1 | Reopening an unchanged stored plan shows its schedule (Gantt bars, the status from its result) with **zero** `schedule` messages posted to the engine worker until the first edit. The first edit posts exactly one, and its result is shown | `schedule-cache.spec.ts` on desktop Chrome, Pixel 7 and iPhone 14 (an init script counts `Worker.prototype.postMessage` calls of type `schedule`) |
+| A2 | Each of these makes the reopen post exactly one `schedule` message: a changed character in any plan file (also a file the entry does not include), CRLF against LF, a BOM added, a renamed or added file, another entry, another `build`, another `host`, another `v`, and for a day-bound entry a new local day or a clock set back | Unit tests (all cases). E2E: a changed stored file (files hook), a rewritten `build` field, and `page.clock` set to the next local day |
+| A3 | A plan with a fixed `now` and no `${now}` or `${today}` reference is reused on a later day. A day-bound plan is reused 3 h later on the same local day | Unit tests; e2e with `page.clock` |
+| A4 | A cached result is never shown for any text but its own | Property test (fast-check; 100 runs on push, 2,000 nightly): random workspaces with CR, CRLF, BOM, astral characters and lone surrogates; any mutation but key order gives another key and a null `lookup`. Runner unit tests: a hit lands in the hashed snapshot; an edit during the lookup gives `superseded` on a miss and `latest: false` on a hit; a disposed runner sends nothing |
+| A5 | For every golden plan, a result written and read back through the cache deep-equals a fresh engine run of the same request, apart from `timings` and `revision`. The fresh run is made both on a new worker and on a warmed one (same `options.now`) | `schedule-cache.engine.test.ts` (wasm in Node, `fake-indexeddb`). Golden parity unchanged |
+| A6 | On a hit, the schedule is shown before the engine is ready (desktop, `gantt-200` and `fedora-res` stored copies). A miss delays the first result by at most 50 ms against `?schedule-cache=off` (desktop, `gantt-200`, median of 5) | Timing tier, `phase4-timing.spec.ts`; phone times recorded |
+| A7 | No main-thread task over 50 ms at 4x CPU from the key, the read or the write on `fedora-res` (desktop emulation). If the write misses it, results above a size limit that T28b measures are not written, and the limit is recorded in the gate file | Timing tier, longest task recorded |
+| A8 | Deleting a plan removes its entry. A quota failure, or usage above 80% of the quota, writes nothing, empties the cache, and never shows a storage failure or delays autosave | Unit tests (`fake-indexeddb`, a fake estimate); e2e delete case |
+| A9 | The engine details show "Reused the last schedule: the plan has not changed since it ran." and no timings for a cached result, and the timings again after the first edit's run. axe passes | E2E; screenshots on desktop, Pixel 7 and iPhone 14 in `docs/phases/screenshots/phase-4/` |
+| A10 | First loads grow by at most 500 bytes gzip each. `schedule-cache` is a lazy chunk (cap 2,000) that no first load fetches. The keeper stays within its cap, or the cap moves with the measurement | `js-sizes.mjs` in the gates job |
+
+### 35.4 Tests
+
+- **Unit, beside each module:**
+  - `schedule-cache.test.ts`: the canonical form, key independence from key order, each A2 case, the clock rule (window edges, no project, macros, the 60 s pad), the day rule in two time zones, limits, quota, estimate, drop, timeout, the off switches;
+  - `schedule-runner.first.test.ts`: the hit, the miss, rejection, superseded, `latest: false`, the revision taken from the client's sequence, no `client.schedule` on a hit, `checked()` answered by a cached record, `timings` null;
+  - `status.test.ts`: the reuse line;
+  - `plan-keeper.test.ts`: `Opening.cached` for stored plans only, the writer started only for the owner, drop on remove.
+- **Property and engine:** A4, A5.
+- **E2E** `schedule-cache.spec.ts` (merge tier, desktop Chrome, Pixel 7, iPhone 14, small plans from `tests/fixtures/ui/`): A1, A2 (changed file, `build`, new day), A3, A8 (delete), A9. A fixture with a fixed `now` is added beside the clock-based one.
+- **Touched specs:** every spec that reloads a stored plan is run. One that needs an engine run after the reload either asserts the reuse or opts out with `?schedule-cache=off`. The list goes in the gate file.
+
+### 35.5 Timings (additions to 12.2)
+
+| Measure | Target |
+| --- | --- |
+| Reopen of an unchanged stored plan (hit) | Schedule shown before the engine is ready; time recorded on desktop and phones |
+| First result after a miss | At most 50 ms later than with the cache off (desktop) |
+| Cache key, read, write | No task over 50 ms at 4x CPU on `fedora-res` |

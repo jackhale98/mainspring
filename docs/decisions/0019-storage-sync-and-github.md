@@ -147,3 +147,10 @@ The app can create a `.tji` file and include it from the entry file (Phase 4 spe
 T27a and T27b). The `include` line is a new edit-API intent, `addInclude`; creating the file is a
 workspace operation and not an undo step. Nothing is deleted or renamed, in the app or on a provider:
 after an undo the file stays, marked "Not included".
+
+## Amendment 2026-12-17: the last-schedule cache (user)
+
+Decision 12 is superseded. The cache is built in Phase 4 as task T28, after the CI fix and the two
+Nightly engine bugs and before T24 and T26. ADR-0015 decides its rules: the same text, the same
+engine build and, for a plan whose `now` comes from the clock, the same day. (ADR-0015 is proposed;
+this amendment applies once the user approves it.)
