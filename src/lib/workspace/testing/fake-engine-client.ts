@@ -4,7 +4,8 @@
  * Nothing settles until the test calls `done`, `fail`, `supersede` or `cancel`. Revisions must
  * increase, as with the real client. An outcome given for a revision not sent yet is delivered when
  * it is sent: a start run may ask the last-schedule cache first and send a moment later (ADR-0015
- * #8). Not imported by application code.
+ * #8). A send of a newer revision then throws, since that outcome can never be delivered (review,
+ * 2026-12-17). Not imported by application code.
  */
 import type { EngineClient, EngineState, ScheduleOutcome } from '../../../engine/client';
 import type {
@@ -122,6 +123,13 @@ export class FakeEngineClient implements EngineClient {
 	schedule(request: ScheduleRequest): Promise<ScheduleOutcome> {
 		if (this.#last !== null && request.revision <= this.#last) {
 			return Promise.reject(new RangeError(`revision ${request.revision} is not increasing`));
+		}
+		for (const r of this.#early.keys()) {
+			if (r < request.revision) {
+				throw new Error(
+					`FakeEngineClient: an outcome was given for revision ${r}, which was never sent`,
+				);
+			}
 		}
 		this.#last = request.revision;
 		this.requests.push(request);
