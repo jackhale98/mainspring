@@ -78,6 +78,14 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
    `_headers` written to `dist/` at build time instead of `public/`, because its hashes come from the build.
 10. **iPhone 14 offline engine ready is 5.8 s** against 4 s (WebKit has no wasm code cache; recorded under ADR-0016).
     Desktop 2.0 s, Pixel 7 2.0 s.
+11. **"Needs review" after a fix both devices made alike** (found 2026-12-17 from the Nightly merge
+    failure of 2026-12-10). `src/lib/sync/check.ts:51` allows `max(0, ours + theirs - base)` of a
+    message, so a warning both sides fixed the same way is subtracted twice: when another warning of
+    the same kind remains, the merge shows "needs review", and `stillOver` then wants that kind at 0,
+    so the person would have to remove a warning both sides already had. It errs safe (one tap to
+    accept). The property test now bounds from the common edits (`common-testing.ts`); the app could
+    do the same with one more engine run in sync (a spec 26 change). Recommended: after the Phase 4
+    gate.
 
 ## Open items and watch list
 
