@@ -94,6 +94,7 @@ import type { Minutes } from '../../engine/protocol';
 import type { ResourceId, SourceRange, SymbolIndex, TaskId } from '../tjp/index';
 import { nextProblem } from './diagnostics-nav';
 import { EditDispatcher, renamedBy } from './edits.svelte';
+import { afterPaint } from './edits-yield';
 import { GanttFilterState } from './gantt-filter.svelte';
 import { HealthState } from './health.svelte';
 import { HistoryControls } from './history-controls.svelte';
@@ -1550,9 +1551,14 @@ function sampleOpening(sample: Sample): Opening {
 		stored: null,
 		unstored: { name: label, label, from: { sample: id as SampleId } },
 		...(id !== NEW_PLAN_ID && {
+			// Its chunk loads after the next paint, so never before the first (phase-4.md 35 A10).
+			// `globalThis` is the timers; `import(…).then((m) => m.…)` lets the bundler drop the
+			// chunk's unused exports.
 			cached: (r: ScheduleRequest) =>
-				import('../storage/schedule-cache').then((m) =>
-					m.scheduleCache().lookup(`sample:${id}`, r),
+				afterPaint(globalThis).then(() =>
+					import('../storage/schedule-cache').then((m) =>
+						m.scheduleCache().lookup(`sample:${id}`, r),
+					),
 				),
 		}),
 	};
