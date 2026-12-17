@@ -155,7 +155,7 @@ ADR-0017 and ADR-0020 (engine assets by content hash); ADR-0019 #5, #12 and #17.
    - **Failures are never shown.** It is a cache: no failure of it is a storage failure, a status or a
      toast. It never delays or blocks autosave.
    - **A deleted plan:** removing a plan (`LocalStore.remove`) is followed by deleting its entry,
-     best effort.
+     best effort. No later write puts it back, one already in flight included (review, 2026-12-17).
    - **An evicted plan:** a browser that clears the site's storage clears both databases. Plan ids are
      random and never reused, so an orphan entry can never match a plan. The 20-entry limit removes
      orphans in time.
@@ -204,7 +204,9 @@ ADR-0017 and ADR-0020 (engine assets by content hash); ADR-0019 #5, #12 and #17.
    - **Never written:** failed runs (crash, timeout, bridge error), `scheduleOther` results, or a hit
      again. Rewriting a hit would move `ranFrom` and stretch the day rule.
    - **When:** in an idle task, 2 s after the last such record with no newer one, and at most one
-     write in flight. A newer eligible record replaces a waiting write.
+     write in flight. A newer eligible record replaces a waiting write, also one that waits for the
+     write in flight. An open of the database that has not settled after 3 s fails, so a hung
+     IndexedDB holds at most one waiting write per plan (review, 2026-12-17).
    - **The key** is computed from `ws.texts()` in the same task, after checking the version again.
    - **`pagehide` forces nothing.** A missed write costs one run at the next open.
 

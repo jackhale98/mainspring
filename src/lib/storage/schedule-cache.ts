@@ -217,7 +217,11 @@ export interface ScheduleCache {
 	 * - **Stop:** unsubscribes and drops a write that waits; one in flight finishes.
 	 */
 	keep(plan: CacheKey, ws: Workspace, runner: ScheduleRunner): () => void;
-	/** Deletes `plan`'s entry (a plan was removed, ADR-0015 #7). Best effort; never rejects. */
+	/**
+	 * Deletes `plan`'s entry (a plan was removed, ADR-0015 #7). Best effort; never rejects. No
+	 * write of this cache puts it back afterwards, one in flight included (plan ids are never used
+	 * again; review, 2026-12-17).
+	 */
 	drop(plan: CacheKey): Promise<void>;
 }
 
@@ -326,6 +330,8 @@ export const createScheduleCache: CreateScheduleCacheFn = (o = {}) => {
 	let flight: Promise<void> | null = null;
 	/** Per plan, the newest write that waits for it (`keep`). */
 	const due = new Map<CacheKey, () => Promise<unknown>>();
+	/** Plans dropped: never written again. */
+	const dropped = new Set<CacheKey>();
 	function pump(): void {
 		const [next] = due;
 		if (flight || !next) return;
@@ -362,6 +368,9 @@ export const createScheduleCache: CreateScheduleCacheFn = (o = {}) => {
 		};
 		const q = await estimate?.().catch(() => null);
 		if (q?.quota && (q.usage ?? 0) > 0.8 * q.quota) return clear();
+		// A drop from here on deletes after this put: both wait for the same open, then start
+		// their transactions in call order, which IndexedDB keeps.
+		if (dropped.has(plan)) return;
 		await db
 			.put(plan, e, max)
 			.catch((err: unknown) =>
@@ -416,7 +425,11 @@ export const createScheduleCache: CreateScheduleCacheFn = (o = {}) => {
 			};
 		},
 
-		drop: (plan) => db.delete(plan).catch(() => undefined),
+		drop(plan) {
+			dropped.add(plan);
+			due.delete(plan);
+			return db.delete(plan).catch(() => undefined);
+		},
 	};
 };
 

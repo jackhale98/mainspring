@@ -439,4 +439,25 @@ describe('drop (ADR-0015 #7)', () => {
 		expect(await raw()).toBeUndefined();
 		expect(await raw('sample:gantt-200')).toBeDefined();
 	});
+
+	it('lets no write put a dropped plan back, in flight or to come (review, 2026-12-17)', async () => {
+		let release = (): void => undefined;
+		const cache = cacheOf({ estimate: () => new Promise((r) => (release = () => r({}))) });
+		start();
+		keep(cache);
+		await deliver(1);
+		await writeDue();
+		// The write is in flight, waiting for its estimate, when the plan is removed.
+		await cache.drop(PLAN_ID);
+		release();
+		await settle();
+		expect(await raw()).toBeUndefined();
+		// The keeper stops its writer after the removal; a record that comes first is not written.
+		runner.changed('now');
+		await deliver(2);
+		await writeDue();
+		release();
+		await settle();
+		expect(await raw()).toBeUndefined();
+	});
 });
