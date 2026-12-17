@@ -14,7 +14,8 @@
  * Common edits are found apart from the merge (node-diff3 `diffIndices` of the base against each
  * side, which the merge uses only on small chunks): a two-way hunk is common when both sides
  * replace the same base lines by the same lines. Two diffs that place one edit differently among
- * repeated lines find less in common, which only makes the bound stricter.
+ * repeated lines find less in common: for a shared fix that makes the bound stricter, for a shared
+ * edit that adds a message it falls back to the base's bound, never looser than that.
  */
 import { diffIndices } from 'node-diff3';
 import { splitLines } from './lines';

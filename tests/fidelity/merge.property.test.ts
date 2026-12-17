@@ -6,7 +6,8 @@
 // - `ok` is true when it is on both sides;
 // - no message (error, fatal or warning, as level and id) appears more often than the two edits
 //   bring together: count(merged) <= max(0, count(ours) + count(theirs) - count(base)) (phase-4.md
-//   26, with its floor, as the sync controller counts, sync/check.ts). That is what would
+//   26, with its floor; the sync controller, sync/check.ts, counts from the base alone, see
+//   phase-4-gate.md). That is what would
 //   have caught a value said twice in one block (`attr_overwrite`, review H1). Where both sides
 //   made an edit alike, the merge takes it once, so `base` there is the base with those common
 //   edits made (src/lib/tjp/merge/common-testing.ts; nightly 2026-12-10: a warning both sides fixed
