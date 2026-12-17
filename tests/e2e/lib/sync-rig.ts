@@ -113,12 +113,16 @@ export const sheet = (page: Page): Locator => page.getByTestId('commit-sheet');
 export async function openPanel(page: Page): Promise<void> {
 	if (!(await panel(page).isVisible())) await control(page).click();
 	await expect(panel(page)).toBeVisible();
+	await expect(control(page)).toHaveAttribute('aria-expanded', 'true');
 }
 
 /** Closes the panel with Escape. */
 export async function closePanel(page: Page): Promise<void> {
 	await page.keyboard.press('Escape');
 	await expect(panel(page)).toBeHidden();
+	// The panel hides at once, but `aria-expanded` follows its `toggle` event, a task later. A resize
+	// in that gap (a popover becoming a sheet) let the late close shut the next opening (Nightly).
+	await expect(control(page)).toHaveAttribute('aria-expanded', 'false');
 }
 
 /** Opens the Commit sheet from the panel's Commit… button, as a person does. */
