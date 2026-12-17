@@ -5,6 +5,7 @@
 // attributes are written like a task's, at their rank in the resource order of 7.2.
 import type { AttrValue, EditIntent, ResourceAttr } from '../../../src/lib/tjp/edit/types';
 import {
+	effectiveIdsIn,
 	effectiveManagers,
 	normValue,
 	RES_RANK,
@@ -252,9 +253,20 @@ export const resourcesFamily: Family = {
 			const r = find(intent.resource);
 			if (!r) return out;
 			if (intent.attr === 'managers') {
+				// A child inherits the managers its parent has when it is created (15.22), so the
+				// resource and every resource below it read their managers without its statements.
 				const x = res(f, intent.resource);
-				const p = x.parent === null ? undefined : f.resById.get(x.parent);
-				r.managers = p ? sorted(effectiveManagers(f, p, x.seq)) : [];
+				const without: TaskF = {
+					...x,
+					stmts: x.stmts.filter((s) => s.key !== 'managers' || s.scenario !== null || s.macro),
+				};
+				const lookup = (id: string): TaskF | undefined =>
+					id === intent.resource ? without : f.resById.get(id);
+				for (const id of subtree(f, intent.resource)) {
+					const y = find(id);
+					const z = lookup(id);
+					if (y && z) y.managers = sorted(effectiveIdsIn(lookup, z, 'managers'));
+				}
 			} else delete r.attrs[intent.attr];
 		}
 		return out;

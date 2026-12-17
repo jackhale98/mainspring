@@ -159,6 +159,33 @@
 			"answer": "invalid-value",
 			"reason": "Harness bug in the suite, fixed (nightly, 2026-11-16): the suite built its indexes without the time-zone data the app gives its index (run-types.ts `zones`), so the zone-dependent value checks were skipped as uncheckable and the edit API made an edit the app refuses: `now 2026-02-19-09:00` in Asia/Kathmandu (+05:45) is 03:15Z, off the 60 min resolution in force at the `now` statement (misaligned_date, line 8). With the zone data (harness.ts INDEX_OPTIONS) it is refused invalid-value, as in the app.",
 			"found": "2026-11-16"
+		},
+		{
+			"source": "corpus",
+			"seed": 2147483647,
+			"type": "setAttr",
+			"plan": "upstream-template",
+			"intent": {
+				"type": "setAttr",
+				"task": "project.deliveries",
+				"attr": "priority",
+				"value": "783"
+			},
+			"reason": "Oracle bug in the suite, fixed (nightly, 2026-12-17): the edit inserts the whole line `    priority 783` before `task \"Item 1\" {`, whose id `_Task_9` only the engine hints give. The suite's own line mapping (oracle.ts goldenHints) counted an insertion at the start of a line as touching it and dropped the hint, so P3 lost `project.deliveries._Task_9`; the app keeps it (run-lines.ts lineMap: whole lines inserted next to a line keep its hint). goldenHints now maps lines with the app's lineMap.",
+			"found": "2026-12-17"
+		},
+		{
+			"source": "corpus",
+			"seed": 1124902144,
+			"type": "removeResourceAttr",
+			"plan": "upstream-template",
+			"intent": {
+				"type": "removeResourceAttr",
+				"resource": "t1",
+				"attr": "managers"
+			},
+			"reason": "Model bug in the suite, fixed (nightly, 2026-12-17): removing `managers r1` from Team 1 also empties the managers of r2 and r3, which inherit their parent's managers when they are created (PropertyTreeNode.rb:218 inheritAttributes, 15.22), and the index reads them so. The model (families/resources.ts) recomputed only the edited resource; it now recomputes its whole subtree.",
+			"found": "2026-12-17"
 		}
 	]
 }
