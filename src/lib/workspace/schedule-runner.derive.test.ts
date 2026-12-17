@@ -228,7 +228,7 @@ describe('timings', () => {
 		await flush();
 		expect(runner.state.timings).toBeNull();
 		expect(runner.state.failure).toMatchObject({ revision: 2, roundTripMs: 600 });
-		expect(runner.state.latest?.timings.roundTripMs).toBe(400);
+		expect(runner.state.latest?.timings?.roundTripMs).toBe(400);
 		clock = 3000;
 		applyEdit(ws, 'setAttr', 'effort 3d', 'effort 4d');
 		clock = 3100;

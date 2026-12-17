@@ -6,14 +6,15 @@
 // re-check N1). On fake-indexeddb and the fake lock manager.
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import { createLocalStore } from '../storage/local-store';
 import { createAcquire, type HeldLock } from '../storage/lock';
 import type { LocalStore } from '../storage/store-types';
 import { fakeLocks } from '../storage/testing/fake-locks';
 import { createWorkspace, type Workspace } from '../workspace/workspace';
 import { planKey } from './app-storage';
-import { copyPlanPrefs, PlanKeeper, type KeeperHost, type Kept } from './plan-keeper';
+import type { ScheduleRunnerOptions } from '../workspace/run-types';
+import { copyPlanPrefs, PlanKeeper, type KeeperHost, type Kept, type Opening } from './plan-keeper';
 import type { ListedStorage } from './storage';
 
 function memory(entries: Record<string, string> = {}): ListedStorage {
@@ -258,5 +259,11 @@ describe('PlanKeeper', () => {
 		await kept.flush();
 		const back = await createLocalStore({ indexedDB: r.factory, marker: null }).open(id);
 		expect(back?.files.get('plan.tjp')).not.toContain('# after');
+	});
+});
+
+describe('Opening.cached (ADR-0015 #8, phase-4.md 35.1)', () => {
+	it("is the runner's `first`, which `#load` passes it to as it is", () => {
+		expectTypeOf<Opening['cached']>().toEqualTypeOf<ScheduleRunnerOptions['first']>();
 	});
 });

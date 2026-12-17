@@ -24,6 +24,7 @@
  * - **A damaged plan** (T4 review M2): a stored plan without files, or without its entry file, is
  *   not opened: `find` gives its lock back and rejects, and the app says it could not be opened.
  */
+import type { ScheduleRequest, ScheduleResult } from '../../engine/protocol';
 import { strings } from '../strings';
 import { createAutosave, type Autosave, type AutosaveState } from '../storage/autosave';
 import { createLocalStore } from '../storage/local-store';
@@ -126,6 +127,15 @@ export interface Opening {
 	 * typed while the plan moved is kept too).
 	 */
 	readonly all?: boolean;
+	/**
+	 * The last-schedule cache's answer for its start run (ADR-0015 #2, #8): `#load` passes it to the
+	 * runner as `ScheduleRunnerOptions.first`, whose contract it keeps. Set by `find` for a stored
+	 * plan, read-only ones included (`lookup` under its `WorkspaceId`; the cache chunk starts loading
+	 * while the plan is read), and by `sampleOpening` (app.svelte.ts) for a sample (`sample:<id>`;
+	 * storage/schedule-cache.ts, "Who asks"). Absent for a plan `create` just stored (its new id has
+	 * no entry) and for a plan opened unstored that is not a sample (`new`).
+	 */
+	readonly cached?: (request: ScheduleRequest) => Promise<ScheduleResult | null>;
 }
 
 /** What a stored plan's sync controller starts from (T7; store-types.ts `OpenedPlan`). */
