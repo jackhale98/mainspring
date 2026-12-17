@@ -58,6 +58,12 @@ export interface EngineInfo {
 	readonly version: string | null;
 	readonly last: string | null;
 	readonly timings: readonly InfoLine[];
+	/**
+	 * Said in place of the timings while the schedule shown was reused from the last-schedule cache
+	 * (ADR-0015 #10): its timings are an earlier run's. Null otherwise; the first engine run brings
+	 * the timings back.
+	 */
+	readonly reused: string | null;
 	/** Says that the round trip is not all scheduling; null when there are no timings. */
 	readonly note: string | null;
 	readonly versions: readonly InfoLine[];
@@ -76,13 +82,17 @@ export function formatMs(ms: number, locale?: string): string {
 const T = strings.status.timing;
 
 function infoOf(
-	timings: RunnerState['timings'],
+	s: RunnerState,
 	versions: EngineVersions | null,
 	locale?: string,
 ): EngineInfo | null {
-	if (!timings && !versions) return null;
+	const timings = s.timings;
+	// A failure is always of a newer run (an older one is cleared): the text changed since.
+	const reused = s.latest?.cached && !s.failure ? strings.status.reused : null;
+	if (!timings && !versions && !reused) return null;
 	const e = timings?.engine;
 	return {
+		reused,
 		version: versions ? strings.status.engineVersion(versions.tj) : null,
 		last: e ? formatMs(e.totalMs, locale) : null,
 		timings:
@@ -199,7 +209,7 @@ export function statusView(
 		counts: strings.status.counts(errors, warnings),
 		unlocated: diagnostics.filter((d) => d.precision === 'none'),
 		failure: s.status === 'failed' || s.engine === 'failed' ? (failure ?? LABELS.failed) : null,
-		engine: infoOf(s.timings, versions, locale),
+		engine: infoOf(s, versions, locale),
 	};
 }
 

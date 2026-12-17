@@ -129,6 +129,7 @@ describe('checkBudgets', () => {
 				'compute.a.js',
 				'run-export.a.js',
 				'plan-keeper.a.js',
+				'schedule-cache.a.js',
 				'PlanNotice.a.js',
 				'SettingsHost.a.js',
 				'SettingsSheet.a.js',

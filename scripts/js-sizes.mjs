@@ -104,6 +104,10 @@ export const CHUNK_CAPS = [
 	// review and re-check: the owner epoch, the lock's channel without Web Locks, damaged plans,
 	// changes a lost plan leaves unstored).
 	{ name: 'keeper', pattern: /^plan-keeper\./, cap: 4_200, lazy: true },
+	// The last-schedule cache (T28, ADR-0015 #12; phase-4.md 35): the text key, the reuse rules, its
+	// own IndexedDB database and the writer. Loaded by the keeper for a stored plan and by a sample's
+	// start run, never as part of a first load (1,861 bytes on 2026-12-17).
+	{ name: 'schedule-cache', pattern: /^schedule-cache\./, cap: 2_000, lazy: true },
 	// The notice under the top bar (read-only, could not open, cleared, not kept, and changes another
 	// tab refused with "Copy the text", T4 re-check N1; 1,308 bytes on 2026-11-23; 1,302 on
 	// 2026-11-24 with T5's "which plan?" question).

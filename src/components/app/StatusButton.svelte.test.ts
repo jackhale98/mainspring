@@ -194,6 +194,7 @@ describe('the popover', () => {
 					version: 'TaskJuggler 3.8.4',
 					last: '182 ms',
 					timings: [{ label: 'Scheduler total', value: '182 ms' }],
+					reused: null,
 					note: 'A note.',
 					versions: [{ label: 'TaskJuggler', value: '3.8.4' }],
 				},

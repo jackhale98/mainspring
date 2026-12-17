@@ -2,7 +2,9 @@
 /**
  * Test-only EngineClient with fully controlled outcomes, for the schedule runner's unit tests.
  * Nothing settles until the test calls `done`, `fail`, `supersede` or `cancel`. Revisions must
- * increase, as with the real client. Not imported by application code.
+ * increase, as with the real client. An outcome given for a revision not sent yet is delivered when
+ * it is sent: a start run may ask the last-schedule cache first and send a moment later (ADR-0015
+ * #8). Not imported by application code.
  */
 import type { EngineClient, EngineState, ScheduleOutcome } from '../../../engine/client';
 import type {
@@ -104,6 +106,8 @@ export class FakeEngineClient implements EngineClient {
 	syntaxCalls = 0;
 	readonly #open = new Map<Revision, (o: ScheduleOutcome) => void>();
 	readonly #listeners = new Set<(s: EngineState) => void>();
+	/** Outcomes given before their request was sent (module comment). */
+	readonly #early = new Map<Revision, () => void>();
 	#last: Revision | null = null;
 
 	ready(): Promise<EngineVersions> {
@@ -121,7 +125,20 @@ export class FakeEngineClient implements EngineClient {
 		}
 		this.#last = request.revision;
 		this.requests.push(request);
-		return new Promise((resolve) => this.#open.set(request.revision, resolve));
+		const outcome = new Promise<ScheduleOutcome>((resolve) =>
+			this.#open.set(request.revision, resolve),
+		);
+		const early = this.#early.get(request.revision);
+		this.#early.delete(request.revision);
+		early?.();
+		return outcome;
+	}
+
+	/** True when `revision` was not sent yet: `deliver` then runs once it is. */
+	#unsent(revision: Revision, deliver: () => void): boolean {
+		if (this.#open.has(revision) || (this.#last !== null && revision <= this.#last)) return false;
+		this.#early.set(revision, deliver);
+		return true;
 	}
 
 	cancel(revision: Revision): void {
@@ -163,6 +180,7 @@ export class FakeEngineClient implements EngineClient {
 	}
 
 	settle(revision: Revision, outcome: ScheduleOutcome): void {
+		if (this.#unsent(revision, () => this.settle(revision, outcome))) return;
 		const resolve = this.#open.get(revision);
 		this.#open.delete(revision);
 		resolve?.(outcome);
@@ -170,6 +188,7 @@ export class FakeEngineClient implements EngineClient {
 
 	/** Delivers a result; `latest` defaults to whether no newer request is open. */
 	done(revision: Revision, over: Partial<ScheduleResult> = {}, latest?: boolean): void {
+		if (this.#unsent(revision, () => this.done(revision, over, latest))) return;
 		const newer = [...this.#open.keys()].some((r) => r > revision);
 		this.settle(revision, {
 			status: 'done',

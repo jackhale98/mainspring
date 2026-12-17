@@ -3,7 +3,8 @@
 // it, the lock given back when the plan is gone), a new plan stored at once, a plan opened
 // unstored stored whole by its first save with the sample's preferences copied once, a lost lock
 // that stops the saves, and changes that a lost plan leaves unstored, which are reported (T4
-// re-check N1). On fake-indexeddb and the fake lock manager.
+// re-check N1), and its part of the last-schedule cache (ADR-0015: the lookup, the writer while
+// the lock is held, drop on remove). On fake-indexeddb and the fake lock manager.
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { describe, expect, expectTypeOf, it, vi } from 'vitest';
@@ -13,7 +14,9 @@ import type { LocalStore } from '../storage/store-types';
 import { fakeLocks } from '../storage/testing/fake-locks';
 import { createWorkspace, type Workspace } from '../workspace/workspace';
 import { planKey } from './app-storage';
-import type { ScheduleRunnerOptions } from '../workspace/run-types';
+import type { ScheduleRequest } from '../../engine/protocol';
+import type { CacheKey, ScheduleCache } from '../storage/schedule-cache';
+import type { ScheduleRunner, ScheduleRunnerOptions } from '../workspace/run-types';
 import { copyPlanPrefs, PlanKeeper, type KeeperHost, type Kept, type Opening } from './plan-keeper';
 import type { ListedStorage } from './storage';
 
@@ -40,6 +43,7 @@ function rig() {
 		stored: (_k, id, key, label) => events.push(`stored ${key === `ws:${id}`} ${label}`),
 		lost: () => events.push('lost'),
 	};
+	const cache = fakeCache(events);
 	const keeper = (
 		tab = createAcquire({ locks, handoverMs: 50 }),
 		store: LocalStore = createLocalStore({ indexedDB: factory, marker: null }),
@@ -49,9 +53,30 @@ function rig() {
 			acquire: tab,
 			prefs,
 			keyOf: planKey,
+			schedules: () => Promise.resolve(cache),
 		});
-	return { factory, locks, prefs, events, keeper };
+	return { factory, locks, prefs, events, keeper, cache };
 }
+
+/** A last-schedule cache that only says what it was asked (as `events`), its lookups missing. */
+function fakeCache(events: string[]) {
+	const asked: Array<{ plan: CacheKey; request: ScheduleRequest }> = [];
+	const cache: ScheduleCache = {
+		lookup: (plan, request) => {
+			asked.push({ plan, request });
+			return Promise.resolve(null);
+		},
+		keep: (plan) => {
+			events.push(`cache keep ${plan}`);
+			return () => events.push(`cache stop ${plan}`);
+		},
+		drop: (plan) => Promise.resolve(void events.push(`cache drop ${plan}`)),
+	};
+	return Object.assign(cache, { asked });
+}
+
+const RUNNER = {} as ScheduleRunner;
+const cacheEvents = (events: readonly string[]) => events.filter((e) => e.startsWith('cache '));
 
 const SEED = { entry: 'plan.tjp', files: { 'plan.tjp': 'project p "P" 2026-01-05 +1m\n' } };
 const workspace = (): Workspace => createWorkspace(SEED);
@@ -265,5 +290,117 @@ describe('PlanKeeper', () => {
 describe('Opening.cached (ADR-0015 #8, phase-4.md 35.1)', () => {
 	it("is the runner's `first`, which `#load` passes it to as it is", () => {
 		expectTypeOf<Opening['cached']>().toEqualTypeOf<ScheduleRunnerOptions['first']>();
+	});
+});
+
+describe('the last-schedule cache (ADR-0015 #2, #7; schedule-cache.ts "Who asks")', () => {
+	const request: ScheduleRequest = { ...SEED, revision: 1 };
+
+	it("gives a stored plan's opening a lookup under its id, a read-only one too", async () => {
+		const r = rig();
+		const made = await r.keeper().create({ name: 'A', label: 'A', from: { opened: true } }, SEED);
+		// Just stored: its id has no entry yet.
+		expect(made.cached).toBeUndefined();
+		const id = made.stored?.id ?? '';
+		// Another tab has it: this one opens it read-only, and reads the cache all the same.
+		const other = await r.keeper(createAcquire({ locks: r.locks })).find(id, false);
+		expect(other?.stored?.lock).toBeNull();
+		expect(await other?.cached?.(request)).toBeNull();
+		made.stored?.lock?.release();
+		await vi.waitFor(() => expect(r.locks.isHeld(`mainspring.plan.${id}`)).toBe(false));
+		const found = await r.keeper().find(id, false);
+		expect(found?.stored?.lock).not.toBeNull();
+		expect(await found?.cached?.(request)).toBeNull();
+		expect(r.cache.asked).toEqual([
+			{ plan: id, request },
+			{ plan: id, request },
+		]);
+	});
+
+	it('misses when the chunk cannot load', async () => {
+		const r = rig();
+		const made = await r.keeper().create({ name: 'A', label: 'A', from: { opened: true } }, SEED);
+		made.stored?.lock?.release();
+		const k = new PlanKeeper(
+			{ saved: () => undefined, stored: () => undefined, lost: () => undefined },
+			{
+				store: createLocalStore({ indexedDB: r.factory, marker: null }),
+				acquire: createAcquire({ locks: r.locks, handoverMs: 50 }),
+				prefs: null,
+				keyOf: planKey,
+				schedules: () => Promise.reject(new Error('offline')),
+			},
+		);
+		const found = await k.find(made.stored?.id ?? '', false);
+		expect(await found?.cached?.(request)).toBeNull();
+	});
+
+	it('writes while this tab holds the lock, and stops when the plan closes', async () => {
+		const r = rig();
+		const k = r.keeper();
+		const made = await k.create({ name: 'A', label: 'A', from: { opened: true } }, SEED);
+		const id = made.stored?.id ?? '';
+		const kept = k.keep(workspace(), id, made.stored?.lock ?? null, null, made.key, false, RUNNER);
+		await vi.waitFor(() => expect(cacheEvents(r.events)).toEqual([`cache keep ${id}`]));
+		kept.end();
+		expect(cacheEvents(r.events)).toEqual([`cache keep ${id}`, `cache stop ${id}`]);
+	});
+
+	it('never writes from a tab without the lock, nor without a runner', async () => {
+		const r = rig();
+		const k = r.keeper();
+		const made = await k.create({ name: 'A', label: 'A', from: { opened: true } }, SEED);
+		const id = made.stored?.id ?? '';
+		k.keep(workspace(), id, null, null, made.key, false, RUNNER);
+		k.keep(workspace(), id, made.stored?.lock ?? null, null, made.key);
+		await new Promise((w) => setTimeout(w, 10));
+		expect(cacheEvents(r.events)).toEqual([]);
+	});
+
+	it('stops writing when another tab takes the plan', async () => {
+		const r = rig();
+		const tabA = r.keeper();
+		const made = await tabA.create({ name: 'A', label: 'A', from: { opened: true } }, SEED);
+		const id = made.stored?.id ?? '';
+		tabA.keep(workspace(), id, made.stored?.lock ?? null, null, made.key, false, RUNNER);
+		await vi.waitFor(() => expect(cacheEvents(r.events)).toEqual([`cache keep ${id}`]));
+		await r.keeper(createAcquire({ locks: r.locks })).find(id, true);
+		await vi.waitFor(() => expect(r.events).toContain('lost'));
+		expect(cacheEvents(r.events)).toEqual([`cache keep ${id}`, `cache stop ${id}`]);
+	});
+
+	it('writes a plan opened unstored under its new id once its first save stored it', async () => {
+		const r = rig();
+		const ws = workspace();
+		const kept = r
+			.keeper()
+			.keep(
+				ws,
+				null,
+				null,
+				{ name: 'One (copy)', label: 'One (copy)', from: { sample: 'poc-sample' } },
+				'one',
+				false,
+				RUNNER,
+			);
+		await new Promise((w) => setTimeout(w, 10));
+		expect(cacheEvents(r.events)).toEqual([]);
+		type(ws, '# 1\n');
+		await kept.flush();
+		const [plan] = await createLocalStore({ indexedDB: r.factory, marker: null }).plans();
+		await vi.waitFor(() => expect(cacheEvents(r.events)).toEqual([`cache keep ${plan?.id}`]));
+		kept.stop();
+		expect(cacheEvents(r.events)).toEqual([`cache keep ${plan?.id}`, `cache stop ${plan?.id}`]);
+	});
+
+	it("drops a removed plan's entry after the store removed it", async () => {
+		const r = rig();
+		const k = r.keeper();
+		const made = await k.create({ name: 'A', label: 'A', from: { opened: true } }, SEED);
+		const id = made.stored?.id ?? '';
+		made.stored?.lock?.release();
+		await k.remove(id);
+		expect(cacheEvents(r.events)).toEqual([`cache drop ${id}`]);
+		expect(await k.find(id, false)).toBeNull();
 	});
 });

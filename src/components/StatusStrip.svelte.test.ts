@@ -127,6 +127,7 @@ describe('the strip on a phone (no footer: the top bar button holds the controls
 					version: 'TaskJuggler 3.8.4',
 					last: '1 ms',
 					timings: [],
+					reused: null,
 					note: null,
 					versions: [],
 				},

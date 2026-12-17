@@ -23,6 +23,11 @@
  *   the loss, so the tab says that they were not kept and asks before they are dropped.
  * - **A damaged plan** (T4 review M2): a stored plan without files, or without its entry file, is
  *   not opened: `find` gives its lock back and rejects, and the app says it could not be opened.
+ * - **The last schedule** (ADR-0015; storage/schedule-cache.ts, "Who asks"): `find` starts loading
+ *   the cache's chunk while it reads the plan and gives the opening its lookup (`cached`), in a
+ *   read-only tab too; `Kept` writes the plan's schedule while this tab holds the lock, under the
+ *   plan's id (for a plan opened unstored, once its first save stored it), and stops when the
+ *   plan closes or the lock goes; `remove` drops the entry.
  */
 import type { ScheduleRequest, ScheduleResult } from '../../engine/protocol';
 import { strings } from '../strings';
@@ -38,6 +43,8 @@ import type {
 } from '../storage/store-types';
 import { isWorkspaceId, StorageFailure, storageError } from '../storage/types';
 import type { Location, WorkspaceId, WorkspacePath } from '../storage/types';
+import type { ScheduleCache } from '../storage/schedule-cache';
+import type { ScheduleRunner } from '../workspace/run-types';
 import type { SampleWorkspace } from '../workspace/samples';
 import type { Workspace } from '../workspace/workspace';
 import type { ListedStorage } from './storage';
@@ -58,6 +65,8 @@ export interface KeeperOptions {
 	 * shares no module with a first load but the ones it already has.
 	 */
 	readonly keyOf: (id: WorkspaceId) => string;
+	/** The page's last-schedule cache; default its lazy chunk's `scheduleCache()`. */
+	readonly schedules?: (() => Promise<ScheduleCache>) | undefined;
 }
 
 /** How a plan that opened unstored is stored on its first change. */
@@ -197,6 +206,7 @@ export class PlanKeeper {
 	readonly #acquire: Acquire;
 	readonly #prefs: ListedStorage | null;
 	readonly #keyOf: (id: WorkspaceId) => string;
+	readonly #schedules: () => Promise<ScheduleCache>;
 
 	constructor(host: KeeperHost, o: KeeperOptions) {
 		this.#host = host;
@@ -204,6 +214,8 @@ export class PlanKeeper {
 		this.#acquire = o.acquire ?? acquire;
 		this.#prefs = o.prefs;
 		this.#keyOf = o.keyOf;
+		this.#schedules =
+			o.schedules ?? (() => import('../storage/schedule-cache').then((m) => m.scheduleCache()));
 	}
 
 	/**
@@ -213,6 +225,8 @@ export class PlanKeeper {
 	 */
 	async find(id: string, steal: boolean): Promise<Opening | null> {
 		if (!isWorkspaceId(id)) return null;
+		// Loads while the plan is read; a chunk that cannot load is a miss.
+		const cache = this.#schedules().catch(() => null);
 		const l = await this.#acquire(id, steal ? { steal } : undefined);
 		const lock = l === 'held-elsewhere' ? null : l;
 		try {
@@ -236,6 +250,7 @@ export class PlanKeeper {
 				restored: true,
 				keptAt: plan.updatedAt,
 				where: { location: plan.location, from: plan.from, lossy },
+				cached: async (r) => (await cache)?.lookup(id, r) ?? null,
 				...(opened.base && plan.location.kind !== 'browser'
 					? { sync: { base: opened.base, queue: opened.queue, conflict: opened.conflict } }
 					: {}),
@@ -276,9 +291,13 @@ export class PlanKeeper {
 		return this.#store;
 	}
 
-	/** Deletes a stored plan and all its records (Save to… moved it elsewhere, T5). */
-	remove(id: WorkspaceId): Promise<void> {
-		return this.#store.remove(id);
+	/** Deletes a stored plan and all its records (Save to… moved it elsewhere, T5), and its last schedule. */
+	async remove(id: WorkspaceId): Promise<void> {
+		await this.#store.remove(id);
+		await this.#schedules().then(
+			(c) => c.drop(id),
+			() => undefined,
+		);
 	}
 
 	/** The plans kept in this browser, most recently changed first (the chooser lists them). */
@@ -294,7 +313,8 @@ export class PlanKeeper {
 	/**
 	 * Keeps the open plan: a stored one by `id`, with its `lock`; one that opened unstored (`id`
 	 * null) is stored whole by its first save, as `unstored` says, and so is every file of one that
-	 * `all` names (Opening `all`). `key` is its preference key now.
+	 * `all` names (Opening `all`). `key` is its preference key now. `runner` is the plan's: its
+	 * schedule is written to the last-schedule cache while the lock is held (module comment).
 	 */
 	keep(
 		ws: Workspace,
@@ -303,17 +323,36 @@ export class PlanKeeper {
 		unstored: Unstored | null,
 		key: string,
 		all = false,
+		runner: ScheduleRunner | null = null,
 	): Kept {
 		let sid = id;
 		let held = lock;
+		let unwrite: (() => void) | null = null;
+		let ended = false;
+		const write = (plan: WorkspaceId): void => {
+			if (runner && held)
+				void this.#schedules().then(
+					(c) => void (ended || (unwrite = c.keep(plan, ws, runner))),
+					() => undefined,
+				);
+		};
+		const halt = (): void => {
+			ended = true;
+			unwrite?.();
+		};
 		const k: Kept = {
 			flush: () => saves.flush(),
-			end: () =>
+			end: () => {
+				halt();
 				void saves.flush().then(() => {
 					saves.dispose();
 					held?.release();
-				}),
-			stop: () => saves.dispose(),
+				});
+			},
+			stop: () => {
+				halt();
+				saves.dispose();
+			},
 		};
 		const saves = createAutosave({
 			workspace: ws,
@@ -337,6 +376,7 @@ export class PlanKeeper {
 				const l = await this.#acquire(made);
 				held = l === 'held-elsewhere' ? null : l;
 				if (held) this.#hold(k, held, saves);
+				write(made);
 				const to = this.#keyOf(made);
 				copyPlanPrefs(this.#prefs, key, to);
 				this.#host.stored(k, made, to, unstored.label);
@@ -353,6 +393,7 @@ export class PlanKeeper {
 			},
 		});
 		if (held) this.#hold(k, held, saves);
+		if (sid !== null) write(sid);
 		return k;
 	}
 

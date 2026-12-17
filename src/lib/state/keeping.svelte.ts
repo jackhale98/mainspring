@@ -20,9 +20,14 @@
  *   plan is damaged. The app opens a sample meanwhile, leaves the last-plan pointer as it was, and
  *   the notice offers Retry (T4 review H2, M2).
  * - **Eviction** (9.4): `cleared` once the store says the browser cleared the plans it kept.
+ * - **The last schedule** (ADR-0015 #2; storage/schedule-cache.ts, "Who asks"): `opened` gets the
+ *   plan's runner. A stored plan's keeping writes its schedule (plan-keeper.ts); a sample opened
+ *   unstored has its text as opened written under `sample:<id>` from here, in every tab, through
+ *   the cache's lazy chunk, until `end`.
  */
 import type { LocalStore, StoredPlan } from '../storage/store-types';
 import type { StorageError, WorkspaceId } from '../storage/types';
+import type { ScheduleRunner } from '../workspace/run-types';
 import type { Workspace } from '../workspace/workspace';
 import { planKey } from './app-storage';
 import type { Acquire, KeeperHost, Kept, Opening, PlanKeeper } from './plan-keeper';
@@ -78,6 +83,10 @@ export class Keeping {
 	/** The open plan's keeping, once it started; `#starting` while the chunk loads for it. */
 	#kept: Kept | null = null;
 	#starting: Promise<void> | null = null;
+	/** The open plan's runner, for the last-schedule cache's writers. */
+	#runner: ScheduleRunner | null = null;
+	/** Stops the open sample's writer; set once the cache chunk loaded. */
+	#unwrite: (() => void) | null = null;
 	/** Why the store cannot be used, once it said so: plans then open as if unstored. */
 	#error: StorageError | null = null;
 	readonly #keeperHost: KeeperHost = {
@@ -142,8 +151,24 @@ export class Keeping {
 			);
 	}
 
-	/** A plan opened as `o`: what the line says, and a stored plan is kept at once. */
-	opened(ws: Workspace, o: Opening): void {
+	/**
+	 * A plan opened as `o`, scheduled by `runner`: what the line says, and a stored plan is kept at
+	 * once. A sample's schedule is written to the cache (module comment).
+	 */
+	opened(ws: Workspace, o: Opening, runner: ScheduleRunner | null = null): void {
+		this.#runner = runner;
+		const from = o.unstored?.from;
+		if (runner && from && 'sample' in from) {
+			const live = (this.#unwrite = () => undefined);
+			import('../storage/schedule-cache').then(
+				(m) =>
+					void (
+						this.#unwrite === live &&
+						(this.#unwrite = m.scheduleCache().keep(`sample:${from.sample}`, ws, runner))
+					),
+				() => undefined,
+			);
+		}
 		const err = this.#error;
 		this.keep = o.stored
 			? { kind: 'stored', at: o.keptAt ?? null }
@@ -177,6 +202,7 @@ export class Keeping {
 					o.unstored,
 					this.#host.key(),
 					o.all === true,
+					this.#runner,
 				);
 			},
 			(e: unknown) => void this.broken(e),
@@ -195,6 +221,8 @@ export class Keeping {
 		this.#kept?.end();
 		this.#kept = null;
 		this.#starting = null;
+		this.#unwrite?.();
+		this.#unwrite = null;
 	}
 
 	/** Read-only from now on: nothing more is stored. */

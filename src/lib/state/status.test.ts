@@ -8,10 +8,11 @@ import {
 	TIMINGS,
 	flush,
 	message,
+	result,
 	task,
 } from '../workspace/testing/fake-engine-client';
 import { IdleQueue } from '../workspace/testing/idle-queue';
-import { PLAN, TASKS, typeInto } from '../workspace/testing/runner-fixture';
+import { applyEdit, PLAN, TASKS, typeInto } from '../workspace/testing/runner-fixture';
 import { createWorkspace, type Workspace } from '../workspace/workspace';
 import { formatDelta, formatMs, formatSpan, statusGlyph, statusView } from './status';
 
@@ -269,6 +270,53 @@ describe('statusView engine info', () => {
 		expect(round?.label).toBe('Waiting and round trip');
 		expect(info?.note).toMatch(/queueing included/);
 		expect(info?.note).toMatch(/first run also includes the scheduler starting up/);
+		expect(info?.reused).toBeNull();
+	});
+
+	describe('a schedule reused from the last-schedule cache (ADR-0015 #10)', () => {
+		/** A runner whose start run the cache answered, while the engine still boots. */
+		async function reused(): Promise<ScheduleRunner> {
+			runner.dispose();
+			client.setState('booting');
+			const r = createScheduleRunner({
+				workspace: ws,
+				client,
+				timers: idleTasks.timers,
+				first: () => Promise.resolve(result(9, { tasks: TASKS })),
+			});
+			runner = r;
+			await shown();
+			return r;
+		}
+
+		it('says so in place of the timings, even before the engine is ready', async () => {
+			const r = await reused();
+			const v = statusView(r.state, 'en');
+			// The status reads as for the engine's result.
+			expect(v.kind).toBe('ok');
+			expect(v.engine).toMatchObject({
+				reused: 'Reused the last schedule: the plan has not changed since it ran.',
+				last: null,
+				timings: [],
+				note: null,
+			});
+			expect(statusView(r.state, 'en', versions).engine?.reused).toBe(strings.status.reused);
+		});
+
+		it('gives the timings back with the first engine run, and is no reuse once a newer run failed', async () => {
+			const r = await reused();
+			client.setState('idle');
+			applyEdit(ws, 'setAttr', 'effort 2d', 'effort 3d');
+			client.fail(client.lastRequest.revision);
+			await shown();
+			expect(statusView(r.state, 'en', versions).engine?.reused).toBeNull();
+			applyEdit(ws, 'setAttr', 'effort 3d', 'effort 4d');
+			client.done(client.lastRequest.revision, { tasks: TASKS });
+			await shown();
+			const info = statusView(r.state, 'en', versions).engine;
+			expect(info?.reused).toBeNull();
+			expect(info?.last).toBe(`${TIMINGS.totalMs} ms`);
+		});
 	});
 });
 

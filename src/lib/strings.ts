@@ -1267,6 +1267,8 @@ export const strings = {
 			popoverTitle: 'Plan status',
 		},
 		timingTitle: 'Last run',
+		/** In place of the timings when the schedule shown was reused (ADR-0015 #10). */
+		reused: 'Reused the last schedule: the plan has not changed since it ran.',
 		/** Under the timings: the round trip is not all scheduling. */
 		timingNote:
 			'Waiting and round trip is the time from sending the plan to getting the result, queueing included. The first run also includes the scheduler starting up.',
