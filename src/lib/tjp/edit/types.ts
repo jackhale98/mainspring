@@ -15,7 +15,8 @@
  * - `EditOp`: one change an intent asks for, built by layout.ts and checked by apply.ts.
  *
  * Phase 3 (phase-3.md 6.5) adds `clearLeave` and `gapToTask`. Polish item 15 adds `renameTask`'s
- * optional `id`. Phase 4 (phase-4.md 21, "New file") adds `addInclude`.
+ * optional `id`. Phase 4 (phase-4.md 21, "New file") adds `addInclude`, and `addResource` takes
+ * `members` (`NewMember`) so one edit adds a group with its first member (user, 2026-12-17).
  */
 import type { ChangeSet } from '@codemirror/state';
 import type { WorkspaceEdit, WorkspaceSnapshot } from '../../workspace/workspace';
@@ -61,6 +62,11 @@ export interface LeaveSpec {
 	/** A date, or a duration such as '+2d'. */
 	end?: string;
 }
+/** A member written with a new group (`addResource` `members`). */
+export interface NewMember {
+	readonly name: string;
+	readonly id?: string;
+}
 /** A leave item, by its range as `LeaveSite.items` gives it (ADR-0018). */
 export interface LeaveRef {
 	readonly item: SourceRange;
@@ -100,6 +106,11 @@ export type EditIntent =
 	| { type: 'addAllocation'; task: TaskId; resource: ResourceId }
 	| { type: 'removeAllocation'; task: TaskId; resource: ResourceId }
 	| { type: 'replaceAllocation'; task: TaskId; from: ResourceId; to: ResourceId }
+	/**
+	 * `members`: child resources written inside the new block after its attributes, in order, so
+	 * one edit adds a group with its first members (user, 2026-12-17). Each id is the given one or
+	 * a slug of the name, as for the resource itself; an empty list adds no members.
+	 */
 	| {
 			type: 'addResource';
 			parent: ResourceId | null;
@@ -107,6 +118,7 @@ export type EditIntent =
 			id?: string;
 			name: string;
 			attrs?: ReadonlyArray<readonly [ResourceAttr, AttrValue]>;
+			members?: readonly NewMember[];
 	  }
 	| { type: 'deleteResource'; resource: ResourceId }
 	| { type: 'moveResource'; resource: ResourceId; parent: ResourceId | null; index: number }

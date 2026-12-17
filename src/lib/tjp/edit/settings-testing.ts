@@ -91,13 +91,21 @@ export function settingArb(c: LinkCorpus, type: SettingType): fc.Arbitrary<EditI
 	switch (type) {
 		case 'addResource':
 			return fc
-				.record({ parent, at, name, eff: fc.constantFrom(null, '0.5', '2.0') })
-				.map(({ parent: p, at: i, name: n, eff }) => ({
+				.record({
+					parent,
+					at,
+					name,
+					eff: fc.constantFrom(null, '0.5', '2.0'),
+					// A group with its first members (resource-tree.ts), names that may collide.
+					members: fc.oneof(fc.constant(null), fc.array(name, { minLength: 1, maxLength: 2 })),
+				})
+				.map(({ parent: p, at: i, name: n, eff, members }) => ({
 					type,
 					parent: p,
 					index: i,
 					name: n,
 					...(eff ? { attrs: [['efficiency', eff] as const] } : {}),
+					...(members ? { members: members.map((m) => ({ name: m })) } : {}),
 				}));
 		case 'deleteResource':
 			return res.map((resource) => ({ type, resource }));
@@ -246,10 +254,16 @@ export function settingProblem(
 			const added = [...after.index.resources.keys()].filter(
 				(id) => !before.index.resources.has(id),
 			);
-			const r = added.length === 1 ? res(added[0] as string) : undefined;
+			const members = intent.members ?? [];
+			const r = added.length === 1 + members.length ? res(added[0] as string) : undefined;
 			if (!r || r.parent !== intent.parent || r.name !== intent.name)
 				return `added ${added.join()}`;
-			return null;
+			const kids = added.slice(1).map((id) => res(id));
+			const same = members.every(
+				(m, i) =>
+					kids[i]?.parent === r.id && kids[i]?.name === m.name && r.children[i] === kids[i]?.id,
+			);
+			return same ? null : `members ${added.join()}`;
 		}
 		case 'deleteResource':
 			return before.index.resources.size > after.index.resources.size && !res(intent.resource)
