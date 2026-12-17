@@ -158,8 +158,9 @@ export type TextKeyFn = (request: Pick<ScheduleRequest, 'files' | 'entry'>) => P
  * - `Date.parse(result.project.now)` lies between `floorHour(ranFrom)` and
  *   `floorHour(seenAt + 60 s)`, both included, in whole UTC hours (TaskJuggler's default `now` is
  *   the current UTC hour);
- * - a file of `files` refers to `${now}` or `${today}` (`/\$\{\s*(?:now|today)\b/`), which
- *   TaskJuggler sets from the clock as soon as the header is read, before any `now` line.
+ * - a file of `files` refers to `${now}` or `${today}`, the optional call `${?now}` included
+ *   (`/\$\{\s*\??(?:now|today)\b/`; review, 2026-12-17), which TaskJuggler sets from the clock as
+ *   soon as the header is read, before any `now` line.
  *
  * `ranFrom` and `seenAt` are ms since the epoch: `seenAt` when the writer first saw the record,
  * `ranFrom` as `CachedSchedule.ranFrom`. A plan whose `now` line happens to fall in that window
@@ -249,7 +250,8 @@ const HOUR_MS = 3_600_000;
 const PAD_MS = 60_000;
 /** A write waits this long after the last eligible record (ADR-0015 #9). */
 export const WRITE_DELAY_MS = 2000;
-const NOW_MACRO = /\$\{\s*(?:now|today)\b/;
+/** `${now}`, `${today}` and their optional calls `${?now}`, `${?today}` (ProjectFileScanner.rb). */
+const NOW_MACRO = /\$\{\s*\??(?:now|today)\b/;
 
 export const textKey: TextKeyFn = async ({ files, entry }) => {
 	const pairs = Object.keys(files)

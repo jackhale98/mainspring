@@ -97,7 +97,9 @@ ADR-0017 and ADR-0020 (engine assets by content hash); ADR-0019 #5, #12 and #17.
      - the result has no `project` (parsing stopped before the header);
      - `Date.parse(result.project.now)` lies between `floorHour(ranFrom)` and `floorHour(seenAt + 60 s)`
        (whole UTC hours, as TaskJuggler aligns them);
-     - any file contains a `${now}` or `${today}` macro reference (`/\$\{\s*(?:now|today)\b/`).
+     - any file contains a `${now}` or `${today}` macro reference, the optional call `${?now}` or
+       `${?today}` included (`/\$\{\s*\??(?:now|today)\b/`; the `\??` added in review, 2026-12-17:
+       it only makes more entries day-bound).
    - **The run's window:**
      - `seenAt` is the wall time when the writer first saw the record.
      - `ranFrom` is `min(sentAt, seenAt − roundTripMs − shownMs) − 60 s`: the earliest moment the

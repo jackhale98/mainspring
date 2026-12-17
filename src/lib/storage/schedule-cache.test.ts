@@ -194,6 +194,11 @@ describe('isClockBound (ADR-0015 #5)', () => {
 		expect(isClockBound(fixed, REQ.files, t, t)).toBe(false);
 		expect(isClockBound(fixed, said('task a "A" { start ${now} }\n'), t, t)).toBe(true);
 		expect(isClockBound(fixed, said('# ${ today }\n'), t, t)).toBe(true);
+		// The optional call (`${?name}`, ProjectFileScanner.rb) reads the clock too (review, 2026-12-17).
+		expect(
+			isClockBound(fixed, said('project p "P" 2026-01-05 +1m { now ${?today} }\n'), t, t),
+		).toBe(true);
+		expect(isClockBound(fixed, said('task a "A" { start ${ ?now} }\n'), t, t)).toBe(true);
 		expect(isClockBound(fixed, said('macro nowhere [x]\n${nowhere}\n'), t, t)).toBe(false);
 	});
 });
