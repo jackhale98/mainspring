@@ -119,6 +119,29 @@ const { title = strings.appName, description = strings.tagline, shell = false } 
 		outline: 3px solid var(--color-focus);
 		outline-offset: 2px;
 	}
+	/*
+	 * After a tap or a click no ring (lib/ui/input-modality.ts): WebKit shows one for focus moved by
+	 * script (a sheet's first button, the opener a closing sheet focuses again), so an iPhone drew a
+	 * ring round the drag handle after a tap. A text field keeps its ring: it is where typing goes.
+	 * `outline-color`, not `outline: none`: forced colours still draw it. `!important`: the
+	 * components' scoped rules are more specific. The first navigation key brings every ring back.
+	 */
+	html[data-input='pointer']
+		:focus-visible:not(
+			textarea,
+			[contenteditable],
+			[contenteditable] *,
+			input:not(
+				[type='checkbox'],
+				[type='radio'],
+				[type='range'],
+				[type='button'],
+				[type='submit'],
+				[type='reset']
+			)
+		) {
+		outline-color: transparent !important;
+	}
 	.sr-only {
 		position: absolute;
 		inline-size: 1px;

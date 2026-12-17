@@ -15,9 +15,10 @@
 	is one undo step with a toast, and a resource in a shared `.tji` asks first. While a newer
 	schedule runs the days dim.
 
-	- Pointer: gestures (calendar-gestures.svelte.ts, the shared machine): a click or tap selects
-	  (a click and a second tap open the details), a drag covers a run of days, a touch long-press
-	  lifts a day first. Paint and Erase apply the drop.
+	- Pointer: gestures (calendar-gestures.svelte.ts, the shared machine): in Select a click or tap
+	  selects (a click and a second tap open the details); in Paint and Erase a click or a tap
+	  applies the mode to that day. A drag covers a run of days, a touch long-press lifts a day
+	  first. Paint and Erase apply the drop.
 	- Keyboard: the grid pattern on days (lib/calendar/nav.ts). Selection follows focus; Shift with
 	  the arrows extends it, also past the month's edge: the next month is shown and it goes on. L opens the type picker (Enter adds that leave), Delete clears the leave
 	  on the selected days, Enter opens the details, Escape closes the picker or the details.
@@ -208,6 +209,7 @@
 	}
 	function setMode(m: CalendarMode): void {
 		cal.mode = m;
+		fingerApplied = null;
 		announce(`${C.painting(C.modes[m], typeName(cal.leaveType))}. ${C.modeHint[m]}`);
 	}
 
@@ -290,6 +292,8 @@
 	}
 
 	// --- Pointer
+	/** The day a finger's tap last painted or erased, so a second tap on it opens the details. */
+	let fingerApplied: number | null = null;
 	const gestures = new CalendarGestures({
 		mode: () => cal.mode,
 		scroller: () => scroller,
@@ -306,8 +310,14 @@
 			const lo = Math.min(anchor, day);
 			const hi = Math.max(anchor, day);
 			const again = selected !== null && selected[0] === lo && selected[1] === hi;
-			if (!touch && !shift && cal.mode !== 'select') {
-				detailsOpen = true;
+			// Paint and Erase act on the tapped day for a finger too, as the mode's hint says; only a
+			// mouse's click also opens the details (a phone's sheet would cover the month). A finger's
+			// second tap on the day it just painted or erased opens them, as in Select.
+			const second = touch && fingerApplied === day;
+			fingerApplied = null;
+			if (!shift && cal.mode !== 'select' && !second) {
+				if (!touch) detailsOpen = true;
+				else fingerApplied = day;
 				void apply(cal.mode, lo, hi);
 				return;
 			}
@@ -316,6 +326,7 @@
 			if (!touch || again || detailsOpen) detailsOpen = true;
 		},
 		drop(lo, hi, touch) {
+			fingerApplied = null;
 			cal.focus = lo;
 			cal.anchor = lo;
 			if (!touch) detailsOpen = true;

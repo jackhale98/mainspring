@@ -213,6 +213,33 @@ test('W3 and W4 for a person: a leave in their declaration, painted, then change
 	}
 });
 
+test("Paint and Erase: a tap or a click acts on one day; a finger's second tap opens it", async ({
+	page,
+}, info) => {
+	// A real iPhone's report: in Paint and Erase a finger's tap only selected the day.
+	await openCalendar(page, info);
+	const t0 = await text(page);
+	await setMode(page, 'paint');
+	const d = await showDay(page, '2026-12-08');
+	await tapDay(page, info, d);
+	await expect.poll(() => text(page)).not.toBe(t0);
+	const t1 = await text(page);
+	await expect(day(page, '2026-12-08')).toHaveAccessibleName(/Holiday/);
+	await expect(day(page, '2026-12-09')).not.toHaveAccessibleName(/Holiday/);
+	if (isTouch(info)) {
+		// The second tap on that day opens its details and paints nothing more.
+		await tapDay(page, info, day(page, '2026-12-08'));
+		await expect(page.getByTestId('cal-details')).toBeVisible();
+		expect(await text(page)).toBe(t1);
+		await page.locator('dialog.sheet[open]').getByRole('button', { name: 'Close' }).tap();
+		await expect(page.locator('dialog.sheet[open]')).toHaveCount(0);
+	}
+	await setMode(page, 'erase');
+	await tapDay(page, info, await showDay(page, '2026-12-08'));
+	await expect.poll(() => text(page)).toBe(t0);
+	await expect(day(page, '2026-12-08')).not.toHaveAccessibleName(/Holiday/);
+});
+
 test('a type change and a bad date: the last day before the first is refused in the details', async ({
 	page,
 }, info) => {
@@ -319,9 +346,8 @@ test('a person declared in an included file: the leave is written there, and Und
 	await setMode(page, 'paint');
 	await setType(page, 'Sick leave');
 	const d = await showDay(page, '2013-06-17');
-	// A click paints one day; a finger long-presses and lets go.
-	if (isTouch(info)) await drag(page, info, d, d);
-	else await tapDay(page, info, d);
+	// A click or a finger's tap paints one day (a real iPhone's report: a tap did nothing).
+	await tapDay(page, info, d);
 	await expect.poll(() => textOf(page, 'mainspring-load.tji')).not.toBe(tji0);
 	const tji1 = await textOf(page, 'mainspring-load.tji');
 	expect(tji1).toBe(

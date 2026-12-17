@@ -61,6 +61,7 @@
 	import { followPlan } from '../lib/state/plan-follow';
 	import { AppUpdates } from '../lib/state/updates.svelte';
 	import { sitePath } from '../lib/site-path';
+	import { trackInputModality } from '../lib/ui/input-modality';
 	import type { SourceRange } from '../lib/tjp/index';
 
 	const params = new URLSearchParams(location.search);
@@ -154,6 +155,9 @@
 		if (key === '') return;
 		untrack(() => followPrefs(serial, key));
 	});
+
+	// The focus ring follows the keyboard, not a finger (lib/ui/input-modality.ts).
+	$effect(() => trackInputModality(document));
 
 	// The service worker registers after the first schedule result, in an idle task, so a first open
 	// is not slowed and the engine files come from the HTTP cache (phase-4.md 9.1, 12.2).

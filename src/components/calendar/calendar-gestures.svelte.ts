@@ -17,7 +17,8 @@
  *   drag over a run of days. What a tap or a drop does depends on the mode (the host's): Select
  *   selects, Paint adds leave, Erase clears it.
  * - **Touch:** `touch-action: pan-x pan-y` keeps one-finger scrolling native; a press that moves
- *   first is a scroll. A tap selects, a second tap opens the details; a long-press lifts the day
+ *   first is a scroll. A tap is the mode's (Select: it selects and a second tap opens the details;
+ *   Paint and Erase: it applies to that day); a long-press lifts the day
  *   and a drag then covers a run of days (Paint and Erase apply it at the drop, Select selects
  *   it). Letting go of a lift without moving is the mode's action on that one day.
  * - The drag is a **preview** (`drag`): nothing is dispatched until the drop, and the drop is the
