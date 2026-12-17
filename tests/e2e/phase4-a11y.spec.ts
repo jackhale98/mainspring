@@ -169,7 +169,7 @@ async function added(page: Page, open: () => Promise<void>): Promise<SmallTarget
 }
 
 async function onlyTouch(info: TestInfo): Promise<void> {
-	test.skip(!isTouch(info) && info.project.name !== 'iphone-14', 'coarse pointers only');
+	test.skip(!isTouch(info), 'coarse pointers only');
 }
 
 test('on a coarse pointer the Sync panel, the Commit sheet and the conflict view have 44 px targets', async ({

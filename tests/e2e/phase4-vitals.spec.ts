@@ -19,10 +19,12 @@ for (const [name, url] of [
 	['app', '/app?sample=ui-basic&mode=visual'],
 ] as const) {
 	test(`vitals of ${name}`, { tag: '@timing' }, async ({ page }, info) => {
-		const mobile = isTouch(info);
-		test.skip(info.project.name === 'iphone-14', 'needs Chromium throttling and long tasks');
-		const cdp = await page.context().newCDPSession(page);
+		// WebKit has no DevTools Protocol, so the iPhone runs unthrottled and records what its own
+		// observers give (no long tasks or largest paint there: those are listed as unsupported).
+		const chromium = page.context().browser()?.browserType().name() === 'chromium';
+		const mobile = isTouch(info) && chromium;
 		if (mobile) {
+			const cdp = await page.context().newCDPSession(page);
 			await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
 			await cdp.send('Network.enable');
 			await cdp.send('Network.emulateNetworkConditions', {
@@ -33,7 +35,13 @@ for (const [name, url] of [
 			});
 		}
 		await page.addInitScript(() => {
-			const v = { fcp: 0, lcp: 0, cls: 0, longTasks: [] as Array<[number, number]> };
+			const v = {
+				fcp: 0,
+				lcp: 0,
+				cls: 0,
+				longTasks: [] as Array<[number, number]>,
+				unsupported: [] as string[],
+			};
 			(window as unknown as { __vitals: typeof v }).__vitals = v;
 			const watch = (type: string, f: (e: PerformanceEntry) => void): void => {
 				try {
@@ -42,7 +50,7 @@ for (const [name, url] of [
 						buffered: true,
 					});
 				} catch {
-					// Not supported here.
+					v.unsupported.push(type);
 				}
 			};
 			watch('paint', (e) => {
@@ -66,7 +74,13 @@ for (const [name, url] of [
 			() =>
 				(
 					window as unknown as {
-						__vitals: { fcp: number; lcp: number; cls: number; longTasks: Array<[number, number]> };
+						__vitals: {
+							fcp: number;
+							lcp: number;
+							cls: number;
+							longTasks: Array<[number, number]>;
+							unsupported: string[];
+						};
 					}
 				).__vitals,
 		);
@@ -82,6 +96,7 @@ for (const [name, url] of [
 			cls: Math.round(v.cls * 1000) / 1000,
 			blockingTimeMs: tbt,
 			longTasks: v.longTasks,
+			unsupported: v.unsupported,
 		};
 		recordFile(`phase4-vitals-${name}-${info.project.name}`, report);
 		console.log(`phase4 vitals ${name} ${info.project.name}`, JSON.stringify(report));
