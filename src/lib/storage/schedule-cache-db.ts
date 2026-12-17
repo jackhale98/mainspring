@@ -7,7 +7,7 @@
  *
  * - **The connection** opens with the first call and is kept; when the browser closes it (storage
  *   cleared) or another tab asks for a newer version, it is closed and the next call opens it
- *   again. An open that has not settled after `openTimeoutMs` (WebKit's can hang, ADR-0015 #8)
+ *   again. An open that has not settled after `OPEN_TIMEOUT_MS` (WebKit's can hang, ADR-0015 #8)
  *   rejects with a `TimeoutError`, the next call opens again, and a connection that still arrives
  *   later is closed (review, 2026-12-17).
  * - **Every call rejects on any failure** (the database cannot be opened, a transaction aborts,
@@ -24,50 +24,37 @@ const BY_AGE = 'ranFrom';
 /** How long an open may take before it is given up (module comment). */
 export const OPEN_TIMEOUT_MS = 3000;
 
-function connect(factory: IDBFactory, closed: () => void, ms: number): Promise<IDBDatabase> {
+function connect(factory: IDBFactory, closed: () => void): Promise<IDBDatabase> {
 	return new Promise((resolve, reject) => {
-		let late = false;
-		const timer = setTimeout(() => {
-			late = true;
-			reject(new DOMException('the schedule database did not open', 'TimeoutError'));
-		}, ms);
 		const r = factory.open(SCHEDULE_DB, 1);
+		// Once the open settled, this does nothing: the promise is settled, and so is the request.
+		setTimeout(() => {
+			r.onsuccess = () => r.result.close();
+			reject(new DOMException('open', 'TimeoutError'));
+		}, OPEN_TIMEOUT_MS);
 		r.onupgradeneeded = () => r.result.createObjectStore(STORE).createIndex(BY_AGE, BY_AGE);
 		r.onsuccess = () => {
-			clearTimeout(timer);
 			const db = r.result;
-			if (late) return db.close();
 			db.onclose = db.onversionchange = () => {
 				db.close();
 				closed();
 			};
 			resolve(db);
 		};
-		r.onerror = () => {
-			clearTimeout(timer);
-			reject(r.error);
-		};
+		r.onerror = () => reject(r.error);
 	});
-}
-
-export interface ScheduleDbOptions {
-	/** Default `OPEN_TIMEOUT_MS`. */
-	readonly openTimeoutMs?: number;
 }
 
 export class ScheduleDb {
 	readonly #factory: IDBFactory;
-	readonly #openMs: number;
 	#db: Promise<IDBDatabase> | null = null;
 
-	constructor(factory: IDBFactory, o: ScheduleDbOptions = {}) {
+	constructor(factory: IDBFactory) {
 		this.#factory = factory;
-		this.#openMs = o.openTimeoutMs ?? OPEN_TIMEOUT_MS;
 	}
 
 	#open(): Promise<IDBDatabase> {
-		const closed = () => (this.#db = null);
-		const p = (this.#db ??= connect(this.#factory, closed, this.#openMs).catch((e: unknown) => {
+		const p = (this.#db ??= connect(this.#factory, () => (this.#db = null)).catch((e: unknown) => {
 			// Tried again by the next call.
 			if (this.#db === p) this.#db = null;
 			throw e;
