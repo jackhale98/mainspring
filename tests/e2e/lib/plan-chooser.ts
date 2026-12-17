@@ -46,6 +46,7 @@ export const fileButton = (page: Page, action: string): Locator =>
 export async function openChooser(page: Page): Promise<void> {
 	if ((await chip(page).getAttribute('aria-expanded')) !== 'true') await chip(page).click();
 	await expect(chooserPanel(page)).toBeVisible();
+	await expect(chip(page)).toHaveAttribute('aria-expanded', 'true');
 }
 
 /** Closes the chooser with Escape (a no-op when it is closed). */
@@ -53,6 +54,9 @@ export async function closeChooser(page: Page): Promise<void> {
 	if ((await chip(page).getAttribute('aria-expanded')) === 'true')
 		await page.keyboard.press('Escape');
 	await expect(chooserPanel(page)).toBeHidden();
+	// The popover hides at once, but `aria-expanded` follows its `toggle` event, a task later: read
+	// too soon, a next `openChooser` takes the chooser for open and never presses the chip.
+	await expect(chip(page)).toHaveAttribute('aria-expanded', 'false');
 }
 
 /** Opens a sample by its id (`selectOption('upstream-tutorial')` before). */
