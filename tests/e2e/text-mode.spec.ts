@@ -16,6 +16,7 @@ import {
 	generatedKeyword,
 	openApp,
 	settled,
+	revealInText,
 	showOutline,
 	strip,
 	wordBox,
@@ -191,17 +192,17 @@ test.describe('text mode', () => {
 			await expect(page.locator('.cm-activeLine')).toContainText('resource mira');
 			await showOutline(page);
 		}
-		await page
-			.getByRole('tree', { name: 'Tasks' })
-			.getByRole('treeitem', { name: /Vorbereitung/ })
-			.click();
+		await revealInText(
+			page,
+			page.getByRole('tree', { name: 'Tasks' }).getByRole('treeitem', { name: /Vorbereitung/ }),
+		);
 		await openFile('lib/tasks.tji');
 		await expect(page.locator('.cm-activeLine')).toContainText('task prep');
 		await showOutline(page);
-		await page
-			.getByRole('tree', { name: 'Tasks' })
-			.getByRole('treeitem', { name: /Rollout/ })
-			.click();
+		await revealInText(
+			page,
+			page.getByRole('tree', { name: 'Tasks' }).getByRole('treeitem', { name: /Rollout/ }),
+		);
 		await openFile('plan.tjp');
 		await expect(page.locator('.cm-activeLine')).toContainText('task rollout');
 	});

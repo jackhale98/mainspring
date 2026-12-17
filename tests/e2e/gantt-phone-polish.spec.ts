@@ -36,7 +36,7 @@ test.describe('phone polish', () => {
 		const scroller = tasks.locator('xpath=..');
 		await scroller.evaluate((el) => (el.scrollTop = 900));
 		await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBe(900);
-		// A row in view; selecting it shows its declaration: the phone moves to the Text tab.
+		// A row in view; a tap selects it and the phone stays on the Plan tab.
 		// The outline draws the rows in view on the scroll event, a frame after the scroll: wait for one.
 		let selectedKey = '';
 		await expect

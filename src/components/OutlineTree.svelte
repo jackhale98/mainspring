@@ -4,11 +4,13 @@
 	list with aria-level, aria-posinset and aria-setsize, so a list above 200 rows can render only
 	the rows in view without changing what a screen reader is told. One row is in the tab order
 	(roving tabindex); arrows move, expand and collapse; Enter or Space selects the declaration in
-	the editor.
+	the editor. On the phone's Plan tab (`onreveal` given) that is two actions: a tap or Enter only
+	selects, and the selected row has its own "Show in text" button, so the Plan tab's Add task (+)
+	can act on the selection (polish 23).
 -->
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
-	import { strings } from '../lib/strings';
+	import { strings, toastStrings } from '../lib/strings';
 	import Icon from './Icon.svelte';
 	import {
 		visibleRows,
@@ -27,12 +29,18 @@
 		ontoggle: (key: string) => void;
 		onselect: (node: OutlineNode) => void;
 		/**
+		 * The phone's Plan tab: `onselect` only selects, and this is the explicit "Show in text" on the
+		 * selected row. Without it (the sidebar, the drawer) `onselect` reveals the source as before.
+		 */
+		onreveal?: ((node: OutlineNode) => void) | undefined;
+		/**
 		 * Where the person was, kept by the owner across an unmount (a phone drops the Plan tab's
 		 * tree while another tab shows): written as they scroll and select, read when mounted.
 		 */
 		view?: OutlineView | undefined;
 	}
-	let { label, nodes, collapsed, errors, emptyText, ontoggle, onselect, view }: Props = $props();
+	let { label, nodes, collapsed, errors, emptyText, ontoggle, onselect, onreveal, view }: Props =
+		$props();
 
 	const rows = $derived(visibleRows(nodes, collapsed));
 
@@ -111,6 +119,8 @@
 	}
 
 	function onkeydown(event: KeyboardEvent, row: OutlineRow, index: number): void {
+		// A key on the row's own button (Show in text) is the button's: it activates on Enter and Space.
+		if (event.target !== event.currentTarget) return;
 		if (event.altKey || event.ctrlKey || event.metaKey) return;
 		let handled = true;
 		switch (event.key) {
@@ -145,6 +155,7 @@
 	}
 
 	function onclick(event: MouseEvent, row: OutlineRow): void {
+		if ((event.target as Element).closest('.reveal')) return;
 		const twisty = (event.target as Element).closest('.twisty');
 		focusKey = row.node.key;
 		if (twisty && row.expandable) ontoggle(row.node.key);
@@ -207,6 +218,11 @@
 					{/if}
 					{#if errorCount > 0}
 						<span class="badge error">{strings.outline.errors(errorCount)}</span>
+					{/if}
+					{#if onreveal && selectedKey === n.key}
+						<button class="reveal" aria-label={toastStrings.showInText} onclick={() => onreveal(n)}>
+							<Icon name="code" size={18} />
+						</button>
 					{/if}
 				</div>
 			{/each}
@@ -303,6 +319,23 @@
 		background: transparent;
 		border: 1px solid var(--color-diagnostic-error);
 		color: var(--color-diagnostic-error);
+	}
+	/* The row's own action: the whole tap size, on the row's trailing edge. */
+	.reveal {
+		flex: none;
+		align-self: stretch;
+		display: grid;
+		place-items: center;
+		min-inline-size: var(--size-tap);
+		margin-inline-end: calc(var(--space-2) * -1);
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+	}
+	.reveal:focus-visible {
+		outline: 3px solid var(--color-focus);
+		outline-offset: -3px;
 	}
 	@media (prefers-reduced-motion: no-preference) {
 		.row {

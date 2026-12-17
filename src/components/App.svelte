@@ -511,6 +511,7 @@
 											onadd: (mode) => addFromPlan(mode),
 										}}
 								ontext={openText}
+								selectOnly
 							/>
 						</div>
 					{/if}

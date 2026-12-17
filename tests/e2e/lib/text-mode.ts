@@ -37,6 +37,16 @@ export async function showOutline(page: Page): Promise<void> {
 }
 
 /**
+ * Selects an outline row and shows its declaration in the editor. On a phone's Plan tab a tap only
+ * selects (polish 23): the selected row's "Show in text" button is what opens the Text tab.
+ */
+export async function revealInText(page: Page, row: Locator): Promise<void> {
+	await row.click();
+	const show = row.getByRole('button', { name: /in text$/ });
+	if (await page.getByRole('tab', { name: 'Plan', exact: true }).isVisible()) await show.click();
+}
+
+/**
  * Waits for the run that follows an edit. An edit puts the strip in 'scheduling' (the debounce
  * counts), so normally that state is seen and then left. A run too quick to observe is fine: the
  * strip is then already settled, and the caller's next assertion polls for the result it expects.
