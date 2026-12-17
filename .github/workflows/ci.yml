@@ -256,27 +256,28 @@ jobs:
           - { project: pixel-7, shard: 5/7, browsers: chromium }
           - { project: pixel-7, shard: 6/7, browsers: chromium }
           - { project: pixel-7, shard: 7/7, browsers: chromium }
-          # 20 iPhone shards (19 since T15's GitHub specs, 18 before): T17's settings.spec.ts and T19's csp.spec.ts, merged together, put one of the 19 shards at 480.1 s against the 480 s target (every shard was already at about 8.0 min), and 20 bring every shard under it.
-          - { project: iphone-14, shard: 1/20, browsers: webkit }
-          - { project: iphone-14, shard: 2/20, browsers: webkit }
-          - { project: iphone-14, shard: 3/20, browsers: webkit }
-          - { project: iphone-14, shard: 4/20, browsers: webkit }
-          - { project: iphone-14, shard: 5/20, browsers: webkit }
-          - { project: iphone-14, shard: 6/20, browsers: webkit }
-          - { project: iphone-14, shard: 7/20, browsers: webkit }
-          - { project: iphone-14, shard: 8/20, browsers: webkit }
-          - { project: iphone-14, shard: 9/20, browsers: webkit }
-          - { project: iphone-14, shard: 10/20, browsers: webkit }
-          - { project: iphone-14, shard: 11/20, browsers: webkit }
-          - { project: iphone-14, shard: 12/20, browsers: webkit }
-          - { project: iphone-14, shard: 13/20, browsers: webkit }
-          - { project: iphone-14, shard: 14/20, browsers: webkit }
-          - { project: iphone-14, shard: 15/20, browsers: webkit }
-          - { project: iphone-14, shard: 16/20, browsers: webkit }
-          - { project: iphone-14, shard: 17/20, browsers: webkit }
-          - { project: iphone-14, shard: 18/20, browsers: webkit }
-          - { project: iphone-14, shard: 19/20, browsers: webkit }
-          - { project: iphone-14, shard: 20/20, browsers: webkit }
+          # 21 iPhone shards (20 until T28's schedule-cache spec put one shard at 480.4 s; 19 since T15's GitHub specs, 18 before): T17's settings.spec.ts and T19's csp.spec.ts, merged together, put one of the 19 shards at 480.1 s against the 480 s target (every shard was already at about 8.0 min), and 20 bring every shard under it.
+          - { project: iphone-14, shard: 1/21, browsers: webkit }
+          - { project: iphone-14, shard: 2/21, browsers: webkit }
+          - { project: iphone-14, shard: 3/21, browsers: webkit }
+          - { project: iphone-14, shard: 4/21, browsers: webkit }
+          - { project: iphone-14, shard: 5/21, browsers: webkit }
+          - { project: iphone-14, shard: 6/21, browsers: webkit }
+          - { project: iphone-14, shard: 7/21, browsers: webkit }
+          - { project: iphone-14, shard: 8/21, browsers: webkit }
+          - { project: iphone-14, shard: 9/21, browsers: webkit }
+          - { project: iphone-14, shard: 10/21, browsers: webkit }
+          - { project: iphone-14, shard: 11/21, browsers: webkit }
+          - { project: iphone-14, shard: 12/21, browsers: webkit }
+          - { project: iphone-14, shard: 13/21, browsers: webkit }
+          - { project: iphone-14, shard: 14/21, browsers: webkit }
+          - { project: iphone-14, shard: 15/21, browsers: webkit }
+          - { project: iphone-14, shard: 16/21, browsers: webkit }
+          - { project: iphone-14, shard: 17/21, browsers: webkit }
+          - { project: iphone-14, shard: 18/21, browsers: webkit }
+          - { project: iphone-14, shard: 19/21, browsers: webkit }
+          - { project: iphone-14, shard: 20/21, browsers: webkit }
+          - { project: iphone-14, shard: 21/21, browsers: webkit }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

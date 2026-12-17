@@ -4,7 +4,9 @@
 // TextEncoder in its idle task) and the tasks that read the entry back on a reload (IndexedDB's
 // deserialisation in the get's success task) stay within 50 ms, and the put's task (its structured
 // clone, the one idle-time save) within 60 ms (user, 2026-12-17: it measured 39-52 ms). The read's
-// key runs in the app's start-up task, so that task is recorded, not asserted. Chromium only (tracing and throttling); desktop asserts, Pixel 7 records. Writes
+// key runs in the app's start-up task, so that task is recorded, not asserted. Desktop asserts and
+// Pixel 7 records, both traced at 4x CPU; the iPhone (WebKit has neither tracing nor throttling)
+// runs the same steps unthrottled and records the put call and the read's hit only. Writes
 // test-results/schedule-cache-timing-<project>.json with the environment and prints the same.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,8 +29,10 @@ const GOT = 'mainspring:cache-got';
 
 /** Before the page loads: a mark where the cache hashes, puts and gets, and the put's own time. */
 function marks(): void {
-	const w = window as unknown as { __cache: { puts: number[]; gets: boolean[]; keys: number[] } };
-	w.__cache = { puts: [], gets: [], keys: [] };
+	const w = window as unknown as {
+		__cache: { puts: number[]; gets: boolean[]; keys: number[]; done: number };
+	};
+	w.__cache = { puts: [], gets: [], keys: [], done: 0 };
 	const mark = (n: string): void => void performance.mark(n);
 	const digest = crypto.subtle.digest.bind(crypto.subtle);
 	crypto.subtle.digest = (alg: AlgorithmIdentifier, data: BufferSource) => {
@@ -43,6 +47,7 @@ function marks(): void {
 		const t0 = performance.now();
 		const r = put.apply(this, a);
 		w.__cache.puts.push(performance.now() - t0);
+		this.transaction.addEventListener('complete', () => void (w.__cache.done += 1));
 		return r;
 	};
 	const get = IDBObjectStore.prototype.get;
@@ -61,8 +66,11 @@ function marks(): void {
 const cache = (page: Page) =>
 	page.evaluate(
 		() =>
-			(window as unknown as { __cache: { puts: number[]; gets: boolean[]; keys: number[] } })
-				.__cache,
+			(
+				window as unknown as {
+					__cache: { puts: number[]; gets: boolean[]; keys: number[]; done: number };
+				}
+			).__cache,
 	);
 
 async function ready(page: Page): Promise<void> {
@@ -78,6 +86,10 @@ async function traced(
 	names: string[],
 ): Promise<MarkedTask[]> {
 	const browser = page.context().browser()!;
+	if (browser.browserType().name() !== 'chromium') {
+		await body();
+		return [];
+	}
 	await browser.startTracing(page, {
 		categories: ['devtools.timeline', 'toplevel', 'blink.user_timing'],
 	});
@@ -93,15 +105,17 @@ test(
 	'the last-schedule cache on fedora-res at 4x CPU: its key and read tasks stay within 50 ms, its put within 60 ms (A7)',
 	{ tag: '@timing' },
 	async ({ page, browserName }, info) => {
-		test.skip(browserName !== 'chromium', 'Tracing and CPU throttling are Chromium only');
+		const chromium = browserName === 'chromium';
 		await page.addInitScript(marks);
 		await page.goto('/app?sample=fedora-res&mode=text');
 		await ready(page);
 		// The sample's own entry first, unthrottled, so the traced write is the copy's.
 		await expect.poll(async () => (await cache(page)).puts.length, { timeout: 30_000 }).toBe(1);
-		const cdp = await page.context().newCDPSession(page);
-		await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-		const env = await perfEnvironment(page, info, 4);
+		if (chromium) {
+			const cdp = await page.context().newCDPSession(page);
+			await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+		}
+		const env = await perfEnvironment(page, info, chromium ? 4 : 1);
 
 		// The write: the first change stores a copy; its result is written 2 s later, when idle.
 		let putMs: number[] = [];
@@ -112,7 +126,8 @@ test(
 			await expect(page).not.toHaveURL(/[?&]sample=/, { timeout: 60_000 });
 			await expect.poll(async () => (await cache(page)).puts.length, { timeout: 120_000 }).toBe(2);
 			putMs = (await cache(page)).puts;
-			await page.waitForTimeout(500);
+			// The trace ends once the put's transaction has committed.
+			await expect.poll(async () => (await cache(page)).done, { timeout: 30_000 }).toBe(2);
 		}, [KEY, PUT]);
 
 		// The read: a reload opens the copy, and its start run is answered from the cache.
@@ -153,6 +168,7 @@ test(
 		};
 		recordFile(`schedule-cache-timing-${info.project.name}`, report);
 		console.log(`schedule-cache A7 ${info.project.name}`, JSON.stringify(report));
+		if (!chromium) return;
 		expect(
 			asserted.every((v) => v !== null),
 			'each mark is in a main-thread task',
