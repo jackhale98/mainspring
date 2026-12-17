@@ -210,6 +210,31 @@ describe('keep: what is written, and when (ADR-0015 #9)', () => {
 		expect((await raw('sample:poc-sample'))?.result.revision).toBe(1);
 	});
 
+	it('holds one write per plan behind the one in flight: a newer record replaces it (review, 2026-12-17)', async () => {
+		let release = (): void => undefined;
+		let asked = 0;
+		const cache = cacheOf({
+			estimate: () =>
+				++asked === 1 ? new Promise((r) => (release = () => r({}))) : Promise.resolve({}),
+		});
+		start();
+		keep(cache);
+		await deliver(1);
+		await writeDue();
+		// Revision 1's write is in flight, waiting for its estimate; the same text runs again.
+		for (const revision of [2, 3, 4]) {
+			runner.changed('now');
+			await deliver(revision);
+			await writeDue();
+		}
+		expect(asked).toBe(1);
+		release();
+		const e = await eventually(raw, (got) => got?.result.revision === 4);
+		expect(e?.result.revision).toBe(4);
+		// Revision 4's write ran next; 2 and 3 were replaced while they waited.
+		expect(asked).toBe(2);
+	});
+
 	it('stops: drops a waiting write and sees no more records', async () => {
 		const cache = cacheOf();
 		start();

@@ -4,7 +4,7 @@
 // (never the entry just written), delete, clear, another tab's upgrade, and a failed open tried
 // again by the next call.
 import { IDBFactory } from 'fake-indexeddb';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { makeResult } from '../../engine/testing/fake-worker';
 import type { CachedSchedule, CacheKey } from './schedule-cache';
 import { SCHEDULE_DB, ScheduleDb } from './schedule-cache-db';
@@ -110,5 +110,32 @@ describe('ScheduleDb', () => {
 		await expect(db.get(IDS[0]!)).rejects.toThrow('blocked');
 		fail = false;
 		expect(await db.get(IDS[0]!)).toBeUndefined();
+	});
+
+	it('rejects an open that never settles after openTimeoutMs, opens again, and closes a late connection (review, 2026-12-17)', async () => {
+		const factory = new IDBFactory();
+		const open = factory.open.bind(factory);
+		// The first open hangs, as WebKit's can (ADR-0015 #8); its request settles only when told.
+		const hung: Partial<Record<'onsuccess' | 'onerror' | 'onupgradeneeded', () => void>> & {
+			result?: IDBDatabase;
+		} = {};
+		let calls = 0;
+		factory.open = (name: string, version?: number) =>
+			++calls === 1 ? (hung as unknown as IDBOpenDBRequest) : open(name, version);
+		const db = new ScheduleDb(factory, { openTimeoutMs: 50 });
+		const outcome = await Promise.race([
+			db.get(IDS[0]!).then(
+				() => 'resolved',
+				(e: unknown) => (e as DOMException).name,
+			),
+			new Promise((r) => setTimeout(() => r('hung'), 1000)),
+		]);
+		expect(outcome).toBe('TimeoutError');
+		expect(await db.get(IDS[0]!)).toBeUndefined();
+		expect(calls).toBe(2);
+		const close = vi.fn();
+		hung.result = { close } as unknown as IDBDatabase;
+		hung.onsuccess?.();
+		expect(close).toHaveBeenCalledOnce();
 	});
 });

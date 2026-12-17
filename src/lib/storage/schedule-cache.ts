@@ -205,7 +205,8 @@ export interface ScheduleCache {
 	 *   nothing `pending`; for a `sample:` key, version 0 only. Results with `ok: false` or errors
 	 *   are written too: they are the engine's answer for that text. Failed runs have no record.
 	 * - **When:** in an idle task 2 s after the last eligible record, with no newer one meanwhile; a
-	 *   newer eligible record replaces a write that waits. At most one write is in flight.
+	 *   newer eligible record replaces a write that waits, also one that waits for the write in
+	 *   flight: at most one write is in flight, and one per plan waits (review, 2026-12-17).
 	 *   `pagehide` forces nothing: a missed write costs one run at the next open.
 	 * - **The write:** in its own task, it checks the version again, takes the key from
 	 *   `ws.texts()` and `ws.snapshot().entry`, decides `clock` (`isClockBound`) with `ranFrom` and
@@ -321,8 +322,21 @@ export const createScheduleCache: CreateScheduleCacheFn = (o = {}) => {
 	const storage = globalThis.navigator?.storage;
 	const estimate = o.estimate ?? (storage?.estimate ? () => storage.estimate() : null);
 	const max = o.maxEntries ?? 20;
-	/** The write in flight, or the last one: writes go one at a time. */
-	let writing: Promise<void> = Promise.resolve();
+	/** The write in flight; writes go one at a time. */
+	let flight: Promise<void> | null = null;
+	/** Per plan, the newest write that waits for it (`keep`). */
+	const due = new Map<CacheKey, () => Promise<unknown>>();
+	function pump(): void {
+		const [next] = due;
+		if (flight || !next) return;
+		due.delete(next[0]);
+		flight = next[1]()
+			.catch(() => undefined)
+			.then(() => {
+				flight = null;
+				pump();
+			});
+	}
 
 	const clear = (): Promise<void> => db.clear().catch(() => undefined);
 
@@ -389,9 +403,8 @@ export const createScheduleCache: CreateScheduleCacheFn = (o = {}) => {
 				const timer = setTimeout(() => {
 					cancel = whenIdle(() => {
 						cancel = null;
-						writing = writing
-							.then(() => (stopped ? undefined : write(plan, ws, runner, r, seenAt)))
-							.catch(() => undefined);
+						due.set(plan, async () => stopped || write(plan, ws, runner, r, seenAt));
+						pump();
 					});
 				}, WRITE_DELAY_MS);
 				cancel = () => clearTimeout(timer);
