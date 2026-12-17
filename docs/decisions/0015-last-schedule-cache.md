@@ -97,7 +97,9 @@ ADR-0017 and ADR-0020 (engine assets by content hash); ADR-0019 #5, #12 and #17.
      - the result has no `project` (parsing stopped before the header);
      - `Date.parse(result.project.now)` lies between `floorHour(ranFrom)` and `floorHour(seenAt + 60 s)`
        (whole UTC hours, as TaskJuggler aligns them);
-     - any file contains a `${now}` or `${today}` macro reference (`/\$\{\s*(?:now|today)\b/`).
+     - any file contains a `${now}` or `${today}` macro reference, the optional call `${?now}` or
+       `${?today}` included (`/\$\{\s*\??(?:now|today)\b/`; the `\??` added in review, 2026-12-17:
+       it only makes more entries day-bound).
    - **The run's window:**
      - `seenAt` is the wall time when the writer first saw the record.
      - `ranFrom` is `min(sentAt, seenAt − roundTripMs − shownMs) − 60 s`: the earliest moment the
@@ -153,7 +155,7 @@ ADR-0017 and ADR-0020 (engine assets by content hash); ADR-0019 #5, #12 and #17.
    - **Failures are never shown.** It is a cache: no failure of it is a storage failure, a status or a
      toast. It never delays or blocks autosave.
    - **A deleted plan:** removing a plan (`LocalStore.remove`) is followed by deleting its entry,
-     best effort.
+     best effort. No later write puts it back, one already in flight included (review, 2026-12-17).
    - **An evicted plan:** a browser that clears the site's storage clears both databases. Plan ids are
      random and never reused, so an orphan entry can never match a plan. The 20-entry limit removes
      orphans in time.
@@ -202,9 +204,15 @@ ADR-0017 and ADR-0020 (engine assets by content hash); ADR-0019 #5, #12 and #17.
    - **Never written:** failed runs (crash, timeout, bridge error), `scheduleOther` results, or a hit
      again. Rewriting a hit would move `ranFrom` and stretch the day rule.
    - **When:** in an idle task, 2 s after the last such record with no newer one, and at most one
-     write in flight. A newer eligible record replaces a waiting write.
+     write in flight. A newer eligible record replaces a waiting write, also one that waits for the
+     write in flight. An open of the database that has not settled after 3 s fails, so a hung
+     IndexedDB holds at most one waiting write per plan (review, 2026-12-17).
    - **The key** is computed from `ws.texts()` in the same task, after checking the version again.
    - **`pagehide` forces nothing.** A missed write costs one run at the next open.
+   - **Main-thread cost (A7; user, 2026-12-17).** The put's structured clone runs on the main thread,
+     once, in the idle task. For `fedora-res` (549 KB as JSON) it took 39–52 ms at 4x CPU (median
+     43 ms over 9 quiet desktop-emulation runs; 7 ms at 1x). Accepted with a 60 ms limit for that
+     task, measured by the timing tier; the write stays on the main thread.
 
 10. **What the UI says.**
     - The status line is unchanged ("Scheduled", or as the result says): it is the engine's schedule
@@ -277,7 +285,7 @@ ADR-0017 and ADR-0020 (engine assets by content hash); ADR-0019 #5, #12 and #17.
   engine alone. But it misses the worker's JavaScript, and needs `manifest.json` fetched before the
   boot. A finer identity can come later (open question 3).
 - **Writing from the engine worker** (off the main thread, from the bridge's JSON). Needs a protocol
-  change. Kept as the fallback if the main-thread write misses its budget on large plans.
+  change. Not needed: the main-thread write was accepted at 60 ms (decision 9; user, 2026-12-17).
 - **The plan database, Dexie, `localStorage` or the Cache API.** Respectively: a version bump with
   the old-tab hazard; Apache-2.0 (ADR-0019 #5); too small and synchronous; needs `JSON.stringify`
   on the main thread.

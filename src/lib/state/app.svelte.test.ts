@@ -30,7 +30,9 @@ afterEach(() => {
 async function open(confirm = () => true): Promise<{ app: AppState; client: FakeEngineClient }> {
 	const client = new FakeEngineClient();
 	app = new AppState({ client, samples: [A, B], confirm });
-	await flush();
+	// The sample's start run is sent once its last-schedule lookup misses, a frame after it opens
+	// (phase-4.md 35 A10; jsdom has no IndexedDB, so the cache is off).
+	await vi.waitFor(() => expect(client.requests).toHaveLength(1));
 	return { app, client };
 }
 

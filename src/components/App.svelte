@@ -163,9 +163,12 @@
 	$effect(() => trackInputModality(document));
 
 	// The service worker registers after the first schedule result, in an idle task, so a first open
-	// is not slowed and the engine files come from the HTTP cache (phase-4.md 9.1, 12.2).
+	// is not slowed and the engine files come from the HTTP cache (phase-4.md 9.1, 12.2). After a
+	// reused one, once the engine has also booted, so its files are still downloaded once (ADR-0015 #8).
 	$effect(() => {
-		if (app.run?.latest) untrack(() => app.pwa.start());
+		const run = app.run;
+		if (run?.latest && (!run.latest.cached || run.engine !== 'booting'))
+			untrack(() => app.pwa.start());
 	});
 	// A plan kept in this browser: persistent storage is asked for, but never on a first visit (9.4).
 	$effect(() => {

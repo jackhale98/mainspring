@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The last-schedule cache's main-thread cost (phase-4.md 35 A7; ADR-0015 #9), in the timing tier:
+// on `fedora-res` (a 549 KB result) at 4x CPU, the writer's key task (JSON.stringify and
+// TextEncoder in its idle task) and the tasks that read the entry back on a reload (IndexedDB's
+// deserialisation in the get's success task) stay within 50 ms, and the put's task (its structured
+// clone, the one idle-time save) within 60 ms (user, 2026-12-17: it measured 39-52 ms). The read's
+// key runs in the app's start-up task, so that task is recorded, not asserted. Chromium only (tracing and throttling); desktop asserts, Pixel 7 records. Writes
+// test-results/schedule-cache-timing-<project>.json with the environment and prints the same.
+import fs from 'node:fs';
+import path from 'node:path';
+import type { Page } from '@playwright/test';
+import { expect, test } from './lib/fixtures';
+import { isTouch } from './lib/gantt-rig';
+import { perfEnvironment, recordFile } from './lib/perf-env';
+import { READY_TIMEOUT_MS, editor, strip } from './lib/text-mode';
+import { tasksOfMarks, type MarkedTask } from './lib/trace-max-task';
+
+test.setTimeout(READY_TIMEOUT_MS * 3);
+
+/** A7's limits: no main-thread task over 50 ms from the key or the read, nor over 60 ms from the put. */
+const LIMIT_MS = 50;
+const PUT_LIMIT_MS = 60;
+const KEY = 'mainspring:cache-key';
+const PUT = 'mainspring:cache-put';
+const GET = 'mainspring:cache-get';
+const GOT = 'mainspring:cache-got';
+
+/** Before the page loads: a mark where the cache hashes, puts and gets, and the put's own time. */
+function marks(): void {
+	const w = window as unknown as { __cache: { puts: number[]; gets: boolean[]; keys: number[] } };
+	w.__cache = { puts: [], gets: [], keys: [] };
+	const mark = (n: string): void => void performance.mark(n);
+	const digest = crypto.subtle.digest.bind(crypto.subtle);
+	crypto.subtle.digest = (alg: AlgorithmIdentifier, data: BufferSource) => {
+		mark('mainspring:cache-key');
+		w.__cache.keys.push(data.byteLength);
+		return digest(alg, data);
+	};
+	const put = IDBObjectStore.prototype.put;
+	IDBObjectStore.prototype.put = function (this: IDBObjectStore, ...a: [unknown, IDBValidKey?]) {
+		if (this.name !== 'last') return put.apply(this, a);
+		mark('mainspring:cache-put');
+		const t0 = performance.now();
+		const r = put.apply(this, a);
+		w.__cache.puts.push(performance.now() - t0);
+		return r;
+	};
+	const get = IDBObjectStore.prototype.get;
+	IDBObjectStore.prototype.get = function (this: IDBObjectStore, q: IDBValidKey | IDBKeyRange) {
+		if (this.name !== 'last') return get.call(this, q);
+		mark('mainspring:cache-get');
+		const r = get.call(this, q);
+		r.addEventListener('success', () => {
+			mark('mainspring:cache-got');
+			w.__cache.gets.push(r.result !== undefined);
+		});
+		return r;
+	};
+}
+
+const cache = (page: Page) =>
+	page.evaluate(
+		() =>
+			(window as unknown as { __cache: { puts: number[]; gets: boolean[]; keys: number[] } })
+				.__cache,
+	);
+
+async function ready(page: Page): Promise<void> {
+	await expect(page.getByTestId('engine-status')).toHaveText('Engine: Ready', {
+		timeout: READY_TIMEOUT_MS,
+	});
+	await expect(strip(page)).toContainText('Scheduled', { timeout: READY_TIMEOUT_MS });
+}
+
+async function traced(
+	page: Page,
+	body: () => Promise<void>,
+	names: string[],
+): Promise<MarkedTask[]> {
+	const browser = page.context().browser()!;
+	await browser.startTracing(page, {
+		categories: ['devtools.timeline', 'toplevel', 'blink.user_timing'],
+	});
+	await body();
+	const raw = await browser.stopTracing();
+	// PHASE4_TRACE_DIR=<dir> keeps each trace, to see what a long task was.
+	const dir = process.env['PHASE4_TRACE_DIR'];
+	if (dir) fs.writeFileSync(path.join(dir, `cache-trace-${Date.now()}.json`), raw);
+	return tasksOfMarks(JSON.parse(raw.toString('utf8')), names);
+}
+
+test(
+	'the last-schedule cache on fedora-res at 4x CPU: its key and read tasks stay within 50 ms, its put within 60 ms (A7)',
+	{ tag: '@timing' },
+	async ({ page, browserName }, info) => {
+		test.skip(browserName !== 'chromium', 'Tracing and CPU throttling are Chromium only');
+		await page.addInitScript(marks);
+		await page.goto('/app?sample=fedora-res&mode=text');
+		await ready(page);
+		// The sample's own entry first, unthrottled, so the traced write is the copy's.
+		await expect.poll(async () => (await cache(page)).puts.length, { timeout: 30_000 }).toBe(1);
+		const cdp = await page.context().newCDPSession(page);
+		await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+		const env = await perfEnvironment(page, info, 4);
+
+		// The write: the first change stores a copy; its result is written 2 s later, when idle.
+		let putMs: number[] = [];
+		const write = await traced(page, async () => {
+			await editor(page).click();
+			await page.keyboard.press('ControlOrMeta+Home');
+			await page.keyboard.insertText('# a7\n');
+			await expect(page).not.toHaveURL(/[?&]sample=/, { timeout: 60_000 });
+			await expect.poll(async () => (await cache(page)).puts.length, { timeout: 120_000 }).toBe(2);
+			putMs = (await cache(page)).puts;
+			await page.waitForTimeout(500);
+		}, [KEY, PUT]);
+
+		// The read: a reload opens the copy, and its start run is answered from the cache.
+		let hit: boolean[] = [];
+		const read = await traced(page, async () => {
+			await page.reload();
+			await expect.poll(async () => (await cache(page)).gets.length, { timeout: 120_000 }).toBe(1);
+			hit = (await cache(page)).gets;
+			await expect(strip(page)).toContainText('Scheduled', { timeout: READY_TIMEOUT_MS });
+		}, [KEY, GET, GOT]);
+
+		// The writer's tasks: its key (the last digest before the put) and the put.
+		const p = write.findIndex((t) => t.mark === PUT);
+		const writeTasks = [
+			write
+				.slice(0, Math.max(p, 0))
+				.filter((t) => t.mark === KEY)
+				.at(-1),
+			write[p],
+		];
+		const readTasks = [read.find((t) => t.mark === GET), read.find((t) => t.mark === GOT)];
+		const asserted = [...writeTasks, ...readTasks].map((t) => t?.taskMs ?? null);
+		const put = writeTasks[1]?.taskMs ?? null;
+		const others = [writeTasks[0], ...readTasks].map((t) => t?.taskMs ?? Infinity);
+		const report = {
+			environment: env,
+			note: 'taskMs: the main-thread task holding each mark (all it ran, not only the cache); putSyncMs: the put call alone (the structured clone). The read key shares the start-up task, so it is recorded, not asserted.',
+			write: { tasks: write, putSyncMs: putMs[1] ?? null },
+			read: {
+				tasks: read,
+				hit: hit[0] ?? null,
+				readKeyTask: read.find((t) => t.mark === KEY) ?? null,
+			},
+			putMs: put,
+			putLimitMs: PUT_LIMIT_MS,
+			maxOtherMs: Math.max(...others),
+			limitMs: LIMIT_MS,
+		};
+		recordFile(`schedule-cache-timing-${info.project.name}`, report);
+		console.log(`schedule-cache A7 ${info.project.name}`, JSON.stringify(report));
+		expect(
+			asserted.every((v) => v !== null),
+			'each mark is in a main-thread task',
+		).toBe(true);
+		if (!isTouch(info)) {
+			expect(report.putMs, 'the put task').toBeLessThanOrEqual(PUT_LIMIT_MS);
+			expect(report.maxOtherMs, 'the key and read tasks').toBeLessThanOrEqual(LIMIT_MS);
+		}
+	},
+);

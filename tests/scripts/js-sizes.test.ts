@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The JS budgets (scripts/js-sizes.mjs; phase-2.md 13.4, amended by the user 2026-11-16): first
-// loads are capped, the whole app has a loose guard, and named lazy chunks have their own caps.
+// loads are capped, the whole app has a loose guard, and named lazy chunks have their own caps; a
+// chunk a first load may fetch after its first paint is left out of its total (A10).
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -8,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	checkBudgets,
 	CHUNK_CAPS,
+	isAfterPaintChunk,
 	isLazyChunk,
 	isViewChunk,
 	PEOPLE_VIEWS_CAP,
@@ -129,6 +131,7 @@ describe('checkBudgets', () => {
 				'compute.a.js',
 				'run-export.a.js',
 				'plan-keeper.a.js',
+				'schedule-cache.a.js',
 				'PlanNotice.a.js',
 				'SettingsHost.a.js',
 				'SettingsSheet.a.js',
@@ -203,6 +206,47 @@ describe('checkBudgets', () => {
 		expect(cap?.lazy).toBe(true);
 		const over = checkBudgets({ files: [{ file: 'run-export.a.js', gzip: (cap?.cap ?? 0) + 1 }] });
 		expect(over.join('\n')).toMatch(/export chunk is/);
+	});
+
+	it('lets a first load fetch the schedule cache only after its first paint (A10, user 2026-12-17)', () => {
+		expect(isAfterPaintChunk('schedule-cache.a.js')).toBe(true);
+		expect(isLazyChunk('schedule-cache.a.js')).toBe(false);
+		expect(isAfterPaintChunk('plan-keeper.a.js')).toBe(false);
+		const chunk = (startMs: number | null) => [{ file: 'schedule-cache.a.js', startMs }];
+		const loads = (
+			v: { fcpMs: number | null; afterPaint: { file: string; startMs: number | null }[] },
+			t = v,
+		) => ({
+			visualFirst: { ...load(290_000, false), ...v },
+			textFirst: { ...load(400_000, true), ...t },
+		});
+		expect(checkBudgets({ files: [], loads: loads({ fcpMs: 500, afterPaint: [] }) })).toEqual([]);
+		expect(
+			checkBudgets({ files: [], loads: loads({ fcpMs: 500, afterPaint: chunk(500) }) }),
+		).toEqual([]);
+		expect(
+			checkBudgets({
+				files: [],
+				loads: loads(
+					{ fcpMs: 500, afterPaint: chunk(620) },
+					{ fcpMs: 600, afterPaint: chunk(599) },
+				),
+			}),
+		).toEqual([
+			'a Text-first load fetched schedule-cache.a.js before its first paint (started at 599 ms, first contentful paint at 600 ms)',
+		]);
+		// No first paint recorded, or no start time: not shown to be after it.
+		expect(
+			checkBudgets({ files: [], loads: loads({ fcpMs: null, afterPaint: chunk(620) }) }),
+		).toHaveLength(2);
+		expect(
+			checkBudgets({ files: [], loads: loads({ fcpMs: 500, afterPaint: chunk(null) }) }),
+		).toHaveLength(2);
+		const cap = CHUNK_CAPS.find((c) => c.name === 'schedule-cache');
+		expect(cap).toMatchObject({ cap: 2_000, afterPaint: true });
+		expect(cap).not.toHaveProperty('lazy');
+		const over = checkBudgets({ files: [{ file: 'schedule-cache.a.js', gzip: 2_001 }] });
+		expect(over).toEqual(['the schedule-cache chunk is 2001 bytes gzip; its cap is 2000']);
 	});
 
 	it('fails a Visual-first load that requests the keyword docs asset, not a Text-first one', () => {

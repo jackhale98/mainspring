@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
 	What the engine popover lists (phase-2.md 9.4; ADR-0012): the last run's timings with the note
-	that the round trip is not all scheduling, "This app" (the build; Check for updates, Reload, Settings…
+	that the round trip is not all scheduling (or, for a schedule reused from the last-schedule cache,
+	a line that says so: ADR-0015 #10), "This app" (the build; Check for updates, Reload, Settings…
 	and, where the browser offers it, Install app: T17; whether it is ready to work offline is in Settings, phase-4.md 9.1),
 	and the versions the bundle is made of. Desktop's EngineInfo and the phone's StatusButton
 	both show exactly this, in their own popover. The buttons are 44 px tall where the pointer is
@@ -45,7 +46,11 @@
 	);
 </script>
 
-{#if info && info.timings.length > 0}
+{#if info?.reused}
+	<!-- The schedule shown was reused (ADR-0015 #10): its timings are an earlier run's. -->
+	<h3>{strings.status.timingTitle}</h3>
+	<p class="reused" data-testid="engine-reused">{info.reused}</p>
+{:else if info && info.timings.length > 0}
 	<h3>{strings.status.timingTitle}</h3>
 	<dl>
 		{#each info.timings as line (line.label)}
@@ -126,6 +131,10 @@
 		font-family: var(--font-mono);
 		font-variant-numeric: tabular-nums;
 		text-align: end;
+	}
+	.reused {
+		margin: 0;
+		font-size: var(--text-sm);
 	}
 	.note {
 		margin: var(--space-2) 0 0;

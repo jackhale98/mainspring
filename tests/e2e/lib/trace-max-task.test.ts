@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { describe, expect, it } from 'vitest';
-import { maxMainThreadTask, traceEventsOf, type TraceEvent } from './trace-max-task';
+import { maxMainThreadTask, tasksOfMarks, traceEventsOf, type TraceEvent } from './trace-max-task';
 
 const main = (pid: number, tid: number): TraceEvent => ({
 	ph: 'M',
@@ -97,5 +97,73 @@ describe('maxMainThreadTask', () => {
 	it('rejects input that is not a trace', () => {
 		expect(() => traceEventsOf({})).toThrow(/traceEvents/);
 		expect(() => traceEventsOf(null)).toThrow(/traceEvents/);
+	});
+});
+
+describe('tasksOfMarks', () => {
+	const mark = (pid: number, tid: number, ts: number, name: string): TraceEvent => ({
+		ph: 'R',
+		name,
+		pid,
+		tid,
+		ts,
+	});
+	const inner = (ts: number, dur: number, name: string): TraceEvent => ({
+		ph: 'X',
+		name,
+		pid: 1,
+		tid: 1,
+		ts,
+		dur,
+	});
+
+	it('gives the main-thread task that holds each mark, in order, and its largest event', () => {
+		const r = tasksOfMarks(
+			[
+				main(1, 1),
+				task(1, 1, 0, 10_000, 9_000),
+				task(1, 1, 20_000, 48_000, 47_000),
+				inner(20_100, 45_000, 'FunctionCall'),
+				inner(20_200, 1_000, 'MinorGC'),
+				mark(1, 1, 21_000, 'put'),
+				mark(1, 1, 5_000, 'key'),
+				mark(1, 1, 30_000, 'other'),
+			],
+			['key', 'put'],
+		);
+		expect(r).toEqual([
+			{ mark: 'key', task: 'RunTask', taskMs: 10, taskCpuMs: 9, what: 'none' },
+			{ mark: 'put', task: 'RunTask', taskMs: 48, taskCpuMs: 47, what: 'FunctionCall 45.0 ms' },
+		]);
+	});
+
+	it('says so when no main-thread task holds a mark, and ignores marks on other threads', () => {
+		const r = tasksOfMarks(
+			[main(1, 1), task(1, 1, 0, 1_000), mark(1, 1, 5_000, 'put'), mark(2, 2, 500, 'put')],
+			['put'],
+		);
+		expect(r).toEqual([{ mark: 'put', task: null, taskMs: null, taskCpuMs: null, what: 'none' }]);
+	});
+
+	it('takes a microtask checkpoint that runs outside any task as the holder', () => {
+		const r = tasksOfMarks(
+			[
+				main(1, 1),
+				task(1, 1, 0, 1_000),
+				inner(2_000, 58_000, 'BlinkScheduler_PerformMicrotaskCheckpoint'),
+				inner(2_100, 50_000, 'FunctionCall'),
+				mark(1, 1, 3_000, 'put'),
+			],
+			['put'],
+		);
+		expect(r).toEqual([
+			{
+				mark: 'put',
+				task: 'BlinkScheduler_PerformMicrotaskCheckpoint',
+				taskMs: 58,
+				taskCpuMs: null,
+				what: 'FunctionCall 50.0 ms',
+			},
+		]);
 	});
 });

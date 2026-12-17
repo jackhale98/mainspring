@@ -2,10 +2,10 @@
 /**
  * The schedule runner (phase-1.md 6.8, phase-2.md 6.9): keeps the engine's view of the plan up to
  * date while the text changes, and publishes what the status strip, the outline, the Gantt and
- * the lint layer show. The contract the edit dispatcher builds on is in run-types.ts. (About 500
- * lines: one class owns the runner's private state, which the checks read too; the derive steps
- * are in run-derive.ts, the checks in run-check.ts, the view in run-view.ts and the types in
- * run-types.ts.)
+ * the lint layer show. The contract the edit dispatcher builds on is in run-types.ts. (About 560
+ * lines: one class owns the runner's private state, which the checks and the start run's answer
+ * from the cache read too; the derive steps are in run-derive.ts, the checks in run-check.ts, the
+ * view in run-view.ts, the types in run-types.ts and the timers in run-timers.ts.)
  *
  * Runs
  * - The runner subscribes to the workspace (15.7). A change with origin 'typing' waits for
@@ -22,6 +22,11 @@
  *   ('superseded'); a finished run with a newer one open arrives with `latest: false` and still
  *   updates everything shown, while the status stays 'scheduling'. Outcomes older than a result
  *   already received are ignored.
+ * - The start run may be answered by `first` (the last-schedule cache, ADR-0015 #8; run-types.ts
+ *   `ScheduleRunnerOptions.first`): it asks once, with the request it would send, and waits at
+ *   most `FIRST_WAIT_MS`. A hit is settled as the engine's outcome `done` would be and recorded
+ *   `cached`; a miss sends the request then, or settles `superseded` when a newer run was sent
+ *   meanwhile (its revision is above the start run's).
  *
  * Results
  * - A result is shown in an idle task, in one published state with its engine diagnostics:
@@ -60,7 +65,12 @@
  *   change; a state equal to the last one published is not published again.
  */
 import type { EngineClient, EngineState, ScheduleOutcome } from '../../engine/client';
-import type { Revision, ScheduleResult, WorkspacePath } from '../../engine/protocol';
+import type {
+	Revision,
+	ScheduleRequest,
+	ScheduleResult,
+	WorkspacePath,
+} from '../../engine/protocol';
 import { report } from '../report';
 import { finishOf } from '../schedule/finish';
 import type { SymbolIndex } from '../tjp/index';
@@ -69,6 +79,7 @@ import { Deriver, type Sent, type Shown } from './run-derive';
 import {
 	DEFAULT_DEBOUNCE_MS,
 	defaultTimers,
+	FIRST_WAIT_MS,
 	IDLE_TIMEOUT_MS,
 	MAX_TYPING_WAIT_MS,
 	measureTask,
@@ -159,7 +170,7 @@ class Runner implements ScheduleRunner {
 			() => !this.#disposed && this.#open.size === 0 && !this.#debounceSlot.armed,
 		);
 		// The request first: the first schedule does not wait for the first index.
-		if (o.runAtStart ?? true) this.#runNow();
+		if (o.runAtStart ?? true) this.#runNow(o.first);
 		this.#derive = new Deriver(this.#ws, o.zones, () => this.#timers.now());
 		this.#engine = o.client.state;
 		this.#readyAt = this.#engine === 'booting' ? null : -Infinity;
@@ -354,14 +365,45 @@ class Runner implements ScheduleRunner {
 		slot.armed = false;
 	}
 
-	#runNow(): void {
+	/** `first`: the start run's answer from elsewhere (run-types.ts `ScheduleRunnerOptions.first`). */
+	#runNow(first?: ScheduleRunnerOptions['first']): void {
 		this.#clear(this.#debounceSlot, this.#timers.clearTimeout);
 		const snapshot = this.#ws.snapshot();
 		for (const s of this.#open.values()) if (s.snapshot.version === snapshot.version) return;
 		const revision = nextRevision(this.#client);
-		const sent: Sent = { revision, snapshot, at: this.#timers.now() };
+		const request = scheduleRequestOf(this.#ws, revision);
+		const sent = this.#sent(revision, snapshot);
+		if (!first) return this.#send(sent, request);
+		// Open while it waits, as if sent: `pending`, and nothing else is sent at this version.
 		this.#open.set(revision, sent);
-		this.#client.schedule(scheduleRequestOf(this.#ws, revision)).then(
+		void ask(first, request, this.#timers).then((result) => {
+			if (this.#disposed || this.#open.get(revision) !== sent) return;
+			const by = lastRevision.get(this.#client) ?? revision;
+			if (result) {
+				const newer = [...this.#open.keys()].some((r) => r > revision);
+				this.#settled(
+					sent,
+					{ status: 'done', result: { ...result, revision }, latest: !newer },
+					true,
+				);
+			} else if (by > revision) {
+				// A newer run was sent meanwhile: the client would refuse this revision now.
+				this.#settled(sent, { status: 'superseded', revision, by });
+			} else {
+				// Its round trip starts now.
+				this.#send(this.#sent(revision, snapshot), request);
+			}
+		});
+	}
+
+	#sent(revision: Revision, snapshot: WorkspaceSnapshot): Sent {
+		return { revision, snapshot, at: this.#timers.now(), wall: Date.now() };
+	}
+
+	#send(sent: Sent, request: ScheduleRequest): void {
+		const revision = sent.revision;
+		this.#open.set(revision, sent);
+		this.#client.schedule(request).then(
 			(outcome) => this.#settled(sent, outcome),
 			(error: unknown) =>
 				this.#settled(sent, {
@@ -372,7 +414,8 @@ class Runner implements ScheduleRunner {
 		);
 	}
 
-	#settled(sent: Sent, outcome: ScheduleOutcome): void {
+	/** An outcome of run `sent`; `cached` when `first` answered it, not the engine. */
+	#settled(sent: Sent, outcome: ScheduleOutcome, cached = false): void {
 		if (this.#disposed) return;
 		this.#batch(() => {
 			this.#open.delete(sent.revision);
@@ -385,6 +428,7 @@ class Runner implements ScheduleRunner {
 					latest: outcome.latest,
 					at: this.#timers.now(),
 					started: this.#startOf(sent),
+					...(cached && { cached }),
 				});
 				this.#kick();
 			} else if (outcome.status === 'failed') {
@@ -403,7 +447,7 @@ class Runner implements ScheduleRunner {
 
 	/** Records a result the derive step just showed. */
 	#show(s: Shown): void {
-		const { sent, result, latest, at, started } = s.arrival;
+		const { sent, result, latest, at, started, cached } = s.arrival;
 		const record: RunRecord = {
 			revision: sent.revision,
 			workspaceVersion: sent.snapshot.version,
@@ -412,13 +456,18 @@ class Runner implements ScheduleRunner {
 			diagnostics: s.diagnostics,
 			hints: s.hints,
 			finish: finishOf(result, this.#lastGood?.finish ?? null),
-			timings: {
-				engine: result.timings,
-				roundTripMs: at - started,
-				processMs: s.processMs,
-				longestTaskMs: s.longestTaskMs,
-				shownMs: this.#timers.now() - at,
-			},
+			// A cached result's own timings are an earlier run's; nothing ran for it here.
+			timings: cached
+				? null
+				: {
+						engine: result.timings,
+						roundTripMs: at - started,
+						processMs: s.processMs,
+						longestTaskMs: s.longestTaskMs,
+						shownMs: this.#timers.now() - at,
+						sentAt: sent.wall,
+					},
+			...(cached && { cached }),
 		};
 		this.#latest = record;
 		this.#latestSnap = sent.snapshot;
@@ -493,6 +542,29 @@ class Runner implements ScheduleRunner {
 			failure,
 		};
 	}
+}
+
+/**
+ * `first`'s answer to `request`, or null: when it says so, rejects or throws, or gives no answer
+ * within `FIRST_WAIT_MS` (a later answer is dropped). Never rejects.
+ */
+function ask(
+	first: NonNullable<ScheduleRunnerOptions['first']>,
+	request: ScheduleRequest,
+	timers: Timers,
+): Promise<ScheduleResult | null> {
+	return new Promise((resolve) => {
+		const timer = timers.setTimeout(() => resolve(null), FIRST_WAIT_MS);
+		const end = (r: ScheduleResult | null) => {
+			timers.clearTimeout(timer);
+			resolve(r);
+		};
+		try {
+			first(request).then(end, () => end(null));
+		} catch {
+			end(null);
+		}
+	});
 }
 
 /** Two states that show the same: every field identical. */

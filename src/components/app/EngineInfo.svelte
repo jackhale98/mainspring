@@ -24,10 +24,11 @@
 	}
 	let { info, updates, onreload, app }: Props = $props();
 	const id = $props.id();
+	// Before the engine is ready a reused schedule has neither (ADR-0015 #10): the button's name.
 	const label = $derived(
 		[info.version, info.last === null ? null : strings.status.lastRun(info.last)]
 			.filter((p) => p !== null)
-			.join(' · '),
+			.join(' · ') || strings.status.engineDetails,
 	);
 </script>
 

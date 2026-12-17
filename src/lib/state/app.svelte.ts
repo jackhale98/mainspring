@@ -72,7 +72,7 @@ import { createTimeZoneHost } from '../../engine/timezone';
 import { createEngineClient, type EngineClient } from '../../engine/client';
 import type { EngineState } from '../../engine/client';
 import type { EngineDocsLoader } from '../../engine/docs-asset';
-import type { EngineVersions, WorkspacePath } from '../../engine/protocol';
+import type { EngineVersions, ScheduleRequest, WorkspacePath } from '../../engine/protocol';
 import { editorStrings, strings } from '../strings';
 import type { FormatOutcome, HoverContent } from '../tjp/cm';
 import { NEW_PLAN_ID, SAMPLES, type Sample, type SampleWorkspace } from '../workspace/samples';
@@ -94,6 +94,7 @@ import type { Minutes } from '../../engine/protocol';
 import type { ResourceId, SourceRange, SymbolIndex, TaskId } from '../tjp/index';
 import { nextProblem } from './diagnostics-nav';
 import { EditDispatcher, renamedBy } from './edits.svelte';
+import { afterPaint } from './edits-yield';
 import { GanttFilterState } from './gantt-filter.svelte';
 import { HealthState } from './health.svelte';
 import { HistoryControls } from './history-controls.svelte';
@@ -768,9 +769,9 @@ export class AppState implements AppStorageState {
 		this.storedId = o.stored?.id ?? null;
 		this.#label = o.label;
 		writePref(this.#prefs, LAST_PLAN_KEY, o.key);
-		this.keeping.opened(ws, o);
-		this.keeping.refresh();
 		const runner = this.#current?.runner;
+		this.keeping.opened(ws, o, runner);
+		this.keeping.refresh();
 		if (runner && o.stored?.lock) {
 			this.#attachSync(ws, runner, o.stored.id, this.#where.location, o);
 		}
@@ -938,6 +939,8 @@ export class AppState implements AppStorageState {
 			client: this.client,
 			zones: this.#zones,
 			...(idle && { timers: idle }),
+			// The last schedule of this text, when the cache has it (ADR-0015 #8).
+			...(o.cached && { first: o.cached }),
 		});
 		// First subscriber, so it sees every change in order (history.ts).
 		this.#history = createHistory(ws);
@@ -992,7 +995,7 @@ export class AppState implements AppStorageState {
 		this.#restored = o.restored === true;
 		// A fallback (the last plan could not be opened) does not become the last plan.
 		if (o.key !== NEW_PLAN_ID && !o.fallback) writePref(this.#prefs, LAST_PLAN_KEY, o.key);
-		this.keeping.opened(ws, o);
+		this.keeping.opened(ws, o, runner);
 		if (stored) this.keeping.refresh();
 		if (stored && !stored.lock) this.#readOnlyNow();
 		else if (stored) this.#attachSync(ws, runner, stored.id, this.#where.location, o);
@@ -1534,15 +1537,30 @@ export class AppState implements AppStorageState {
 	}
 }
 
-/** A sample opens unstored; its first change stores "Label (copy)" (18.7). */
+/**
+ * A sample opens unstored; its first change stores "Label (copy)" (18.7). A built-in sample's
+ * start run asks the last-schedule cache first (ADR-0015 #2), through its lazy chunk.
+ */
 function sampleOpening(sample: Sample): Opening {
 	const label = strings.keep.copy(sample.label);
+	const id = sample.id;
 	return {
-		key: sample.id,
+		key: id,
 		label: sample.label,
 		load: () => sample.load(),
 		stored: null,
-		unstored: { name: label, label, from: { sample: sample.id as SampleId } },
+		unstored: { name: label, label, from: { sample: id as SampleId } },
+		...(id !== NEW_PLAN_ID && {
+			// Its chunk loads after the next paint, so never before the first (phase-4.md 35 A10).
+			// `globalThis` is the timers; `import(…).then((m) => m.…)` lets the bundler drop the
+			// chunk's unused exports.
+			cached: (r: ScheduleRequest) =>
+				afterPaint(globalThis).then(() =>
+					import('../storage/schedule-cache').then((m) =>
+						m.scheduleCache().lookup(`sample:${id}`, r),
+					),
+				),
+		}),
 	};
 }
 
