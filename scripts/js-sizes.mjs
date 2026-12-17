@@ -15,7 +15,11 @@
 //      enforced;
 //   3. each named lazy chunk (CHUNK_CAPS, matched by file name): its own cap, enforced;
 //   4. reported only: the service worker script, dist/sw.js (phase-4.md 12.1), which no page load
-//      counts.
+//      counts;
+//   5. chunks a first load may fetch only after the first paint (`afterPaint` in CHUNK_CAPS, today
+//      the last-schedule cache, phase-4.md 35 A10; user, 2026-12-17): reported apart and left out
+//      of the page totals, like sw.js, under their own caps; a first load that starts fetching one
+//      before its first contentful paint fails.
 //
 //   npm run build
 //   node scripts/js-sizes.mjs --serve [--out file.json]      serves dist itself, as Pages does
@@ -106,8 +110,10 @@ export const CHUNK_CAPS = [
 	{ name: 'keeper', pattern: /^plan-keeper\./, cap: 4_200, lazy: true },
 	// The last-schedule cache (T28, ADR-0015 #12; phase-4.md 35): the text key, the reuse rules, its
 	// own IndexedDB database and the writer. Loaded by the keeper for a stored plan and by a sample's
-	// start run, never as part of a first load (1,861 bytes on 2026-12-17).
-	{ name: 'schedule-cache', pattern: /^schedule-cache\./, cap: 2_000, lazy: true },
+	// start run: a sample's first visit fetches it after the first paint, while the engine boots, so
+	// it is reported apart from the first loads and must start after their first contentful paint
+	// (A10, user 2026-12-17; 1,861 bytes on 2026-12-17).
+	{ name: 'schedule-cache', pattern: /^schedule-cache\./, cap: 2_000, afterPaint: true },
 	// The notice under the top bar (read-only, could not open, cleared, not kept, and changes another
 	// tab refused with "Copy the text", T4 re-check N1; 1,308 bytes on 2026-11-23; 1,302 on
 	// 2026-11-24 with T5's "which plan?" question).
@@ -252,6 +258,13 @@ export const isViewChunk = (file) => CHUNK_CAPS.some((c) => c.view && c.pattern.
 /** Whether a built file is a capped chunk that no first load may fetch (`lazy`), by name. */
 export const isLazyChunk = (file) => CHUNK_CAPS.some((c) => c.lazy && c.pattern.test(file));
 
+/**
+ * Whether a built file is a chunk a first load may fetch only after its first paint (`afterPaint`):
+ * reported apart and left out of the page's total, by name.
+ */
+export const isAfterPaintChunk = (file) =>
+	CHUNK_CAPS.some((c) => c.afterPaint && c.pattern.test(file));
+
 const STATIC_REF = /(?:from|import)\s*["']\.\/([A-Za-z0-9._-]+\.js)["']/g;
 const ANY_REF = /["'`]\.\/([A-Za-z0-9._-]+\.js)["'`]/g;
 const ENTRY_REF = /_astro\/([A-Za-z0-9._-]+\.js)/g;
@@ -393,12 +406,25 @@ async function measurePage(page, base, query, viewChunks) {
 		timeout: 180_000,
 	});
 	await page.waitForTimeout(1500);
+	// When the page painted first and when each script's fetch started (ms since navigation).
+	const timing = await page.evaluate(() => ({
+		fcp: performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? null,
+		starts: performance.getEntriesByType('resource').map((r) => [r.name, r.startTime]),
+	}));
 	await page.close();
-	const list = [...seen].map(([url, v]) => ({ file: path.basename(new URL(url).pathname), ...v }));
+	const starts = new Map(timing.starts);
+	const all = [...seen].map(([url, v]) => ({
+		file: path.basename(new URL(url).pathname),
+		...v,
+		startMs: starts.has(url) ? Math.round(starts.get(url)) : null,
+	}));
+	const list = all.filter((f) => !isAfterPaintChunk(f.file)).map(({ startMs: _, ...f }) => f);
 	return {
 		files: list.sort((a, b) => b.gzip - a.gzip),
 		gzipBytes: list.reduce((n, f) => n + f.gzip, 0),
 		rawBytes: list.reduce((n, f) => n + f.raw, 0),
+		fcpMs: timing.fcp === null ? null : Math.round(timing.fcp),
+		afterPaint: all.filter((f) => isAfterPaintChunk(f.file)),
 		loadsEditorChunk: list.some((f) => f.file.startsWith('editor-controller')),
 		loadsPeopleChunk: list.some((f) => isViewChunk(f.file) || viewChunks.has(f.file)),
 		loadsLazy: list.filter((f) => isLazyChunk(f.file)).map((f) => f.file),
@@ -444,7 +470,8 @@ const kb = (n) => `${(n / 1000).toFixed(1)} KB`;
 /**
  * The budget problems of a measurement (empty when it is within every budget). `loads` is absent
  * with --dist-only. Pure, so it is unit-tested (tests/scripts/js-sizes.test.ts).
- * @param {{ files: { file: string, gzip: number }[], peopleViews?: { gzipBytes: number, cap: number }, loads?: { visualFirst: { gzipBytes: number, loadsEditorChunk: boolean, loadsPeopleChunk?: boolean, loadsLazy?: string[], loadsDocs?: boolean }, textFirst: { gzipBytes: number, loadsEditorChunk: boolean, loadsPeopleChunk?: boolean, loadsLazy?: string[], loadsDocs?: boolean } } }} m
+ * @typedef {{ gzipBytes: number, loadsEditorChunk: boolean, loadsPeopleChunk?: boolean, loadsLazy?: string[], loadsDocs?: boolean, fcpMs?: number | null, afterPaint?: { file: string, startMs: number | null }[] }} Load
+ * @param {{ files: { file: string, gzip: number }[], peopleViews?: { gzipBytes: number, cap: number }, loads?: { visualFirst: Load, textFirst: Load } }} m
  * @returns {string[]}
  */
 export function checkBudgets({ files, loads, peopleViews }) {
@@ -487,6 +514,16 @@ export function checkBudgets({ files, loads, peopleViews }) {
 		const lazy = [...(v.loadsLazy ?? []), ...(t.loadsLazy ?? [])];
 		if (lazy.length > 0)
 			problems.push(`a first load fetched a chunk that must stay lazy: ${lazy.join(', ')}`);
+		// The last-schedule cache waits for the first paint (phase-4.md 35 A10).
+		for (const [name, l] of [
+			['Visual-first', v],
+			['Text-first', t],
+		])
+			for (const c of l.afterPaint ?? [])
+				if (l.fcpMs == null || c.startMs == null || c.startMs < l.fcpMs)
+					problems.push(
+						`a ${name} load fetched ${c.file} before its first paint (started at ${c.startMs ?? '?'} ms, first contentful paint at ${l.fcpMs ?? '?'} ms)`,
+					);
 	}
 	return problems;
 }
@@ -501,6 +538,7 @@ async function main() {
 		chunkCaps: CHUNK_CAPS.map((c) => ({
 			name: c.name,
 			cap: c.cap,
+			...(c.afterPaint && { afterPaint: true }),
 			gzipBytes: files.filter((f) => c.pattern.test(f.file)).reduce((n, f) => n + f.gzip, 0),
 		})),
 	};
@@ -535,10 +573,14 @@ async function main() {
 	];
 	if (result.visualFirst) {
 		const docs = (l) => (l.loadsDocs ? 'requested' : 'not requested');
+		const later = (l) =>
+			l.afterPaint.length === 0
+				? ''
+				: `; after the first paint (${l.fcpMs} ms), not counted: ${l.afterPaint.map((c) => `${c.file} ${kb(c.gzip)} at ${c.startMs} ms`).join(', ')}`;
 		lines.push(
-			`First load, Visual mode: **${kb(result.visualFirst.gzipBytes)}** of ${kb(VISUAL_FIRST_CAP)}; keyword docs ${docs(result.visualFirst)}.`,
-			`First load, Text mode: **${kb(result.textFirst.gzipBytes)}** of ${kb(TEXT_FIRST_CAP)}; keyword docs ${docs(result.textFirst)}.`,
-			`Returning visit (a stored plan restored, not capped), Visual: **${kb(result.returningVisual.gzipBytes)}**; Text: **${kb(result.returningText.gzipBytes)}**.`,
+			`First load, Visual mode: **${kb(result.visualFirst.gzipBytes)}** of ${kb(VISUAL_FIRST_CAP)}; keyword docs ${docs(result.visualFirst)}${later(result.visualFirst)}.`,
+			`First load, Text mode: **${kb(result.textFirst.gzipBytes)}** of ${kb(TEXT_FIRST_CAP)}; keyword docs ${docs(result.textFirst)}${later(result.textFirst)}.`,
+			`Returning visit (a stored plan restored, not capped), Visual: **${kb(result.returningVisual.gzipBytes)}**; Text: **${kb(result.returningText.gzipBytes)}**${later(result.returningText)}.`,
 		);
 	}
 	if (result.serviceWorker)
@@ -550,7 +592,9 @@ async function main() {
 			`People views, all ${result.peopleViews.files} lazy chunks together: **${kb(result.peopleViews.gzipBytes)}** of ${kb(PEOPLE_VIEWS_CAP)}.`,
 		);
 	for (const c of result.chunkCaps)
-		lines.push(`Lazy chunk ${c.name}: **${kb(c.gzipBytes)}** of ${kb(c.cap)}.`);
+		lines.push(
+			`${c.afterPaint ? 'After-paint' : 'Lazy'} chunk ${c.name}: **${kb(c.gzipBytes)}** of ${kb(c.cap)}.`,
+		);
 	lines.push(
 		'',
 		'| Chunk | gzip |',
