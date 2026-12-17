@@ -3,10 +3,10 @@
  * The last-schedule cache (ADR-0015; phase-4.md 35): a plan reopened with the same text, under the
  * same engine build and browser, and for a plan whose `now` comes from the clock on the same local
  * day, shows the engine's result of an earlier run of that text without running the engine.
- * Types and contracts only (T28a). T28b implements them in this module, the lazy chunk
- * `schedule-cache` (cap 2,000 bytes gzip): `textKey: TextKeyFn`, `isClockBound: IsClockBoundFn`,
- * `reusable: ReusableFn`, `createScheduleCache: CreateScheduleCacheFn` and
- * `scheduleCache: SharedScheduleCacheFn`.
+ * T28a fixed the types and contracts; T28b implements them here, in the lazy chunk
+ * `schedule-cache` (cap 2,000 bytes gzip, with schedule-cache-db.ts): `textKey`, `isClockBound`,
+ * `reusable`, `createScheduleCache` and `scheduleCache`. (Over 400 lines: the contract, types and
+ * comments the callers build on, stays beside the code that keeps it.)
  *
  * ## Contract
  *
@@ -81,18 +81,31 @@
  *   when the device sleeps during a run (the runner's timings come from `performance.now`, which
  *   may not advance while the device sleeps; the wall clock does) or when a writer first sees a
  *   record more than a minute after it arrived. Either can file a clock-based plan as fixed when
- *   the run crossed an hour, so it would be reused on later days: the unsafe direction. Proposed
- *   for T28b, for the coordinator to confirm: the runner adds the wall time at which each request
- *   went to the client (`RunTimings.sentAt`, from `Date.now()`), and `ranFrom` becomes the earlier
- *   of `sentAt` and ADR-0015's `seenAt − roundTripMs − shownMs`, less 60 s. Never later than
- *   ADR-0015's value, so the change can only cost a run.
+ *   the run crossed an hour, so it would be reused on later days: the unsafe direction. So the
+ *   runner records the wall time at which each request went to the client (`RunTimings.sentAt`,
+ *   from `Date.now()`), and `ranFrom` is the earlier of `sentAt` and ADR-0015's
+ *   `seenAt − roundTripMs − shownMs`, less 60 s (ADR-0015 #5 as amended, T28a review). Never later
+ *   than ADR-0015's value, so the change can only cost a run.
  * - `lookup`'s own timeout stays (it never leaves a caller waiting), but the 500 ms rule of #8 is
  *   the runner's (`FIRST_WAIT_MS`, run-types.ts), which also covers loading this chunk.
+ *
+ * ## Implementation notes (T28b)
+ *
+ * - An entry whose `project.now` does not parse is day-bound (`isClockBound`), and one whose
+ *   `clock` is not a boolean is never reused (`reusable`): both only cost a run.
+ * - The off switches are read once, when a cache is made: the shared one is made by the first
+ *   lookup or writer of the page.
+ * - A write that waits is replaced by a newer eligible record of the same writer; writes of all
+ *   writers of one cache go one at a time, in the order they became due.
+ * - Trimming to `maxEntries` reads keys through an index on `ranFrom` (schedule-cache-db.ts), never
+ *   the stored results.
  */
 import type { ScheduleRequest, ScheduleResult, WorkspacePath } from '../../engine/protocol';
-import type { ScheduleRunner } from '../workspace/run-types';
+import { BUILD } from '../app/build';
+import type { RunRecord, ScheduleRunner } from '../workspace/run-types';
 import type { SampleId } from '../workspace/samples';
 import type { Workspace } from '../workspace/workspace';
+import { ScheduleDb } from './schedule-cache-db';
 import type { WorkspaceId } from './types';
 
 /** A sample opened unchanged (ADR-0015 #2). There is no `sample:new`: a new plan is no sample. */
@@ -230,3 +243,168 @@ export type CreateScheduleCacheFn = (o?: ScheduleCacheOptions) => ScheduleCache;
 
 /** The page's one cache, made with the defaults on the first call (contract notes). */
 export type SharedScheduleCacheFn = () => ScheduleCache;
+
+const HOUR_MS = 3_600_000;
+/** Clock skew between the threads (ADR-0015 #5). */
+const PAD_MS = 60_000;
+/** A write waits this long after the last eligible record (ADR-0015 #9). */
+export const WRITE_DELAY_MS = 2000;
+const NOW_MACRO = /\$\{\s*(?:now|today)\b/;
+
+export const textKey: TextKeyFn = async ({ files, entry }) => {
+	const pairs = Object.keys(files)
+		.sort()
+		.map((p) => [p, files[p]]);
+	const bytes = new TextEncoder().encode(JSON.stringify([entry, pairs]));
+	const digest = await crypto.subtle.digest('SHA-256', bytes);
+	return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+};
+
+const floorHour = (t: number): number => Math.floor(t / HOUR_MS) * HOUR_MS;
+
+export const isClockBound: IsClockBoundFn = (result, files, ranFrom, seenAt) => {
+	if (!result.project) return true;
+	const now = Date.parse(result.project.now);
+	// NaN is in no window: an unreadable `now` counts as the clock's (implementation notes).
+	if (!(now < floorHour(ranFrom) || now > floorHour(seenAt + PAD_MS))) return true;
+	return Object.values(files).some((t) => NOW_MACRO.test(t));
+};
+
+/** The device's local calendar date of `t`, in its time zone now. */
+const localDay = (t: number): string => new Date(t).toDateString();
+
+export const reusable: ReusableFn = (e, id, text, now) =>
+	e.v === 1 &&
+	e.text === text &&
+	e.build === id.build &&
+	e.host === id.host &&
+	(e.clock === false ||
+		(e.clock === true && now >= e.ranFrom && localDay(e.ranFrom) === localDay(now)));
+
+/** The earliest moment the engine can have read the clock for record `r` (contract notes). */
+function ranFromOf(r: RunRecord, seenAt: number): number {
+	const t = r.timings;
+	return t ? Math.min(t.sentAt, seenAt - t.roundTripMs - t.shownMs) - PAD_MS : seenAt - PAD_MS;
+}
+
+const OFF: ScheduleCache = {
+	lookup: () => Promise.resolve(null),
+	keep: () => () => undefined,
+	drop: () => Promise.resolve(),
+};
+
+/** `fn` in an idle task, or in the next task where there are no idle callbacks (Safari, Node). */
+function whenIdle(fn: () => void): () => void {
+	if (typeof requestIdleCallback === 'function') {
+		const h = requestIdleCallback(fn, { timeout: WRITE_DELAY_MS });
+		return () => cancelIdleCallback(h);
+	}
+	const h = setTimeout(fn, 0);
+	return () => clearTimeout(h);
+}
+
+export const createScheduleCache: CreateScheduleCacheFn = (o = {}) => {
+	const factory = o.factory ?? globalThis.indexedDB;
+	const id = o.identity ?? { build: BUILD.id, host: globalThis.navigator?.userAgent ?? '' };
+	if (
+		id.build === 'dev' ||
+		!factory ||
+		!globalThis.crypto?.subtle ||
+		new URLSearchParams(globalThis.location?.search).get('schedule-cache') === 'off'
+	) {
+		return OFF;
+	}
+	const db = new ScheduleDb(factory);
+	const now = o.now ?? Date.now;
+	const storage = globalThis.navigator?.storage;
+	const estimate = o.estimate ?? (storage?.estimate ? () => storage.estimate() : null);
+	const max = o.maxEntries ?? 20;
+	/** The write in flight, or the last one: writes go one at a time. */
+	let writing: Promise<void> = Promise.resolve();
+
+	const clear = (): Promise<void> => db.clear().catch(() => undefined);
+
+	async function write(
+		plan: CacheKey,
+		ws: Workspace,
+		runner: ScheduleRunner,
+		r: RunRecord,
+		seenAt: number,
+	) {
+		const snap = ws.snapshot();
+		if (runner.state.pending || snap.version !== r.workspaceVersion) return;
+		const files = ws.texts();
+		const ranFrom = ranFromOf(r, seenAt);
+		const e: CachedSchedule = {
+			v: 1,
+			text: await textKey({ files, entry: snap.entry }),
+			build: id.build,
+			host: id.host,
+			ranFrom,
+			clock: isClockBound(r.result, files, ranFrom, seenAt),
+			result: r.result,
+		};
+		const q = await estimate?.().catch(() => null);
+		if (q?.quota && (q.usage ?? 0) > 0.8 * q.quota) return clear();
+		await db
+			.put(plan, e, max)
+			.catch((err: unknown) =>
+				(err as { name?: unknown } | null)?.name === 'QuotaExceededError' ? clear() : undefined,
+			);
+	}
+
+	return {
+		lookup(plan, request) {
+			if (request.options || request.retain || request.fast) return Promise.resolve(null);
+			return new Promise((resolve) => {
+				const timer = setTimeout(() => resolve(null), o.timeoutMs ?? 500);
+				const end = (r: ScheduleResult | null): void => {
+					clearTimeout(timer);
+					resolve(r);
+				};
+				Promise.all([textKey(request), db.get(plan)]).then(
+					([text, e]) => {
+						const c = e as CachedSchedule | null | undefined;
+						const ok = typeof c === 'object' && c && typeof c.result === 'object' && c.result;
+						end(ok && reusable(c, id, text, now()) ? c.result : null);
+					},
+					() => end(null),
+				);
+			});
+		},
+
+		keep(plan, ws, runner) {
+			const sample = plan.startsWith('sample:');
+			let seen: RunRecord | null = null;
+			let cancel: (() => void) | null = null;
+			let stopped = false;
+			const off = runner.subscribe(({ latest: r }) => {
+				if (!r || r === seen || r.cached || !r.latest || (sample && r.workspaceVersion !== 0))
+					return;
+				seen = r;
+				const seenAt = now();
+				cancel?.();
+				const timer = setTimeout(() => {
+					cancel = whenIdle(() => {
+						cancel = null;
+						writing = writing
+							.then(() => (stopped ? undefined : write(plan, ws, runner, r, seenAt)))
+							.catch(() => undefined);
+					});
+				}, WRITE_DELAY_MS);
+				cancel = () => clearTimeout(timer);
+			});
+			return () => {
+				stopped = true;
+				off();
+				cancel?.();
+			};
+		},
+
+		drop: (plan) => db.delete(plan).catch(() => undefined),
+	};
+};
+
+let shared: ScheduleCache | null = null;
+
+export const scheduleCache: SharedScheduleCacheFn = () => (shared ??= createScheduleCache());

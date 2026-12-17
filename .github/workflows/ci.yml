@@ -129,6 +129,12 @@ jobs:
       - run: npx vitest run tests/engine/memory.engine.test.ts
         env:
           ENGINE_MEMORY: '1'
+      # The last-schedule cache (ADR-0015 #6, A5): for every golden plan, a result written and read
+      # back through the cache deep-equals a fresh run, on a new worker and on a warmed one. About 2
+      # minutes. Fails without the engine.
+      - run: npx vitest run src/lib/storage/schedule-cache.engine.test.ts
+        env:
+          SCHEDULE_CACHE_ENGINE: '1'
       # A long run sends progress beats while it runs, so the client's reply watchdog keeps a slow
       # engine alive (engine/bridge/progress.rb); beats change no result. Fails without the engine.
       - run: npx vitest run src/engine/progress.engine.test.ts
