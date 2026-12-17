@@ -14,13 +14,14 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
 | Also in progress | T13 hardening (attestation, pin checks; reviewed, waiting on the user's check of the attest action's commit) |
 | Not started | T28 (last-schedule cache, ADR-0015, spec section 35: after the CI fix and the two Nightly engine bugs), then T24 (staging deploy workflow), T26; polish 23 (the Plan tab's tap, a bug) |
 | Waiting on the user | T10 (register the GitHub App, the worker's host); the decisions below |
-| First-load bytes | Visual-first 346,615 of 350,000; Text-first 454,905 of 455,000 (CI-style build, 2026-12-02, after the gesture size fix). Text-first has 95 bytes of headroom: T28 adds an estimated 300 to 500 bytes to each first load; the user raised the Text-first cap to 455,500 for it (2026-12-17, 18.16) |
+| First-load bytes | Visual-first 346,615 of 350,000; Text-first 454,905 of 455,000 (CI-style build, 2026-12-02, after the gesture size fix). Text-first has 95 bytes of headroom: T28 adds an estimated 300 to 500 bytes to each first load; the user raised the Text-first cap to 455,500 for it (2026-12-17, 18.16). Then the day's phone fixes (focus rings, Plan tab, toolbars, fold by line number, sidebar person) took it to 455,713 before T28; the user raised the cap to **456,500** (2026-12-17): those fixes plus T28's 500 |
 | iPhone 14 skips | None outside the allowlist (5 of 6 entries); the four folder tests skip by capability (no `showDirectoryPicker` in WebKit) |
 | CI wall time | About 20 min; the target stays waived (18.19) |
 
 ## Decisions taken on 2026-12-17 (user)
 
 - **Last-schedule cache in Phase 4** (T28, ADR-0015, spec section 35). It is built after the CI fix and the two Nightly engine bugs, before T24 and T26.
+- **Text-first cap 456,500** (18.16): the day's phone and desktop fixes added about 700 bytes gzip (455,713 in CI's build before T28); the cap covers them and keeps T28's 500. Visual-first stays at 350,000.
 - **ADR-0015 accepted**, with samples opened unchanged cached too; the Text-first cap moves from 455,000 to 455,500 for T28; "same engine" is the build id for now (a finer engine identity can come later).
 - **Reuse rule:** the same text (a hash of every plan file and the entry), the same engine build, and for a plan whose `now` comes from the clock, the same calendar day. A new day runs again; within a day, clock-based figures may be a few hours old. On a hit the engine boots but does not schedule.
 - **Plan tab and editor requests** (polish 23 to 28): the Plan tab's tap that jumps to the text is a bug and is fixed in Phase 4; filters and a details line on the Plan tab, the editor's text size and jump to definition come after the Phase 4 gate; a kanban view is Phase 5 with its own ADR, its columns from progress (`complete` and the status date).

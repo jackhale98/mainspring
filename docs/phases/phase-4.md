@@ -969,7 +969,7 @@ The per-phase allowance of 12.1 and section 24 is dropped. A few kilobytes of fi
 tens of milliseconds at most (about 50 ms per 10 KB on a slow 4G link, a few ms to parse on a mid-range
 phone), against an app shell measured at 0.3 to 0.4 s and an engine of 7 to 9 MB that loads after it. The
 caps stay as tripwires against creep: Visual-first at most **350,000** bytes gzip, Text-first at most
-**455,000** (`scripts/js-sizes.mjs`). Views and rarely used features still load lazily, and the named lazy
+**456,500** (`scripts/js-sizes.mjs`; 455,000 until 2026-12-17: the user raised it for T28 and that day's phone fixes, 18.16). Views and rarely used features still load lazily, and the named lazy
 chunks keep their caps. Phase 6 measures real start-up time on phones and trims if the shell budget (under
 1.5 s) is at risk.
 
