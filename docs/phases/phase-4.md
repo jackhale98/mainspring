@@ -1178,7 +1178,7 @@ export function isClockBound(result: ScheduleResult, files: Readonly<Record<stri
   ranFrom: number, seenAt: number): boolean;
 export function reusable(e: CachedSchedule, id: CacheIdentity, text: string, now: number): boolean;
 export interface ScheduleCache {
-  /** The stored result for exactly `request`; null on a miss, any error, or after `timeoutMs` (500). Never rejects. */
+  /** The stored result for exactly `request`; null on a miss, any error, or after `timeoutMs` (500; 3,500 since ADR-0015 #8 was amended, 2026-12-17). Never rejects. */
   lookup(plan: WorkspaceId, request: ScheduleRequest): Promise<ScheduleResult | null>;
   /** Writes the runner's eligible records for this plan (ADR-0015 #9). Owner tab only; returns a stop. */
   keep(plan: WorkspaceId, ws: Workspace, runner: ScheduleRunner): () => void;

@@ -23,8 +23,8 @@
  *   updates everything shown, while the status stays 'scheduling'. Outcomes older than a result
  *   already received are ignored.
  * - The start run may be answered by `first` (the last-schedule cache, ADR-0015 #8; run-types.ts
- *   `ScheduleRunnerOptions.first`): it asks once, with the request it would send, and waits at
- *   most `FIRST_WAIT_MS`. A hit is settled as the engine's outcome `done` would be and recorded
+ *   `ScheduleRunnerOptions.first`): it asks once, with the request it would send, and waits while
+ *   the engine boots and at most `FIRST_WAIT_MS` after it is ready (user, 2026-12-17). A hit is settled as the engine's outcome `done` would be and recorded
  *   `cached`; a miss sends the request then, or settles `superseded` when a newer run was sent
  *   meanwhile (its revision is above the start run's).
  *
@@ -376,7 +376,7 @@ class Runner implements ScheduleRunner {
 		if (!first) return this.#send(sent, request);
 		// Open while it waits, as if sent: `pending`, and nothing else is sent at this version.
 		this.#open.set(revision, sent);
-		void ask(first, request, this.#timers).then((result) => {
+		void ask(first, request, this.#timers, () => this.#client.ready()).then((result) => {
 			if (this.#disposed || this.#open.get(revision) !== sent) return;
 			const by = lastRevision.get(this.#client) ?? revision;
 			if (result) {
@@ -546,19 +546,32 @@ class Runner implements ScheduleRunner {
 
 /**
  * `first`'s answer to `request`, or null: when it says so, rejects or throws, or gives no answer
- * within `FIRST_WAIT_MS` (a later answer is dropped). Never rejects.
+ * within `FIRST_WAIT_MS` of the engine being ready (`ready` settling either way; at once when it
+ * already is): a run cannot start before then, so waiting costs nothing (a later answer is
+ * dropped). Never rejects.
  */
 function ask(
 	first: NonNullable<ScheduleRunnerOptions['first']>,
 	request: ScheduleRequest,
 	timers: Timers,
+	ready: () => Promise<unknown>,
 ): Promise<ScheduleResult | null> {
 	return new Promise((resolve) => {
-		const timer = timers.setTimeout(() => resolve(null), FIRST_WAIT_MS);
+		let done = false;
+		let timer: { handle: unknown } | null = null;
+		const wait = (): void => {
+			if (!done) timer = { handle: timers.setTimeout(() => end(null), FIRST_WAIT_MS) };
+		};
 		const end = (r: ScheduleResult | null) => {
-			timers.clearTimeout(timer);
+			done = true;
+			if (timer) timers.clearTimeout(timer.handle);
 			resolve(r);
 		};
+		try {
+			ready().then(wait, wait);
+		} catch {
+			wait();
+		}
 		try {
 			first(request).then(end, () => end(null));
 		} catch {

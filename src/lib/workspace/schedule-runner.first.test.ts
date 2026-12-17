@@ -2,7 +2,8 @@
 // The start run's answer from the last-schedule cache (ADR-0015 #8; run-types.ts
 // `ScheduleRunnerOptions.first`, T28b): a hit is shown as an engine result and recorded `cached`
 // with no timings, never reaching the client; a miss, a rejection, a throw or no answer within
-// FIRST_WAIT_MS sends the very request `first` saw; an edit while it waits makes a miss
+// FIRST_WAIT_MS of the engine being ready sends the very request `first` saw (it waits while the
+// engine boots); an edit while it waits makes a miss
 // `superseded` and a hit an older result; a disposed runner sends nothing.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ScheduleRequest, ScheduleResult } from '../../engine/protocol';
@@ -201,6 +202,7 @@ describe('a miss', () => {
 		runner?.dispose();
 
 		const r = start();
+		await flush();
 		vi.advanceTimersByTime(FIRST_WAIT_MS - 1);
 		await flush();
 		expect(client.requests.map((q) => q.revision)).toEqual([1, 2]);
@@ -212,6 +214,40 @@ describe('a miss', () => {
 		await shown();
 		expect(r.state.latest).toBeNull();
 		expect(r.state.pending).toBe(true);
+	});
+
+	it('waits while the engine boots, then FIRST_WAIT_MS; a boot failure counts as ready', async () => {
+		const versions = await client.ready();
+		let booted: () => void = () => undefined;
+		client.ready = () => new Promise((resolve) => (booted = () => resolve(versions)));
+		const r = start();
+		vi.advanceTimersByTime(FIRST_WAIT_MS * 20);
+		await flush();
+		expect(client.requests).toEqual([]);
+		// An answer while it boots is used, however late.
+		answer(stored());
+		await shown();
+		expect(r.state.latest).toMatchObject({ revision: 1, cached: true });
+		runner?.dispose();
+
+		start();
+		vi.advanceTimersByTime(FIRST_WAIT_MS * 20);
+		booted();
+		await flush();
+		vi.advanceTimersByTime(FIRST_WAIT_MS - 1);
+		await flush();
+		expect(client.requests).toEqual([]);
+		vi.advanceTimersByTime(1);
+		await flush();
+		expect(client.requests.map((q) => q.revision)).toEqual([2]);
+		runner?.dispose();
+
+		client.ready = () => Promise.reject(new Error('cannot boot'));
+		start();
+		await flush();
+		vi.advanceTimersByTime(FIRST_WAIT_MS);
+		await flush();
+		expect(client.requests.map((q) => q.revision)).toEqual([2, 3]);
 	});
 
 	it('settles superseded, never sent, when an edit sent a newer run meanwhile', async () => {

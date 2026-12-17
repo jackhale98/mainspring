@@ -177,9 +177,14 @@ ADR-0017 and ADR-0020 (engine assets by content hash); ADR-0019 #5, #12 and #17.
        "booting".
    - **The engine still boots.** The client starts its worker when it is created, so the first edit
      schedules normally (an ordinary full request with the next revision).
-   - **A miss, a read error, or no answer within 500 ms** (IndexedDB can hang in WebKit; the 500 ms
-     includes opening the database) sends the request to the client: today's behaviour. A late answer
-     is dropped.
+   - **A miss, a read error, or no answer within 500 ms of the engine being ready** (IndexedDB can
+     hang in WebKit; the 500 ms includes opening the database) sends the request to the client:
+     today's behaviour. A late answer is dropped.
+     - Amended (user, 2026-12-17): the 500 ms count from the engine's `ready`, not from the call.
+       While the engine boots no run can start, so waiting for the cache then costs nothing. On
+       WebKit, opening the database while the engine boots took up to about 600 ms in the e2e runs,
+       and the reuse was lost.
+     - The lookup's own bound is the hang limit: 3.5 s, the 3 s open limit and a read after it.
    - **If the text changed while the lookup ran,** the runner has already sent a newer run.
      - A miss then settles the start run `superseded`. It is never sent after a newer revision, which
        the client would refuse.

@@ -290,8 +290,11 @@ export interface ScheduleRunnerOptions {
 	 *   request from its snapshot (`scheduleRequestOf`), as every run does. `first` gets exactly that
 	 *   request, the one a miss sends. Only `files` and `entry` say which text it is.
 	 * - **The answer.** A result for exactly that request's text, or null to send the request. A
-	 *   rejection or a throw counts as null, and so does no answer within `FIRST_WAIT_MS` of the call
-	 *   (the chunk loading and the database opening included); an answer after that is dropped.
+	 *   rejection or a throw counts as null, and so does no answer within `FIRST_WAIT_MS` of the
+	 *   engine being ready (the client's `ready()` settling, at once when it already is; the chunk
+	 *   loading and the database opening included): no run could start before then, so the wait
+	 *   costs nothing (user, 2026-12-17: WebKit's database open can take longer than 500 ms while
+	 *   the engine boots). An answer after that is dropped; `first` bounds its own hang.
 	 * - **While it waits** the start run is open as if it were sent: `pending` is true, nothing is
 	 *   shown ("Starting engine…" or "Scheduling…"), `changed('now')` at the same version sends
 	 *   nothing, and `scheduleOther` waits for it.
@@ -316,8 +319,8 @@ export interface ScheduleRunnerOptions {
 
 export const DEFAULT_DEBOUNCE_MS = 300;
 /**
- * The longest the start run waits for `ScheduleRunnerOptions.first` before it sends its request
- * (ADR-0015 #8: IndexedDB can hang in WebKit).
+ * The longest the start run waits for `ScheduleRunnerOptions.first` once the engine is ready,
+ * before it sends its request (ADR-0015 #8: IndexedDB can hang in WebKit).
  */
 export const FIRST_WAIT_MS = 500;
 /**

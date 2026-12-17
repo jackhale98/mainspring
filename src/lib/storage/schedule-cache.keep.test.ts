@@ -17,6 +17,7 @@ import { createWorkspace, scheduleRequestOf, type Workspace } from '../workspace
 import {
 	createScheduleCache,
 	textKey,
+	LOOKUP_TIMEOUT_MS,
 	WRITE_DELAY_MS,
 	type CacheIdentity,
 	type CachedSchedule,
@@ -24,7 +25,7 @@ import {
 	type ScheduleCache,
 	type ScheduleCacheOptions,
 } from './schedule-cache';
-import { ScheduleDb } from './schedule-cache-db';
+import { OPEN_TIMEOUT_MS, ScheduleDb } from './schedule-cache-db';
 
 const ID: CacheIdentity = { build: '3f2a91bc-202612171402', host: 'Mozilla/5.0 Test' };
 const PLAN_ID: CacheKey = '2f0b8a14-6f7e-4c52-9a51-1f0e4b8b1c11';
@@ -352,6 +353,20 @@ describe('failures are misses, never shown (ADR-0015 #7, #8)', () => {
 		await settle();
 		expect(got).toBeUndefined();
 		vi.advanceTimersByTime(500);
+		await settle();
+		expect(got).toBeNull();
+	});
+
+	it('waits past 500 ms by default: a hung open answers null at its own limit', async () => {
+		expect(LOOKUP_TIMEOUT_MS).toBeGreaterThan(OPEN_TIMEOUT_MS);
+		factory.open = () => ({}) as IDBOpenDBRequest;
+		const cache = cacheOf();
+		let got: ScheduleResult | null | undefined;
+		void cache.lookup(PLAN_ID, requestNow()).then((r) => (got = r));
+		vi.advanceTimersByTime(OPEN_TIMEOUT_MS - 1);
+		await settle();
+		expect(got).toBeUndefined();
+		vi.advanceTimersByTime(1);
 		await settle();
 		expect(got).toBeNull();
 	});

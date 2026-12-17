@@ -87,7 +87,9 @@
  *   `seenAt − roundTripMs − shownMs`, less 60 s (ADR-0015 #5 as amended, T28a review). Never later
  *   than ADR-0015's value, so the change can only cost a run.
  * - `lookup`'s own timeout stays (it never leaves a caller waiting), but the 500 ms rule of #8 is
- *   the runner's (`FIRST_WAIT_MS`, run-types.ts), which also covers loading this chunk.
+ *   the runner's (`FIRST_WAIT_MS`, run-types.ts), which also covers loading this chunk. Since the
+ *   runner's 500 ms count from the engine being ready (user, 2026-12-17), `lookup`'s own bound is
+ *   the hang limit, `LOOKUP_TIMEOUT_MS`: a slow open while the engine boots still answers.
  *
  * ## Implementation notes (T28b)
  *
@@ -105,7 +107,7 @@ import { BUILD } from '../app/build';
 import type { RunRecord, ScheduleRunner } from '../workspace/run-types';
 import type { SampleId } from '../workspace/samples';
 import type { Workspace } from '../workspace/workspace';
-import { ScheduleDb } from './schedule-cache-db';
+import { OPEN_TIMEOUT_MS, ScheduleDb } from './schedule-cache-db';
 import type { WorkspaceId } from './types';
 
 /** A sample opened unchanged (ADR-0015 #2). There is no `sample:new`: a new plan is no sample. */
@@ -191,8 +193,8 @@ export interface ScheduleCache {
 	/**
 	 * The stored result for exactly `request` under `plan` (ADR-0015 #8), or null: on a miss (no
 	 * entry, or one that is not `reusable`), when the cache is off, for a request with `options`,
-	 * `retain` or `fast`, on any error, and after `timeoutMs` (500, the database's opening
-	 * included). Never rejects. It only reads: it never writes or refreshes an entry, so a
+	 * `retain` or `fast`, on any error, and after `timeoutMs` (`LOOKUP_TIMEOUT_MS`, the database's
+	 * opening included). Never rejects. It only reads: it never writes or refreshes an entry, so a
 	 * read-only tab may call it. `Opening.cached` is this, bound to the plan's key.
 	 */
 	lookup(plan: CacheKey, request: ScheduleRequest): Promise<ScheduleResult | null>;
@@ -235,7 +237,7 @@ export interface ScheduleCacheOptions {
 	readonly now?: () => number;
 	/** Default `navigator.storage.estimate`; where there is none, writes go ahead. */
 	readonly estimate?: () => Promise<StorageEstimate>;
-	/** How long `lookup` waits, the database's opening included; default 500. */
+	/** How long `lookup` waits, the database's opening included; default `LOOKUP_TIMEOUT_MS`. */
 	readonly timeoutMs?: number;
 	/** Default 20. */
 	readonly maxEntries?: number;
@@ -255,6 +257,8 @@ const HOUR_MS = 3_600_000;
 const PAD_MS = 60_000;
 /** A write waits this long after the last eligible record (ADR-0015 #9). */
 export const WRITE_DELAY_MS = 2000;
+/** `lookup`'s own bound: the database's open limit, and a read after it (module comment). */
+export const LOOKUP_TIMEOUT_MS = OPEN_TIMEOUT_MS + 500;
 /** `${now}`, `${today}` and their optional calls `${?now}`, `${?today}` (ProjectFileScanner.rb). */
 const NOW_MACRO = /\$\{\s*\??(?:now|today)\b/;
 
@@ -384,7 +388,7 @@ export const createScheduleCache: CreateScheduleCacheFn = (o = {}) => {
 		lookup(plan, request) {
 			if (request.options || request.retain || request.fast) return Promise.resolve(null);
 			return new Promise((resolve) => {
-				const timer = setTimeout(() => resolve(null), o.timeoutMs ?? 500);
+				const timer = setTimeout(() => resolve(null), o.timeoutMs ?? LOOKUP_TIMEOUT_MS);
 				const end = (r: ScheduleResult | null): void => {
 					clearTimeout(timer);
 					resolve(r);
