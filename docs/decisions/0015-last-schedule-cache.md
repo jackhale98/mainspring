@@ -1,6 +1,8 @@
 # ADR-0015: Reusing the last schedule of an unchanged plan
 
-Status: Proposed, 2026-12-17, for the user's approval. The user decided two things on 2026-12-17:
+Status: Accepted, 2026-12-17 (user), with one change to the proposal: samples are cached too
+(decision 2; the user's answer to open question 2). The Text-first cap moves to 455,500 for this
+(decision 12). The user decided two things before the proposal on 2026-12-17:
 - the reuse rule: "same text, same engine, same day";
 - the timing: Phase 4, after the CI fix and the two Nightly engine bugs, before T24 and T26.
 
@@ -44,11 +46,14 @@ ADR-0017 and ADR-0020 (engine assets by content hash); ADR-0019 #5, #12 and #17.
      hour of the same day. The user accepted that staleness on 2026-12-17. It is not a computation.
 
 2. **Which plans.**
-   - **Cached:** stored plans only, one entry per `WorkspaceId`. This includes folder and GitHub
-     plans, which are stored.
-   - **Not cached:** a sample opened unstored, a new plan the store refused (`NEW_PLAN_ID`), and the
-     `scheduleOther` runs.
-   - A sample's first edit makes a stored copy (18.7), and that copy is cached.
+   - **Cached:** stored plans, one entry per `WorkspaceId` (folder and GitHub plans are stored too),
+     and samples opened unchanged, one entry per sample under the key `sample:<id>` (user,
+     2026-12-17). A sample's text is the bundled text, so its entry also follows decisions 3 to 5.
+   - **Not cached:** a new plan the store refused (`NEW_PLAN_ID`), and the `scheduleOther` runs.
+   - A sample's first edit makes a stored copy (18.7), which gets its own entry; the sample's entry
+     stays for the next time the sample is opened unchanged.
+   - For a sample, the cache chunk is fetched on the first visit too: after the first paint, while the
+     engine boots, never ahead of the app shell.
    - A read-only tab (the plan is held by another tab) reads entries but never writes them. Only the
      owner tab writes (8.1 #7).
 
@@ -221,10 +226,10 @@ ADR-0017 and ADR-0020 (engine assets by content hash); ADR-0019 #5, #12 and #17.
     | --- | --- |
     | The runner's `first` option, `RunRecord.cached` and `timings: null` for it; `status.ts` and the `strings.reused` line; `#load` passing `o.cached` and giving the runner to `keeping.opened`; the service worker's wait | Both first loads. Estimated 300 to 500 bytes gzip |
     | The keeper (`plan-keeper`, lazy): starts loading the cache chunk while it reads a stored plan, sets `Opening.cached`, starts the writer in `Kept`, drops the entry on remove | Lazy. About 150 bytes |
-    | `src/lib/storage/schedule-cache.ts`: the key, the rules, read, write, limits, `?schedule-cache=off` | New lazy chunk `schedule-cache`, cap 2,000 bytes, `lazy: true`. Imported only by the keeper, so a first visit that reads a sample never fetches it |
+    | `src/lib/storage/schedule-cache.ts`: the key, the rules, read, write, limits, `?schedule-cache=off` | New lazy chunk `schedule-cache`, cap 2,000 bytes, `lazy: true`. Loaded by the keeper for a stored plan, and by the start run for a sample (decision 2), never as part of a first load |
 
-    - The Text-first load has 95 bytes of headroom, so T28 needs the user's word on that cap (18.16)
-      or an equal trim.
+    - The Text-first load had 95 bytes of headroom. The user raised its cap from 455,000 to 455,500
+      for T28 (2026-12-17, 18.16).
     - The Visual-first load has room (346,615 of 350,000).
 
 13. **Off switches.**
@@ -272,9 +277,9 @@ ADR-0017 and ADR-0020 (engine assets by content hash); ADR-0019 #5, #12 and #17.
 - **The plan database, Dexie, `localStorage` or the Cache API.** Respectively: a version bump with
   the old-tab hazard; Apache-2.0 (ADR-0019 #5); too small and synchronous; needs `JSON.stringify`
   on the main thread.
-- **Caching samples.** This would fetch the cache chunk and write IndexedDB on first visits (a
-  first-load cost and storage without consent), for bundled demo text whose first edit makes a stored
-  copy anyway (open question 2).
+- **Not caching samples** (the proposal). It kept first visits free of the cache chunk and of
+  IndexedDB writes. The user chose to cache samples (2026-12-17), so a sample reopened unchanged is as
+  quick as a stored plan.
 
 ## Conflicts recorded
 

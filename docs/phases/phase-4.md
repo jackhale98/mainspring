@@ -31,7 +31,7 @@ The MVP is the build plan's "complete loop for one person": open a plan from a f
 - **No GitLab or Bitbucket.** No branch switcher, schedule diff between branches, pull requests or history browser (Later).
 - **No real-time co-editing** (D9). Two devices meet only through the provider.
 - **Files are not created or deleted from views** (amended 2026-11-23, section 21: "New file…" creates a `.tji`; nothing deletes or renames one). Edits never add or remove a file (`workspace.ts`). Phase 4 writes only the files that changed. The one exception is "Save to…", which writes every file of a plan that is not stored anywhere yet. Mainspring never deletes a file on a provider.
-- **No schedule cache beyond ADR-0015** (amended 2026-12-17, section 35). Only stored plans are cached, and only the engine's own result for identical text and build (and, for a plan whose `now` comes from the clock, the same day). A cached schedule is never synced, exported or committed, and is never shown for other text.
+- **No schedule cache beyond ADR-0015** (amended 2026-12-17, section 35). Only stored plans and samples opened unchanged are cached, and only the engine's own result for identical text and build (and, for a plan whose `now` comes from the clock, the same day). A cached schedule is never synced, exported or committed, and is never shown for other text.
 - **No templates gallery** (Phase 6 onboarding). "New plan…" stays as built (ADR-0013).
 - **No change to `engine/tj/`, the bridge protocol or the edit API's intents.** Merges are text. A resolution is text, applied through `Workspace.apply` as one change.
 - **No schedule outside the browser engine.** The schedule check is the app's own runner result for the exact text being committed.
@@ -1139,6 +1139,8 @@ The user asked: "The app should also cache the schedule. Every time I open it re
 - the rule: "same text, same engine, same day";
 - the timing: in Phase 4 now, after the CI fix and the two Nightly engine bugs, before T24 and T26.
 
+The user approved ADR-0015 on 2026-12-17 with one change: samples opened unchanged are cached too (ADR-0015 #2), and the Text-first cap moves from 455,000 to 455,500 for T28 (18.16).
+
 The build plan's text (Architecture, State), quoted word for word: "Dexie (IndexedDB) caches workspaces, sync bases and the last schedule per plan, so a reopened plan shows instantly before the engine finishes." The deviations are in ADR-0015, "Conflicts recorded". The Phase 4 gate criteria (section 16) are unchanged.
 
 ### 35.1 Interfaces (merged first, T28a)
@@ -1194,8 +1196,8 @@ No change is made to `src/engine/protocol.ts`, the worker messages, the bridge o
 
 | # | Task | Owner | Files | Depends on |
 | --- | --- | --- | --- | --- |
-| T28a | The interfaces of 35.1: types and contract comments only | `engine-specialist` | `run-types.ts`, `plan-keeper.ts` (type), `src/lib/storage/schedule-cache.ts` (types) | ADR-0015 approved; the CI fix and the two Nightly engine bugs merged |
-| T28b | The runner's `first` hook and `cached` records; the cache module (key, clock rule, read, write, limits, off switches); the keeper wiring (`Opening.cached`, the writer in `Kept`, drop on remove); the engine details' reuse line; the service worker's wait after a cached result; the `schedule-cache` chunk cap in `js-sizes.mjs`; unit tests beside each module; the engine deep-equal test; the timing measurements | `engine-specialist`; `reviewer` with reproduction (the engine test and the e2e run counting worker messages); one UI look by the main session (phone screenshot) | `schedule-runner.ts`, `run-types.ts`, `src/lib/storage/schedule-cache*.ts`, `plan-keeper.ts`, `keeping.svelte.ts`, `app.svelte.ts`, `status.ts`, `strings.ts`, `App.svelte`, `scripts/js-sizes.mjs` | T28a; the user's cap decision before merge |
+| T28a | The interfaces of 35.1: types and contract comments only, including how a sample's start run gets its `first` answer (`sample:<id>` key, ADR-0015 #2) | `engine-specialist` | `run-types.ts`, `plan-keeper.ts` (type), `src/lib/storage/schedule-cache.ts` (types) | ADR-0015 approved (2026-12-17); the CI fix and the two Nightly engine bugs merged |
+| T28b | The runner's `first` hook and `cached` records; the cache module (key, clock rule, read, write, limits, off switches); the keeper wiring (`Opening.cached`, the writer in `Kept`, drop on remove); the engine details' reuse line; the service worker's wait after a cached result; the `schedule-cache` chunk cap in `js-sizes.mjs`; unit tests beside each module; the engine deep-equal test; the timing measurements | `engine-specialist`; `reviewer` with reproduction (the engine test and the e2e run counting worker messages); one UI look by the main session (phone screenshot) | `schedule-runner.ts`, `run-types.ts`, `src/lib/storage/schedule-cache*.ts`, `plan-keeper.ts`, `keeping.svelte.ts`, `app.svelte.ts`, `status.ts`, `strings.ts`, `App.svelte`, `scripts/js-sizes.mjs` | T28a (the Text-first cap is 455,500, user 2026-12-17) |
 | T28c | The property test and `schedule-cache.spec.ts`; touched specs that reload a stored plan, adjusted | `test-writer` | `src/lib/storage/schedule-cache.property.test.ts`, `tests/e2e/schedule-cache.spec.ts`, touched specs | T28a; alongside T28b |
 
 Two tracks at most: T28b and T28c, after T28a merges.
@@ -1204,7 +1206,7 @@ Two tracks at most: T28b and T28c, after T28a merges.
 
 | # | Criterion | How it is shown |
 | --- | --- | --- |
-| A1 | Reopening an unchanged stored plan shows its schedule (Gantt bars, the status from its result) with **zero** `schedule` messages posted to the engine worker until the first edit. The first edit posts exactly one, and its result is shown | `schedule-cache.spec.ts` on desktop Chrome, Pixel 7 and iPhone 14 (an init script counts `Worker.prototype.postMessage` calls of type `schedule`) |
+| A1 | Reopening an unchanged stored plan, or a sample opened unchanged, shows its schedule (Gantt bars, the status from its result) with **zero** `schedule` messages posted to the engine worker until the first edit. The first edit posts exactly one, and its result is shown | `schedule-cache.spec.ts` on desktop Chrome, Pixel 7 and iPhone 14 (an init script counts `Worker.prototype.postMessage` calls of type `schedule`) |
 | A2 | Each of these makes the reopen post exactly one `schedule` message: a changed character in any plan file (also a file the entry does not include), CRLF against LF, a BOM added, a renamed or added file, another entry, another `build`, another `host`, another `v`, and for a day-bound entry a new local day or a clock set back | Unit tests (all cases). E2E: a changed stored file (files hook), a rewritten `build` field, and `page.clock` set to the next local day |
 | A3 | A plan with a fixed `now` and no `${now}` or `${today}` reference is reused on a later day. A day-bound plan is reused 3 h later on the same local day | Unit tests; e2e with `page.clock` |
 | A4 | A cached result is never shown for any text but its own | Property test (fast-check; 100 runs on push, 2,000 nightly): random workspaces with CR, CRLF, BOM, astral characters and lone surrogates; any mutation but key order gives another key and a null `lookup`. Runner unit tests: a hit lands in the hashed snapshot; an edit during the lookup gives `superseded` on a miss and `latest: false` on a hit; a disposed runner sends nothing |
@@ -1213,7 +1215,7 @@ Two tracks at most: T28b and T28c, after T28a merges.
 | A7 | No main-thread task over 50 ms at 4x CPU from the key, the read or the write on `fedora-res` (desktop emulation). If the write misses it, results above a size limit that T28b measures are not written, and the limit is recorded in the gate file | Timing tier, longest task recorded |
 | A8 | Deleting a plan removes its entry. A quota failure, or usage above 80% of the quota, writes nothing, empties the cache, and never shows a storage failure or delays autosave | Unit tests (`fake-indexeddb`, a fake estimate); e2e delete case |
 | A9 | The engine details show "Reused the last schedule: the plan has not changed since it ran." and no timings for a cached result, and the timings again after the first edit's run. axe passes | E2E; screenshots on desktop, Pixel 7 and iPhone 14 in `docs/phases/screenshots/phase-4/` |
-| A10 | First loads grow by at most 500 bytes gzip each. `schedule-cache` is a lazy chunk (cap 2,000) that no first load fetches. The keeper stays within its cap, or the cap moves with the measurement | `js-sizes.mjs` in the gates job |
+| A10 | First loads grow by at most 500 bytes gzip each (Text-first cap 455,500). `schedule-cache` is a lazy chunk (cap 2,000), fetched after the first paint for a sample and by the keeper for a stored plan, never as part of a first load. The keeper stays within its cap, or the cap moves with the measurement | `js-sizes.mjs` in the gates job |
 
 ### 35.4 Tests
 
