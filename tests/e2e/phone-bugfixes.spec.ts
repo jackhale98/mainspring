@@ -3,8 +3,7 @@
 // caught it. Sheets slide in and out on `transform` only (the animation's keyframes are checked, the
 // smoothness itself cannot be); the docs sheet waits for a touch keyboard to go before it opens (the
 // keyboard is stood in for by a stubbed visual viewport) and the editor has its focus and cursor
-// back after it; the Team segment starts under its tabs whatever segment came before; the row menu
-// fits the viewport; and a chart that is hidden while the browser answers every custom property
+// back after it; the Team segment starts under its tabs whatever segment came before; and a chart that is hidden while the browser answers every custom property
 // with "" (what WebKit does for a `display: none` panel) is not painted in the fallback colours when
 // it comes back, in either scheme. The pictures (SCREENSHOTS=1) are
 // docs/phases/screenshots/phase-3/bugfix-*.png, SHOT_TAG=before for those of the build before.
@@ -20,7 +19,7 @@ import { REPO } from '../golden/corpus';
 import { openCalendar, day, showDay, tapDay } from './lib/calendar-rig';
 import { READY_TIMEOUT_MS, isTouch } from './lib/gantt-rig';
 import { animationsDone, appSettled, frames, panelSettled } from './lib/settle';
-import { openResources, selectRow } from './lib/resources-rig';
+import { openResources } from './lib/resources-rig';
 import {
 	SPEEDS,
 	nonDecreasing,
@@ -316,116 +315,6 @@ test.describe('3. the calendar day details slide up and down', () => {
 				await expect(page.locator(SHEET)).toHaveCount(0);
 			},
 		);
-});
-
-test.describe('4. the row menu fits the screen', () => {
-	test('a finger gets a bottom sheet of whole, one-line items with no key hints', async ({
-		page,
-	}, info) => {
-		test.skip(!isTouch(info), 'a finger');
-		await openResources(page, info, { scheme: 'dark' });
-		await selectRow(page, info, 'jack');
-		await page.getByTestId('resource-menu').tap();
-		const menu = page.getByTestId('resource-menu-sheet');
-		await expect(menu).toBeVisible();
-		await panelSettled(menu);
-		await shot(page, 'row-menu', info);
-		const view = page.viewportSize();
-		const items = menu.getByRole('menuitem');
-		expect(await items.count()).toBeGreaterThanOrEqual(6);
-		for (const item of await items.all()) {
-			const box = await item.boundingBox();
-			expect(box).not.toBeNull();
-			if (!box || !view) continue;
-			expect(box.x).toBeGreaterThanOrEqual(0);
-			expect(box.x + box.width).toBeLessThanOrEqual(view.width + 0.5);
-			expect(box.y + box.height).toBeLessThanOrEqual(view.height + 0.5);
-			expect(box.height, 'one line, a 44 px target').toBeGreaterThanOrEqual(44);
-			expect(box.height).toBeLessThan(64);
-			expect(await item.locator('kbd').isVisible(), 'no keyboard hint on a finger').toBe(false);
-		}
-		// Choosing an item runs it once the sheet is gone: Rename puts the name in a field.
-		await menu.getByRole('menuitem', { name: 'Rename' }).tap();
-		await expect(page.getByTestId('resource-menu-sheet')).toHaveCount(0);
-		await expect(page.locator('[data-testid="resource-table"] input').first()).toBeFocused();
-	});
-
-	test('the sheet menu has its arrow keys, Home and End, and says it is a dialog', async ({
-		page,
-	}, info) => {
-		test.skip(!isTouch(info), 'a finger');
-		await openResources(page, info, { scheme: 'dark' });
-		await selectRow(page, info, 'jack');
-		const trigger = page.getByTestId('resource-menu');
-		await expect(trigger).toHaveAttribute('aria-haspopup', 'dialog');
-		await trigger.tap();
-		await expect(trigger).not.toHaveAttribute('aria-controls', /.+/);
-		const items = page.getByTestId('resource-menu-sheet').getByRole('menuitem');
-		await expect(items.first()).toBeFocused();
-		await page.keyboard.press('ArrowDown');
-		await expect(items.nth(1)).toBeFocused();
-		await page.keyboard.press('End');
-		await expect(items.last()).toBeFocused();
-		await page.keyboard.press('ArrowDown');
-		await expect(items.first()).toBeFocused();
-		await page.keyboard.press('ArrowUp');
-		await expect(items.last()).toBeFocused();
-		await page.keyboard.press('Home');
-		await expect(items.first()).toBeFocused();
-		// Escape is the dialog's: it slides away and gives the focus back.
-		await page.keyboard.press('Escape');
-		await expect(page.getByTestId('resource-menu-sheet')).toHaveCount(0);
-		await expect(trigger).toBeFocused();
-	});
-
-	test('the popover goes when something under it scrolls', async ({ page }, info) => {
-		test.skip(isTouch(info), 'a mouse');
-		await openResources(page, info);
-		await selectRow(page, info, 'jack');
-		await page.getByTestId('resource-menu').click();
-		const pop = page.getByRole('menu', { name: 'Row actions' });
-		await expect(pop).toBeVisible();
-		// A scroll of the menu's own list does not close it, and neither does one that leaves its
-		// button where it was (a late scroll event from elsewhere: the list is still beside it).
-		await pop.evaluate((el) => el.dispatchEvent(new Event('scroll')));
-		await expect(pop).toBeVisible();
-		await page.evaluate(() => document.body.dispatchEvent(new Event('scroll')));
-		await expect(pop).toBeVisible();
-		// A scroll of the view under it that moves the button takes the list's place away.
-		await page.getByTestId('resource-menu').evaluate((el) => {
-			el.style.transform = 'translateY(40px)';
-			document.body.dispatchEvent(new Event('scroll'));
-		});
-		await expect(pop).toBeHidden();
-	});
-
-	test('a mouse gets a popover inside the viewport, with the hints, flipping up when low', async ({
-		page,
-	}, info) => {
-		test.skip(isTouch(info), 'a mouse');
-		await page.setViewportSize({ width: 1280, height: 420 });
-		await openResources(page, info);
-		await selectRow(page, info, 'jack');
-		await page.getByTestId('resource-menu').click();
-		const pop = page.getByRole('menu', { name: 'Row actions' });
-		await expect(pop).toBeVisible();
-		const box = await pop.boundingBox();
-		const view = page.viewportSize();
-		expect(box && view).toBeTruthy();
-		if (box && view) {
-			expect(box.y).toBeGreaterThanOrEqual(0);
-			expect(box.y + box.height).toBeLessThanOrEqual(view.height);
-			expect(box.x + box.width).toBeLessThanOrEqual(view.width);
-		}
-		await expect(pop.getByRole('menuitem').first().locator('kbd')).toBeVisible();
-		for (const item of await pop.getByRole('menuitem').all()) {
-			const b = await item.boundingBox();
-			expect(b?.height ?? 0, 'labels stay on one line').toBeLessThan(48);
-		}
-		await page.keyboard.press('Escape');
-		await expect(pop).toBeHidden();
-		await expect(page.getByTestId('resource-menu')).toBeFocused();
-	});
 });
 
 test.describe('5. each People segment starts right under the tabs', () => {

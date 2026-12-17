@@ -5,18 +5,20 @@
 	the name, the group, the efficiency, the hours booked in the frame and a "text only" badge. It
 	sits beside the lanes on a desktop and a tablet, and is the phone's Team segment.
 
-	A toolbar above it adds a person or a group (the name is typed first, so the id follows it), and
-	has the row actions menu. The table itself only reads: every change of the plan is a command of
-	ResourceTable (resource-table.svelte.ts), which goes through the edit dispatcher.
+	A toolbar above it adds a person or a group (the name is typed first, so the id follows it). The
+	table itself only reads: every change of the plan is a command of ResourceTable
+	(resource-table.svelte.ts), which goes through the edit dispatcher.
 
 	Keys, on a row (the one in the tab order is the focused row, else the selected one, else the
 	first): Up and Down, Home and End, Page Up and Down move; Right opens a group or moves into it,
 	Left closes it or moves to the group; Enter selects and moves into the details; Space selects;
 	F2 renames in place; Delete removes; Alt+Shift+Arrow moves the person (W6: up and down among
-	siblings, Right into the group above, Left out of its group). The row menu has each of them as a
-	button, and a pointer drags the grip at the end of the name (the shared row drag: a mouse after 3
-	px, a finger after the 350 ms long-press). A narrow pane (a tablet, a phone) shows the name and
-	hours; the other columns stay in the table for a screen reader.
+	siblings, Right into the group above, Left out of its group). A pointer drags the grip at the end
+	of the name (the shared row drag: a mouse after 3 px, a finger after the 350 ms long-press). The
+	ways without a drag or a key (WCAG 2.5.7) are the person's details: the name, the group select,
+	Move up and Move down, Delete (polish 35: the row menu that repeated them is gone). A narrow pane
+	(a tablet, a phone) shows the name and hours; the other columns stay in the table for a screen
+	reader.
 
 	Over 400 lines on purpose: about half is the styles (the narrow and coarse-pointer rules
 	included), and the rest is one invariant, which row holds the focus, which the template, the
@@ -31,7 +33,6 @@
 	import Icon from '../Icon.svelte';
 	import RowDropMarks from '../gantt/RowDropMarks.svelte';
 	import { RowDrag } from '../gantt/row-drag.svelte';
-	import ActionMenu, { type MenuAction } from './ActionMenu.svelte';
 	import { ResourceTable } from './resource-table.svelte';
 
 	interface Props {
@@ -208,28 +209,6 @@
 		}
 	}
 
-	function act(id: string): void {
-		const key = selected;
-		if (key === null) return;
-		if (id === 'rename') t.renaming = key;
-		else if (id === 'delete') void t.remove(key);
-		else if (id === 'up' || id === 'down' || id === 'indent' || id === 'outdent')
-			void t.step(key, id);
-	}
-	const actions: readonly MenuAction[] = [
-		{ id: 'rename', label: gestureStrings.row.rename, show: 'F2', aria: 'F2' },
-		{ id: 'delete', label: gestureStrings.row.delete, show: 'Del', aria: 'Delete' },
-		{ id: 'up', label: gestureStrings.row.up, show: 'Alt+Shift+↑', aria: 'Alt+Shift+ArrowUp' },
-		{
-			id: 'down',
-			label: gestureStrings.row.down,
-			show: 'Alt+Shift+↓',
-			aria: 'Alt+Shift+ArrowDown',
-		},
-		{ id: 'indent', label: R.table.intoGroup, show: 'Alt+Shift+→', aria: 'Alt+Shift+ArrowRight' },
-		{ id: 'outdent', label: R.table.outOfGroup, show: 'Alt+Shift+←', aria: 'Alt+Shift+ArrowLeft' },
-	];
-
 	/** What a row says as a whole to a screen reader (its cells follow). */
 	const describe = (r: (typeof rows)[number]): string =>
 		[
@@ -271,7 +250,6 @@
 		<button type="button" class="add" data-testid="add-group" onclick={() => t.startAdd('group')}>
 			<Icon name="plus" size={16} stroke={2.2} />{R.table.addGroup}
 		</button>
-		<ActionMenu {actions} disabled={selected === null} onaction={act} />
 	</div>
 	{#if t.adding !== null}
 		<form class="adding" onsubmit={submitAdd} data-testid="add-form">

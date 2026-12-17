@@ -146,6 +146,32 @@ test('W7: Add group, then a person into the selected group', async ({ page }, in
 	await expect.poll(() => text(page)).toBe(after);
 });
 
+test('polish 35: the details move a person up and down among their group, off at the ends', async ({
+	page,
+}, info) => {
+	await openResources(page, info);
+	const before = await text(page);
+	const d = await openPerson(page, info, 'ana');
+	const up = d.getByTestId('person-up');
+	const down = d.getByTestId('person-down');
+	await expect(down).toBeDisabled();
+	await expect(up).toBeEnabled();
+	if (isTouch(info)) await up.tap();
+	else await up.click();
+	const after = await changed(page, before);
+	expect(after).toBe(
+		before.replace(
+			'  resource jack "Jack"\n  resource ana "Ana"',
+			'  resource ana "Ana"\n  resource jack "Jack"',
+		),
+	);
+	await expect(up).toBeDisabled();
+	await expect(down).toBeEnabled();
+	await undoRedo(page, before, after);
+	// The table has no row menu: its actions are the details' fields and buttons.
+	await expect(page.getByTestId('resource-menu')).toHaveCount(0);
+});
+
 test('W7: rename in place with F2, and Undo; delete, and refused where an effort task would lose its person', async ({
 	page,
 }, info) => {

@@ -21,7 +21,7 @@ import {
 	tapDay,
 	text,
 } from './lib/calendar-rig';
-import { openResources, row, selectRow } from './lib/resources-rig';
+import { openPerson, openResources, row } from './lib/resources-rig';
 
 test.setTimeout(READY_TIMEOUT_MS * 2);
 
@@ -203,9 +203,8 @@ test('Alt+Shift+Up in the resource table right after an Undo moves what the text
 	const before = await text(page);
 	expect(resourceIds(before)).toEqual(['dev', 'rev']);
 	if (isTouch(info)) {
-		await selectRow(page, info, 'rev');
-		await page.getByTestId('resource-menu').tap();
-		await page.getByRole('menuitem', { name: /^Into the group above/ }).tap();
+		const d = await openPerson(page, info, 'rev');
+		await d.getByLabel('Group', { exact: true }).selectOption({ label: 'Developers' });
 	} else {
 		await row(page, 'rev').focus();
 		await page.keyboard.press('Alt+Shift+ArrowRight');
@@ -219,9 +218,9 @@ test('Alt+Shift+Up in the resource table right after an Undo moves what the text
 	// Still shown inside the group: Up there means above Ana. In the text it means above the group.
 	await expect(row(page, 'rev')).toHaveAttribute('aria-level', '2');
 	if (isTouch(info)) {
-		await selectRow(page, info, 'rev');
-		await page.getByTestId('resource-menu').tap();
-		await page.getByRole('menuitem', { name: /^Move up/ }).tap();
+		const open = page.getByTestId('person-details');
+		const d = (await open.isVisible()) ? open : await openPerson(page, info, 'rev');
+		await d.getByTestId('person-up').tap();
 	} else {
 		await row(page, 'rev').focus();
 		await page.keyboard.press('Alt+Shift+ArrowUp');

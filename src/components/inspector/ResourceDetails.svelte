@@ -11,10 +11,14 @@
 	field commits on Enter or blur. The efficiency stepper coalesces its presses into one edit (key
 	`res:<id>:efficiency`, the cumulative value), so a burst is one undo step. The Group select is the
 	same move as dragging the row in the table (`planGroupSelect`), refused as `not-a-group` for a
-	person that tasks are allocated to.
+	person that tasks are allocated to. Move up and Move down are the table's Alt+Shift+Up and Down
+	(`stepResourcePlan`, planned on the text now), off where there is no sibling on that side: with the
+	group select and Delete they are the table's row actions without a drag or a key (WCAG 2.5.7).
 -->
 <script lang="ts">
-	import { runIntent } from '../../lib/calendar/run';
+	import { runIntent, runPlan } from '../../lib/calendar/run';
+	import { rootsOf, stepTarget } from '../../lib/gantt/reorder';
+	import { stepResourcePlan } from '../../lib/resources/plans';
 	import { weekOf } from '../../lib/resources/hours';
 	import {
 		deleteEdit,
@@ -27,8 +31,8 @@
 	import type { PersonDetails } from '../../lib/resources/person';
 	import { groupChoices, planGroupSelect } from '../../lib/resources/regroup';
 	import { readBeforeOf, sameFileBefore } from '../../lib/resources/sites';
-	import { hoursText } from '../../lib/resources/rows';
-	import { inspectorStrings as S } from '../../lib/strings';
+	import { hoursText, treeOf } from '../../lib/resources/rows';
+	import { gestureStrings, inspectorStrings as S } from '../../lib/strings';
 	import { resourceStrings as R } from '../../lib/strings-resources';
 	import CommitInput from './CommitInput.svelte';
 	import { getInspector } from './context';
@@ -87,6 +91,25 @@
 		}
 		const o = await runIntent(edits, plan.intent, plan.label, (m) => globalThis.confirm(m));
 		return o.status === 'applied';
+	};
+
+	// --- Order among the siblings: where a step up or down has a place on the tree shown.
+	const can = $derived.by(() => {
+		const nodes = app.outline.resources;
+		const tree = treeOf(nodes);
+		const roots = rootsOf(
+			tree,
+			nodes.map((n) => n.key),
+		);
+		const key = `resource:${d.id}`;
+		return {
+			up: stepTarget(tree, key, 'up', roots) !== null,
+			down: stepTarget(tree, key, 'down', roots) !== null,
+		};
+	});
+	const move = async (step: 'up' | 'down'): Promise<void> => {
+		const edits = app.edits;
+		if (edits) await runPlan(edits, stepResourcePlan(d.id, step), (m) => globalThis.confirm(m));
 	};
 
 	// --- Efficiency: presses make a burst, each sending the value it reaches.
@@ -170,6 +193,22 @@
 			/>
 		{/snippet}
 	</Field>
+	<div class="order" role="group" aria-label={R.details.order}>
+		<button
+			type="button"
+			class="button"
+			data-testid="person-up"
+			disabled={locked || !can.up}
+			onclick={() => move('up')}>{gestureStrings.row.up}</button
+		>
+		<button
+			type="button"
+			class="button"
+			data-testid="person-down"
+			disabled={locked || !can.down}
+			onclick={() => move('down')}>{gestureStrings.row.down}</button
+		>
+	</div>
 
 	<div class="pair">
 		<Field
@@ -328,6 +367,16 @@
 		padding-inline-start: var(--space-4);
 		font-size: var(--text-sm);
 	}
+	.order {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		margin-block-start: calc(-1 * var(--space-2));
+	}
+	.button:disabled {
+		opacity: 0.55;
+		cursor: default;
+	}
 	.source {
 		display: flex;
 		flex-wrap: wrap;
@@ -346,7 +395,7 @@
 		font-size: var(--text-sm);
 		cursor: pointer;
 	}
-	.button:hover {
+	.button:hover:not(:disabled) {
 		background: var(--color-row-hover);
 	}
 	.button:focus-visible {
