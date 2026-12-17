@@ -202,8 +202,11 @@ export class ResourceTable {
 		this.adding = null;
 	}
 
-	/** Adds the person or group named `typed` (W7); the new row is selected and has the focus. */
-	async commitAdd(typed: string): Promise<boolean> {
+	/**
+	 * Adds the person or group named `typed` (W7), a group with its first member `member` (polish 36);
+	 * the new row is selected and has the focus, and a new group is open on its member.
+	 */
+	async commitAdd(typed: string, member = ''): Promise<boolean> {
 		const kind = this.adding;
 		const app = this.#app;
 		if (kind === null) return false;
@@ -211,15 +214,16 @@ export class ResourceTable {
 		const added = await addResourceFlow(
 			{
 				plan: () => app.edits,
-				add: (name, k) =>
+				add: (name, k, m) =>
 					app.edits
-						? app.edits.dispatchPlan(addResourcePlan(at, k, name))
+						? app.edits.dispatchPlan(addResourcePlan(at, k, name, m))
 						: Promise.resolve({ status: 'cancelled' }),
 				headerOf: (edit) => headerOfEdit(app, edit),
 				select: (rid) => app.selection.selectResource(rid, 'visual'),
 			},
 			typed,
 			kind,
+			member,
 		);
 		if (added === null) return false;
 		this.adding = null;

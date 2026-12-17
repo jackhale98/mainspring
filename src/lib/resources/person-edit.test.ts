@@ -165,4 +165,12 @@ describe('rename, delete and add (W7)', () => {
 		expect(e.label.text).toBe('Added group Crew');
 		expect(after(e)).toContain('resource crew "Crew"');
 	});
+
+	it('adds a group with its first member in one edit (polish 36)', () => {
+		const e = addEdit(null, 5, 'Crew', 'group', 'Dee');
+		expect(e.label.text).toBe('Added group Crew with Dee');
+		expect(after(e)).toContain('resource crew "Crew" {\n  resource dee "Dee"\n}');
+		// A person takes no member.
+		expect(addEdit(null, 5, 'Cy', 'person', 'Dee').intent).not.toHaveProperty('members');
+	});
 });

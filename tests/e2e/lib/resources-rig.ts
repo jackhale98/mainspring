@@ -115,10 +115,25 @@ export async function dragRow(
 }
 
 /** Adds a person or a group from the toolbar: types the name and presses Enter. */
-export async function add(page: Page, kind: 'person' | 'group', name: string): Promise<void> {
+export async function add(
+	page: Page,
+	kind: 'person' | 'group',
+	name: string,
+	member = 'Member',
+): Promise<void> {
 	await page.getByTestId(kind === 'group' ? 'add-group' : 'add-person-row').click();
-	const input = page.getByTestId('add-form').getByRole('textbox');
+	const form = page.getByTestId('add-form');
+	const input = form.getByRole('textbox').first();
 	await input.fill(name);
+	if (kind === 'group') {
+		// Enter in the group's name goes on to its first member (polish 36).
+		await input.press('Enter');
+		const m = form.getByTestId('add-member');
+		await expect(m).toBeFocused();
+		await m.fill(member);
+		await m.press('Enter');
+		return;
+	}
 	await input.press('Enter');
 }
 

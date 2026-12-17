@@ -94,6 +94,20 @@ describe('addResourcePlan', () => {
 		expect(addResourcePlan('dev', 'group', 'Eve')(on())).toEqual(add(null, 1, 'group'));
 	});
 
+	it('writes a group with its first member (polish 36)', () => {
+		expect(addResourcePlan(null, 'group', 'Eve', 'Fay')(on())).toEqual({
+			status: 'intent',
+			intent: {
+				type: 'addResource',
+				parent: null,
+				index: 3,
+				name: 'Eve',
+				members: [{ name: 'Fay' }],
+			},
+			label: { text: R.label.groupWith('Eve', 'Fay'), approx: false },
+		});
+	});
+
 	it('refuses a gone selection instead of adding at the end', () => {
 		expect(addResourcePlan('zed', 'person', 'Eve')(on())).toEqual({
 			status: 'not-possible',

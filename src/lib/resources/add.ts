@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * Add person and Add group in the resource table (phase-3.md 7.1 W7, 9.6): the person types the
- * name first, then one `addResource` edit writes the block, so the id follows the first name (the
+ * name first (a group's first member too, polish 36), then one `addResource` edit writes the block, so the id follows the first name (the
  * edit API makes it from the name, `slugId`) and the whole action is one undo step. This is the
  * resource counterpart of ADR-0013's amendment (a new task's id follows its first name), reached
  * without a rename-id intent: resource ids are global and many statements name them (`allocate`,
@@ -22,8 +22,8 @@ import { newResourceIdFromHeader } from '../people/add-person';
 export interface AddResourceEnv {
 	/** The open plan (its dispatcher): the flow gives up when this is no longer the same one. */
 	plan(): unknown;
-	/** Sends the add as `addResourcePlan(selected, kind, name)`: the place is the text now's. */
-	add(name: string, kind: 'person' | 'group'): Promise<DispatchOutcome>;
+	/** Sends the add as `addResourcePlan(selected, kind, name, member)`: the place is the text now's. */
+	add(name: string, kind: 'person' | 'group', member: string | null): Promise<DispatchOutcome>;
 	/** The text of the edit's new header, as the text is right after the edit. */
 	headerOf(edit: TjpEdit): string | null;
 	select(id: ResourceId): void;
@@ -41,17 +41,22 @@ export interface Added {
 	readonly parent: ResourceId | null;
 }
 
-/** Adds a person or a group named `typed`; the new id and its parent once selected, else null. */
+/**
+ * Adds a person, or a group named `typed` with its first member `typedMember` (polish 36: both are
+ * needed); the new id (the group's, for a group) and its parent once selected, else null.
+ */
 export async function addResourceFlow(
 	env: AddResourceEnv,
 	typed: string,
 	kind: 'person' | 'group',
+	typedMember = '',
 ): Promise<Added | null> {
 	const name = usableName(typed);
-	if (name === null) return null;
+	const member = kind === 'group' ? usableName(typedMember) : null;
+	if (name === null || (kind === 'group' && member === null)) return null;
 	const plan = env.plan();
 	if (plan === null) return null;
-	const o = await env.add(name, kind);
+	const o = await env.add(name, kind, member);
 	if (o.status !== 'applied' || env.plan() !== plan) return null;
 	const header = env.headerOf(o.edit);
 	const id = header === null ? null : newResourceIdFromHeader(header);

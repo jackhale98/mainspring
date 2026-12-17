@@ -221,16 +221,23 @@ describe('W7 add, rename, delete', () => {
 		expect(table.focusKey).toBe('resource:cy');
 	});
 
-	it('adds a group after the selected row, and nothing for an empty name', async () => {
+	it('adds a group with its first member after the selected row, nothing without both', async () => {
 		const { table, sent } = fake();
 		table.select('resource:jack');
 		table.startAdd('group');
-		expect(await table.commitAdd('   ')).toBe(false);
+		expect(await table.commitAdd('   ', 'Dee')).toBe(false);
+		expect(await table.commitAdd('Crew', '  ')).toBe(false);
 		expect(sent).toEqual([]);
 		expect(table.adding).toBe('group');
-		await table.commitAdd('Crew');
-		expect(sent[0]?.intent).toEqual({ type: 'addResource', parent: 'dev', index: 1, name: 'Crew' });
-		expect(sent[0]?.label).toBe('Added group Crew');
+		await table.commitAdd('Crew', 'Dee');
+		expect(sent[0]?.intent).toEqual({
+			type: 'addResource',
+			parent: 'dev',
+			index: 1,
+			name: 'Crew',
+			members: [{ name: 'Dee' }],
+		});
+		expect(sent[0]?.label).toBe('Added group Crew with Dee');
 		table.cancelAdd();
 		expect(table.adding).toBeNull();
 	});

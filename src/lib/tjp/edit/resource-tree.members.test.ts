@@ -150,4 +150,22 @@ describe('addResource with members', () => {
 			'refused:conflicting-attribute',
 		);
 	});
+	it('writes the members into the included file that declares the parent group', () => {
+		const files = {
+			'plan.tjp':
+				'project p "P" 2026-01-05 - 2026-03-27\ninclude "people.tji"\ntask t "T" {\n  effort 3d\n  allocate ann\n}\n',
+			'people.tji': 'resource team "Team" {\n    resource ann "Ann"\n}\n',
+		};
+		const s = setup(files);
+		const r = applyIntent(s.snap, s.index, intent([{ name: 'Jack' }], { parent: 'team' }));
+		if (r.status !== 'edit') throw new Error(status(r));
+		const out = textsAfter(s.snap, r);
+		expect(out['plan.tjp'] ?? files['plan.tjp']).toBe(files['plan.tjp']);
+		expect(out['people.tji']).toBe(
+			'resource team "Team" {\n    resource ann "Ann"\n    resource developers "Developers" {\n        resource jack "Jack"\n    }\n}\n',
+		);
+		const again = setup({ ...files, ...out });
+		expect(again.index.resources.get('jack')?.parent).toBe('developers');
+		expect(again.index.resources.get('developers')?.parent).toBe('team');
+	});
 });

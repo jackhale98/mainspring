@@ -126,7 +126,9 @@ test('W7: Add person types the name first, so the id follows it; one undo step; 
 	await undoRedo(page, before, after);
 });
 
-test('W7: Add group, then a person into the selected group', async ({ page }, info) => {
+test('W7: Add group with its first member, then a person into the selected group', async ({
+	page,
+}, info) => {
 	await openResources(page, info);
 	const before = await text(page);
 	await selectRow(page, info, 'dev');
@@ -136,12 +138,19 @@ test('W7: Add group, then a person into the selected group', async ({ page }, in
 		before.replace('  resource ana "Ana"\n}', '  resource ana "Ana"\n  resource dee "Dee"\n}'),
 	);
 	await caughtUp(page);
-	await add(page, 'group', 'Crew');
-	// Dee is selected, so the group goes after her, as her sibling, inside Developers.
+	await add(page, 'group', 'Crew', 'Eli');
+	// Dee is selected, so the group goes after her, as her sibling, inside Developers, written with
+	// its first member in the same edit (polish 36).
 	const group = await changed(page, after);
 	expect(group).toBe(
-		after.replace('  resource dee "Dee"\n}', '  resource dee "Dee"\n  resource crew "Crew"\n}'),
+		after.replace(
+			'  resource dee "Dee"\n}',
+			'  resource dee "Dee"\n  resource crew "Crew" {\n    resource eli "Eli"\n  }\n}',
+		),
 	);
+	await expect(row(page, 'crew')).toHaveAttribute('aria-selected', 'true');
+	await expect(row(page, 'eli')).toBeVisible();
+	await expect.poll(() => toast(page)).toContain('Added group Crew with Eli');
 	await undo(page);
 	await expect.poll(() => text(page)).toBe(after);
 });

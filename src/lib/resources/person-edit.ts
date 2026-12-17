@@ -145,16 +145,31 @@ export const deleteEdit = (id: string, name: string, index: SymbolIndex | null =
 	};
 };
 
-/** Add person or Add group: a new resource under `parent` at `index`, named as given. */
+/**
+ * Add person or Add group: a new resource under `parent` at `index`, named as given. A group is
+ * written with its first member (`member`, polish 36): in TaskJuggler a group is a resource with
+ * members, so an empty one would not be a group until someone moved into it.
+ */
 export function addEdit(
 	parent: string | null,
 	index: number,
 	name: string,
 	kind: 'person' | 'group',
+	member: string | null = null,
 ): Edit {
-	const intent: EditIntent = { type: 'addResource', parent, index, name };
-	return {
-		intent,
-		label: label(kind === 'group' ? R.label.groupAdded(name) : R.label.added(name)),
+	const first = kind === 'group' ? member : null;
+	const intent: EditIntent = {
+		type: 'addResource',
+		parent,
+		index,
+		name,
+		...(first !== null ? { members: [{ name: first }] } : {}),
 	};
+	const text =
+		first !== null
+			? R.label.groupWith(name, first)
+			: kind === 'group'
+				? R.label.groupAdded(name)
+				: R.label.added(name);
+	return { intent, label: label(text) };
 }

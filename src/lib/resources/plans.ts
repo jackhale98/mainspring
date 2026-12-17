@@ -10,7 +10,7 @@
  * - `addResourcePlan(selected, kind, name)`: W7's + (Add person, Add group). The place is
  *   `addSpot`'s; `selected` null is the end of the list; a selection under a parent the index
  *   cannot name has no place and is refused. `name` is the trimmed name the flow checked
- *   (`usableName`).
+ *   (`usableName`); a group's `member` is its first member's (polish 36), written in the same edit.
  * - A resource that is gone, or whose id now names another declaration (`isSame`), is refused with
  *   the edit API's sentence for it; a gone `selected` never falls back to the end of the list.
  *
@@ -60,6 +60,7 @@ export function addResourcePlan(
 	selected: ResourceId | null,
 	kind: 'person' | 'group',
 	name: string,
+	member: string | null = null,
 ): ViewPlanner {
 	return (on) => {
 		const g = selected === null ? null : gone(on, selected);
@@ -67,7 +68,7 @@ export function addResourcePlan(
 		const key = selected === null ? null : `resource:${selected}`;
 		const spot = addSpot(on.outline().resources, key, kind, on.index);
 		if (!spot) return { status: 'not-possible', message: R.table.addNowhere, at: [] };
-		const e = addEdit(spot.parent, spot.index, name, kind);
+		const e = addEdit(spot.parent, spot.index, name, kind, member);
 		return { status: 'intent', intent: e.intent, label: e.label };
 	};
 }

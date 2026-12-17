@@ -5,7 +5,8 @@
 	the name, the group, the efficiency, the hours booked in the frame and a "text only" badge. It
 	sits beside the lanes on a desktop and a tablet, and is the phone's Team segment.
 
-	A toolbar above it adds a person or a group (the name is typed first, so the id follows it). The
+	A toolbar above it adds a person or a group (the name is typed first, so the id follows it; a group
+	asks for its first member too and is written with it, polish 36). The
 	table itself only reads: every change of the plan is a command of ResourceTable
 	(resource-table.svelte.ts), which goes through the edit dispatcher.
 
@@ -26,6 +27,7 @@
 -->
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
+	import { usableName } from '../../lib/resources/add';
 	import { dropRows, hoursText, tableWindow } from '../../lib/resources/rows';
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { gestureStrings, strings } from '../../lib/strings';
@@ -50,6 +52,7 @@
 	let scroller: HTMLDivElement | undefined = $state();
 	let body: HTMLDivElement | undefined = $state();
 	let addInput: HTMLInputElement | undefined = $state();
+	let memberInput: HTMLInputElement | undefined = $state();
 	let scrollTop = $state(0);
 	let viewport = $state(0);
 	let rowHeight = $state(40);
@@ -224,9 +227,21 @@
 		node.focus();
 		node.select();
 	}
+	/** Escape in a field of the add form closes it and adds nothing. */
+	function escape(e: KeyboardEvent): void {
+		if (e.key !== 'Escape') return;
+		e.preventDefault();
+		e.stopPropagation();
+		t.cancelAdd();
+	}
+	/** A group needs its first member (polish 36): Enter in the group's name goes on to that field. */
 	async function submitAdd(e: SubmitEvent): Promise<void> {
 		e.preventDefault();
-		await t.commitAdd(addInput?.value ?? '');
+		if (t.adding === 'group' && usableName(memberInput?.value ?? '') === null) {
+			memberInput?.focus();
+			return;
+		}
+		await t.commitAdd(addInput?.value ?? '', memberInput?.value ?? '');
 	}
 </script>
 
@@ -252,29 +267,41 @@
 		</button>
 	</div>
 	{#if t.adding !== null}
+		{@const group = t.adding === 'group'}
 		<form class="adding" onsubmit={submitAdd} data-testid="add-form">
-			<label for="{uid}-name">{t.adding === 'group' ? R.table.nameGroup : R.table.namePerson}</label
-			>
+			<label for="{uid}-name">{group ? R.table.nameGroup : R.table.namePerson}</label>
 			<div class="line">
 				<input
 					id="{uid}-name"
 					bind:this={addInput}
 					type="text"
 					autocomplete="off"
-					enterkeyhint="done"
-					onkeydown={(e) => {
-						if (e.key === 'Escape') {
-							e.preventDefault();
-							e.stopPropagation();
-							t.cancelAdd();
-						}
-					}}
+					enterkeyhint={group ? 'next' : 'done'}
+					onkeydown={escape}
 				/>
-				<button type="submit" class="primary">{R.table.create}</button>
-				<button type="button" onclick={() => t.cancelAdd()}>{R.table.cancel}</button>
+				{#if !group}{@render buttons()}{/if}
 			</div>
+			{#if group}
+				<label for="{uid}-member">{R.table.firstMember}</label>
+				<div class="line">
+					<input
+						id="{uid}-member"
+						bind:this={memberInput}
+						type="text"
+						autocomplete="off"
+						enterkeyhint="done"
+						data-testid="add-member"
+						onkeydown={escape}
+					/>
+					{@render buttons()}
+				</div>
+			{/if}
 		</form>
 	{/if}
+	{#snippet buttons()}
+		<button type="submit" class="primary">{R.table.create}</button>
+		<button type="button" onclick={() => t.cancelAdd()}>{R.table.cancel}</button>
+	{/snippet}
 	<div
 		class="scroller"
 		bind:this={scroller}

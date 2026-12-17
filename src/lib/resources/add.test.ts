@@ -22,8 +22,8 @@ function env(over: Partial<AddResourceEnv> = {}): AddResourceEnv & {
 	const sent: unknown[] = [];
 	return {
 		plan: () => plan,
-		add: vi.fn(async (name, kind) => {
-			sent.push({ name, kind });
+		add: vi.fn(async (name, kind, member) => {
+			sent.push(member === null ? { name, kind } : { name, kind, member });
 			return appliedIn('team');
 		}),
 		headerOf: () => 'resource cy_twombly "Cy Twombly"',
@@ -51,10 +51,21 @@ describe('addResourceFlow', () => {
 		expect(e.sent).toEqual([{ name: 'Cy Twombly', kind: 'person' }]);
 	});
 
-	it('passes the kind on, so a group is added as one', async () => {
+	it('passes the kind on, so a group is added as one, with its first member', async () => {
 		const e = env({ headerOf: () => 'resource crew "Crew"' });
-		await addResourceFlow(e, 'Crew', 'group');
-		expect(e.sent[0]).toEqual({ name: 'Crew', kind: 'group' });
+		const added = await addResourceFlow(e, 'Crew', 'group', ' Dee ');
+		expect(e.sent[0]).toEqual({ name: 'Crew', kind: 'group', member: 'Dee' });
+		expect(added?.id).toBe('crew');
+		expect(e.selected).toEqual(['crew']);
+	});
+
+	it('sends no group without its first member, and a person never takes one', async () => {
+		const e = env();
+		expect(await addResourceFlow(e, 'Crew', 'group', '  ')).toBeNull();
+		expect(await addResourceFlow(e, 'Crew', 'group')).toBeNull();
+		expect(e.sent).toEqual([]);
+		await addResourceFlow(e, 'Cy', 'person', 'Dee');
+		expect(e.sent).toEqual([{ name: 'Cy', kind: 'person' }]);
 	});
 
 	it('sends nothing for an empty name', async () => {
