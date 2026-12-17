@@ -158,6 +158,11 @@ export interface Shell {
 	showInText(at: SourceRange): void;
 	/** Shows a chart view: the Gantt, the heatmap or the calendar (a phone: the tab or segment). */
 	showView?(view: 'gantt' | 'workload' | 'calendar'): void;
+	/**
+	 * A person was picked in the outline: a desktop on the Gantt, which cannot show one, goes to the
+	 * Resources view; a view that follows the selected person (Workload, Calendar, Resources) stays.
+	 */
+	showPerson?(): void;
 }
 
 /**
@@ -1186,6 +1191,12 @@ export class AppState implements AppStorageState {
 	revealNode(node: OutlineNode): void {
 		const d = this.#declaration(node.at);
 		if (node.kind === 'task') this.selection.selectTask(node.key.slice('task:'.length), 'visual');
+		else if (node.id !== null) {
+			// A person: selected, and on screen in a view that shows people (a click in the sidebar
+			// used to only move the editor's cursor, out of sight in Visual mode).
+			this.selection.selectResource(node.id, 'visual');
+			this.shell?.showPerson?.();
+		}
 		// A touch keyboard would cover the editor: only a keyboard or mouse user gets the focus.
 		this.revealRange(d.file, d.from, d.to, !coarsePointer());
 		this.outlineOpen = false;

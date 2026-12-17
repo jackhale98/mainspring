@@ -278,18 +278,21 @@ test.describe('Add task (+) on the Plan tab', () => {
 		const tab = (name: string) => page.getByRole('tab', { name, exact: true });
 		const item = (key: string) =>
 			page.locator('#panel-plan').locator(`[role="treeitem"][data-key="${key}"]`);
-		const show = (key: string) => item(key).getByRole('button', { name: /in text$/ });
-		await expect(page.locator('#panel-plan').getByRole('button', { name: /in text$/ })).toHaveCount(
-			0,
-		);
+		const show = (key: string) =>
+			item(key).getByRole('button', { name: 'Show in text', exact: true });
+		await expect(
+			page.locator('#panel-plan').getByRole('button', { name: 'Show in text', exact: true }),
+		).toHaveCount(0);
 		await item('task:launch').tap();
 		await expect(item('task:launch')).toHaveAttribute('aria-selected', 'true');
 		await expect(tab('Plan')).toHaveAttribute('aria-selected', 'true');
 		await expect(tab('Text')).toHaveAttribute('aria-selected', 'false');
-		// One button, on the selected row only: a whole tap target, named for the task.
-		await expect(page.locator('#panel-plan').getByRole('button', { name: /in text$/ })).toHaveCount(
-			1,
-		);
+		// One button, on the selected row only: a whole tap target. The row keeps its own name (the
+		// button's is not read as part of the task's).
+		await expect(item('task:launch')).not.toHaveAccessibleName(/Show in text/);
+		await expect(
+			page.locator('#panel-plan').getByRole('button', { name: 'Show in text', exact: true }),
+		).toHaveCount(1);
 		await expect(show('task:launch')).toBeVisible();
 		const box = await show('task:launch').boundingBox();
 		expect(box?.width).toBeGreaterThanOrEqual(44);
@@ -333,7 +336,7 @@ test.describe('Add task (+) on the Plan tab', () => {
 			'true',
 		);
 		await page.keyboard.press('Tab');
-		await expect(item.getByRole('button', { name: /in text$/ })).toBeFocused();
+		await expect(item.getByRole('button', { name: 'Show in text', exact: true })).toBeFocused();
 		await page.keyboard.press('Enter');
 		await expect(page.getByRole('tab', { name: 'Text', exact: true })).toHaveAttribute(
 			'aria-selected',

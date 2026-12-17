@@ -48,7 +48,12 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-function show(view = newOutlineView(), onselect = vi.fn(), onreveal?: (n: unknown) => void) {
+function show(
+	view = newOutlineView(),
+	onselect = vi.fn(),
+	onreveal?: (n: unknown) => void,
+	selected?: { key: string | null },
+) {
 	const target = document.createElement('div');
 	document.body.append(target);
 	mounted.push(
@@ -64,6 +69,9 @@ function show(view = newOutlineView(), onselect = vi.fn(), onreveal?: (n: unknow
 				onselect,
 				onreveal,
 				view,
+				get selected() {
+					return selected?.key;
+				},
 			},
 		}),
 	);
@@ -138,6 +146,39 @@ describe('OutlineTree with a separate "Show in text" (the phone Plan tab)', () =
 		reveal(target)[0]?.dispatchEvent(ev);
 		expect(ev.defaultPrevented).toBe(false);
 		expect(onselect).toHaveBeenCalledOnce();
+	});
+
+	it("the selected row keeps its own name: the button's is not part of it", async () => {
+		const { target } = show(newOutlineView(), vi.fn(), vi.fn());
+		const row = target.querySelector<HTMLElement>('[data-key="task:b"]');
+		row?.click();
+		await tick();
+		const ids = row?.getAttribute('aria-labelledby')?.split(' ') ?? [];
+		expect(ids.length).toBeGreaterThan(0);
+		const name = ids.map((id) => document.getElementById(id)?.textContent?.trim()).join(' ');
+		expect(name).toContain('B');
+		expect(name).not.toMatch(/Show in text/);
+		// The other rows are named by their content, as before.
+		expect(target.querySelector('[data-key="task:a"]')?.hasAttribute('aria-labelledby')).toBe(
+			false,
+		);
+	});
+
+	it("follows the app's selection while shown, with the button and the tab order", async () => {
+		const sel = $state({ key: 'task:a' as string | null });
+		const { target } = show(newOutlineView(), vi.fn(), vi.fn(), sel);
+		await tick();
+		const selectedKeys = () =>
+			[...target.querySelectorAll('[role="treeitem"][aria-selected="true"]')].map((e) =>
+				e.getAttribute('data-key'),
+			);
+		expect(selectedKeys()).toEqual(['task:a']);
+		sel.key = 'task:c';
+		flushSync();
+		expect(selectedKeys()).toEqual(['task:c']);
+		expect(reveal(target)).toHaveLength(1);
+		// Not focused in the tree: the button is not a second tab stop.
+		expect(reveal(target)[0]?.getAttribute('tabindex')).toBe('-1');
 	});
 
 	it('without onreveal (outline drawer, sidebar) there is no button', async () => {

@@ -277,6 +277,8 @@
 	.menu {
 		position: relative;
 		display: inline-flex;
+		/* A row that stretches the menu taller than its button keeps the button centred. */
+		align-items: center;
 	}
 	ul {
 		display: grid;

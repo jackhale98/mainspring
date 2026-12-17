@@ -38,11 +38,24 @@
 		 * tree while another tab shows): written as they scroll and select, read when mounted.
 		 */
 		view?: OutlineView | undefined;
+		/** The app's selected key, followed while the tree is shown (the Plan tab); undefined: the tree's own. */
+		selected?: string | null | undefined;
 	}
-	let { label, nodes, collapsed, errors, emptyText, ontoggle, onselect, onreveal, view }: Props =
-		$props();
+	let {
+		label,
+		nodes,
+		collapsed,
+		errors,
+		emptyText,
+		ontoggle,
+		onselect,
+		onreveal,
+		view,
+		selected,
+	}: Props = $props();
 
 	const rows = $derived(visibleRows(nodes, collapsed));
+	const uid = $props.id();
 
 	let scroller: HTMLDivElement | undefined = $state();
 	let scrollTop = $state(0);
@@ -52,6 +65,11 @@
 	let measured = $state(false);
 	let focusKey = $state<string | null>(untrack(() => view?.focus ?? null));
 	let selectedKey = $state<string | null>(untrack(() => view?.selected ?? null));
+	// The app's selection, when the host passes it: it can change while the tree is shown (an undo
+	// that renames the selected task), and the highlight and the button follow it.
+	$effect(() => {
+		if (selected !== undefined) selectedKey = selected;
+	});
 
 	// Put back where the person was when the tree is mounted again, once the row height is known
 	// (the spacers are sized by it, so an earlier offset would land on other rows).
@@ -180,6 +198,9 @@
 			{#each shown as row, i (row.node.key)}
 				{@const n = row.node}
 				{@const errorCount = errors.get(n.key) ?? 0}
+				{@const reveal = !!onreveal && selectedKey === n.key}
+				<!-- With the "Show in text" button the row is named by its own parts, so the button's name
+				     is not read as part of the task's. -->
 				<div
 					role="treeitem"
 					class="row"
@@ -190,6 +211,9 @@
 					aria-setsize={n.setsize}
 					aria-expanded={row.expandable ? row.expanded : undefined}
 					aria-selected={selectedKey === n.key}
+					aria-labelledby={reveal
+						? `${uid}-t${n.textOnly ? ` ${uid}-x` : ''}${errorCount > 0 ? ` ${uid}-e` : ''}`
+						: undefined}
 					tabindex={tabKey === n.key ? 0 : -1}
 					style:padding-inline-start="calc(var(--space-2) + {n.level - 1} * var(--space-4))"
 					onclick={(e) => onclick(e, row)}
@@ -200,7 +224,7 @@
 								><Icon name="chevronRight" size={14} /></span
 							>{/if}
 					</span>
-					<span class="text">
+					<span class="text" id={reveal ? `${uid}-t` : undefined}>
 						{#if n.id === null}
 							<span class="id written">{n.localId}</span>
 							{#if n.name}<span class="name">{n.name}</span>{/if}
@@ -210,17 +234,26 @@
 						{/if}
 					</span>
 					{#if n.textOnly}
-						<span class="badge">
+						<span class="badge" id={reveal ? `${uid}-x` : undefined}>
 							{strings.outline.textOnly}<span class="sr-only">
 								. {strings.outline.reason[n.textOnly]}</span
 							>
 						</span>
 					{/if}
 					{#if errorCount > 0}
-						<span class="badge error">{strings.outline.errors(errorCount)}</span>
+						<span class="badge error" id={reveal ? `${uid}-e` : undefined}
+							>{strings.outline.errors(errorCount)}</span
+						>
 					{/if}
-					{#if onreveal && selectedKey === n.key}
-						<button class="reveal" aria-label={toastStrings.showInText} onclick={() => onreveal(n)}>
+					{#if reveal}
+						<!-- Tab reaches it from its own row only (the roving row is the tree's one stop). The
+						     toast's words on purpose: the same action, "Show in text". -->
+						<button
+							class="reveal"
+							aria-label={toastStrings.showInText}
+							tabindex={focusKey === n.key ? 0 : -1}
+							onclick={() => onreveal?.(n)}
+						>
 							<Icon name="code" size={18} />
 						</button>
 					{/if}
@@ -333,8 +366,8 @@
 		background: none;
 		color: inherit;
 	}
+	/* The global ring (layouts/Base.astro), inset: the scroller would clip it. */
 	.reveal:focus-visible {
-		outline: 3px solid var(--color-focus);
 		outline-offset: -3px;
 	}
 	@media (prefers-reduced-motion: no-preference) {

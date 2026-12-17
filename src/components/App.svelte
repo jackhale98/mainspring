@@ -123,6 +123,9 @@
 		editorShown: () => showEditor,
 		showInText: (at) => showInText(at),
 		showView: (view) => showView(view),
+		showPerson: () => {
+			if (!phone && mode !== 'text' && people.view === 'gantt') people.setView('resources');
+		},
 	};
 
 	/** What the phone's Plan tab keeps while it is unmounted (OutlineTree `view`). */

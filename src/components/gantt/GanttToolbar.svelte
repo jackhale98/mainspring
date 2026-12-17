@@ -230,9 +230,12 @@
 		border-block-end: 1px solid var(--color-gantt-border);
 		background: var(--color-gantt-surface);
 	}
+	/* Centred: the row is as tall as its tallest control (the 40 px view switcher), and a chip in a
+	   wrapper (a menu, the people picker, the filter) must sit on the same line as a bare one. */
 	.chips {
 		flex: none;
 		display: flex;
+		align-items: center;
 		gap: var(--space-2);
 	}
 	.chip {

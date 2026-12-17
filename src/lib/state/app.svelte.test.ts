@@ -233,6 +233,24 @@ describe('AppState', () => {
 		expect(app.outlineOpen).toBe(false);
 	});
 
+	it('a person picked in the outline is selected and the shell shows a view with people', async () => {
+		const client = new FakeEngineClient();
+		const people = sample('people', {
+			'plan.tjp': PLAN.replace('task a', 'resource dev "Dev"\ntask a'),
+		});
+		app = new AppState({ client, samples: [people], confirm: () => true });
+		await flush();
+		client.done(1, { tasks: [task('a', 2, 600), task('b', 3, 1500)] });
+		await vi.waitFor(() => expect(app?.outline.resources.length).toBe(1));
+		const showPerson = vi.fn();
+		app.shell = { editorShown: () => false, showInText: () => undefined, showPerson };
+		const node = app.outline.resources[0];
+		if (!node) throw new Error('no node');
+		app.revealNode(node);
+		expect(app.selection.current).toMatchObject({ kind: 'resource', id: 'dev' });
+		expect(showPerson).toHaveBeenCalledOnce();
+	});
+
 	it('selects a task from the Gantt: its source is marked, no focus, no tab switch', async () => {
 		const { app, client } = await open();
 		client.done(1, { tasks: [task('a', 2, 600), task('b', 3, 1500)] });

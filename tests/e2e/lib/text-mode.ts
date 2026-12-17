@@ -42,7 +42,7 @@ export async function showOutline(page: Page): Promise<void> {
  */
 export async function revealInText(page: Page, row: Locator): Promise<void> {
 	await row.click();
-	const show = row.getByRole('button', { name: /in text$/ });
+	const show = row.getByRole('button', { name: 'Show in text', exact: true });
 	if (await page.getByRole('tab', { name: 'Plan', exact: true }).isVisible()) await show.click();
 }
 

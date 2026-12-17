@@ -65,6 +65,20 @@ function measureToolbar(): Fit {
 		if (r.right > window.innerWidth + 1) problems.push(`${what} "${name(el)}" is off the screen`);
 	};
 	for (const c of chips.children) if (visible(c)) inside(c, box, 'control');
+	// Every control on one line: a chip in a wrapper (a menu, the people picker, the filter) is
+	// centred as a bare one is (they were 5 px apart on a desktop, 2026-12-17).
+	const mids = [...chips.querySelectorAll('button, select')].filter(visible).map((e) => {
+		const r = e.getBoundingClientRect();
+		return { what: name(e), mid: r.top + r.height / 2 };
+	});
+	if (mids.length > 1) {
+		const lo = Math.min(...mids.map((m) => m.mid));
+		const hi = Math.max(...mids.map((m) => m.mid));
+		if (hi - lo > 1.5)
+			problems.push(
+				`controls not on one line: ${mids.map((m) => `${m.what} ${m.mid.toFixed(1)}`).join(', ')}`,
+			);
+	}
 	if (chips.scrollWidth > chips.clientWidth + 1) problems.push('the chips row scrolls');
 	if (!contents && bar.scrollWidth > bar.clientWidth + 1) problems.push('the band scrolls');
 	const legend = bar.querySelector<HTMLElement>('.legend');

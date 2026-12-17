@@ -68,6 +68,7 @@
 				ontoggle={(k) => app.toggleNode(k)}
 				onselect={(n) => (selectOnly ? app.selectTask(n.key) : app.revealNode(n))}
 				onreveal={selectOnly ? (n) => app.revealNode(n) : undefined}
+				selected={selectOnly ? app.selectedTask : undefined}
 				view={views?.tasks}
 			/>
 		{/if}
