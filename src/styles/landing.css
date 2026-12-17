@@ -58,6 +58,9 @@
 		--lp-border-strong: #3d4659;
 		--lp-ink: #eee7d7;
 		--lp-on-ink: #0d1117;
+		/* The body copy: the app's muted ink (7:1 here) read as dim on this ground at reading length
+		   (user, 2026-12-17), so the page lifts it to about 11:1. */
+		--lp-muted: #cdc6b6;
 		--lp-brass-text: #d2ae5c;
 		--lp-brass-wash: rgb(210 174 92 / 0.14);
 		--lp-ruby: #f0627e;
