@@ -59,6 +59,9 @@
 	setInspector({
 		app,
 		actions,
+		get short() {
+			return !desktop;
+		},
 		showInText: (at) => onshowtext(at),
 		openTask: (id) => app.selectTask(`task:${id}`),
 		openLink: (pred, succ) => app.inspector.showLink(pred, succ),

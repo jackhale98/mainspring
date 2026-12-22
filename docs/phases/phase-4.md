@@ -1278,7 +1278,7 @@ Shown to the user as a mock-up to try. The user approved the direction (2026-12-
 | # | Task | Notes |
 | --- | --- | --- |
 | T33 | Move, indent, outdent and delete on the Plan tab | The Gantt's row actions (`reorder` and `delete` through the edit dispatcher), one undo step each; buttons under the selected task, which stay under the finger while it moves (the list scrolls). Built with T32: the same rows. Dragging follows |
-| T34 | Shorter task details | What matters first, one line each, edited in place; other settings show when set, or from "Add a setting"; a desktop can keep all of them open. No setting is removed |
+| T34 | Shorter task details (built 2026-12-22, section 39) | What matters first, one line each, edited in place; other settings show when set, or from "Add a setting"; a desktop can keep all of them open. No setting is removed |
 | T36 | The plan's name on a phone (user, 2026-12-22) | Across the top in the text face, up to two lines, with a small button to switch plans; the finish day and the controls are in a second row, never an empty space: before there is a finish it says what the scheduler is doing. The header is 94 px high (it was 60), and the half-height details sheet gives those 34 px back to the chart |
 | T35 | Plan health within reach | A count on the phone's top bar that opens it in one tap; a mark on the affected rows; a task's own findings in its details; one line per finding |
 | T37 | \"Move to file…\" for tasks and people (user, 2026-12-22) | Section 38 |
@@ -1310,3 +1310,32 @@ are, so nothing else in the plan's text changes, but for these:
 The dialog (`MoveFileSheet.svelte`, a lazy chunk) opens from the details of a task and of a person. It lists the
 plan's files and "New file…", and says what the move does, or why it cannot be done, before Move can be pressed.
 One undo step; after an Undo of a move to a new file, that file stays, empty and "Not included".
+
+## 39. Shorter task details (T34), and what the user met while testing (2026-12-22)
+
+**The task's details.** In a sheet (phones and tablets): the name and the id, then one row each for Size, People,
+When, Progress and Waits for, then a row for each other setting the plan has on the task, then "Add a setting" with
+the rest as a plain list. A tap on a row opens its editor right under it; several can be open. In a desktop's side
+panel every field is open, with its name beside it. The rows and their values are `lib/inspector/rows.ts`; the
+editors are the same components in both layouts, so no setting is missing from either.
+
+**Dates.** Start, End, Not before and Not after are the browser's own date fields, and a press anywhere on one opens
+its picker. A time of day is a second field beside a set date, and the cross removes the date. A date these fields
+cannot say (seconds, a time zone, a macro) is still edited as text.
+
+**GitHub.** The repository list links to GitHub's page where the app is installed and its repositories are chosen,
+and reads the list again when the person comes back. The build names the app in `PUBLIC_GITHUB_APP_SLUG`. The sync
+panel's buttons say what they do in Git's words: "Commit and push", "Sync now (pull and push)".
+
+**The commit message** also names what the schedule does not show: progress, sizes, renames, links, notes and other
+settings of a task, and people added, removed, renamed or changed (`lib/sync/written.ts`).
+
+Open requests of the same day:
+
+| # | Request |
+| --- | --- |
+| T38 | Adding a task on the Plan tab stays on the Plan tab |
+| T39 | A new person is asked for a name first, so the id follows it, and is shown in Team |
+| T40 | A task given an effort before it has people is not an error yet: the details ask for a person, calmly |
+| T41 | A person's details in the same short form as a task's |
+| T42 | Branches and past commits. The build plan has them later: **waits for the user's decision** |

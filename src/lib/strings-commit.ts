@@ -85,7 +85,7 @@ export const commitStrings = {
 	},
 	/** What is said when the sheet has closed. */
 	done: {
-		committed: 'Committed to GitHub.',
+		committed: 'Committed and pushed to GitHub.',
 		nothing: 'Already up to date.',
 		queued: {
 			offline: 'Commit kept. It will be sent when you are back online.',

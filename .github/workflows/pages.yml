@@ -28,6 +28,8 @@ jobs:
       # job: the build writes the relay into the security policy, and csp-check.mjs expects it there.
       PUBLIC_GITHUB_RELAY_ORIGIN: ${{ vars.PUBLIC_GITHUB_RELAY_ORIGIN }}
       PUBLIC_GITHUB_APP_CLIENT_ID: ${{ vars.PUBLIC_GITHUB_APP_CLIENT_ID }}
+      # The app's name in its address on GitHub, for the "Install on GitHub" link.
+      PUBLIC_GITHUB_APP_SLUG: ${{ vars.PUBLIC_GITHUB_APP_SLUG || 'mainspring-planner' }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

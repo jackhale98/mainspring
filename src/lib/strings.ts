@@ -643,7 +643,7 @@ export const inspectorStrings = {
 		more: (what: string) => `More ${what}`,
 		less: (what: string) => `Less ${what}`,
 	},
-	dateHint: 'For example 2026-03-02 or 2026-03-02-09:00, in the project’s time zone.',
+	dateHint: 'In the project’s time zone.',
 	constraintStart:
 		'A fixed start is a constraint: the task stays there even if work before it moves.',
 	constraintEnd: 'A fixed end is a constraint: the task stays there even if work around it moves.',

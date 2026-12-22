@@ -143,14 +143,18 @@ test.describe('the id follows the first name', () => {
 		return rig;
 	}
 
-	test('Tab after the name: the focus is on the next field (the kind of size), and stays there', async ({
+	test('Tab after the name: the focus is on the next field (the size), and stays there', async ({
 		page,
 	}, info) => {
 		const rig = await addNew(page, info);
 		const gone = await watchGone(page);
 		await page.keyboard.type('Write specs');
 		await page.keyboard.press('Tab');
-		const kind = page.getByRole('combobox', { name: 'Kind of size', exact: true });
+		// The next field: the kind of size on a desktop, the size's row in a sheet (T34).
+		const sheet = info.project.name !== 'desktop';
+		const kind = sheet
+			? page.locator('[data-detail="size"] > summary')
+			: page.getByRole('combobox', { name: 'Kind of size', exact: true });
 		await expect.poll(() => rig.text()).toContain('task write_specs "Write specs"');
 		await expect(page.locator('.task p.id code')).toHaveText('write_specs');
 		// The details never said the task was gone while the index caught up with the new id.
@@ -161,7 +165,9 @@ test.describe('the id follows the first name', () => {
 		await engineIdle(page);
 		await idleTurns(page, 30);
 		await expect(kind).toBeFocused();
-		expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('SELECT');
+		expect(await page.evaluate(() => document.activeElement?.tagName)).toBe(
+			sheet ? 'SUMMARY' : 'SELECT',
+		);
 	});
 
 	test('keys typed right after Enter are kept, and the task is never shown as gone', async ({

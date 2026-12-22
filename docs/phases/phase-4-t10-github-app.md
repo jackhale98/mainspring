@@ -70,6 +70,8 @@ Secrets: both values are public).
 
 - [ ] `PUBLIC_GITHUB_RELAY_ORIGIN`: `https://mainspring-sign-in.fonur.workers.dev` (no path)
 - [ ] `PUBLIC_GITHUB_APP_CLIENT_ID`: `Iv23livCqB5LLtk1TS0U`
+- [ ] `PUBLIC_GITHUB_APP_SLUG`: the name in the app's address, `github.com/apps/<slug>`. Only needed if it is not
+  `mainspring-planner`
 - [ ] Run the "Pages preview" workflow again (Actions, Pages preview, Run workflow).
 
 `pages.yml` hands both to the build, which also adds the relay to the page's security policy. If either

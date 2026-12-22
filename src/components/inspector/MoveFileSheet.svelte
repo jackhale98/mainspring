@@ -41,7 +41,7 @@
 		if (held === null) return null;
 		return (held.kind === 'task' ? app.index?.tasks : app.index?.resources)?.get(held.id) ?? null;
 	});
-	const name = $derived(sym?.name ?? sym?.localId ?? held?.id ?? '');
+	const name = $derived(sym?.name ?? held?.id ?? '');
 	/** Kept while a move is under way: the declaration is in its new file by then. */
 	let own = $state('');
 	$effect.pre(() => {

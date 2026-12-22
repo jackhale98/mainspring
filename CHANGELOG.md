@@ -27,6 +27,11 @@ All notable changes to Mainspring are recorded here. The format follows
 - New file in the file switcher adds a `.tji` file to the plan and includes it in the plan.
 - Files that no `include` line reads are marked "Not included". Nothing is deleted.
 - Copy the Gantt as an image, and export the tasks as CSV.
+- Task details are short on a phone: one row for each setting, opened by a tap, and "Add a setting" for the rest. On a
+  desktop every field is open, with its name beside it.
+- A task's dates open the device's own date picker, with an optional time of day.
+- The list of GitHub repositories links to the page where Mainspring is installed on more of them.
+- The commit message also names progress, sizes, renames, notes and other settings, and changes to people.
 - Move to file, in the details of a task or a person, moves them to another file of the plan or to a new one.
 - On a phone, the plan's name reads across the top of the screen, with a button beside it to switch plans. The finish date is under it.
 - On a phone, the Plan tab shows each task's dates, effort and progress. Tap a task to move it, indent it, delete it

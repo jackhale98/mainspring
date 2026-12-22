@@ -9,6 +9,7 @@ import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { REPO } from '../golden/corpus';
+import { openSettings } from './lib/details-rig';
 import { animationsDone, appSettled, ganttSettled, panelSettled } from './lib/settle';
 
 const READY_TIMEOUT_MS = 120_000;
@@ -127,6 +128,7 @@ test.describe('the inspector', () => {
 		}
 
 		// The size: one burst of presses is one edit and one undo step.
+		await openSettings(panel, 'size');
 		const effort = panel.getByRole('group', { name: 'Effort' });
 		await expect(effort.getByRole('textbox')).toHaveValue('3d');
 		const more = effort.getByRole('button', { name: 'Increase Effort' });
@@ -178,6 +180,7 @@ test.describe('the inspector', () => {
 
 		// A gap on a link, in the task's own list: Sketch waits for the renamed task.
 		const sketch = await select(page, info, 'Sketch');
+		await openSettings(sketch, 'waitsFor');
 		const gap = sketch.getByLabel('Gap after Study');
 		await expect(gap).toHaveValue('2d');
 		await gap.fill('3d');
@@ -293,6 +296,7 @@ test.describe('the inspector', () => {
 			panel.getByText(/books Dev 3 until the project end|until the project end/),
 		).toBeVisible();
 		// Make it a milestone, then turn that off: the question comes first.
+		await openSettings(panel, 'milestone');
 		await panel.getByRole('checkbox', { name: 'Milestone' }).check();
 		await expect.poll(() => text(page)).toContain('milestone');
 		await settled(page);
@@ -351,6 +355,7 @@ test.describe('the details on a phone and in a narrow Split', () => {
 		await open(page);
 		const original = (await text(page)) ?? '';
 		const panel = await select(page, info, 'Research');
+		await openSettings(panel, 'size');
 		const effort = panel.getByRole('group', { name: 'Effort' });
 		const more = effort.getByRole('button', { name: 'Increase Effort' });
 		await more.click();
@@ -409,6 +414,7 @@ test.describe('the details on a phone and in a narrow Split', () => {
 			'true',
 		);
 		await panelSettled(panel);
+		await openSettings(panel, 'size');
 		const effort = panel.getByRole('group', { name: 'Effort' });
 		await effort.getByRole('textbox').fill('5d');
 		await effort.getByRole('textbox').press('Enter');

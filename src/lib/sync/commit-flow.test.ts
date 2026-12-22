@@ -174,7 +174,7 @@ describe('Commit', () => {
 		await f.send(false);
 		expect(r.saves).toEqual([{ message: 'Edit v1', version: 1 }]);
 		expect(r.app.commitOpen).toBe(false);
-		expect(r.say).toHaveBeenCalledWith('Committed to GitHub.');
+		expect(r.say).toHaveBeenCalledWith('Committed and pushed to GitHub.');
 		f.stop();
 	});
 

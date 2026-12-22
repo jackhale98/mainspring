@@ -27,8 +27,10 @@
 		task: TaskId;
 		waitsFor: readonly LinkFact[];
 		followedBy: readonly LinkFact[];
+		/** That side alone, in its row of the short details (which names it). */
+		only?: PickRole;
 	}
-	let { task, waitsFor, followedBy }: Props = $props();
+	let { task, waitsFor, followedBy, only }: Props = $props();
 	const { app, actions, showInText, openTask, openLink } = getInspector();
 	const uid = $props.id();
 
@@ -182,25 +184,30 @@
 {/snippet}
 
 <div class="deps" bind:this={deps}>
-	{@render head('predecessor', S.section.waitsFor, S.dependency.addWaitsFor)}
-	{#if waitsFor.length === 0}
-		<p class="none">{S.dependency.none}</p>
-	{:else}
-		<ul>
-			{#each waitsFor as l, n (`${l.pred}>${l.succ}`)}
-				{@render row(l, l.predName, l.pred, true, n)}
-			{/each}
-		</ul>
+	{#if only !== 'successor'}
+		{@render head('predecessor', S.section.waitsFor, S.dependency.addWaitsFor)}
+		{#if waitsFor.length === 0}
+			<p class="none">{S.dependency.none}</p>
+		{:else}
+			<ul>
+				{#each waitsFor as l, n (`${l.pred}>${l.succ}`)}
+					{@render row(l, l.predName, l.pred, true, n)}
+				{/each}
+			</ul>
+		{/if}
 	{/if}
-	{@render head('successor', S.section.followedBy, S.dependency.addFollowedBy)}
-	{#if followedBy.length === 0}
-		<p class="none">{S.dependency.none}</p>
-	{:else}
-		<ul>
-			{#each followedBy as l, n (`${l.pred}>${l.succ}`)}
-				{@render row(l, l.succName, l.succ, false, n)}
-			{/each}
-		</ul>
+
+	{#if only !== 'predecessor'}
+		{@render head('successor', S.section.followedBy, S.dependency.addFollowedBy)}
+		{#if followedBy.length === 0}
+			<p class="none">{S.dependency.none}</p>
+		{:else}
+			<ul>
+				{#each followedBy as l, n (`${l.pred}>${l.succ}`)}
+					{@render row(l, l.succName, l.succ, false, n)}
+				{/each}
+			</ul>
+		{/if}
 	{/if}
 	{#if failed}<p class="none" role="status">{S.dependency.pickerFailed}</p>{/if}
 </div>
@@ -217,6 +224,14 @@
 		font-size: var(--text-label);
 		font-weight: 600;
 		letter-spacing: 0.02em;
+	}
+	/* The row names the side; the heading stays for a screen reader. */
+	:global([data-row]) h4 {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
 	}
 	.head-row {
 		display: flex;

@@ -4,12 +4,14 @@
  * `SummarizeFn`, `CommitMessageFn`). Pure and deterministic: the same two summaries and files give
  * the same message on every device (dates in `en-GB` with `Intl`, in the plan's zone).
  *
- * - **The summary** comes from the checked run's result alone (ids, names, parents, dates in the
- *   first active scenario, the people booked, booked minutes per person, the finish, the zone).
- *   `index` is the index of that same snapshot (ADR-0018); nothing is read from it today.
+ * - **The summary** comes from the checked run's result (ids, names, parents, dates in the
+ *   first active scenario, the people booked, booked minutes per person, the finish, the zone), and
+ *   what the text says about each task and person from the index and files of that same snapshot
+ *   (written.ts, ADR-0018).
  * - **The subject** names what changed in the schedule, in a short human sentence: tasks added
  *   and removed (the outermost one of a subtree), tasks moved (a leaf task's start, else its end,
- *   compared as instants since the start may move), and people added to or removed from a task.
+ *   compared as instants since the start may move), people added to or removed from a task, tasks
+ *   renamed, progress, sizes and the other settings, and people added, removed or changed.
  *   The first three clauses, then "and N more changes": "Move 'Build' 2 days later; add Ana to
  *   'Test'". With nothing to name, or no `before`, it names the files ("Edit plan.tjp").
  * - **The body** lists every clause with its dates, the finish before and after (only with a
@@ -19,6 +21,8 @@ import type { Minutes, ScheduleResult } from '../../engine/protocol';
 import { finishMinutes, finishScenario } from '../schedule/finish';
 import { syncStrings } from '../strings-sync';
 import type { SymbolIndex } from '../tjp/index';
+import type { WorkspaceSnapshot } from '../workspace/workspace';
+import { personClauses, taskClauses, writtenFacts } from './written';
 import type { WorkspacePath } from '../storage/types';
 import type { CommitMessageFn, ScheduleSummary, SummarizeFn, TaskSummary } from './types';
 
@@ -26,7 +30,12 @@ const M = syncStrings.message;
 const MINUTE_MS = 60_000;
 const SUBJECT_CLAUSES = 3;
 
-export const summarize: SummarizeFn = (r: ScheduleResult, _index: SymbolIndex): ScheduleSummary => {
+export const summarize: SummarizeFn = (
+	r: ScheduleResult,
+	index: SymbolIndex,
+	files: WorkspaceSnapshot['files'],
+): ScheduleSummary => {
+	const written = writtenFacts(index, files);
 	const scenario = finishScenario(r);
 	const tasks = new Map<string, TaskSummary>();
 	for (const t of r.tasks) {
@@ -37,6 +46,7 @@ export const summarize: SummarizeFn = (r: ScheduleResult, _index: SymbolIndex): 
 			start: s?.start ?? null,
 			end: s?.end ?? null,
 			allocated: s ? [...s.allocated] : [],
+			written: written.tasks.get(t.id) ?? {},
 		});
 	}
 	const booked = new Map<string, number>();
@@ -55,6 +65,7 @@ export const summarize: SummarizeFn = (r: ScheduleResult, _index: SymbolIndex): 
 		tasks,
 		booked,
 		names,
+		people: written.people,
 	};
 };
 
@@ -154,6 +165,21 @@ function clausesOf(before: ScheduleSummary, after: ScheduleSummary): Clause[] {
 		for (const p of b.allocated) {
 			if (!has.has(p)) out.push({ text: M.unassign(name(before, p), t.name), detail: null });
 		}
+		if (b.name !== t.name) out.push({ text: M.rename(b.name, t.name), detail: null });
+		if (b.written && t.written) {
+			for (const text of taskClauses(t.name, b.written, t.written))
+				out.push({ text, detail: null });
+		}
+	}
+	for (const [id, n] of after.names) {
+		const was = before.names.get(id);
+		if (was === undefined) out.push({ text: M.addPerson(n), detail: null });
+		else if (was !== n) out.push({ text: M.rename(was, n), detail: null });
+		const [a, b] = [before.people?.get(id), after.people?.get(id)];
+		if (a && b) for (const text of personClauses(n, a, b)) out.push({ text, detail: null });
+	}
+	for (const [id, n] of before.names) {
+		if (!after.names.has(id)) out.push({ text: M.removePerson(n), detail: null });
 	}
 	return out;
 }

@@ -75,7 +75,7 @@ test('a new error blocks the commit: the error is listed with its place, the tex
 	await expect(errors.getByTestId('review-message')).toContainText('Error:');
 	await axeClean(b.page, 'the panel with a new error');
 	// No way to commit it, and no override (18.9).
-	await expect(panel(b.page).getByRole('button', { name: 'Commit…' })).toHaveCount(0);
+	await expect(panel(b.page).getByRole('button', { name: 'Commit and push…' })).toHaveCount(0);
 	await expect(panel(b.page).getByTestId('sync-panel-body')).toContainText('cannot be committed');
 	// What each side changed.
 	await panel(b.page).getByText('What changed on each side').click();

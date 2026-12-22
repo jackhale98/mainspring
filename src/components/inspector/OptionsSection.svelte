@@ -27,7 +27,10 @@
 	import Select from '../ui/Select.svelte';
 	import Stepper from './Stepper.svelte';
 
-	let { d }: { d: TaskDetails } = $props();
+	type Option = 'scheduling' | 'responsible' | 'priority' | 'complete' | 'milestone' | 'note';
+	/** `only`: that setting alone, in its row of the short details. */
+	let { d, only }: { d: TaskDetails; only?: Option } = $props();
+	const shows = (o: Option): boolean => only === undefined || only === o;
 	const { app, actions, showInText } = getInspector();
 	const uid = $props.id();
 
@@ -105,106 +108,115 @@
 	const bookedNames = $derived(d.booked.join(', '));
 </script>
 
-<div class="options">
+<div class="options" class:one={only !== undefined}>
 	<div class="pair">
-		<Field label={S.field.scheduling} state={d.scheduling} onshow={showInText}>
-			{#snippet children({ id, disabled, describedby })}
-				<Select
-					{id}
-					value={text(d.scheduling)}
-					options={scheduling}
-					{disabled}
-					aria-describedby={describedby}
-					onchange={(v) => ok(actions.edit(schedulingEdit(d, v)))}
-				/>
-			{/snippet}
-		</Field>
-		<Field
-			label={S.field.responsible}
-			state={d.responsible.textOnly
-				? { kind: 'text-only', reason: 'macro-call', at: d.responsible.textOnly }
-				: undefined}
-			hint={d.responsible.inherited.length > 0
-				? S.responsibleInherited(inheritedResponsible)
-				: null}
-			onshow={showInText}
-		>
-			{#snippet children({ id, disabled, describedby })}
-				<Select
-					{id}
-					value={responsible}
-					options={people}
-					{disabled}
-					aria-describedby={describedby}
-					onchange={(v) => ok(actions.edit(responsibleEdit(d, v === '' ? null : v, nameOf(v))))}
-				/>
-			{/snippet}
-		</Field>
+		{#if shows('scheduling')}
+			<Field label={S.field.scheduling} state={d.scheduling} onshow={showInText}>
+				{#snippet children({ id, disabled, describedby })}
+					<Select
+						{id}
+						value={text(d.scheduling)}
+						options={scheduling}
+						{disabled}
+						aria-describedby={describedby}
+						onchange={(v) => ok(actions.edit(schedulingEdit(d, v)))}
+					/>
+				{/snippet}
+			</Field>
+		{/if}
+		{#if shows('responsible')}
+			<Field
+				label={S.field.responsible}
+				state={d.responsible.textOnly
+					? { kind: 'text-only', reason: 'macro-call', at: d.responsible.textOnly }
+					: undefined}
+				hint={d.responsible.inherited.length > 0
+					? S.responsibleInherited(inheritedResponsible)
+					: null}
+				onshow={showInText}
+			>
+				{#snippet children({ id, disabled, describedby })}
+					<Select
+						{id}
+						value={responsible}
+						options={people}
+						{disabled}
+						aria-describedby={describedby}
+						onchange={(v) => ok(actions.edit(responsibleEdit(d, v === '' ? null : v, nameOf(v))))}
+					/>
+				{/snippet}
+			</Field>
+		{/if}
+		{#if shows('priority')}
+			<Field
+				label={S.field.priority}
+				state={d.priority}
+				hint={d.priority.kind === 'unset' ? S.priorityDefault : null}
+				onshow={showInText}
+			>
+				{#snippet children({ id, disabled, describedby })}
+					<Stepper
+						{id}
+						text={text(d.priority) || '500'}
+						value={num(d.priority, 500)}
+						format={String}
+						min={1}
+						max={1000}
+						what={S.field.priority}
+						{disabled}
+						{describedby}
+						onpress={priority.press}
+						onend={priority.end}
+						oncommit={priority.type}
+					/>
+				{/snippet}
+			</Field>
+		{/if}
+		{#if shows('complete')}
+			<Field
+				label={S.field.complete}
+				state={d.complete}
+				off={d.container ? S.completeContainer : null}
+				onshow={showInText}
+			>
+				{#snippet children({ id, disabled, describedby })}
+					<Stepper
+						{id}
+						text={text(d.complete) || '0'}
+						value={num(d.complete, 0)}
+						format={String}
+						min={0}
+						max={100}
+						step={5}
+						what={S.field.complete}
+						{disabled}
+						{describedby}
+						onpress={complete.press}
+						onend={complete.end}
+						oncommit={complete.type}
+					/>
+				{/snippet}
+			</Field>
+		{/if}
 	</div>
 
-	<div class="pair">
-		<Field
-			label={S.field.priority}
-			state={d.priority}
-			hint={d.priority.kind === 'unset' ? S.priorityDefault : null}
-			onshow={showInText}
-		>
-			{#snippet children({ id, disabled, describedby })}
-				<Stepper
-					{id}
-					text={text(d.priority) || '500'}
-					value={num(d.priority, 500)}
-					format={String}
-					min={1}
-					max={1000}
-					what={S.field.priority}
-					{disabled}
-					{describedby}
-					onpress={priority.press}
-					onend={priority.end}
-					oncommit={priority.type}
-				/>
-			{/snippet}
-		</Field>
-		<Field
-			label={S.field.complete}
-			state={d.complete}
-			off={d.container ? S.completeContainer : null}
-			onshow={showInText}
-		>
-			{#snippet children({ id, disabled, describedby })}
-				<Stepper
-					{id}
-					text={text(d.complete) || '0'}
-					value={num(d.complete, 0)}
-					format={String}
-					min={0}
-					max={100}
-					step={5}
-					what={S.field.complete}
-					{disabled}
-					{describedby}
-					onpress={complete.press}
-					onend={complete.end}
-					oncommit={complete.type}
-				/>
-			{/snippet}
-		</Field>
-	</div>
-
-	<div class="check">
-		<input
-			id="{uid}-milestone"
-			bind:this={milestoneBox}
-			type="checkbox"
-			checked={d.milestone}
-			disabled={d.container}
-			aria-describedby="{uid}-milestone-hint"
-			onchange={milestone}
-		/>
-		<label for="{uid}-milestone">{S.field.milestone}</label>
-		<p id="{uid}-milestone-hint" class="note">{d.container ? S.size.container : S.milestoneHint}</p>
-	</div>
+	{#if shows('milestone')}
+		<div class="check">
+			<input
+				id="{uid}-milestone"
+				bind:this={milestoneBox}
+				type="checkbox"
+				checked={d.milestone}
+				disabled={d.container}
+				aria-describedby="{uid}-milestone-hint"
+				onchange={milestone}
+			/>
+			<label for="{uid}-milestone">{S.field.milestone}</label>
+			<p id="{uid}-milestone-hint" class="note">
+				{d.container ? S.size.container : S.milestoneHint}
+			</p>
+		</div>
+	{/if}
 	{#if asking}
 		<!-- Escape drops the question; the group is not itself interactive. -->
 		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -238,22 +250,24 @@
 		</div>
 	{/if}
 
-	<Field label={S.field.note} state={d.note} hint={S.noteHint} onshow={showInText}>
-		{#snippet children({ id, disabled, describedby })}
-			<CommitInput
-				{id}
-				value={text(d.note)}
-				{disabled}
-				{describedby}
-				multiline
-				placeholder={S.noNote}
-				oncommit={async (t) => {
-					const e = noteEdit(d, t);
-					return e ? ok(actions.edit(e)) : false;
-				}}
-			/>
-		{/snippet}
-	</Field>
+	{#if shows('note')}
+		<Field label={S.field.note} state={d.note} hint={S.noteHint} onshow={showInText}>
+			{#snippet children({ id, disabled, describedby })}
+				<CommitInput
+					{id}
+					value={text(d.note)}
+					{disabled}
+					{describedby}
+					multiline
+					placeholder={S.noNote}
+					oncommit={async (t) => {
+						const e = noteEdit(d, t);
+						return e ? ok(actions.edit(e)) : false;
+					}}
+				/>
+			{/snippet}
+		</Field>
+	{/if}
 </div>
 
 <style>
@@ -336,6 +350,14 @@
 	.action.quiet {
 		background: var(--color-surface);
 		color: var(--color-ruby-ink);
+	}
+	.one .pair,
+	:global([data-beside]) .pair {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	/* A row with no field of the pair. */
+	.pair:empty {
+		display: none;
 	}
 	@media (max-width: 22rem) {
 		.pair {

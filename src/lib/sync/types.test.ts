@@ -7,6 +7,7 @@ import type { Minutes, ScheduleResult } from '../../engine/protocol';
 import type { PendingWrite, StoredConflict } from '../storage/store-types';
 import type { Access, Location, StorageError } from '../storage/types';
 import type { TjpDiagnostic } from '../tjp/diagnostics-types';
+import type { WorkspaceSnapshot } from '../workspace/workspace';
 import type { SymbolIndex } from '../tjp/index';
 import type { Resolution, WorkspaceMerge } from '../tjp/merge/types';
 import type {
@@ -141,11 +142,14 @@ describe('the summary and the commit message (6.5)', () => {
 			readonly start: Minutes | null;
 			readonly end: Minutes | null;
 			readonly allocated: readonly string[];
+			readonly written?: Readonly<Record<string, string>>;
 		}>();
 	});
 
 	it('fixes the signatures T7 implements', () => {
-		expectTypeOf<SummarizeFn>().parameters.toEqualTypeOf<[ScheduleResult, SymbolIndex]>();
+		expectTypeOf<SummarizeFn>().parameters.toEqualTypeOf<
+			[ScheduleResult, SymbolIndex, WorkspaceSnapshot['files']]
+		>();
 		expectTypeOf<SummarizeFn>().returns.toEqualTypeOf<ScheduleSummary>();
 		expectTypeOf<CommitMessageFn>().parameters.toEqualTypeOf<
 			[ScheduleSummary | null, ScheduleSummary, readonly string[]]

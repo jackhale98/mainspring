@@ -170,7 +170,7 @@ describe('what a tap leaves as a note', () => {
 	it('says how a Save, a Sync and a Reconnect came out', () => {
 		expect(resultNote(synced(false, 1), 'folder', 'save')).toBe('Saved to the folder.');
 		expect(resultNote(synced(false, 0), 'folder', 'save')).toBe('Already up to date.');
-		expect(resultNote(synced(false, 1), 'github', 'save')).toBe('Committed to GitHub.');
+		expect(resultNote(synced(false, 1), 'github', 'save')).toBe('Committed and pushed to GitHub.');
 		expect(resultNote(synced(true, 0), 'github', 'sync')).toBe('Got the latest changes.');
 		expect(resultNote(synced(false, 0), 'github', 'sync')).toBe('Already up to date.');
 		expect(resultNote(synced(false, 0), 'github', 'reconnect')).toBe('Connected again.');

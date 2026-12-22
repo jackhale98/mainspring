@@ -92,5 +92,8 @@ export async function summarizeBase(c: SyncCore): Promise<void> {
 	const check = await c.checked(snap.version);
 	if (!check.record || c.base.summary !== null) return;
 	if (changedPaths(textsOf(check.snapshot), c.base.files).length > 0) return;
-	await c.setBase({ ...c.base, summary: summarize(check.record.result, c.indexOf(check)) });
+	await c.setBase({
+		...c.base,
+		summary: summarize(check.record.result, c.indexOf(check), check.snapshot.files),
+	});
 }

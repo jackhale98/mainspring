@@ -128,7 +128,7 @@ export async function closePanel(page: Page): Promise<void> {
 /** Opens the Commit sheet from the panel's Commit… button, as a person does. */
 export async function openCommit(page: Page): Promise<void> {
 	await openPanel(page);
-	await panel(page).getByRole('button', { name: 'Commit…' }).click();
+	await panel(page).getByRole('button', { name: 'Commit and push…' }).click();
 	await expect(sheet(page)).toBeVisible();
 }
 

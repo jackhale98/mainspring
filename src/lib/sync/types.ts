@@ -137,6 +137,7 @@
 import type { Minutes, ScheduleResult } from '../../engine/protocol';
 import type { TjpDiagnostic } from '../tjp/diagnostics-types';
 import type { ResourceId, SymbolIndex, TaskId } from '../tjp/index';
+import type { WorkspaceSnapshot } from '../workspace/workspace';
 import type { Resolution, WorkspaceMerge } from '../tjp/merge/types';
 import type { PendingWrite, StoredConflict } from '../storage/store-types';
 import type { Access, Location, StorageError, WorkspacePath } from '../storage/types';
@@ -396,6 +397,8 @@ export interface TaskSummary {
 	readonly end: Minutes | null;
 	/** The people booked on it (`TaskScenarioResult.allocated`), in the engine's order. */
 	readonly allocated: readonly ResourceId[];
+	/** Its settings as written (written.ts); absent in a summary stored before 2026-12-22. */
+	readonly written?: Readonly<Record<string, string>>;
 }
 
 /** What the commit message compares (6.5): one schedule, reduced. Stored in `SyncBase`. */
@@ -411,6 +414,8 @@ export interface ScheduleSummary {
 	readonly booked: ReadonlyMap<ResourceId, number>;
 	/** Every resource's name, for the message ("add Ana to 'Test'"). */
 	readonly names: ReadonlyMap<ResourceId, string>;
+	/** Each person's settings as written; absent in a summary stored before 2026-12-22. */
+	readonly people?: ReadonlyMap<ResourceId, Readonly<Record<string, string>>>;
 }
 
 /**
@@ -418,11 +423,16 @@ export interface ScheduleSummary {
  * result (`ScheduleCheck.record.result`) and `index` the index of **that** snapshot:
  * `index.isFor(check.snapshot)`, e.g. `buildIndex(check.snapshot, check.record.hints)` when the
  * runner's `ensureIndex()` is of a newer version. Never the published `RunnerState.index`, which
- * lags (ADR-0018). Today every summary field can come from `r` (ids, names, parents, dates,
- * bookings, the finish, the zone); whatever is read from `index` must describe the same version,
+ * lags (ADR-0018). The ids, names, parents, dates, bookings, the finish and the zone come from
+ * `r`, the written settings from `index` and `files`; whatever is read from `index` must describe the same version,
  * so a summary never mixes two versions.
  */
-export type SummarizeFn = (r: ScheduleResult, index: SymbolIndex) => ScheduleSummary;
+export type SummarizeFn = (
+	r: ScheduleResult,
+	index: SymbolIndex,
+	/** The files of that same snapshot, for what the text says and the schedule does not. */
+	files: WorkspaceSnapshot['files'],
+) => ScheduleSummary;
 
 /**
  * commit-message.ts (T7): `export const commitMessage: CommitMessageFn`. Pure. Tasks added,

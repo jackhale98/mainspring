@@ -16,6 +16,21 @@ export interface GitHubAppConfig {
 	readonly clientId: string;
 }
 
+/** The app's name in its address on GitHub: `https://github.com/apps/<slug>`. */
+const SLUG = /^[a-z0-9](?:[a-z0-9-]{0,98}[a-z0-9])?$/;
+
+/**
+ * GitHub's page where a person installs the app, and where they change which repositories it may use
+ * once it is installed. Null in a build that does not name the app (`PUBLIC_GITHUB_APP_SLUG`).
+ */
+export function githubInstallUrl(
+	env: Readonly<Record<string, unknown>> = import.meta.env,
+): string | null {
+	const slug = env['PUBLIC_GITHUB_APP_SLUG'];
+	if (typeof slug !== 'string' || !SLUG.test(slug.trim())) return null;
+	return `https://github.com/apps/${slug.trim()}/installations/new`;
+}
+
 const CLIENT_ID = /^[A-Za-z0-9._-]{1,100}$/;
 
 /** The configuration in `env` (default the build's), or null when it is missing or malformed. */

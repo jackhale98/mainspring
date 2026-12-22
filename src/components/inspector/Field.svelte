@@ -70,6 +70,29 @@
 		font-weight: 600;
 		letter-spacing: 0.02em;
 	}
+	/* In a row of the short details the row shows the name (DetailRow.svelte). */
+	:global([data-row]) label {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	/* In the side panel (a desktop, T34) the name is beside the control, and the notes under it. */
+	:global([data-beside]) .field {
+		display: grid;
+		grid-template-columns: 6.5rem minmax(0, 1fr);
+		align-items: center;
+		column-gap: var(--space-3);
+	}
+	:global([data-beside]) .field > :global(:not(label)) {
+		grid-column: 2;
+	}
+	:global([data-beside]) label {
+		font-size: var(--text-sm);
+		font-weight: 400;
+	}
 	.note {
 		margin: 0;
 		color: var(--color-text-muted);

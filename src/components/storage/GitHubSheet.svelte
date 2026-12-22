@@ -226,6 +226,16 @@
 		font: inherit;
 		font-weight: 600;
 	}
+	/* A link that leads to GitHub and is not the step's main action. */
+	.gh :global(a.secondary) {
+		min-block-size: var(--size-control);
+		padding-inline: var(--space-4);
+		border: 1px solid var(--color-border-strong);
+		border-radius: var(--radius-pill);
+		background: var(--color-surface);
+		color: var(--color-text);
+		font-weight: 600;
+	}
 	.gh :global(button.primary:hover),
 	.gh :global(a.primary:hover) {
 		background: var(--color-accent-hover);
@@ -299,7 +309,8 @@
 	}
 	@media (pointer: coarse) {
 		.gh :global(button),
-		.gh :global(a.primary) {
+		.gh :global(a.primary),
+		.gh :global(a.secondary) {
 			min-block-size: var(--size-tap);
 		}
 		.gh :global(button.row) {

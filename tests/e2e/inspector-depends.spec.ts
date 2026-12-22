@@ -11,6 +11,7 @@ import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { REPO } from '../golden/corpus';
+import { openSettings } from './lib/details-rig';
 import { swipeOn } from './lib/finger';
 import { animationsDone, appSettled, panelSettled, quietAfter } from './lib/settle';
 
@@ -64,6 +65,7 @@ async function select(page: Page, info: TestInfo, name: string): Promise<Locator
 	}
 	const panel = details(page, info);
 	await expect(panel.getByLabel('Name', { exact: true })).toHaveValue(name);
+	await openSettings(panel, 'waitsFor', 'followedBy');
 	return panel;
 }
 

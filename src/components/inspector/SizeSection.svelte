@@ -22,7 +22,8 @@
 	import Select from '../ui/Select.svelte';
 	import Stepper from './Stepper.svelte';
 
-	let { d }: { d: TaskDetails } = $props();
+	/** `focusNow`: it opened for a "Set effort", so its value takes the focus as soon as it is there. */
+	let { d, focusNow = false }: { d: TaskDetails; focusNow?: boolean } = $props();
 	const { app, actions, showInText } = getInspector();
 
 	const uid = $props.id();
@@ -69,7 +70,7 @@
 	// request waits for it, for a few seconds at most. One effect reads the request and the kind,
 	// so it runs again when either changes.
 	let seen = untrack(() => app.inspector.sizeFocus);
-	let wanted = $state(0);
+	let wanted = $state(untrack(() => focusNow) ? Date.now() + 4000 : 0);
 	$effect(() => {
 		const n = app.inspector.sizeFocus;
 		if (n !== seen) {
@@ -216,6 +217,10 @@
 		font-size: var(--text-xs);
 		text-decoration: underline;
 		cursor: pointer;
+	}
+	:global([data-beside]) .pair {
+		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-2);
 	}
 	@media (max-width: 22rem) {
 		.pair {

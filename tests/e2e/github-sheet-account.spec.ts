@@ -165,4 +165,11 @@ test('the device flow shows a code and signs in, where the build has a relay', a
 	github.device.approve({ login: 'octo' });
 	await expect(page.getByTestId('github-repos')).toBeVisible({ timeout: 30_000 });
 	await expect(page.getByTestId('github-repos')).toContainText('Signed in as octo');
+	// Where the build names the app: the way to GitHub's page that gives it more repositories.
+	const install = page.locator('[data-action="install-github"]');
+	if ((await install.count()) > 0)
+		await expect(install).toHaveAttribute(
+			'href',
+			/^https:\/\/github\.com\/apps\/[a-z0-9-]+\/installations\/new$/,
+		);
 });

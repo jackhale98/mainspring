@@ -11,9 +11,8 @@ import { commitMessage, messageText, summarize } from './commit-message';
 import type { ScheduleSummary, TaskSummary } from './types';
 
 const DAY = 1440;
-const index = buildIndex(
-	createWorkspace({ entry: 'plan.tjp', files: { 'plan.tjp': '' } }).snapshot(),
-);
+const snap = createWorkspace({ entry: 'plan.tjp', files: { 'plan.tjp': '' } }).snapshot();
+const index = buildIndex(snap);
 
 function task(
 	id: string,
@@ -58,6 +57,7 @@ function summary(
 			allocated: t.allocated ?? [],
 			start: t.start,
 			end: t.end,
+			...(t.written ? { written: t.written } : {}),
 		});
 	}
 	const ends = [...map.values()].map((t) => t.end ?? 0);
@@ -95,7 +95,7 @@ describe('summarize (6.5)', () => {
 				{ scenario: 'other', resource: 'ana', task: 'a.b', intervals: [[0, 99]] },
 			],
 		});
-		const s = summarize(r, index);
+		const s = summarize(r, index, snap.files);
 		expect(s.finish).toBe(2 * DAY);
 		expect(s.start).toBe('2026-01-05T00:00:00Z');
 		expect(s.tasks.get('a.b')).toEqual({
@@ -104,6 +104,7 @@ describe('summarize (6.5)', () => {
 			start: DAY,
 			end: 2 * DAY,
 			allocated: ['ana'],
+			written: {},
 		});
 		expect(s.booked.get('ana')).toBe(960);
 		expect(s.names.get('ana')).toBe('Ana');
@@ -207,5 +208,27 @@ describe('commitMessage (6.5)', () => {
 		expect(commitMessage(null, after, ['b.tji', 'a.tji'])).toEqual(m);
 		expect(messageText(m)).toBe('Edit 2 files\n\nFiles: a.tji, b.tji');
 		expect(messageText({ subject: 'S', body: '' })).toBe('S');
+	});
+});
+
+describe('changes the schedule does not show', () => {
+	it('names progress, a rename and new people, in the subject and the body', () => {
+		const t = { name: 'Build', start: 0, end: DAY };
+		const before = summary({ b: { ...t, written: { complete: 'complete 10' } } });
+		const after = summary(
+			{ b: { ...t, name: 'Make', written: { complete: 'complete 40' } } },
+			{ names: new Map([...before.names, ['cy', 'Cy']]) },
+		);
+		const m = commitMessage(before, after, ['plan.tjp']);
+		expect(m.subject).toBe(
+			"Rename 'Build' to 'Make'; set 'Make' to 40 % complete; add Cy to the people",
+		);
+		expect(m.body).toContain("- Set 'Make' to 40 % complete");
+	});
+
+	it('says nothing about settings against a summary stored without them', () => {
+		const t = { name: 'Build', start: 0, end: DAY };
+		const after = summary({ b: { ...t, written: { complete: 'complete 40' } } });
+		expect(commitMessage(summary({ b: t }), after, ['plan.tjp']).subject).toBe('Edit plan.tjp');
 	});
 });

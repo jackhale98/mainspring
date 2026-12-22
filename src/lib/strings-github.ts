@@ -204,9 +204,13 @@ export const githubStrings = {
 		public: 'Public',
 		archived: 'Archived. It cannot be changed.',
 		readOnly: 'Read only for this account.',
+		/** Links to GitHub, where the app is installed and its repositories are chosen. */
+		install: 'Install on GitHub',
+		missing: 'Is a repository missing? Mainspring sees only those it is installed on.',
+		addMore: 'Choose repositories on GitHub',
 		/** No repository the account can use. */
 		none: {
-			app: 'Mainspring can only use repositories it is installed on, and it is not installed on any you can reach. On GitHub, install the Mainspring app on the repository with your plan, then press Refresh.',
+			app: 'Mainspring can only use repositories it is installed on, and it is not installed on any you can reach. Install it on GitHub on the repository with your plan; the list is read again when you come back.',
 			token:
 				'This token cannot reach any repository. On GitHub, edit the token and choose the repository with your plan under "Repository access", then press Refresh.',
 		},

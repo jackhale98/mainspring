@@ -312,6 +312,6 @@ describe('M2: the base has a summary', () => {
 		await d.c.sync();
 		expect(d.c.core.base.summary?.tasks.get('x')?.end).toBe(480 * 8);
 		d.type('plan.tjp', 'effort 8d', 'effort 9d');
-		expect((await d.c.draft())?.message.subject).toBe("End 'x' 8 hours later");
+		expect((await d.c.draft())?.message.subject).toMatch(/^End 'x' 8 hours later; change the /);
 	});
 });

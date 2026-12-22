@@ -86,8 +86,8 @@ export const syncStrings = {
 	/** The panel's buttons (`panel.ts` `PanelAction`). */
 	actions: {
 		save: 'Save',
-		commit: 'Commit…',
-		sync: { github: 'Sync now', folder: 'Check the folder' },
+		commit: 'Commit and push…',
+		sync: { github: 'Sync now (pull and push)', folder: 'Check the folder' },
 		/** By what the location needs: the folder's permission, or the account's sign-in. */
 		reconnect: {
 			granted: 'Reconnect',
@@ -105,7 +105,7 @@ export const syncStrings = {
 		saved: 'Saved to the folder.',
 		upToDate: 'Already up to date.',
 		pulled: 'Got the latest changes.',
-		committed: 'Committed to GitHub.',
+		committed: 'Committed and pushed to GitHub.',
 		queued: {
 			offline: 'Kept. It will be sent when you are back online.',
 			'needs-access': 'Kept. It will be sent once you reconnect.',
@@ -177,6 +177,35 @@ export const syncStrings = {
 			`end '${task}' ${by} ${later ? 'later' : 'earlier'}`,
 		assign: (person: string, task: string) => `add ${person} to '${task}'`,
 		unassign: (person: string, task: string) => `remove ${person} from '${task}'`,
+		rename: (from: string, to: string) => `rename '${from}' to '${to}'`,
+		progress: (task: string, percent: string) => `set '${task}' to ${percent} % complete`,
+		noProgress: (task: string) => `clear the progress of '${task}'`,
+		size: (kind: string, task: string, from: string | null, to: string) =>
+			from === null
+				? `set the ${kind} of '${task}' to ${to}`
+				: `change the ${kind} of '${task}' from ${from} to ${to}`,
+		change: (what: readonly string[], whose: string) =>
+			`change the ${what.length < 2 ? (what[0] ?? '') : `${what.slice(0, -1).join(', ')} and ${what.at(-1) ?? ''}`} of ${whose}`,
+		/** What `change` calls a task's settings; any other is `other`. */
+		attribute: {
+			complete: 'progress',
+			start: 'start date',
+			end: 'end date',
+			minstart: 'earliest start',
+			maxend: 'latest end',
+			priority: 'priority',
+			scheduling: 'scheduling',
+			milestone: 'milestone',
+			responsible: 'person responsible',
+			flags: 'flags',
+			note: 'note',
+			links: 'links',
+		},
+		other: 'settings',
+		timeOff: 'time off',
+		limits: 'limits',
+		addPerson: (person: string) => `add ${person} to the people`,
+		removePerson: (person: string) => `remove ${person} from the people`,
 		more: (n: number) => `and ${n} more ${n === 1 ? 'change' : 'changes'}`,
 		/** No schedule change to name: the files. */
 		edit: (files: readonly string[]) =>

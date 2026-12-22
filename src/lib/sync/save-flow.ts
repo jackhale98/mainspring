@@ -139,7 +139,9 @@ export class SaveFlow {
 		const { chain, rest } = splitChain(c.base, c.queue);
 		const mergeCommit = chain.length > 0 && rest.length === 0;
 		const changed = changedPaths(files, c.followed());
-		const summary = check.record ? summarize(check.record.result, c.indexOf(check)) : null;
+		const summary = check.record
+			? summarize(check.record.result, c.indexOf(check), check.snapshot.files)
+			: null;
 		const before = mergeCommit
 			? (chain.at(-1)?.summary ?? null)
 			: (c.queue.at(-1)?.summary ?? c.base.summary);

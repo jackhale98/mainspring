@@ -9,6 +9,7 @@
 -->
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { githubInstallUrl } from '../../lib/storage/github/config';
 	import type { GitHubFlow } from '../../lib/state/github-flow.svelte';
 	import { rowOf } from '../../lib/state/github-pick.svelte';
 	import { githubStrings as G } from '../../lib/strings-github';
@@ -37,6 +38,16 @@
 	);
 	const failed = $derived(pick.repos.state === 'error' ? pick.repos.error : null);
 
+	/** Where the app gets its repositories; a token's are chosen on GitHub's token page instead. */
+	const installUrl = $derived(flow.account?.kind === 'app' ? githubInstallUrl() : null);
+	/** The person went to GitHub to choose repositories: coming back reads the list again. */
+	let away = false;
+	function back(): void {
+		if (!away || document.visibilityState !== 'visible') return;
+		away = false;
+		void pick.loadRepos();
+	}
+
 	function onkeydown(e: KeyboardEvent): void {
 		const all = list ? [...list.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')] : [];
 		const at = all.indexOf(document.activeElement as HTMLButtonElement);
@@ -51,6 +62,24 @@
 		all[next]?.focus();
 	}
 </script>
+
+<svelte:document onvisibilitychange={back} />
+
+{#snippet install(label: string, primary: boolean)}
+	{#if installUrl}
+		<a
+			class="link-button"
+			class:primary
+			class:secondary={!primary}
+			href={installUrl}
+			target="_blank"
+			rel="noopener noreferrer"
+			data-action="install-github"
+			onclick={() => (away = true)}
+			>{label}<span class="sr-only">. {G.signIn.device.opensNewTab}</span></a
+		>
+	{/if}
+{/snippet}
 
 <div class="repos" data-testid="github-repos">
 	<h3 tabindex="-1" bind:this={heading}>{R.heading}</h3>
@@ -89,6 +118,7 @@
 				retryLabel={G.buttons.refresh}
 				testid="github-repos-empty"
 			/>
+			<div class="pair">{@render install(R.install, true)}</div>
 		{:else}
 			<div class="field">
 				<label for="{uid}-filter">{R.filter}</label>
@@ -143,7 +173,9 @@
 					<li class="hint" role="status">{R.noMatch(pick.filter.trim())}</li>
 				{/each}
 			</ul>
+			{#if installUrl}<p class="hint">{R.missing}</p>{/if}
 			<div class="pair">
+				{@render install(R.addMore, false)}
 				<button type="button" class="plain" onclick={() => void pick.loadRepos()}
 					>{G.buttons.refresh}</button
 				>
@@ -197,6 +229,12 @@
 	.row:disabled {
 		opacity: 0.7;
 		cursor: not-allowed;
+	}
+	.link-button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		text-decoration: none;
 	}
 	.pair {
 		display: flex;

@@ -12,6 +12,8 @@ import type { ResourceId, SourceRange, TaskId } from '../../lib/tjp/index';
 export interface InspectorContext {
 	readonly app: AppState;
 	readonly actions: InspectorActions;
+	/** The details are in a sheet (a phone, a tablet): short rows that open, not a side panel (T34). */
+	readonly short: boolean;
 	/** "Show in text": opens the text at a range (Split or Text, the phone's Text tab). */
 	showInText(at: SourceRange): void;
 	/** Selects a task (a link's end, a dependency) in the chart and the details. */

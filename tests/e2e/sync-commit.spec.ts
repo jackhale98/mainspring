@@ -61,7 +61,7 @@ test('Commit: an editable message, Commit once checked, the commit has the messa
 	expect(remote(github)['plan.tjp']).toContain('effort 5d');
 	// The panel is not stale: nothing to commit now.
 	await openPanel(page);
-	await expect(panel(page).getByRole('button', { name: 'Commit…' })).toHaveCount(0);
+	await expect(panel(page).getByRole('button', { name: 'Commit and push…' })).toHaveCount(0);
 	await closePanel(page);
 });
 
@@ -132,7 +132,7 @@ test('nothing to commit says so, and Sync takes in what another device committed
 	// "Commit…" is not offered while everything is saved.
 	expect(await kind(page)).toBe('saved');
 	await openPanel(page);
-	await expect(panel(page).getByRole('button', { name: 'Commit…' })).toHaveCount(0);
+	await expect(panel(page).getByRole('button', { name: 'Commit and push…' })).toHaveCount(0);
 	// Another device commits; Sync gets it.
 	github.commit('octo/plans', {
 		files: {
