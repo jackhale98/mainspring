@@ -12,6 +12,6 @@
 		// No path and no final slash; more origins are separated by commas.
 		"ALLOWED_ORIGINS": "https://jackhale98.github.io",
 		// The GitHub App's Client ID. Public: it is in the app's own code too.
-		"CLIENT_ID": "",
+		"CLIENT_ID": "Iv23livCqB5LLtk1TS0U",
 	},
 }
