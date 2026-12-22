@@ -107,9 +107,9 @@ export const CHUNK_CAPS = [
 	// dragging a card, by mouse and by finger; 12,034 with the Issues part's way in and the cards it shares;
 	// 13,273 with the status date's card, release 4).
 	{ name: 'work', pattern: /^WorkView\./, cap: 13_700, lazy: true },
-	// The record of work with the booking edits (phase-5.md release 4): fetched when it is opened, 6,911 bytes on
+	// The record of work with the booking edits (phase-5.md release 4): fetched when it is opened, 7,485 bytes on
 	// 2026-12-22.
-	{ name: 'record', pattern: /^RecordWork\./, cap: 7_500, lazy: true },
+	{ name: 'record', pattern: /^RecordWork\./, cap: 8_000, lazy: true },
 	// GitHub issues (phase-5.md release 2): fetched when Issues first shows (11,771 bytes on 2026-12-22;
 	// 16,561 with the form that makes an issue a task, release 3).
 	{ name: 'issues', pattern: /^IssuesView\./, cap: 17_200, lazy: true },

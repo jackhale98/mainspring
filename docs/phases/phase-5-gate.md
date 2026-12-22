@@ -116,6 +116,6 @@ days beyond the end of a finished task; and times typed on the day the clock cha
 (`record.test.ts`, `lines.test.ts`, `tracking.spec.ts`). Where work is recorded in another scenario than the one the views show, the
 form says so, as the views get their choice of scenario in release 5.
 
-Sizes: the form with the booking edits is a lazy chunk (about 7,300 bytes). First loads: 354,510 and 467,660 bytes, under their
+Sizes: the form with the booking edits is a lazy chunk (7,485 bytes). First loads: 354,510 and 467,660 bytes, under their
 limits. The whole app's guard rose from 850,000 to 865,000 (856,211 measured, decision 10) and the People views' from 100,000 to
 104,000 (102,208).
