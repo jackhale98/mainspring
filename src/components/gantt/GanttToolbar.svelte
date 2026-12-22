@@ -433,7 +433,7 @@
 	}
 	/* From 1350 px, with recent people shown, they and the filter pill (and its clear button, with a
 	   filter on) share the band with the selected task's line: Today is its icon (its aria-label and
-	   title are the name), and from 1350 to 1600 px, where the people are avatars, the gaps are 5 px. */
+	   title are the name), and from 1350 to 1600 px the gaps are 5 px. */
 	@container gantt (min-width: 1350px) {
 		.bar:has(:global(.recent)) .today .lbl {
 			display: none;

@@ -274,7 +274,7 @@ test.describe('the people picker', () => {
 		}
 	}
 
-	// The recent chips need room: none under a 1350 px chart, avatars under 1600 px, names above.
+	// The recent chips need room: none under a 1350 px chart, avatars under 2050 px, names above.
 	// On fedora-res the critical-path note sits beside them too (two lines at most).
 	const PLANS = {
 		'gantt-manipulation': {
@@ -293,7 +293,8 @@ test.describe('the people picker', () => {
 		for (const [width, height, tier] of [
 			[1280, 720, 'none'],
 			[1500, 900, 'avatars'],
-			[1920, 1000, 'names'],
+			[1920, 1000, 'avatars'],
+			[2200, 1000, 'names'],
 		] as const) {
 			test(`${sample}: with the details hidden at ${width} px the recent chips are ${tier} and share the row`, async ({
 				page,

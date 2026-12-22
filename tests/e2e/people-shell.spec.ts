@@ -261,6 +261,26 @@ test.describe('the view switcher (desktop and tablet)', () => {
 		});
 	}
 
+	for (const width of [1024, 1100, 1320, 1500, 1920])
+		test(`the Workload toolbar at ${width} px: every zoom says its name, nothing is cut off`, async ({
+			page,
+		}) => {
+			await page.setViewportSize({ width, height: 800 });
+			await page.goto('/app?sample=ui-people&mode=visual&view=workload');
+			const zoom = page.getByRole('radiogroup', { name: 'Zoom' }).first();
+			await expect(zoom).toBeVisible({ timeout: READY_TIMEOUT_MS });
+			// The words themselves are drawn: a choice without an icon has nothing else to show.
+			for (const name of ['Day', 'Week', 'Month'])
+				expect((await zoom.getByText(name, { exact: true }).boundingBox())?.width).toBeGreaterThan(
+					15,
+				);
+			const over = await page.getByTestId('heat-toolbar').evaluate((el) => {
+				const bar = el.parentElement as HTMLElement;
+				return Math.max(el.scrollWidth - el.clientWidth, bar.scrollWidth - bar.clientWidth);
+			});
+			expect(over).toBeLessThanOrEqual(0);
+		});
+
 	test('with the details docked at 1280 the Gantt toolbar has the menu button; a People view has the radios', async ({
 		page,
 	}) => {

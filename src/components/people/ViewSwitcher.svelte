@@ -9,7 +9,7 @@
 	It is a radio group (SegmentTabs): it sits inside the panel it changes. It narrows with the
 	toolbar it is in (the nearest container, as the Gantt's chips do): the full names, then the icons
 	with the name of the chosen view, then one compact menu button (a select) when the toolbar is
-	too narrow for four icons beside the chips.
+	too narrow for five icons beside the chips.
 
 	Each copy has its own ids (`scope`), and a change of view puts the focus on the chosen view in
 	the copy that is on screen then: the Gantt hides when another view is chosen, and with it the
@@ -113,9 +113,10 @@
 	/*
 	 * The tiers follow what fits beside the Gantt's chips (GanttToolbar), by the width of the
 	 * toolbar (the nearest container):
-	 *   1380 px and up   the names and icons (SegmentTabs);
-	 *   1050 to 1379     icons, the name of the chosen view;
-	 *   under 1050       one menu button. Four icons there push the chips under the details drawer
+	 *   1600 px and up   the names and icons (SegmentTabs): five names and the Gantt's recent people
+	 *                    need 1500, with a filter on more;
+	 *   1050 to 1599     icons, the name of the chosen view;
+	 *   under 1050       one menu button. The icons there push the chips under the details drawer
 	 *                    in Split, and leave the selected task's line no room (a desktop at 1280
 	 *                    with the details docked, Split beside the editor, a tablet).
 	 */

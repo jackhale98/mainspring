@@ -42,8 +42,6 @@
 		/** Tabs only: the id of the panel they control. */
 		controls?: string;
 		variant?: 'pill' | 'block';
-		/** Every label stays in a narrow toolbar too (a few choices whose icons would say nothing). */
-		words?: boolean;
 		/**
 		 * Called after a choice made by a click or a key, to put the focus on the chosen one itself:
 		 * the owner's, when the choice swaps the panel the group is in for one with its own copy of it
@@ -61,11 +59,12 @@
 		kind = 'tabs',
 		controls,
 		variant = 'pill',
-		words = false,
 		refocus,
 	}: Props = $props();
 
 	const radios = $derived(kind === 'radios');
+	/** Without icons every label stays in a narrow toolbar too: there would be nothing else to read. */
+	const words = $derived(items.every((i) => i.icon === undefined));
 
 	async function onkeydown(event: KeyboardEvent): Promise<void> {
 		const at = items.findIndex((i) => i.id === value);
@@ -201,7 +200,7 @@
 		}
 	}
 	/* A narrower toolbar keeps the icons, and the label of the chosen one only. */
-	@container (max-width: 1379px) {
+	@container (max-width: 1599px) {
 		.tabs[data-variant='pill']:not([data-words])
 			button:not([aria-selected='true'], [aria-checked='true'])
 			.label {

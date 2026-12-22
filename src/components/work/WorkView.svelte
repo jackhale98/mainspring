@@ -163,7 +163,6 @@
 		prefix="work-tab"
 		kind={phone ? 'tabs' : 'radios'}
 		controls="work-panel"
-		words
 	/>
 {/snippet}
 

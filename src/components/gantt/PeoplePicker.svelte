@@ -246,7 +246,7 @@
 		font-weight: 700;
 	}
 	/* The recent people: small chips to drag again. They need room that the legend and the task
-	   line would otherwise have: hidden in a chart under 1350 px, only the avatars under 1600. */
+	   line would otherwise have: hidden in a chart under 1350 px, only the avatars under 2050. */
 	/* The list could not be fetched: a small panel where it would be, with Retry. */
 	.failed {
 		position: absolute;
@@ -313,7 +313,8 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	@container gantt (min-width: 1600px) {
+	/* Beside the five names of the view switcher (1950 px on the widest sample, and a filter's name). */
+	@container gantt (min-width: 2050px) {
 		.rchip {
 			padding-inline-end: var(--space-2);
 		}
