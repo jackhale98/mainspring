@@ -78,7 +78,7 @@ Done when:
 
 ### Release 4a: Ask for updates
 
-Added by the user on 2026-12-22, right after Tracking (ADR-0024, proposed).
+Added by the user on 2026-12-22, right after Tracking (ADR-0024).
 
 - "Ask for updates" lists the people with work that is late, running or due soon, each with Email and Copy link.
 - The link opens a small page with that person's tasks. It works without an account, and its reply is a link too.
@@ -465,7 +465,7 @@ Every UI task ships unit tests, an e2e spec and phone screenshots with it.
 | T11 | ADR-0023; schema v4 contract, serializer, new golden plans, one recording | `engine-specialist`; `fixture-maker`; **user** approves the recording | `src/engine/protocol.ts`, `engine/bridge/serialize.rb`, `engine/golden/` | Decisions 7 to 9 |
 | T12 | `addBooking`, `removeBooking` | `grammar-specialist`; `reviewer` | `src/lib/tjp/edit/bookings*.ts`, `index/types.ts` | T11 contract |
 | T13 | Badges, status date control, Record work on the lanes | `ui-builder` | `src/lib/work/items.ts`, `lib/gantt/paint/bars.ts`, `components/resources/Lanes.svelte` | T11, T12 |
-| T23 | Interface PR: the link's format, `ask`, `reply` and the round's store; limits and a fuzz test; several intents as one edit | Main session; `reviewer` | `src/lib/updates/{types,codec,round}.ts`, `src/lib/state/edits*.ts` | T12, T13; ADR-0024 accepted |
+| T23 | Interface PR: the link's format, `ask`, `reply` and the round's store; limits and a fuzz test; several intents as one edit | Main session; `reviewer` | `src/lib/updates/{types,codec,round}.ts`, `src/lib/state/edits*.ts` | T12, T13 |
 | T24 | The page `/update/`: the tasks, the answers kept, Send back | `ui-builder` | `src/pages/update/`, `src/components/updates/` | T23 |
 | T25 | Ask for updates, the review of a reply, one edit | `ui-builder`; `reviewer` | `src/components/updates/`, `src/lib/updates/apply.ts` | T23 |
 | T14 | `shownScenario` in every view, no visible change | `ui-builder` | the callers of `finishScenario` | T11 |

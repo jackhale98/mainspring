@@ -1,20 +1,21 @@
 # ADR-0024: Ask for updates by link
 
-Status: **Proposed**, 2026-12-22. The user agreed to the idea and its place ("Yes, add it right after Tracking"), to updates of
-the tasks sent and no others, and to a weekly round to everyone that the manager mails by hand. The questions at the end are
-open. Related: ADR-0019, ADR-0020, ADR-0022, ADR-0023.
+Status: **Accepted**, 2026-12-22. The user agreed to the idea and its place ("Yes, add it right after Tracking"), to updates of
+the tasks sent and no others, to a weekly round to everyone that the manager mails by hand, and to the four answers at the end
+("Yes that works"). The user then asked for TaskJuggler's own time sheets to be read; what came of it is its own section.
+Related: ADR-0019, ADR-0020, ADR-0022, ADR-0023.
 
 ## Context
 
 - A manager wants progress from people who have no GitHub account and do not use the app, about once a week.
-- TaskJuggler has the same idea: a time sheet, in which each person reports the work done and left on their tasks. Its tools need
-  a mail server. Mainspring has no server and should not get one for this.
+- TaskJuggler has the same idea: a time sheet a week for each person, mailed out filled in with the plan's values, sent back,
+  checked, and reviewed by the manager. Its tools need a mail server. Mainspring has no server and should not get one for this.
 - What stands after the `#` of an address is not sent to a web server, so a link can carry the data without the site seeing it.
 
 ## Decision
 
 1. **A link for each person and round.** It holds the plan's name, the person's name, the status date, and for each task its
-   name, group, dates, recorded progress and a short reference. It holds nothing about other people or tasks.
+   name, group, dates, recorded progress, size or duration, and a short reference. It holds nothing about other people or tasks.
 2. **What is asked:** tasks the engine booked the person on that are late, running, or start within ten working days; the My
    work groups (ADR-0022 #5). The manager can take a task out before sending.
 3. **A page of its own,** `/update/`, without the engine or the app. It shows the tasks, and takes only answers about them.
@@ -60,11 +61,33 @@ characters: more tasks than fit are left out, latest start first, and the manage
 - Safari deletes what a page kept after seven days of browser use without a visit, so a half-filled form may be lost.
 - Another device of the manager does not know who has answered.
 
-## Open questions, with recommendations
+## What TaskJuggler's time sheets do, and what we take
 
-1. **What does the form ask for each task?** Recommended: progress, work left and a note, with "days I worked on it" folded away.
-   The days become recorded work (release 4), which moves the remaining work; most people will not know that.
-2. **What does "work left" do?** Recommended: when it does not fit the plan, the review offers a new size for the task as a line
-   of its own, unticked, because it moves dates.
-3. **Where does a note go?** Recommended: it is shown in the review, and can be added to the task's note with a tick.
-4. **What does the person see about dates?** Recommended: their tasks' start and end, and no other date of the plan.
+Read in the manual (`Day_To_Day_Juggling`), `TjpSyntaxRules.rb:6998-7500`, `TimeSheets.rb` and `TimeSheetReport.rb` (3.8.4).
+
+| TaskJuggler | Here |
+| --- | --- |
+| The template lists the week's tasks with the planned values; the person corrects them | Taken: the form is filled in, and a task that went to plan needs one tap |
+| `remaining` for a task with an effort, but `end` (the expected end) for one with a duration | Taken: "Work left" or "When will it be finished?", by the kind of task |
+| `status green`, `yellow` or `red`, with a headline | Taken, in words: On track, At risk, Need help. Asked for once per task, On track until changed |
+| A status of the person's own, about no task | Taken: one note for everything else, such as days away |
+| The tasks of the next period, "please check them carefully" | Taken: a short list under the form, not to be filled in |
+| A sheet sent again replaces the first; sheets for closed periods are refused; missing ones are listed | Taken (decision 6 and 7) |
+| `work`: the time spent, required for every task, and the total must be the person's working hours | Not taken: too strict for people outside the tool. Days worked are optional |
+| A headline is required after a day of work, details for yellow and red | Not taken; a note is asked for at At risk and Need help, and can be left out |
+| `newtask`, `priority`, `shift` | Not taken: only tasks that were sent (user) |
+
+**We do not write `timesheet` records into the plan.** They need `trackingscenario`, which the app never writes (phase-5.md
+decision 8). And they would change nothing: the manual says they become bookings, but in 3.8.4 the code only checks them,
+prints them in journals, and warns where they differ from the plan. An accepted reply writes `complete`, `booking` and the size
+or end instead, which is also what the manual tells the manager to do by hand.
+
+## What the form asks (user, 2026-12-22)
+
+1. **For each task:** progress, work left (or the expected end), and a note. "Days I worked on it" is folded away; the days
+   become recorded work (release 4), which moves the remaining work.
+2. **Work left or an expected end that does not fit the plan:** the review offers a new size or duration for the task as a line of
+   its own, unticked, because it moves dates.
+3. **A note** is shown in the review, and can be added to the task's note with a tick. At risk and Need help stand first there; they
+   are not written into the plan, since the journal is not in this version.
+4. **Dates:** people see the start and end of their own tasks, and no other date of the plan.

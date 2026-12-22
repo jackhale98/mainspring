@@ -6,7 +6,7 @@ One gate at the end of the phase; each release goes live by itself. Each release
 | --- | --- |
 | 1. Board and My work | Live since 2026-12-22 (`5379d35`; the columns and dragging on a phone `76ef802`, CI green: 42 passed, 1 skipped); evidence below |
 | 2. Issues | Live since 2026-12-22 (`f248835`, CI green: 42 passed, 1 skipped); evidence below. Using it live needs the user's GitHub sign-in setup, or a token with the Issues permission |
-| 3. Add to plan | Built; evidence below |
+| 3. Add to plan | Live since 2026-12-22 (`cf7beb6`, CI green: 42 passed, 1 skipped); evidence below |
 | 4 to 6 | Not started |
 
 ## Release 1: Board and My work (ADR-0022)
