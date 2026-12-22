@@ -34,6 +34,10 @@ jobs:
       - run: npx astro build
         env:
           MAINSPRING_BASE: /mainspring/
+          # The GitHub App's sign-in (T10, docs/phases/phase-4-t10-github-app.md): repository
+          # variables, both public. Unset, they are empty and the build offers only the token form.
+          PUBLIC_GITHUB_RELAY_ORIGIN: ${{ vars.PUBLIC_GITHUB_RELAY_ORIGIN }}
+          PUBLIC_GITHUB_APP_CLIENT_ID: ${{ vars.PUBLIC_GITHUB_APP_CLIENT_ID }}
       # Every URL the site uses for its own files must be under the base path.
       - run: node scripts/ci/base-path-scan.mjs dist /mainspring/
       # Pages cannot send headers: every page carries the content security policy as a <meta> tag,
