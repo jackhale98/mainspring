@@ -55,8 +55,10 @@ import zlib from 'node:zlib';
  * none of it is in a first load.
  * Raised from 835,000 to 850,000 (2026-12-22; phase-5.md decision 10): Add to plan measured 843,538, with the
  * edits it needs (3,300 of it is in a first load, whose caps stay).
+ * Raised from 850,000 to 865,000 (2026-12-22; phase-5.md decision 10): Tracking measured 855,463 (recording
+ * work with its edits, the status date, the badges); its form loads when it is opened.
  */
-export const TOTAL_CAP = 850_000;
+export const TOTAL_CAP = 865_000;
 export const VISUAL_FIRST_CAP = 360_000;
 export const TEXT_FIRST_CAP = 470_000;
 /**
@@ -64,9 +66,10 @@ export const TEXT_FIRST_CAP = 470_000;
  * table, the person details and what they share; found from the built graph, `viewChunkSet`). The
  * 60,000 of phase-3.md 8.3 was one chunk's target; the views are now one chunk each (23.1) with
  * caps of their own, and 90,589 bytes were measured together on 2026-11-23 (T22): this guard keeps the sum
- * from growing unseen.
+ * from growing unseen. Raised to 104,000 (2026-12-22): 101,474 with the record of work, which the lanes
+ * open and the Work view shares.
  */
-export const PEOPLE_VIEWS_CAP = 100_000;
+export const PEOPLE_VIEWS_CAP = 104_000;
 /**
  * Lazy chunks with their own cap, by file name (Rollup names a chunk after its entry module, and
  * a chunk two views share after one of its modules). `lazy: true` marks a chunk no first load may
@@ -104,6 +107,9 @@ export const CHUNK_CAPS = [
 	// dragging a card, by mouse and by finger; 12,034 with the Issues part's way in and the cards it shares;
 	// 13,273 with the status date's card, release 4).
 	{ name: 'work', pattern: /^WorkView\./, cap: 13_700, lazy: true },
+	// The record of work with the booking edits (phase-5.md release 4): fetched when it is opened, 6,911 bytes on
+	// 2026-12-22.
+	{ name: 'record', pattern: /^RecordWork\./, cap: 7_500, lazy: true },
 	// GitHub issues (phase-5.md release 2): fetched when Issues first shows (11,771 bytes on 2026-12-22;
 	// 16,561 with the form that makes an issue a task, release 3).
 	{ name: 'issues', pattern: /^IssuesView\./, cap: 17_200, lazy: true },

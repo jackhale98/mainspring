@@ -91,3 +91,24 @@ golden plan between plans with custom attributes.
 
 Pictures: `screenshots/phase-5/plan-*`. Sizes: the form is in the lazy Issues chunk (16,561 bytes); the whole app's guard rose
 from 835,000 to 850,000 bytes (843,538 measured). First loads: 352,793 and 465,945 bytes, under their limits.
+
+## Release 4: Tracking (ADR-0023)
+
+| Done when | Evidence |
+| --- | --- |
+| 1. Expected progress and gauge equal native output on every golden plan | `npm run test:golden` on schema v4, all plans |
+| 2. Two days of work are one `booking` line, the engine books those days and plans the rest after the status date | `tracking.spec.ts` "two days of work", which reads the engine's bookings; `bookings.engine.test.ts` |
+| 3. A booking TaskJuggler would refuse is refused before it is written, with a sentence | `bookings.test.ts` and `bookings.engine.test.ts` for each reason; `record.test.ts` for the form's; "two days of work" tries a weekend first |
+
+`tracking.spec.ts` runs on the desktop, Pixel 7 and iPhone 14, with axe on the date card, the opened task, the form and the
+lane's details. Work is recorded in an opened task of the Work view and in a person's lane; both use one form, which proposes
+the days not recorded yet, lists what is recorded and removes it. Recorded and expected progress show together in the Work
+view, the Gantt and the task's details, only where they are 5 points or more apart. On a lane a dark line at a bar's foot marks the
+recorded part.
+
+Found on the way and fixed: opened straight on Resources, a task's details beside the lanes waited for a Gantt that was not
+there; and recording work, which can move a task from Late to Now, closed the form.
+
+Sizes: the form with the booking edits is a lazy chunk (6,911 bytes). First loads: 354,506 and 467,653 bytes, under their
+limits. The whole app's guard rose from 850,000 to 865,000 (855,463 measured, decision 10) and the People views' from 100,000 to
+104,000 (101,474).

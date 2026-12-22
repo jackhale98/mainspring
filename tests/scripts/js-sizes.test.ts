@@ -131,6 +131,7 @@ describe('checkBudgets', () => {
 				'ResourcePanel.a.js',
 				'WorkView.a.js',
 				'IssuesView.a.js',
+				'RecordWork.a.js',
 				'HealthPanel.a.js',
 				'compute.a.js',
 				'run-export.a.js',

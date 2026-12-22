@@ -176,7 +176,8 @@ test.describe('tracking', () => {
 		await page.goto(`/app?sample=ui-people${phone(info) ? '' : '&mode=visual&view=gantt'}`);
 		if (phone(info)) await page.locator('#tab-gantt').tap();
 		const row = page.getByRole('row', { name: /Survey/ });
-		await expect(row).toBeVisible({ timeout: READY_TIMEOUT_MS });
+		// The rows are there before the first schedule is.
+		await expect(row).toContainText('Mar 5', { timeout: READY_TIMEOUT_MS });
 		await press(info, row);
 		await expect(page.locator('body')).toContainText(P.beside(60, 100));
 		await shot(page, info, 'gantt');
