@@ -209,6 +209,9 @@
 		background: var(--color-status-ok);
 		box-shadow: 0 0 0 3px var(--color-status-ok-halo);
 	}
+	.state[data-kind='needs-people'] .dot {
+		background: var(--color-diagnostic-warning);
+	}
 	.state[data-kind='errors'] .dot,
 	.state[data-kind='failed'] .dot {
 		border-radius: 1px;

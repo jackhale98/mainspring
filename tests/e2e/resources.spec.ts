@@ -16,6 +16,8 @@
 // - the keyboard path (Enter opens the details with the focus in them), axe in light and dark, and
 //   the phone's path with 44 px targets.
 // Over 400 lines on purpose: one spec file for one view, each test a user path.
+import { PERSON_MAIN, PERSON_OTHER } from '../../src/lib/resources/person-rows';
+import { detailStrings } from '../../src/lib/strings-details';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { reloadFromFailure, trackFailedChunks } from './lib/chunk-failure';
@@ -288,6 +290,29 @@ test('W6: the grip drags a row into the group above (a mouse; a finger after the
 	const into = await changed(page, before);
 	expect(into).toBe(before.replace(GROUP + REV + '\n', INTO));
 	await undoRedo(page, before, into);
+});
+
+test('T41: a person’s details are short rows in a sheet and open fields in the side panel', async ({
+	page,
+}, info) => {
+	await openResources(page, info);
+	const d = await openPerson(page, info, 'ana', 'closed');
+	const shots = process.env['DETAIL_SHOTS'];
+	if (shots) {
+		await page.waitForTimeout(400);
+		await page.screenshot({ path: `${shots}/person-${info.project.name}.png` });
+	}
+	if (!isTouch(info)) {
+		await expect(d.locator('[data-detail]')).toHaveCount(0);
+		for (const name of ['Group', 'Efficiency', 'Rate', 'E-mail'])
+			await expect(d.getByLabel(name, { exact: true }).last()).toBeAttached();
+		return;
+	}
+	await expect(d.locator('[data-detail="group"] summary')).toContainText('Developers');
+	for (const key of PERSON_MAIN) await expect(d.locator(`[data-detail="${key}"]`)).toBeAttached();
+	await d.getByRole('button', { name: detailStrings.add }).tap();
+	for (const key of PERSON_OTHER)
+		await expect(d.locator(`[data-detail="${key}"], [data-offer="${key}"]`), key).toHaveCount(1);
 });
 
 test('W8: the details of a person: efficiency (one undo step), rate, e-mail, managers and group', async ({

@@ -28,7 +28,10 @@ All notable changes to Mainspring are recorded here. The format follows
 - Files that no `include` line reads are marked "Not included". Nothing is deleted.
 - Copy the Gantt as an image, and export the tasks as CSV.
 - Task details are short on a phone: one row for each setting, opened by a tap, and "Add a setting" for the rest. On a
-  desktop every field is open, with its name beside it.
+  desktop every field is open, with its name beside it. A person's details work the same way.
+- On a phone, the Plan tab adds tasks in the list: type a name, then the next one. The first person of a plan is also
+  named before they are added.
+- A task that has an effort and nobody on it yet says that it needs a person, instead of reporting an error.
 - A task's dates open the device's own date picker, with an optional time of day.
 - The list of GitHub repositories links to the page where Mainspring is installed on more of them.
 - The commit message also names progress, sizes, renames, notes and other settings, and changes to people.

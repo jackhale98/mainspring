@@ -65,11 +65,12 @@ export interface AddPersonEnv {
 	select(id: ResourceId): void;
 }
 
-/** Adds a person; the new person's id once it is selected, else null (refused, or another plan). */
-export async function addPersonFlow(env: AddPersonEnv): Promise<ResourceId | null> {
+/** Adds a person named `typed`, whose id the edit API makes from the name; the new person's id once it is selected, else null (refused, or another plan). */
+export async function addPersonFlow(env: AddPersonEnv, typed: string): Promise<ResourceId | null> {
+	const name = typed.trim();
+	if (name === '') return null;
 	const plan = env.plan();
 	if (plan === null) return null;
-	const name = strings.people.none.newPerson;
 	const o = await env.dispatch(
 		{ type: 'addResource', ...addPersonSpot(env.resources()), name },
 		{ label: { text: strings.people.none.label(name), approx: false } },

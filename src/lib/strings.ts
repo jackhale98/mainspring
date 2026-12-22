@@ -380,6 +380,8 @@ export const ganttActionStrings = {
  * one per visual edit, with Undo while it is the newest undo step.
  */
 export const toastStrings = {
+	/** Beside an edit that waits only for people (T40). */
+	needsPeople: 'It needs somebody to do it before the plan can be scheduled.',
 	region: 'Edits',
 	rescheduling: 'Rescheduling…',
 	/** The edit deleted the plan's last task: the plan is empty, which is not an error. */
@@ -664,6 +666,10 @@ export const inspectorStrings = {
 	responsibleNone: 'Nobody',
 	responsibleInherited: (names: string) => `Also responsible, from a parent task: ${names}`,
 	peopleNone: 'Nobody is booked on this task.',
+	/** The task has an effort and nobody on it yet (T40). */
+	peopleNeeded: 'Choose who does this. The plan is scheduled as soon as somebody is on it.',
+	peopleNoneYet:
+		'The plan has no people yet. Add them in People, or give the task a length instead of an effort.',
 	personRemove: (name: string) => `Remove ${name}`,
 	personReplace: (name: string) => `Replace ${name} with…`,
 	personAdd: 'Add a person',
@@ -862,8 +868,8 @@ export const strings = {
 			title: 'No people yet',
 			lead: 'Add the people who do the work. Each one is a resource in the plan.',
 			add: 'Add person',
-			/** The name the new person starts with; the details rename it. */
-			newPerson: 'New person',
+			/** The first person is named before they are added, so that the id follows the name (T39). */
+			name: 'Name',
 			label: (name: string) => `Added ${name}`,
 		},
 	},
@@ -972,6 +978,15 @@ export const strings = {
 		dividerChart: 'Chart',
 	},
 	outline: {
+		/** The new task's name, typed in the list (T38). */
+		adding: {
+			after: (task: string) => `New task after “${task}”`,
+			subtask: (task: string) => `New subtask of “${task}”`,
+			end: 'New task at the end of the plan',
+			placeholder: 'Name',
+			add: 'Add',
+			close: 'Done adding tasks',
+		},
 		title: 'Outline',
 		tasks: 'Tasks',
 		resources: 'Resources',
@@ -1228,6 +1243,7 @@ export const strings = {
 		ok: 'Scheduled',
 		/** A plan with no task: not an error (ADR-0013 #3). */
 		empty: 'No tasks yet',
+		needsPeople: 'Needs a person',
 		errors: 'Scheduled with problems',
 		notScheduled: 'Not scheduled: fix the errors',
 		failed: 'Scheduler failed',

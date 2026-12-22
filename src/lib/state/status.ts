@@ -17,8 +17,12 @@ import type { TjpDiagnostic } from '../tjp/diagnostics';
 import type { RunnerState } from '../workspace/schedule-runner';
 import { isEmptyPlan, isNoTasks } from './empty-plan';
 
-/** `empty`: a plan with no task yet, which is not an error (empty-plan.ts). */
-export type StatusKind = 'booting' | 'idle' | 'scheduling' | 'ok' | 'empty' | 'errors' | 'failed';
+/**
+ * `empty`: a plan with no task yet, which is not an error (empty-plan.ts). `needs-people`: the task
+ * the person is working on has an effort and nobody on it yet (`needsPeopleOf`).
+ */
+export type StatusKind =
+	'booting' | 'idle' | 'scheduling' | 'ok' | 'empty' | 'needs-people' | 'errors' | 'failed';
 
 export interface StatusView {
 	readonly kind: StatusKind;
@@ -180,21 +184,46 @@ const LABELS: Record<StatusKind, string> = {
 	scheduling: strings.status.scheduling,
 	ok: strings.status.ok,
 	empty: strings.status.empty,
+	'needs-people': strings.status.needsPeople,
 	errors: strings.status.errors,
 	failed: strings.status.failed,
 };
+
+/**
+ * Whether the plan does not schedule only because `task` has an effort and nobody on it. That is the
+ * step between giving a task its size and its people, so while the task is selected it is said as
+ * the next thing to do, not as an error (user, 2026-12-22: "it doesn't give you time"). Leaving the
+ * task as it is makes it the error it is. The engine's message names the task by its id.
+ */
+export function needsPeopleOf(
+	s: Pick<RunnerState, 'latest' | 'status'> | null,
+	task: string | null,
+): boolean {
+	const r = s?.latest?.result;
+	if (!s || !r || r.ok || task === null || s.status === 'failed') return false;
+	const errors = r.messages.filter((m) => m.level === 'error' || m.level === 'fatal');
+	return (
+		errors.length > 0 &&
+		errors.every(
+			(m) => m.id === 'effort_no_allocations' && /^Task (\S+) /.exec(m.text)?.[1] === task,
+		)
+	);
+}
 
 export function statusView(
 	s: RunnerState,
 	locale?: string,
 	versions: EngineVersions | null = null,
+	/** `needsPeopleOf` the selected task. */
+	needsPeople = false,
 ): StatusView {
-	const kind = kindOf(s);
+	const own = kindOf(s);
+	const kind = needsPeople && own === 'errors' ? 'needs-people' : own;
 	const empty = kind === 'empty';
 	// An empty plan has no finish (the last good one is from tasks that are gone) and no problem.
 	const finish = empty ? null : s.finish;
 	const diagnostics = empty ? s.diagnostics.filter((d) => !isNoTasks(d)) : s.diagnostics;
-	const errors = empty ? 0 : s.counts.errors;
+	const errors = empty || kind === 'needs-people' ? 0 : s.counts.errors;
 	const warnings = s.counts.warnings;
 	const failure = s.failure ? strings.engine.failure[s.failure.error.kind] : null;
 	return {
@@ -231,6 +260,7 @@ export function statusGlyph(
 	if (v.kind === 'booting' || v.kind === 'idle' || v.kind === 'scheduling') return 'busy';
 	// An empty plan is neutral (a hollow circle): nothing is wrong, and nothing is scheduled.
 	if (v.kind === 'empty') return v.warnings > 0 ? 'warning' : 'empty';
+	if (v.kind === 'needs-people') return 'warning';
 	if (v.kind === 'errors' || v.errors > 0) return 'error';
 	return v.warnings > 0 ? 'warning' : 'ok';
 }

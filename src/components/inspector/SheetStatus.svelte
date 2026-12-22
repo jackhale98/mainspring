@@ -86,6 +86,9 @@
 	.problem .dot {
 		background: var(--color-ruby);
 	}
+	.chip[data-kind='needs-people'] .dot {
+		background: var(--color-diagnostic-warning);
+	}
 	.chip[data-kind='scheduling'] .dot,
 	.chip[data-kind='booting'] .dot,
 	.chip[data-kind='idle'] .dot {

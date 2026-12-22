@@ -23,6 +23,14 @@ export const detailStrings = {
 	/** The time beside a date, and the cross that removes the date. */
 	time: (field: string) => `${field}: time of day (optional)`,
 	clearDate: (field: string) => `Remove the date: ${field}`,
+	/** A person's rows (T41). */
+	asProject: 'As the project',
+	asGroup: (group: string) => `As ${group}`,
+	noDays: 'No working days',
+	noLeaves: 'None',
+	leaves: (n: number) => (n === 1 ? '1 leave' : `${n} leaves`),
+	booked: (hours: string, tasks: number) =>
+		`${hours} in ${tasks === 1 ? '1 task' : `${tasks} tasks`}`,
 	add: 'Add a setting',
 	addLess: 'Fewer settings',
 } as const;

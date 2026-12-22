@@ -372,17 +372,18 @@ test.describe('the view switcher (desktop and tablet)', () => {
 		await expect(none).toHaveCount(0);
 		await chooseView(page, 'Workload');
 
+		await none.getByLabel('Name', { exact: true }).fill('Ana Lima');
 		await page.getByTestId('add-person').click();
-		await expect.poll(() => text(page)).toContain('resource new_person "New person"');
+		await expect.poll(() => text(page)).toContain('resource ana_lima "Ana Lima"');
 		await expect
 			.poll(() => selection(page))
-			.toEqual({ kind: 'resource', id: 'new_person', origin: 'visual' });
+			.toEqual({ kind: 'resource', id: 'ana_lima', origin: 'visual' });
 		// The state goes with the first person; the focus is not dropped on the page.
 		await expect(none).toHaveCount(0);
 		await expect(
 			page.locator('[data-testid="heat-cell"]:focus, [data-testid="workload"]:focus'),
 		).toBeFocused();
-		await expect(page.getByTestId('toast').filter({ hasText: 'Added New person' })).toBeVisible();
+		await expect(page.getByTestId('toast').filter({ hasText: 'Added Ana Lima' })).toBeVisible();
 	});
 
 	test('the Gantt-first load does not fetch the People chunk; opening a view does', async ({
@@ -576,9 +577,10 @@ test.describe('the phone People tab', () => {
 		const none = page.getByTestId('no-people');
 		await expect(none).toBeVisible({ timeout: READY_TIMEOUT_MS });
 		await expect(none).toContainText('No people yet');
+		await none.getByLabel('Name', { exact: true }).fill('Ana Lima');
 		await page.getByTestId('add-person').tap();
-		await expect.poll(() => text(page)).toContain('resource new_person "New person"');
-		await expect.poll(() => selection(page)).toMatchObject({ kind: 'resource', id: 'new_person' });
+		await expect.poll(() => text(page)).toContain('resource ana_lima "Ana Lima"');
+		await expect.poll(() => selection(page)).toMatchObject({ kind: 'resource', id: 'ana_lima' });
 		await expect(none).toHaveCount(0);
 		await expect(content(page)).toBeVisible();
 	});

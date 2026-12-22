@@ -195,7 +195,7 @@ test.describe('Add task (+)', () => {
 });
 
 // The phone's Plan tab has the same control, in the tasks' header (no Gantt is on screen there): it
-// sends `addTask` through the dispatcher, then shows the new task in the Gantt tab's details sheet.
+// asks for the name in the list and adds the task there, without leaving the tab (T38).
 test.describe('Add task (+) on the Plan tab', () => {
 	test.setTimeout(READY_TIMEOUT_MS * 2);
 	test.beforeEach(({ browserName: _b }, info) => {
@@ -203,7 +203,7 @@ test.describe('Add task (+) on the Plan tab', () => {
 	});
 
 	const planAdd = (page: Page) => page.locator('#panel-plan').getByTestId('add-task');
-	const nameField = (page: Page) => page.getByRole('textbox', { name: 'Name', exact: true });
+	const nameField = (page: Page) => page.getByTestId('plan-add-task').getByRole('textbox');
 
 	async function openPlan(page: Page, rig: Rig): Promise<void> {
 		await page.getByRole('tab', { name: 'Plan', exact: true }).tap();
@@ -211,22 +211,24 @@ test.describe('Add task (+) on the Plan tab', () => {
 		void rig;
 	}
 
-	async function expectNameReady(page: Page, key: string): Promise<void> {
-		await expect(page.getByRole('tab', { name: 'Gantt', exact: true })).toHaveAttribute(
+	const form = (page: Page) => page.getByTestId('plan-add-task');
+
+	/** Types the name in the list and adds it: the tab stays, the new row is selected. */
+	async function typeName(page: Page, name: string, key: string): Promise<void> {
+		await expect(nameField(page)).toBeFocused();
+		await nameField(page).fill(name);
+		await form(page).getByRole('button', { name: 'Add', exact: true }).tap();
+		await expect(
+			page.locator('#panel-plan').locator(`[role="treeitem"][data-key="${key}"]`),
+		).toHaveAttribute('aria-selected', 'true', { timeout: READY_TIMEOUT_MS });
+		await expect(page.getByRole('tab', { name: 'Plan', exact: true })).toHaveAttribute(
 			'aria-selected',
 			'true',
 		);
-		await expect(nameField(page)).toBeFocused({ timeout: READY_TIMEOUT_MS });
-		await expect(nameField(page)).toHaveValue('New task');
-		const sel = await nameField(page).evaluate((el: HTMLInputElement) => [
-			el.selectionStart,
-			el.selectionEnd,
-		]);
-		expect(sel).toEqual([0, 'New task'.length]);
-		await expect(page.locator(`[role="row"][data-key="${key}"]`)).toHaveAttribute(
-			'aria-selected',
-			'true',
-		);
+		await expect(page.getByRole('dialog', { name: /Task details/ })).toHaveCount(0);
+		// Ready for the next one, after this one.
+		await expect(nameField(page)).toHaveValue('');
+		await expect(nameField(page)).toBeFocused();
 	}
 
 	test('nothing selected: adds at the end of the plan; Undo removes it', async ({ page }, info) => {
@@ -238,7 +240,7 @@ test.describe('Add task (+) on the Plan tab', () => {
 		expect(box?.width).toBeGreaterThanOrEqual(44);
 		expect(box?.height).toBeGreaterThanOrEqual(44);
 		await planAdd(page).tap();
-		await expectNameReady(page, 'task:new_task');
+		await typeName(page, 'New task', 'task:new_task');
 		const after = (await rig.text()) + (await rig.text('lib/build.tji'));
 		expect(after).toContain('task new_task "New task"');
 		await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
@@ -258,7 +260,7 @@ test.describe('Add task (+) on the Plan tab', () => {
 		await expect(planAdd(page)).toHaveAttribute('aria-haspopup', 'menu');
 		await planAdd(page).tap();
 		await page.getByRole('menuitem', { name: 'Add task after' }).tap();
-		await expectNameReady(page, 'task:new_task');
+		await typeName(page, 'New task', 'task:new_task');
 		expect(await rig.text()).toBe(
 			before.replace(
 				'  responsible dev1\n}\n\n',
@@ -356,7 +358,7 @@ test.describe('Add task (+) on the Plan tab', () => {
 		await page.locator('#panel-plan').locator('[role="treeitem"][data-key="task:design"]').tap();
 		await planAdd(page).tap();
 		await page.getByRole('menuitem', { name: 'Add subtask' }).tap();
-		await expectNameReady(page, 'task:design.new_task');
+		await typeName(page, 'New task', 'task:design.new_task');
 		expect(await rig.text()).toBe(
 			before.replace(
 				'    depends !docs\n  }\n}\n',
@@ -368,25 +370,33 @@ test.describe('Add task (+) on the Plan tab', () => {
 		await expect.poll(() => rig.text()).toBe(before);
 	});
 
-	test('the toast and History say "Added New task", then the rename', async ({ page }, info) => {
+	test('several in a row: each goes after the last, its id from its name; Escape ends it', async ({
+		page,
+	}, info) => {
 		const rig = await Rig.open(page, info);
 		await openPlan(page, rig);
+		await page.locator('#panel-plan').locator('[role="treeitem"][data-key="task:design"]').tap();
 		await planAdd(page).tap();
-		await expectNameReady(page, 'task:new_task');
-		await expect(rig.edited.last()).toContainText('Added New task');
-		await page.keyboard.type('Write the specs');
-		await page.keyboard.press('Enter');
-		await expect
-			.poll(async () =>
-				((await rig.text()) + (await rig.text('lib/build.tji'))).includes('"Write the specs"'),
-			)
-			.toBe(true);
+		await page.getByRole('menuitem', { name: 'Add subtask' }).tap();
+		await expect(form(page)).toContainText('New subtask of');
+		// The whole form is inside the list, the cross too.
+		const cross = await form(page).getByRole('button', { name: 'Done adding tasks' }).boundingBox();
+		const list = await page.locator('#panel-plan').boundingBox();
+		expect((cross?.x ?? 0) + (cross?.width ?? 0)).toBeLessThanOrEqual(
+			(list?.x ?? 0) + (list?.width ?? 0) - 8,
+		);
+		await typeName(page, 'Write the specs', 'task:design.write_the_specs');
+		await expect(form(page)).toContainText('New task after “Write the specs”');
+		await typeName(page, 'Review them', 'task:design.review_them');
+		expect(await rig.text()).toContain(
+			'  task write_the_specs "Write the specs"\n  task review_them "Review them"\n',
+		);
+		await nameField(page).press('Escape');
+		await expect(form(page)).toHaveCount(0);
 		await openHistoryFromUndo(page);
-		const sheet = page.getByRole('dialog', { name: 'History' });
-		await expect(sheet).toBeVisible();
-		const entries = sheet.getByTestId('history-entry');
-		await expect(entries.nth(0)).toContainText('Renamed New task to Write the specs');
-		await expect(entries.nth(1)).toContainText('Added New task');
+		const entries = page.getByRole('dialog', { name: 'History' }).getByTestId('history-entry');
+		await expect(entries.nth(0)).toContainText('Added Review them');
+		await expect(entries.nth(1)).toContainText('Added Write the specs');
 	});
 
 	test('the tree shows what the app has selected, and + adds after that', async ({
@@ -408,32 +418,13 @@ test.describe('Add task (+) on the Plan tab', () => {
 		await expect(item('task:spike')).toHaveAttribute('aria-selected', 'false');
 		await planAdd(page).tap();
 		await page.getByRole('menuitem', { name: 'Add task after' }).tap();
-		await expectNameReady(page, 'task:new_task');
+		await typeName(page, 'New task', 'task:new_task');
 		expect(await rig.text()).toBe(
 			before.replace(
 				'  responsible dev1\n}\n\n',
 				'  responsible dev1\n}\n\ntask new_task "New task"\n\n',
 			),
 		);
-	});
-
-	test('a person who has gone to another tab is not pulled back to the Gantt', async ({
-		page,
-	}, info) => {
-		const rig = await Rig.open(page, info);
-		const rev = await rig.revision();
-		await openPlan(page, rig);
-		await planAdd(page).tap();
-		await page.getByRole('tab', { name: 'Text', exact: true }).tap();
-		await rig.rescheduled(rev);
-		// A pull back to the Gantt would come after the edit has settled: look after that.
-		await quietAfter(page);
-		await expect(page.getByRole('tab', { name: 'Text', exact: true })).toHaveAttribute(
-			'aria-selected',
-			'true',
-		);
-		await expect(page.getByRole('dialog', { name: /Task details/ })).toHaveCount(0);
-		expect((await rig.text('lib/build.tji')) + (await rig.text())).toContain('task new_task');
 	});
 });
 

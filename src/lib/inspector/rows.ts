@@ -30,8 +30,8 @@ export type MainRow = (typeof MAIN_ROWS)[number];
 export type OtherRow = (typeof OTHER_ROWS)[number];
 export type RowKey = MainRow | OtherRow;
 
-export interface RowFact {
-	readonly key: RowKey;
+export interface RowFact<K extends string = RowKey> {
+	readonly key: K;
 	readonly label: string;
 	readonly value: string;
 	/** Nothing in the plan says this: the value is the default, or "Not set". */

@@ -55,6 +55,11 @@ export interface AddFlowEnv {
 	 * the person went elsewhere meanwhile, so nothing more is done.
 	 */
 	show?: (key: string) => Promise<boolean>;
+	/**
+	 * The Plan tab's own add (T38): the person typed this name, and stays in the list. Nothing waits
+	 * for the schedule and no details open.
+	 */
+	name?: string;
 	/** Waits before looking again for the new node (the index follows the text a moment later). */
 	pause?: () => Promise<void>;
 }
@@ -109,7 +114,7 @@ async function run(env: AddFlowEnv, mode: AddMode): Promise<string | null> {
 		return null;
 	}
 	const anchor = id;
-	const o = await env.add({ anchor, mode, name: gestureStrings.row.newTask });
+	const o = await env.add({ anchor, mode, name: env.name ?? gestureStrings.row.newTask });
 	if (o.status !== 'applied' || env.plan() !== plan) return null;
 	const header = env.headerOf(o.edit);
 	// The new task's key is named from the edit as it was made: its parent is the edit's, which
@@ -119,8 +124,10 @@ async function run(env: AddFlowEnv, mode: AddMode): Promise<string | null> {
 		header === null || made.type !== 'addTask' ? null : newTaskKeyFromHeader(header, made.parent);
 	if (key === null) return null;
 	// The details need the task in the schedule's model: wait for the result that includes the edit.
-	const s = await o.settled;
-	if (s.status === 'undone' || s.status === 'dropped' || s.status === 'failed') return null;
+	if (env.name === undefined) {
+		const s = await o.settled;
+		if (s.status === 'undone' || s.status === 'dropped' || s.status === 'failed') return null;
+	}
 	const pause = env.pause ?? defaultPause;
 	for (let i = 0; i < LOOKS; i++) {
 		if (env.plan() !== plan) return null;
@@ -129,7 +136,7 @@ async function run(env: AddFlowEnv, mode: AddMode): Promise<string | null> {
 			if (env.plan() !== plan) return null;
 			app.selectTask(key);
 			env.reveal(key);
-			app.inspector.focusName();
+			if (env.name === undefined) app.inspector.focusName();
 			return key;
 		}
 		await pause();

@@ -115,7 +115,7 @@ import {
 } from './selection.svelte';
 
 export type { SourceMark };
-import { statusView, type StatusView } from './status';
+import { needsPeopleOf, statusView, type StatusView } from './status';
 import { browserStorage, LAST_PLAN_KEY, readPref, writePref } from './storage';
 import { MARKER_KEY } from '../storage/marker';
 import type { ListedStorage } from './storage';
@@ -375,14 +375,23 @@ export class AppState implements AppStorageState {
 				})
 			: EMPTY_OUTLINE,
 	);
-	/** Error counts per outline node, for the badges. */
+	/** The selected task, when the plan waits only for somebody to do it (`needsPeopleOf`). */
+	readonly needsPeople = $derived<string | null>(
+		needsPeopleOf(this.run, this.selection.task) ? this.selection.task : null,
+	);
+	/** Error counts per outline node, for the badges; none for the size that waits for its people. */
 	readonly errors = $derived(
-		errorCounts([...this.outline.tasks, ...this.outline.resources], this.diagnostics),
+		errorCounts(
+			[...this.outline.tasks, ...this.outline.resources],
+			this.needsPeople === null ? this.diagnostics : this.localDiagnostics,
+		),
 	);
 	/** The engine's versions, once it has booted (the status strip shows them). */
 	engineVersions = $state.raw<EngineVersions | null>(null);
 	readonly status = $derived<StatusView | null>(
-		this.run ? statusView(this.run, undefined, this.engineVersions) : null,
+		this.run
+			? statusView(this.run, undefined, this.engineVersions, this.needsPeople !== null)
+			: null,
 	);
 
 	/** Intl-backed zone data for the index: zone names and zone-dependent value checks. */

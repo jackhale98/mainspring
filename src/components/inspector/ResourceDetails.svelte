@@ -1,10 +1,15 @@
-<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<!-- SPDX-License-Identifier: GPL-2.0-or-later 
+	Over 400 lines: the fields are one snippet drawn in two layouts, with the edits each one sends beside it.
+-->
 <!--
 	A person's details (phase-3.md 9.6, 7.1 W6 to W8): name and id, group, efficiency (a stepper in
 	0.05 steps), rate, e-mail, managers, working hours, leaves and the tasks booked. It only draws what
 	lib/resources/person.ts read and sends what the person changes through the edit dispatcher; it
 	never changes the schedule. A person declared with a macro is shown read-only with the way to their
 	text.
+
+	On a desktop every field is open with its name beside it; in the sheet of a phone or a tablet they
+	are short rows that open in place (ShortRows.svelte, lib/resources/person-rows.ts; phase-4.md 39, T41).
 
 	Fields follow the Phase 2 rules: an inherited value says where from (and a value typed here is
 	written on the person itself), a text-only one is off with its reason and "Show in text", and every
@@ -29,6 +34,8 @@
 		renameEdit,
 	} from '../../lib/resources/person-edit';
 	import type { PersonDetails } from '../../lib/resources/person';
+	import { personRows, type PersonRow } from '../../lib/resources/person-rows';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { groupChoices, planGroupSelect } from '../../lib/resources/regroup';
 	import { readBeforeOf, sameFileBefore } from '../../lib/resources/sites';
 	import { hoursText, treeOf } from '../../lib/resources/rows';
@@ -40,6 +47,7 @@
 	import ManagersField from './ManagersField.svelte';
 	import ResourceLeaves from './ResourceLeaves.svelte';
 	import Select from '../ui/Select.svelte';
+	import ShortRows from './ShortRows.svelte';
 	import Stepper from './Stepper.svelte';
 	import WorkingHoursEditor from './WorkingHoursEditor.svelte';
 
@@ -49,7 +57,8 @@
 		onaddleave: () => void;
 	}
 	let { d, onaddleave }: Props = $props();
-	const { app, actions, showInText } = getInspector();
+	const ctx = getInspector();
+	const { app, actions, showInText } = ctx;
 	const F = R.details.field;
 	const uid = $props.id();
 
@@ -162,55 +171,53 @@
 		if (await ok(actions.edit(e))) app.selection.clear();
 	}
 	const locked = $derived(d.declaration !== null);
+
+	// --- The short rows (a sheet, T41).
+	const rows = $derived(
+		personRows({
+			d,
+			week,
+			leaves: (index?.leaves ?? [])
+				.filter((l) => l.scope.kind === 'resource' && l.scope.resource === d.id)
+				.reduce((n, l) => n + l.items.length, 0),
+			nameOf: (id) => index?.resources.get(id)?.name ?? id,
+		}),
+	);
+	const open = new SvelteSet<PersonRow>();
+	const added = new SvelteSet<PersonRow>();
 </script>
 
-<div class="person" data-testid="person-details">
-	{#if locked}
-		<p class="notice">{R.details.declarationTextOnly}</p>
-	{/if}
-	<Field label={F.name}>
-		{#snippet children({ id, disabled, describedby })}
-			<CommitInput
-				{id}
-				value={name}
-				disabled={disabled || locked}
-				{describedby}
-				oncommit={rename}
-			/>
-		{/snippet}
-	</Field>
-	<p class="id"><span class="k">{F.id}</span> <code>{d.id}</code></p>
-
-	<Field label={F.group}>
-		{#snippet children({ id, disabled, describedby })}
-			<Select
-				{id}
-				value={d.group?.id ?? ''}
-				options={groups}
-				disabled={disabled || locked}
-				aria-describedby={describedby}
-				onchange={regroup}
-			/>
-		{/snippet}
-	</Field>
-	<div class="order" role="group" aria-label={R.details.order}>
-		<button
-			type="button"
-			class="button"
-			data-testid="person-up"
-			disabled={locked || !can.up}
-			onclick={() => move('up')}>{gestureStrings.row.up}</button
-		>
-		<button
-			type="button"
-			class="button"
-			data-testid="person-down"
-			disabled={locked || !can.down}
-			onclick={() => move('down')}>{gestureStrings.row.down}</button
-		>
-	</div>
-
-	<div class="pair">
+{#snippet editor(key: PersonRow)}
+	{#if key === 'group'}
+		<Field label={F.group}>
+			{#snippet children({ id, disabled, describedby })}
+				<Select
+					{id}
+					value={d.group?.id ?? ''}
+					options={groups}
+					disabled={disabled || locked}
+					aria-describedby={describedby}
+					onchange={regroup}
+				/>
+			{/snippet}
+		</Field>
+		<div class="order" role="group" aria-label={R.details.order}>
+			<button
+				type="button"
+				class="button"
+				data-testid="person-up"
+				disabled={locked || !can.up}
+				onclick={() => move('up')}>{gestureStrings.row.up}</button
+			>
+			<button
+				type="button"
+				class="button"
+				data-testid="person-down"
+				disabled={locked || !can.down}
+				onclick={() => move('down')}>{gestureStrings.row.down}</button
+			>
+		</div>
+	{:else if key === 'efficiency'}
 		<Field
 			label={F.efficiency}
 			state={d.efficiency}
@@ -234,6 +241,7 @@
 				/>
 			{/snippet}
 		</Field>
+	{:else if key === 'rate'}
 		<Field
 			label={F.rate}
 			state={d.rate}
@@ -252,42 +260,32 @@
 				/>
 			{/snippet}
 		</Field>
-	</div>
-	<Field label={F.email} state={d.email} hint={R.details.emailHint} onshow={showInText}>
-		{#snippet children({ id, disabled, describedby })}
-			<CommitInput
-				{id}
-				value={text(d.email)}
-				disabled={disabled || locked}
-				{describedby}
-				oncommit={email}
-			/>
-		{/snippet}
-	</Field>
-
-	<section aria-labelledby="{uid}-managers">
-		<h3 id="{uid}-managers">{F.managers}</h3>
+	{:else if key === 'email'}
+		<Field label={F.email} state={d.email} hint={R.details.emailHint} onshow={showInText}>
+			{#snippet children({ id, disabled, describedby })}
+				<CommitInput
+					{id}
+					value={text(d.email)}
+					disabled={disabled || locked}
+					{describedby}
+					oncommit={email}
+				/>
+			{/snippet}
+		</Field>
+	{:else if key === 'managers'}
 		<ManagersField {d} />
-	</section>
-
-	{#if week}
-		<section aria-label={R.details.section.hours}>
+	{:else if key === 'hours'}
+		{#if week}
 			<WorkingHoursEditor
 				scope={{ kind: 'resource', resource: d.id }}
 				who={d.name}
 				reading={week}
 				from={d.group?.name ?? null}
 			/>
-		</section>
-	{/if}
-
-	<section aria-labelledby="{uid}-leaves">
-		<h3 id="{uid}-leaves">{R.details.section.leaves}</h3>
+		{/if}
+	{:else if key === 'leaves'}
 		<ResourceLeaves id={d.id} name={d.name} onadd={onaddleave} />
-	</section>
-
-	<section aria-labelledby="{uid}-booked">
-		<h3 id="{uid}-booked">{R.details.section.booked}</h3>
+	{:else}
 		{#if d.booked.length === 0}
 			<p class="none">{R.details.booked.none}</p>
 		{:else}
@@ -298,9 +296,52 @@
 			</ul>
 			<p class="none">{R.details.booked.total(hoursText(d.bookedMinutes))}</p>
 		{/if}
-	</section>
+	{/if}
+{/snippet}
 
-	<div class="source">
+<div class="person" data-testid="person-details" data-beside={ctx.short ? undefined : ''}>
+	{#if locked}
+		<p class="notice">{R.details.declarationTextOnly}</p>
+	{/if}
+	<div class="who" data-beside>
+		<Field label={F.name}>
+			{#snippet children({ id, disabled, describedby })}
+				<CommitInput
+					{id}
+					value={name}
+					disabled={disabled || locked}
+					{describedby}
+					oncommit={rename}
+				/>
+			{/snippet}
+		</Field>
+		<p class="id"><span class="k">{F.id}</span> <code>{d.id}</code></p>
+	</div>
+
+	{#if ctx.short}
+		<ShortRows {rows} {open} {added} {editor} />
+	{:else}
+		{#each ['group', 'efficiency', 'rate', 'email'] as const as key (key)}
+			{@render editor(key)}
+		{/each}
+		<section aria-labelledby="{uid}-managers">
+			<h3 id="{uid}-managers">{F.managers}</h3>
+			{@render editor('managers')}
+		</section>
+		{#if week}
+			<section aria-label={R.details.section.hours}>{@render editor('hours')}</section>
+		{/if}
+		<section aria-labelledby="{uid}-leaves">
+			<h3 id="{uid}-leaves">{R.details.section.leaves}</h3>
+			{@render editor('leaves')}
+		</section>
+		<section aria-labelledby="{uid}-booked">
+			<h3 id="{uid}-booked">{R.details.section.booked}</h3>
+			{@render editor('booked')}
+		</section>
+	{/if}
+
+	<div class="source" class:lines={ctx.short}>
 		<button type="button" class="button" onclick={() => showInText(d.sym.decl.header)}>
 			{S.showInText}
 		</button>
@@ -338,22 +379,21 @@
 		font-size: var(--text-sm);
 		font-weight: 600;
 	}
-	.pair {
+	.who {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-		gap: var(--space-3);
-	}
-	.id {
-		display: flex;
 		gap: var(--space-2);
+	}
+	/* In line with the name above it (Field.svelte, `data-beside`). */
+	.id {
+		display: grid;
+		grid-template-columns: 6.5rem minmax(0, 1fr);
+		column-gap: var(--space-3);
 		align-items: baseline;
 		margin: 0;
 		font-size: var(--text-sm);
 	}
 	.id .k {
 		color: var(--color-text-muted);
-		font-size: var(--text-label);
-		font-weight: 600;
 	}
 	code {
 		font-family: var(--font-mono);
@@ -379,8 +419,20 @@
 	.order {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-2);
+		gap: var(--space-3);
+		margin-block-start: var(--space-3);
+	}
+	/* Under the group's list, in the fields' column (Field.svelte, `data-beside`). */
+	.person[data-beside] > .order {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
 		margin-block-start: calc(-1 * var(--space-2));
+		margin-inline-start: calc(6.5rem + var(--space-3));
+	}
+	.order .button {
+		padding-inline: var(--space-3);
+		border-radius: var(--radius-md);
+		white-space: nowrap;
 	}
 	.button:disabled {
 		opacity: 0.55;
@@ -389,9 +441,25 @@
 	.source {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-2);
+		gap: var(--space-3);
 		padding-block-start: var(--space-3);
 		border-block-start: 1px solid var(--color-border);
+	}
+	/* In the sheet: one list with the settings above, not a group of buttons. */
+	.source.lines {
+		display: grid;
+		gap: 0;
+		padding: 0;
+	}
+	.source.lines .button {
+		min-block-size: 3rem;
+		padding-inline: 0;
+		border: 0;
+		border-block-end: 1px solid var(--color-border);
+		border-radius: 0;
+		background: transparent;
+		font-size: inherit;
+		text-align: start;
 	}
 	.button {
 		min-block-size: var(--size-control);

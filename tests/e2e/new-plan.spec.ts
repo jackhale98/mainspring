@@ -4,6 +4,7 @@
 // validates the name and creates the header-only plan, listed as "Name (new)"; the + adds the
 // first task, the name is typed, and the schedule runs; replacing an edited new plan with a
 // sample asks first. The screenshots are new-plan-screenshots.spec.ts.
+import { openSettings } from './lib/details-rig';
 import { expect, test, type Page } from '@playwright/test';
 import { READY_TIMEOUT_MS, isTouch } from './lib/gantt-rig';
 import {
@@ -218,11 +219,37 @@ test.describe('New plan', () => {
 		const plan = page.locator('#panel-plan');
 		await expect(plan.getByTestId('empty-state')).toBeVisible();
 		await plan.getByTestId('empty-add-task').tap();
-		// The flow takes the person to the Gantt tab, where the details open on the new task.
-		await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toBeFocused({
-			timeout: READY_TIMEOUT_MS,
-		});
-		await expect.poll(() => text(page)).toContain('task new_task "New task"');
+		// The name is asked for in the list, and the list stays (phase-4.md 39, T38).
+		const name = plan.getByTestId('plan-add-task').getByRole('textbox');
+		await expect(name).toBeFocused({ timeout: READY_TIMEOUT_MS });
+		await name.fill('Paint the wall');
+		await name.press('Enter');
+		await expect.poll(() => text(page)).toContain('task paint_the_wall "Paint the wall"');
+		await expect(plan.getByRole('treeitem', { name: /Paint the wall/ })).toBeVisible();
+		await expect(page.getByRole('tab', { name: 'Plan', exact: true })).toHaveAttribute(
+			'aria-selected',
+			'true',
+		);
+
+		// An effort with nobody on it is the next step, not an error (T40).
+		await page.getByRole('button', { name: 'Done adding tasks' }).tap();
+		await plan.getByRole('button', { name: 'Details', exact: true }).tap();
+		const details = page.getByRole('dialog', { name: /Task details/ });
+		await openSettings(details, 'size');
+		const size = details.locator('[data-detail="size"]');
+		await size.getByLabel('Kind of size').selectOption('effort');
+		await size.getByRole('textbox').first().fill('3d');
+		await size.getByRole('textbox').first().press('Enter');
+		await expect.poll(() => text(page)).toContain('effort 3d');
+		await expect(details.getByTestId('people-needed')).toBeVisible({ timeout: READY_TIMEOUT_MS });
+		await expect(page.getByTestId('status-button')).toHaveAttribute('data-glyph', 'warning');
+		await expect(page.getByTestId('toast').filter({ visible: true })).toHaveCount(0);
+		await expect(plan.getByRole('treeitem')).not.toContainText('error');
+		await expect(details).not.toContainText('milestone');
+		if (process.env['DETAIL_SHOTS'])
+			await page.screenshot({
+				path: `${process.env['DETAIL_SHOTS']}/needs-people-${info.project.name}.png`,
+			});
 	});
 
 	test('None (UTC) writes no time zone line', async ({ page }, info) => {

@@ -13,6 +13,7 @@
 // Over 400 lines on purpose: one describe per bug, each with its device skips and its own setup
 // (a plan, a stubbed keyboard, a blind `getComputedStyle`), and the six share nothing else; the
 // recorder and the checks they use are in lib/sheet-rig.ts.
+import { openSettings } from './lib/details-rig';
 import path from 'node:path';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { REPO } from '../golden/corpus';
@@ -148,6 +149,7 @@ test.describe('1. the task details sheet slides to full height and away', () => 
 	}) => {
 		await page.emulateMedia({ colorScheme: 'dark' });
 		const panel = await openDetails(page);
+		await openSettings(panel, 'waitsFor');
 		await page.getByRole('button', { name: 'Add a task this one waits for' }).click();
 		const search = page.getByRole('combobox', { name: 'Find a task this one waits for' });
 		await search.tap();

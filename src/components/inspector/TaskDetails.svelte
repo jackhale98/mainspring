@@ -3,7 +3,7 @@
 	The task inspector's body (phase-2.md 9.3; phase-4.md 39, T34): name and id, size, what the
 	scheduler made of the task, people, dates, options, flags and links. On a desktop, a side panel
 	with every field open and its name beside it. In the sheet of a phone or a tablet, short rows
-	(DetailRow.svelte, lib/inspector/rows.ts): what matters first, then what the plan sets, each opened
+	(ShortRows.svelte, lib/inspector/rows.ts): what matters first, then what the plan sets, each opened
 	by a tap to the same editors, and "Add a setting" for the rest; so no setting is missing. It only draws what lib/inspector/task.ts read
 	and sends what the person changes through the edit dispatcher; it never changes the schedule.
 	A task declared with a macro is shown read-only with the way to its text.
@@ -16,18 +16,17 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import { tick, untrack } from 'svelte';
 	import { formatMinutes } from '../../lib/gantt/ticks';
-	import { taskRows, type RowFact, type RowKey } from '../../lib/inspector/rows';
-	import { detailStrings as D } from '../../lib/strings-details';
+	import { taskRows, type RowKey } from '../../lib/inspector/rows';
 	import CommitInput from './CommitInput.svelte';
 	import { getInspector } from './context';
 	import DatesSection from './DatesSection.svelte';
 	import DependencyList from './DependencyList.svelte';
-	import DetailRow from './DetailRow.svelte';
 	import Field from './Field.svelte';
 	import FlagsField from './FlagsField.svelte';
 	import OptionsSection from './OptionsSection.svelte';
 	import PeopleSection from './PeopleSection.svelte';
 	import ScheduleBlock from './ScheduleBlock.svelte';
+	import ShortRows from './ShortRows.svelte';
 	import SizeSection from './SizeSection.svelte';
 
 	interface Props {
@@ -81,24 +80,6 @@
 	const open = new SvelteSet<RowKey>(untrack(() => (d.openEnded ? ['size' as const] : [])));
 	/** The settings picked from "Add a setting": they stay while the task is selected, also when empty. */
 	const added = new SvelteSet<RowKey>();
-	/** What was set when the task was selected keeps its row when it is cleared, for the same reason. */
-	$effect.pre(() => {
-		for (const r of rows.other) if (!r.unset) untrack(() => added.add(r.key));
-	});
-	const shown = $derived([...rows.main, ...rows.other.filter((r) => !r.unset || added.has(r.key))]);
-	const offers = $derived(rows.other.filter((r) => r.unset && !added.has(r.key)));
-	let adding = $state(false);
-	let body: HTMLDivElement | undefined = $state();
-
-	async function add(key: RowKey): Promise<void> {
-		added.add(key);
-		open.add(key);
-		adding = false;
-		await tick();
-		const row = body?.querySelector<HTMLElement>(`[data-detail="${key}"]`);
-		row?.querySelector('summary')?.focus();
-		row?.scrollIntoView({ block: 'nearest' });
-	}
 	// What the app asks of a section opens its row first: the size ("Set effort"), a link to add, and
 	// "Why here?". The section takes the request itself once it is mounted.
 	$effect(() => {
@@ -112,6 +93,15 @@
 			});
 		}
 		if (why?.task === d.id) untrack(() => open.add('schedule'));
+	});
+	let body: HTMLDivElement | undefined = $state();
+	// An effort with nobody on it: the next step is who, so that row opens (T40).
+	$effect(() => {
+		if (!ctx.short || app.needsPeople !== d.id) return;
+		untrack(() => open.add('people'));
+		void tick().then(() =>
+			body?.querySelector('[data-detail="people"]')?.scrollIntoView({ block: 'nearest' }),
+		);
 	});
 	/** The size row opens for a "Set effort": its field is not there yet to take the focus itself. */
 	let sizeWanted = $state(false);
@@ -149,19 +139,6 @@
 	{/if}
 {/snippet}
 
-{#snippet row(r: RowFact)}
-	<DetailRow
-		name={r.key}
-		label={r.label}
-		value={r.value}
-		muted={r.unset}
-		open={open.has(r.key)}
-		onopen={(on) => void (on ? open.add(r.key) : open.delete(r.key))}
-	>
-		{@render editor(r.key)}
-	</DetailRow>
-{/snippet}
-
 <div class="task" bind:this={body} data-beside={ctx.short ? undefined : ''}>
 	{#if d.declaration}
 		<p class="notice">{S.declarationTextOnly}</p>
@@ -182,35 +159,7 @@
 	</div>
 
 	{#if ctx.short && d.declaration === null}
-		<div class="rows">
-			{#each shown as r (r.key)}{@render row(r)}{/each}
-			{#if offers.length > 0}
-				<button
-					type="button"
-					class="line-button add"
-					aria-expanded={adding}
-					onclick={() => (adding = !adding)}
-				>
-					{adding ? D.addLess : D.add}
-				</button>
-				{#if adding}
-					<ul class="offers">
-						{#each offers as r (r.key)}
-							<li>
-								<button
-									type="button"
-									class="line-button"
-									data-offer={r.key}
-									onclick={() => void add(r.key)}
-								>
-									{r.label}
-								</button>
-							</li>
-						{/each}
-					</ul>
-				{/if}
-			{/if}
-		</div>
+		<ShortRows {rows} {open} {added} {editor} />
 	{:else}
 		{#if d.declaration === null}
 			<section aria-labelledby="{d.id}-size">
@@ -304,39 +253,6 @@
 	code {
 		font-family: var(--font-mono);
 		overflow-wrap: anywhere;
-	}
-	.rows,
-	.offers {
-		display: grid;
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-	.rows {
-		border-block-start: 1px solid var(--color-border);
-	}
-	.line-button {
-		inline-size: 100%;
-		min-block-size: 3rem;
-		padding: var(--space-2) 0;
-		border: 0;
-		border-block-end: 1px solid var(--color-border);
-		background: transparent;
-		color: var(--color-text);
-		font: inherit;
-		text-align: start;
-		cursor: pointer;
-	}
-	.line-button.add {
-		color: var(--color-accent);
-		font-weight: 600;
-	}
-	.offers .line-button {
-		padding-inline-start: var(--space-4);
-	}
-	.line-button:focus-visible {
-		outline: 2px solid var(--color-focus);
-		outline-offset: 1px;
 	}
 	.notice {
 		margin: 0;

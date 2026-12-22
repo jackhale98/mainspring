@@ -24,7 +24,7 @@
 			| {
 					hasSelection: boolean;
 					canSubtask: boolean;
-					onadd: (mode: AddMode) => Promise<unknown> | void;
+					onadd: (mode: AddMode, name: string) => Promise<string | null>;
 			  }
 			| undefined;
 		/** The empty state's pointer to Text (the phone's Plan tab: the editor is another tab). */
@@ -51,9 +51,15 @@
 	// The rows' second line and the selected row's actions (the Plan tab) load with the tab: a first
 	// load has none of them.
 	const fetchPlanTab = () =>
-		Promise.all([import('../lib/state/outline-facts'), import('./PlanActions.svelte')]).then(
-			([facts, actions]) => ({ rowFacts: facts.rowFacts, PlanActions: actions.default }),
-		);
+		Promise.all([
+			import('../lib/state/outline-facts'),
+			import('./PlanActions.svelte'),
+			import('./PlanAddTask.svelte'),
+		]).then(([facts, actions, form]) => ({
+			rowFacts: facts.rowFacts,
+			PlanActions: actions.default,
+			PlanAddTask: form.default,
+		}));
 	let lazy = $state.raw<Awaited<ReturnType<typeof fetchPlanTab>> | null>(null);
 	$effect(() => {
 		if (!selectOnly || lazy) return;
@@ -63,14 +69,42 @@
 			() => undefined,
 		);
 	});
+	/** The name of a new task is being typed (T38): where it goes. */
+	let adding = $state<AddMode | null>(null);
+	const beside = $derived(
+		app.selectedTask === null ? null : (app.outline.byKey.get(app.selectedTask) ?? null),
+	);
+	async function addNamed(mode: AddMode, name: string): Promise<string | null> {
+		const key = (await add?.onadd(mode, name)) ?? null;
+		// The next one goes after the one just added, a subtask's sibling too.
+		if (key !== null) adding = 'after';
+		return key;
+	}
+	// The form of a selected task that went away has no place.
+	$effect(() => {
+		if (adding === 'subtask' && beside === null) adding = null;
+	});
 	const facts = $derived<((id: string) => RowFacts) | null>(
 		lazy ? lazy.rowFacts(app.run?.lastGood?.result ?? null, app.index) : null,
 	);
 </script>
 
 {#snippet taskActions(node: OutlineNode, stop: boolean, labelId: string)}
-	{#if lazy && ondetails}
+	{#if lazy && adding}
+		{@render form(node)}
+	{:else if lazy && ondetails}
 		<lazy.PlanActions {app} {node} {stop} {labelId} {ondetails} />
+	{/if}
+{/snippet}
+
+{#snippet form(node: OutlineNode | null)}
+	{#if lazy && adding}
+		<lazy.PlanAddTask
+			mode={adding}
+			beside={node && (node.name ?? node.localId)}
+			onadd={addNamed}
+			onclose={() => (adding = null)}
+		/>
 	{/if}
 {/snippet}
 
@@ -85,13 +119,20 @@
 		{#if add}
 			<div class="head">
 				<h3 id="outline-tasks">{strings.outline.tasks}</h3>
-				<AddTaskMenu {...add} align="end" />
+				<AddTaskMenu
+					hasSelection={add.hasSelection}
+					canSubtask={add.canSubtask}
+					onadd={(mode) => void (adding = mode)}
+					align="end"
+				/>
 			</div>
 		{:else}
 			<h3 id="outline-tasks">{strings.outline.tasks}</h3>
 		{/if}
 		{#if add && app.emptyPlan}
-			<EmptyState {app} onadd={() => add.onadd('after')} {ontext} />
+			{#if adding}{@render form(null)}{:else}
+				<EmptyState {app} onadd={() => void (adding = 'after')} {ontext} />
+			{/if}
 		{:else}
 			<OutlineTree
 				label={strings.outline.tasks}
@@ -107,6 +148,7 @@
 				actions={ondetails && lazy && !app.readOnly ? taskActions : undefined}
 				view={views?.tasks}
 			/>
+			{#if beside === null}{@render form(null)}{/if}
 		{/if}
 	</section>
 	{#if showResources}

@@ -387,14 +387,14 @@
 	}
 
 	/**
-	 * Add task (+) on the phone's Plan tab, where no Gantt is mounted: the same flow as the Gantt's
-	 * (gantt/add-task-flow.ts), through the dispatcher's `addTask`. The details are the Gantt tab's
-	 * sheet, so the new task is shown there once it is in the model.
+	 * Add task (+) on the phone's Plan tab: the list asks for the name in place (PlanAddTask.svelte), and
+	 * the task is added and selected there (T38; user, 2026-12-22). The Gantt's own flow, without its details.
 	 */
-	function addFromPlan(mode: AddMode): Promise<string | null> {
+	function addFromPlan(mode: AddMode, name: string): Promise<string | null> {
 		return addTaskFlow(
 			{
 				app,
+				name,
 				plan: () => app.edits,
 				headerOf: (edit) => headerAfter(app, edit),
 				add: (a) =>
@@ -402,18 +402,6 @@
 						? app.edits.dispatchPlan(addTaskPlan(a.anchor, a.mode, a.name))
 						: Promise.resolve({ status: 'cancelled' }),
 				reveal: () => undefined,
-				show: async (key) => {
-					// Only while the person is still on the Plan tab: not pulled away from another one.
-					if (app.phoneTab !== 'plan') return false;
-					planViews.tasks.selected = key;
-					planViews.tasks.focus = key;
-					app.phoneTab = 'gantt';
-					modes.set('visual');
-					for (let i = 0; i < 40 && !app.inspector.view?.model.rowOf.has(key); i++) {
-						await new Promise((r) => setTimeout(r, 50));
-					}
-					return true;
-				},
 			},
 			mode,
 		);
@@ -528,7 +516,7 @@
 									: {
 											hasSelection: app.selectedTask !== null,
 											canSubtask: canAddSubtask(app.outline.byKey, app.selectedTask),
-											onadd: (mode) => addFromPlan(mode),
+											onadd: addFromPlan,
 										}}
 								ontext={openText}
 								ondetails={openPlanDetails}

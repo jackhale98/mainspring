@@ -34,6 +34,8 @@
 		setBar: (bar: Snippet | null) => void;
 		/** Goes to the Gantt (a view's "Show in Gantt"). */
 		showGantt: () => void;
+		/** Goes to the people themselves: Team on a phone, Resources elsewhere. */
+		showTeam: () => void;
 	}
 	type View = Component<ViewProps>;
 	/** The chunk's component once loaded: a later mount shows it at once. */
@@ -79,6 +81,10 @@
 	/** The toolbar chips of the view on screen (T14: the heatmap's), after the view switcher. */
 	let barExtra = $state.raw<Snippet | null>(null);
 
+	function showTeam(): void {
+		if (phone) people.setSegment('team');
+		else people.setView('resources');
+	}
 	function showGantt(): void {
 		if (phone) app.phoneTab = 'gantt';
 		else people.setView('gantt');
@@ -140,7 +146,15 @@
 		aria-labelledby={phone ? `segment-tab-${people.segment}` : undefined}
 	>
 		{#if Chunk}
-			<Chunk {app} {content} {phone} {desktop} setBar={(b) => (barExtra = b)} {showGantt} />
+			<Chunk
+				{app}
+				{content}
+				{phone}
+				{desktop}
+				setBar={(b) => (barExtra = b)}
+				{showGantt}
+				{showTeam}
+			/>
 		{:else if failed > 0}
 			<div class="message" role="alert" data-testid="people-failed">
 				<p>{S.loadFailed}</p>

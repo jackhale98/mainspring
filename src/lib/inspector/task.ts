@@ -285,7 +285,8 @@ export function taskDetails(i: InspectInput, id: TaskId): TaskDetails | null {
 		container,
 		milestone,
 		milestoneAt: milestoneSite?.statement ?? null,
-		impliedMilestone: !milestone && !container && !!engineTask?.milestone,
+		// Not once a size is written: the schedule shown can be the last good one, from before it.
+		impliedMilestone: !milestone && !container && size.kind !== 'own' && !!engineTask?.milestone,
 		size,
 		start: readField(index, sym, 'start'),
 		end,

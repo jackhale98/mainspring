@@ -186,19 +186,22 @@ describe('moving about the heatmap', () => {
 describe('Add person on a plan with no people', () => {
 	/** What the "No people" button runs, over the app's own dispatcher. */
 	function add(a: AppState): Promise<string | null> {
-		return addPersonFlow({
-			plan: () => a.edits,
-			resources: () => a.outline.resources,
-			dispatch: (intent, o) =>
-				a.edits ? a.edits.dispatch(intent, o) : Promise.resolve({ status: 'cancelled' }),
-			headerOf: (edit) => {
-				const at = edit.select;
-				return at
-					? (a.workspace?.snapshot().files.get(at.file)?.text.sliceString(at.from, at.to) ?? null)
-					: null;
+		return addPersonFlow(
+			{
+				plan: () => a.edits,
+				resources: () => a.outline.resources,
+				dispatch: (intent, o) =>
+					a.edits ? a.edits.dispatch(intent, o) : Promise.resolve({ status: 'cancelled' }),
+				headerOf: (edit) => {
+					const at = edit.select;
+					return at
+						? (a.workspace?.snapshot().files.get(at.file)?.text.sliceString(at.from, at.to) ?? null)
+						: null;
+				},
+				select: (id) => a.selection.selectResource(id, 'visual'),
 			},
-			select: (id) => a.selection.selectResource(id, 'visual'),
-		});
+			'New person',
+		);
 	}
 
 	it('writes the resource, selects the new person and marks it once the index has it', async () => {

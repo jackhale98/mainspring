@@ -159,7 +159,8 @@ export const CHUNK_CAPS = [
 	{ name: 'sync-save-key', pattern: /^save-key\./, cap: 1_900, lazy: true },
 	// The panel's and the controller's copy (strings-sync.ts), shared by their chunks (2,220 bytes on
 	// 2026-12-01 with the buttons, the queue and the review's words).
-	{ name: 'strings-sync', pattern: /^strings-sync\./, cap: 2_500, lazy: true },
+	// 2,556 on 2026-12-22 with the commit message's own words for progress, sizes and people.
+	{ name: 'strings-sync', pattern: /^strings-sync\./, cap: 2_800, lazy: true },
 	// The plan chooser behind the plan chip (T15, phase-4.md 11.1): the popover or sheet, the list, the
 	// hidden file inputs; fetched by the first press of the chip, never by a first load (2,560 bytes
 	// on 2026-11-30).

@@ -33,7 +33,11 @@
 </script>
 
 <div class="people">
-	{#if d.people.length === 0}
+	{#if app.needsPeople === d.id}
+		<p class="needed" role="status" data-testid="people-needed">
+			{everyone.length === 0 ? S.peopleNoneYet : S.peopleNeeded}
+		</p>
+	{:else if d.people.length === 0}
 		<p class="none">{S.peopleNone}</p>
 	{:else}
 		<ul class="chips">
@@ -126,6 +130,13 @@
 	}
 	/* The picker is a real <select> over the glyph: it opens the native list, and its name is the
 	   action ("Replace Ana with…"). */
+	.needed {
+		margin: 0;
+		padding-inline-start: var(--space-3);
+		border-inline-start: 3px solid var(--color-accent);
+		font-size: var(--text-sm);
+		line-height: var(--leading);
+	}
 	.replace {
 		position: relative;
 		display: inline-flex;

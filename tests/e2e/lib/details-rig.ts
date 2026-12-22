@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
- * The task details' settings, wherever they are (phase-4.md 39, T34): a desktop's side panel has
+ * The task or person details' settings, wherever they are (phase-4.md 39, T34): a desktop's side panel has
  * every field open, and the sheet of a phone or a tablet has short rows that open to the same fields.
  */
 import { expect, type Locator } from '@playwright/test';
 import type { RowKey } from '../../../src/lib/inspector/rows';
+import type { PersonRow } from '../../../src/lib/resources/person-rows';
 import { detailStrings } from '../../../src/lib/strings-details';
 
 /**
  * Opens these settings in the details `panel`, so that their fields can be found: nothing to do in
  * the side panel; in a sheet, the row's press, or "Add a setting" for one the plan does not set.
  */
-export async function openSettings(panel: Locator, ...keys: RowKey[]): Promise<void> {
+export async function openSettings(panel: Locator, ...keys: (RowKey | PersonRow)[]): Promise<void> {
 	if (await panel.locator('[data-beside] h3').count()) return;
 	for (const key of keys) {
 		const row = panel.locator(`[data-detail="${key}"]`);

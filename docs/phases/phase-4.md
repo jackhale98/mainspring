@@ -1330,12 +1330,19 @@ panel's buttons say what they do in Git's words: "Commit and push", "Sync now (p
 **The commit message** also names what the schedule does not show: progress, sizes, renames, links, notes and other
 settings of a task, and people added, removed, renamed or changed (`lib/sync/written.ts`).
 
-Open requests of the same day:
+**Adding (T38, T39).** On the Plan tab, + asks for the new task's name in the list, under the task it goes after or
+into, and stays there: the next name goes after the task just added, and Escape or the cross ends it. The id follows
+the name, and adding is one undo step. A plan without people asks for the first person's name in the same way, and
+then shows them in Team (Resources on a desktop).
 
-| # | Request |
-| --- | --- |
-| T38 | Adding a task on the Plan tab stays on the Plan tab |
-| T39 | A new person is asked for a name first, so the id follows it, and is shown in Team |
-| T40 | A task given an effort before it has people is not an error yet: the details ask for a person, calmly |
-| T41 | A person's details in the same short form as a task's |
-| T42 | Branches and past commits. The build plan has them later: **waits for the user's decision** |
+**An effort with nobody on it (T40).** While the selected task has an effort and no people, and that is the plan's
+only error, it is the next step and not an error: the status says "Needs a person" in amber, no message covers the
+view, and the People row opens with what to do. Once another task is selected it is the error TaskJuggler reports.
+The rule is `needsPeopleOf` (`lib/state/status.ts`); the schedule and the text are not touched.
+
+**A person's details (T41)** have the same two layouts as a task's: Group, Efficiency, Working hours, Leaves and
+Booked tasks as rows, with Rate, E-mail and Managers under "Add a setting" until they are set
+(`lib/resources/person-rows.ts`). The list is one component for both (`ShortRows.svelte`).
+
+**T42, branches and past commits,** is not in this phase: the build plan has it later. **It waits for the user's
+decision.**

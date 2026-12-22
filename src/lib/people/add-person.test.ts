@@ -78,8 +78,8 @@ describe('addPersonFlow', () => {
 
 	it('dispatches addResource at the end of the top level, then selects the new person', async () => {
 		const { e, select, dispatch } = env({ resources: () => [{ id: 'dev', level: 1 }] });
-		expect(await addPersonFlow(e)).toBe('new_person');
-		const name = strings.people.none.newPerson;
+		expect(await addPersonFlow(e, 'New person')).toBe('new_person');
+		const name = 'New person';
 		expect(dispatch).toHaveBeenCalledWith(
 			{ type: 'addResource', parent: null, index: 1, name },
 			{ label: { text: strings.people.none.label(name), approx: false } },
@@ -90,17 +90,17 @@ describe('addPersonFlow', () => {
 	it('selects nobody when the edit is refused, a no-op or not a header', async () => {
 		for (const status of ['refused', 'noop', 'cancelled']) {
 			const { e, select } = env({ dispatch: () => outcome(status) });
-			expect(await addPersonFlow(e)).toBeNull();
+			expect(await addPersonFlow(e, 'New person')).toBeNull();
 			expect(select).not.toHaveBeenCalled();
 		}
 		const odd = env({ headerOf: () => null });
-		expect(await addPersonFlow(odd.e)).toBeNull();
+		expect(await addPersonFlow(odd.e, 'New person')).toBeNull();
 		expect(odd.select).not.toHaveBeenCalled();
 	});
 
 	it('gives up when no plan is open, or the plan changed while the edit was on its way', async () => {
 		const none = env({ plan: () => null });
-		expect(await addPersonFlow(none.e)).toBeNull();
+		expect(await addPersonFlow(none.e, 'New person')).toBeNull();
 		expect(none.dispatch).not.toHaveBeenCalled();
 		let now: unknown = {};
 		const moved = env({
@@ -110,7 +110,19 @@ describe('addPersonFlow', () => {
 				return Promise.resolve(applied);
 			},
 		});
-		expect(await addPersonFlow(moved.e)).toBeNull();
+		expect(await addPersonFlow(moved.e, 'New person')).toBeNull();
 		expect(moved.select).not.toHaveBeenCalled();
+	});
+
+	it('uses the typed name, trimmed, and adds nobody without one', async () => {
+		const { e, dispatch } = env();
+		await addPersonFlow(e, '  Ana Lima ');
+		expect(dispatch).toHaveBeenCalledWith(
+			{ type: 'addResource', parent: null, index: 0, name: 'Ana Lima' },
+			expect.anything(),
+		);
+		dispatch.mockClear();
+		expect(await addPersonFlow(e, '   ')).toBeNull();
+		expect(dispatch).not.toHaveBeenCalled();
 	});
 });

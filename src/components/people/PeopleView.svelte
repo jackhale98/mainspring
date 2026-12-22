@@ -35,8 +35,10 @@
 		desktop?: boolean;
 		setBar: (bar: Snippet | null) => void;
 		showGantt: () => void;
+		/** Goes to the people themselves: Team on a phone, Resources elsewhere (T39). */
+		showTeam: () => void;
 	}
-	let { app, content, phone, desktop = false, setBar, showGantt }: Props = $props();
+	let { app, content, phone, desktop = false, setBar, showGantt, showTeam }: Props = $props();
 
 	const S = strings.people;
 	const shown = $derived(
@@ -175,7 +177,13 @@
 	{:else if shown === 'loading'}
 		<p class="message" role="status">{strings.topBar.loading}</p>
 	{:else if shown === 'none'}
-		<NoPeople {app} ondone={() => (focusContent = true)} />
+		<NoPeople
+			{app}
+			ondone={() => {
+				showTeam();
+				focusContent = true;
+			}}
+		/>
 	{:else if content === 'calendar' && calendarView.module && calendar}
 		{@const Calendar = calendarView.module.default}
 		<Calendar {app} {phone} {desktop} state={calendar} {showGantt} />

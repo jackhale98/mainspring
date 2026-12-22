@@ -6,6 +6,7 @@
  * mouse or a finger (a long-press through the DevTools protocol), and reads and undoes edits the
  * way the calendar rig does (the entry file's text through the `edits` hook).
  */
+import { openSettings } from './details-rig';
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { READY_TIMEOUT_MS, Rig, isTouch } from './gantt-rig';
 
@@ -61,14 +62,34 @@ export async function selectRow(page: Page, info: TestInfo, id: string): Promise
 	else await name.click({ position: { x: 120, y: 12 } });
 }
 
-/** The person details, on screen: the right panel, or the bottom sheet after the second tap. */
-export async function openPerson(page: Page, info: TestInfo, id: string): Promise<Locator> {
+/**
+ * The person details, on screen: the right panel, or the bottom sheet after the second tap, with its
+ * rows opened (`rows: 'closed'` leaves them as a person finds them; phase-4.md 39, T41).
+ */
+export async function openPerson(
+	page: Page,
+	info: TestInfo,
+	id: string,
+	rows: 'open' | 'closed' = 'open',
+): Promise<Locator> {
 	await selectRow(page, info, id);
 	if (isTouch(info) && !(await page.getByTestId('person-details').isVisible())) {
 		await selectRow(page, info, id);
 	}
 	const d = page.getByTestId('person-details');
 	await expect(d).toBeVisible({ timeout: 30_000 });
+	if (rows === 'open')
+		await openSettings(
+			d,
+			'group',
+			'efficiency',
+			'hours',
+			'leaves',
+			'booked',
+			'rate',
+			'email',
+			'managers',
+		);
 	return d;
 }
 

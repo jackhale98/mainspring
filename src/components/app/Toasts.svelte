@@ -36,11 +36,13 @@
 
 	const edits = $derived(app.edits);
 	const list = $derived(edits?.toasts ?? []);
+	/** The selected task has its effort and not yet its people: the next step, not a problem (T40). */
+	const waits = (t: Toast): boolean => t.status === 'not-scheduled' && app.needsPeople !== null;
 	const problem = (t: Toast): boolean =>
-		t.status === 'not-scheduled' || t.status === 'failed' || t.status === 'refused';
+		(t.status === 'not-scheduled' && !waits(t)) || t.status === 'failed' || t.status === 'refused';
 	/** On a phone only what needs reading shows; a plain success is left to the status button. */
 	const shown = (t: Toast): boolean =>
-		(t.status !== 'pending' && t.status !== 'scheduled') || t.warning !== null;
+		(t.status !== 'pending' && t.status !== 'scheduled' && !waits(t)) || t.warning !== null;
 	const line = (t: Toast): string =>
 		problem(t) || t.status === 'new-error' || t.status === 'noop' ? t.text : (t.warning ?? t.text);
 </script>
@@ -76,7 +78,7 @@
 					</div>
 				{:else}
 					<p class="sr-only" data-testid="toast-quiet" data-status={t.status}>
-						{t.text}{t.detail ? ` ${t.detail}` : ''}
+						{waits(t) ? S.needsPeople : `${t.text}${t.detail ? ` ${t.detail}` : ''}`}
 					</p>
 				{/if}
 			{/each}
@@ -94,8 +96,10 @@
 			{#each list as t (t.id)}
 				<div class="toast" data-testid="toast" data-status={t.status} class:problem={problem(t)}>
 					<div class="body">
-						<p class="text">{t.text}</p>
-						{#if t.detail}<p class="detail">{t.detail}</p>{/if}
+						<p class="text">{waits(t) ? (t.detail ?? S.needsPeople) : t.text}</p>
+						{#if waits(t)}
+							{#if t.detail}<p class="detail">{S.needsPeople}</p>{/if}
+						{:else if t.detail}<p class="detail">{t.detail}</p>{/if}
 						{#if t.warning}<p class="warning">{t.warning}</p>{/if}
 					</div>
 					<div class="actions">
@@ -110,7 +114,7 @@
 								onclick={() => edits?.undoToast(t.id)}>{S.undo}</button
 							>
 						{/if}
-						{#if t.show}
+						{#if t.show && !waits(t)}
 							<button type="button" class="action" onclick={() => edits?.showToast(t.id)}>
 								{t.status === 'refused' ? S.showInText : S.show}
 							</button>

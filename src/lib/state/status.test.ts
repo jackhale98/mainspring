@@ -14,7 +14,14 @@ import {
 import { IdleQueue } from '../workspace/testing/idle-queue';
 import { applyEdit, PLAN, TASKS, typeInto } from '../workspace/testing/runner-fixture';
 import { createWorkspace, type Workspace } from '../workspace/workspace';
-import { formatDelta, formatMs, formatSpan, statusGlyph, statusView } from './status';
+import {
+	formatDelta,
+	formatMs,
+	formatSpan,
+	needsPeopleOf,
+	statusGlyph,
+	statusView,
+} from './status';
 
 let ws: Workspace;
 let client: FakeEngineClient;
@@ -320,6 +327,34 @@ describe('statusView engine info', () => {
 	});
 });
 
+describe('needsPeopleOf (an effort with nobody on it yet)', () => {
+	const NOBODY = {
+		...message('error', 3, 'Task a.b has an effort but no resource allocations'),
+		id: 'effort_no_allocations',
+	};
+	const state = (messages: (typeof NOBODY)[], ok = false) =>
+		({
+			status: 'errors',
+			latest: { result: result(1, { ok, messages }) },
+		}) as unknown as Parameters<typeof needsPeopleOf>[0];
+
+	it('is the selected task when that is the only error', () => {
+		expect(needsPeopleOf(state([NOBODY]), 'a.b')).toBe(true);
+		expect(needsPeopleOf(state([message('warning', 1) as typeof NOBODY, NOBODY]), 'a.b')).toBe(
+			true,
+		);
+	});
+
+	it('is not another task, another error, a good run or no selection', () => {
+		expect(needsPeopleOf(state([NOBODY]), 'a')).toBe(false);
+		expect(needsPeopleOf(state([NOBODY]), null)).toBe(false);
+		expect(needsPeopleOf(state([NOBODY, message('error', 4)]), 'a.b')).toBe(false);
+		expect(needsPeopleOf(state([], false), 'a.b')).toBe(false);
+		expect(needsPeopleOf(state([NOBODY], true), 'a.b')).toBe(false);
+		expect(needsPeopleOf(null, 'a.b')).toBe(false);
+	});
+});
+
 describe('statusGlyph (the phone status button)', () => {
 	const v = (kind: StatusKind, errors = 0, warnings = 0, failure: string | null = null) => ({
 		kind,
@@ -340,6 +375,10 @@ describe('statusGlyph (the phone status button)', () => {
 	it('is a circle when scheduled with no problems, a triangle with warnings only', () => {
 		expect(statusGlyph(v('ok'))).toBe('ok');
 		expect(statusGlyph(v('ok', 0, 3))).toBe('warning');
+	});
+
+	it('is a triangle while the selected task needs a person', () => {
+		expect(statusGlyph(v('needs-people'))).toBe('warning');
 	});
 
 	it('is a neutral hollow circle for an empty plan, a triangle if it has warnings', () => {
