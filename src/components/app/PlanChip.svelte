@@ -7,7 +7,8 @@
 	so the first press asks for it; once it is there, the declarative `popovertarget` toggles it (a
 	script that also opened it would close it again in the same press). The list, "New plan…", the
 	file buttons and the keyboard are the chooser's.
-	`title` style puts the name in the serif display face for the phone header.
+	`title` is the phone header's form: the name on the canvas, across the screen and up to two lines, and
+	the chevron drawn as a small button. The whole row is the button, so it is easy to hit.
 -->
 <script lang="ts">
 	import type { AppState } from '../../lib/state/app.svelte';
@@ -17,13 +18,12 @@
 
 	interface Props {
 		app: AppState;
-		/** The phone's form: the name as a serif title, with a subtitle under it. */
+		/** The phone's form: the name across the screen, with a small switch button. */
 		title?: boolean;
-		subtitle?: string;
 		/** The chooser is a bottom sheet (a tablet or a phone), not a popover. */
 		sheet?: boolean;
 	}
-	let { app, title = false, subtitle = '', sheet = false }: Props = $props();
+	let { app, title = false, sheet = false }: Props = $props();
 
 	const id = $props.id();
 	const popoverId = `plan-chooser-${id}`;
@@ -44,18 +44,19 @@
 	class="chip"
 	class:title
 	data-testid="plan-chip"
-	aria-label={strings.topBar.plan(app.planLabel, title ? subtitle : '')}
+	aria-label={strings.topBar.plan(app.planLabel)}
 	aria-haspopup="dialog"
 	aria-expanded={panel.open}
 	popovertarget={sheet ? undefined : popoverId}
 	onclick={press}
 >
 	{#if !title}<Icon name="file" size={15} />{/if}
-	<span class="text" aria-hidden="true">
-		<span class="name">{app.planLabel}</span>
-		{#if title && subtitle !== ''}<span class="sub">{subtitle}</span>{/if}
-	</span>
-	<Icon name="chevronDown" size={title ? 16 : 13} />
+	<span class="name" aria-hidden="true">{app.planLabel}</span>
+	{#if title}
+		<span class="switch"><Icon name="chevronDown" size={16} /></span>
+	{:else}
+		<Icon name="chevronDown" size={13} />
+	{/if}
 </button>
 <LazyMount
 	when={asked}
@@ -89,12 +90,8 @@
 		flex: none;
 		color: var(--color-text-muted);
 	}
-	.text {
-		display: flex;
-		flex-direction: column;
-		min-inline-size: 0;
-	}
 	.name {
+		min-inline-size: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
@@ -106,30 +103,37 @@
 	.chip:hover {
 		background: var(--color-row-hover);
 	}
-	/* The phone's header: the plan's name is the title, in the serif face, on the canvas. */
+	/* The phone's header: the name on the canvas, small enough to read whole. Its padding reaches the
+	   top of the screen, so the target is a full one while the row stays low. */
 	.chip.title {
-		padding: 0;
+		display: flex;
+		inline-size: 100%;
+		padding: 8px 0 0;
 		border: 0;
 		background: transparent;
 		box-shadow: none;
-		gap: 4px;
-	}
-	.chip.title:hover {
-		background: transparent;
 	}
 	.chip.title .name {
-		font-family: var(--font-display);
-		font-size: 24px;
-		font-weight: 400;
-		line-height: 1.1;
+		display: -webkit-box;
+		flex: 1 1 auto;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		font-size: 15px;
+		font-weight: 600;
+		line-height: 1.15;
+		overflow-wrap: anywhere;
+		white-space: normal;
 	}
-	.chip.title .sub {
-		color: var(--color-text-muted);
-		font-size: 12px;
-		font-weight: 400;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
+	.switch {
+		display: grid;
+		flex: none;
+		place-items: center;
+		inline-size: 28px;
+		block-size: 28px;
+		border: 1px solid var(--color-border-strong);
+		border-radius: var(--radius-sm);
+		background: var(--color-surface);
 	}
 	@media (pointer: coarse) {
 		.chip {

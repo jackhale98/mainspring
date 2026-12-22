@@ -491,7 +491,7 @@ The SHA-256 check must stay (hash a tee of the stream).
 - **Scopes.** App: Contents read and write, Metadata read, installed on chosen repos only. Since 2026-12-22 (user) the app also asks for Issues read and write, for ADR-0021; nothing uses it yet. Token: Contents and Metadata, and the copy says which to tick.
 - **Network allowlist.** `net.ts` sends a token only to `https://api.github.com`, and sign-in calls only to the configured worker host. Any other host is refused in code.
 - **No secrets in the repo or the bundle.**
-  - The GitHub App's client id is public and may be in the bundle. Its secret lives only in the worker's environment.
+  - The GitHub App's client id is public and may be in the bundle. No client secret is made (ADR-0019 #2, amended 2026-12-22).
   - A `check` job step (`scripts/ci/secret-scan.mjs`) fails on token-like strings (`ghp_`, `gho_`, `ghu_`, `ghs_`, `github_pat_`, private-key headers) in the repo and in `dist/`.
   - CI uses fakes only (13.3).
 - **What tokens are as safe as.** Any script on the origin can read IndexedDB, so tokens are as safe as the origin. The protection is CSP, no third-party scripts, and short-lived app tokens. The settings copy says the token stays on this device.
@@ -1279,6 +1279,7 @@ Shown to the user as a mock-up to try. The user approved the direction (2026-12-
 | --- | --- | --- |
 | T33 | Move, indent, outdent and delete on the Plan tab | The Gantt's row actions (`reorder` and `delete` through the edit dispatcher), one undo step each; buttons under the selected task, which stay under the finger while it moves (the list scrolls). Built with T32: the same rows. Dragging follows |
 | T34 | Shorter task details | What matters first, one line each, edited in place; other settings show when set, or from "Add a setting"; a desktop can keep all of them open. No setting is removed |
+| T36 | The plan's name on a phone (user, 2026-12-22) | Across the top in the text face, up to two lines, with a small button to switch plans; the finish date and the controls are in a second row. The header is 94 px high (it was 60) |
 | T35 | Plan health within reach | A count on the phone's top bar that opens it in one tap; a mark on the affected rows; a task's own findings in its details; one line per finding |
 
 Task management goes to Phase 5 with the board (polish 28): a "My work" list for one person (late, now, next) that

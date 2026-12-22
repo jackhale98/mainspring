@@ -5,8 +5,9 @@
 	wordmark, the plan chip, undo and redo, the centred mode switch, the engine pill and the theme
 	toggle. It answers to its own width (a container query), not the window's: below 900 px the
 	mode switch keeps icons and the active label, the engine pill shrinks to its dot and the
-	wordmark goes. A phone has its own header: the plan's name as a serif title with the finish date under it (no
-	brand mark: its room goes to the title), the sync status control, the project button, undo and redo (always visible; a press and hold on Undo
+	wordmark goes. A phone has its own header, in two rows (user, 2026-12-22): the plan's name across the top, in the
+	text face and up to two lines, with a small button to switch plans (the whole row is the target);
+	under it the finish date, the sync status control, the project button, undo and redo (always visible; a press and hold on Undo
 	opens the History sheet) and the status button (the plan's state as a shape; it opens the status,
 	the History row, the Appearance choice that replaces the theme toggle here, and the engine
 	details, and carries a pip when a new version is out); its tab bar replaces the mode switch.
@@ -56,7 +57,8 @@
 <header class="topbar" data-layout={layout}>
 	{#if phone}
 		<h1 class="sr-only">{strings.appName}</h1>
-		<div class="title"><PlanChip {app} title subtitle={finish} sheet /></div>
+		<div class="title"><PlanChip {app} title sheet /></div>
+		<p class="finish">{finish}</p>
 		<SyncStatus {app} sheet />
 		<button
 			type="button"
@@ -123,10 +125,12 @@
 		min-block-size: var(--size-topbar);
 		padding: 0 20px;
 	}
-	/* The sync control (T14) is a sixth control here, and the brand mark is not drawn: the title gets the room (the gap stays 6 px, the sides are the original 18). */
+	/* Two rows: the plan's name, then the controls. --size-topbar (tokens.css) is their height. */
 	.topbar[data-layout='phone'] {
-		gap: 6px;
-		padding: calc(10px + env(safe-area-inset-top)) 18px 6px;
+		flex-wrap: wrap;
+		align-content: center;
+		gap: 2px 6px;
+		padding: env(safe-area-inset-top) 18px 4px;
 	}
 	.brand {
 		display: flex;
@@ -158,11 +162,21 @@
 		flex: 1 0 auto;
 	}
 	.title {
-		flex: 1 1 auto;
+		flex: 1 0 100%;
 		min-inline-size: 0;
 	}
-	.title :global(.chip) {
-		max-inline-size: 100%;
+	.finish {
+		display: -webkit-box;
+		flex: 1 1 0;
+		min-inline-size: 0;
+		margin: 0;
+		overflow: hidden;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		color: var(--color-text-muted);
+		font-size: var(--text-label);
+		line-height: 1.3;
 	}
 	.outline-button,
 	.project-button {
@@ -183,6 +197,12 @@
 	.outline-button:hover,
 	.project-button:hover {
 		background: var(--color-row-hover);
+	}
+	/* The narrowest phones have no room for the date; the status card says it. */
+	@container topbar (max-width: 339px) {
+		.finish {
+			visibility: hidden;
+		}
 	}
 	@container topbar (max-width: 899px) {
 		.wordmark {

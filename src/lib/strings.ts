@@ -818,17 +818,17 @@ export const strings = {
 	},
 	topBar: {
 		/**
-		 * The plan chip's accessible name; it opens the chooser. The visible text (the name, and the
-		 * phone's finish line under it) is part of it (WCAG 2.5.3).
+		 * The plan chip's accessible name; it opens the chooser. The visible text (the name) is
+		 * part of it (WCAG 2.5.3).
 		 */
-		plan: (name: string, finish = '') => `Plan: ${name}${finish === '' ? '' : ` ${finish}`}`,
+		plan: (name: string) => `Plan: ${name}`,
 		loading: 'Loading the plan…',
 		loadFailed: (label: string) => `Could not load “${label}”.`,
 		confirmSwitch: 'Switching plans discards your changes to this one. Switch anyway?',
 		history: 'Undo and redo',
 		undo: 'Undo',
 		redo: 'Redo',
-		/** The phone's subtitle under the plan name, e.g. "Finish Wed, Jan 6, 2027". */
+		/** The phone's line under the plan's name, e.g. "Finish Wed, Jan 6, 2027". */
 		finish: (date: string) => `Finish ${date}`,
 	},
 	/** What an empty plan shows where its tasks would be (components/app/EmptyState.svelte). */

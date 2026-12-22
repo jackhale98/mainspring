@@ -70,7 +70,7 @@ test('opens from the chip with New plan… first, then Files and the samples, an
 	page,
 }, info) => {
 	await openApp(page, SAMPLE);
-	// The name is the visible text (the phone's finish line too) behind "Plan:".
+	// The name is the visible text behind "Plan:".
 	await expect(chip(page)).toHaveAccessibleName(
 		new RegExp(`^${strings.topBar.plan(strings.samples[SAMPLE])}`),
 	);
@@ -114,6 +114,34 @@ test('opens from the chip with New plan… first, then Files and the samples, an
 	await chooseSample(page, 'ui-people');
 	await expect(currentPlan(page)).toHaveText(strings.samples['ui-people']);
 	await expect(chip(page)).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('on a phone the plan name reads whole across the top, and its row opens the chooser', async ({
+	page,
+}, info) => {
+	test.skip(!isTouch(info), 'the phone layout');
+	for (const [width, sample] of [
+		[390, SAMPLE],
+		// The longest names, on the narrowest phone.
+		[320, 'fedora-res'],
+	] as const) {
+		await page.setViewportSize({ width, height: 700 });
+		await openApp(page, sample);
+		const name = chip(page).locator('.name');
+		await expect(name).toHaveText(strings.samples[sample]);
+		const cut = await name.evaluate((el) => [
+			el.scrollWidth - el.clientWidth,
+			el.scrollHeight - el.clientHeight,
+		]);
+		expect(Math.max(...cut), `${width} px`).toBeLessThanOrEqual(1);
+		const box = await chip(page).boundingBox();
+		const undo = await page.getByTestId('undo').boundingBox();
+		expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+		expect(box?.width ?? 0).toBeGreaterThan(width - 60);
+		expect(undo?.y ?? 0).toBeGreaterThanOrEqual((box?.y ?? 0) + (box?.height ?? 0));
+	}
+	await openChooser(page);
+	await expect(chooserPanel(page)).toBeVisible();
 });
 
 test('lists the plans kept here, newest first, with where each lives', async ({ page }) => {

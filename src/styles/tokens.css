@@ -168,6 +168,13 @@
 	}
 }
 
+/* A phone's top bar has two rows: the plan's name, then the controls (TopBar.svelte). */
+@media (max-width: 599px) {
+	:root {
+		--size-topbar: 5.875rem;
+	}
+}
+
 @media (pointer: coarse) {
 	:root {
 		--size-row: var(--size-tap);

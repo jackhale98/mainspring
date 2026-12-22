@@ -386,10 +386,9 @@ test.describe('the details on a phone and in a narrow Split', () => {
 		await expect(grab).toHaveAttribute('aria-expanded', 'true');
 		await above();
 		// Full height reaches up to the top bar, which stays clear for Undo and Redo.
-		await expect.poll(async () => (await panel.boundingBox())?.y ?? 999).toBeLessThan(90);
-		expect((await panel.boundingBox())?.y ?? 0).toBeGreaterThanOrEqual(
-			((await page.locator('header.topbar').boundingBox())?.height ?? 0) - 1,
-		);
+		const bar = (await page.locator('header.topbar').boundingBox())?.height ?? 0;
+		await expect.poll(async () => (await panel.boundingBox())?.y ?? 999).toBeLessThan(bar + 30);
+		expect((await panel.boundingBox())?.y ?? 0).toBeGreaterThanOrEqual(bar - 1);
 		await grab.click();
 		await panelSettled(panel);
 		await above();
