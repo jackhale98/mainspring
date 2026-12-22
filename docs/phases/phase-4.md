@@ -28,7 +28,7 @@ The MVP is the build plan's "complete loop for one person": open a plan from a f
 ## 2. Non-goals
 
 - **No OneDrive or Dropbox** in this gate. They come right after the MVP release, behind the same provider interface (18.1).
-- **No GitLab or Bitbucket.** No branch switcher, schedule diff between branches, pull requests or history browser (Later).
+- **No GitLab or Bitbucket.** No schedule diff between branches and no pull requests (Later). Branches and past versions were moved into this phase on 2026-12-22 (section 44).
 - **No real-time co-editing** (D9). Two devices meet only through the provider.
 - **Files are not created or deleted from views** (amended 2026-11-23, section 21: "New file…" creates a `.tji`; nothing deletes or renames one). Edits never add or remove a file (`workspace.ts`). Phase 4 writes only the files that changed. The one exception is "Save to…", which writes every file of a plan that is not stored anywhere yet. Mainspring never deletes a file on a provider.
 - **No schedule cache beyond ADR-0015** (amended 2026-12-17, section 35). Only stored plans and samples opened unchanged are cached, and only the engine's own result for identical text and build (and, for a plan whose `now` comes from the clock, the same day). A cached schedule is never synced, exported or committed, and is never shown for other text.
@@ -1344,8 +1344,8 @@ The rule is `needsPeopleOf` (`lib/state/status.ts`); the schedule and the text a
 Booked tasks as rows, with Rate, E-mail and Managers under "Add a setting" until they are set
 (`lib/resources/person-rows.ts`). The list is one component for both (`ShortRows.svelte`).
 
-**T42, branches and past commits,** is not in this phase: the build plan has it later. **It waits for the user's
-decision.**
+**T42, branches and past commits:** the build plan had it later. The user moved it before Phase 5 on 2026-12-22
+(section 44).
 
 ## 40. Plan health within reach (T35, 2026-12-22)
 
@@ -1383,3 +1383,29 @@ are; what a first load does not show left it:
 - the outline, which a Visual-first load never shows.
 
 A Visual-first load is now 345,768 bytes and a Text-first load 459,003.
+
+## 44. Branches and past versions (T42; user, 2026-12-22)
+
+For a plan on GitHub. The user agreed to have this before Phase 5; the design below is the proposal to build.
+
+- **Branch.** The Sync panel names the branch, and a press lists the repository's branches, the default one marked.
+- **Switching never loses work.** Each branch of a plan is its own kept plan on the device, as two places already
+  are. Choosing another branch opens that one; changes that were not committed stay with the branch they were
+  made on, and are there on the way back. So there is no "discard your changes?" question.
+- **New branch.** "New branch…" asks for a name and starts from the commit the plan is based on. Changes that were not
+  committed go along to it. It needs a connection.
+- **Past versions.** "Past versions" lists the commits that touched the plan's folder: message, who, when. A press opens
+  that version read only, in every view and with its own schedule from the engine, under a bar that says so.
+- **Bringing one back.** "Bring this version back" puts its text into the plan as one undo step. It reaches GitHub as an
+  ordinary new commit: history is never rewritten and nothing is force-pushed. A file that the old version did not have
+  stays, marked "Not included".
+- **Words.** The panel says what its buttons do in git's terms: Commit also pushes, Sync fetches and merges.
+- **Not in it.** Merging one branch into another and pull requests stay on GitHub (the panel links to the branch
+  there), and the schedule diff between branches stays later.
+
+Two endpoints join the table in ADR-0019 #3: `GET /repos/{o}/{r}/commits` (with `sha` and `path`) and
+`POST /repos/{o}/{r}/git/refs`. The app's permission for repository contents covers both.
+
+Done when: unit tests cover the provider calls against the fake GitHub; an end-to-end test on a desktop and a phone
+switches a branch with unsent changes and finds them again, makes a branch, opens a past version and brings it
+back; screenshots; a `reviewer` pass, as this is sync work.
