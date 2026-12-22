@@ -20,6 +20,13 @@ describe('focus helpers', () => {
 		expect(focusRow(null, root)).toBe(false);
 	});
 
+	it("takes the row of the list that shows: the Plan tab's, not the hidden Gantt's", () => {
+		document.body.innerHTML = `<div hidden><div role="treegrid"><div role="row" data-key="task:a" tabindex="-1">G</div></div></div>
+			<div role="tree"><div role="treeitem" data-key="task:a" tabindex="-1">P</div></div>`;
+		expect(focusRow('task:a')).toBe(true);
+		expect(document.activeElement?.textContent).toBe('P');
+	});
+
 	it('scrolls the chart so that a row ends above the sheet', () => {
 		const root = grid();
 		const scroller = root.querySelector<HTMLElement>('.scroller');

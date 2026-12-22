@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
- * Focus and scroll helpers between the inspector and the Gantt's task list (phase-2.md 10.2, 10.3).
+ * Focus and scroll helpers between the inspector and the list its task was chosen in: the Gantt's
+ * task list (phase-2.md 10.2, 10.3), or the Plan tab's tree on a phone (phase-4.md section 37).
  * The treegrid mounts only the rows near the viewport, so a row that is not mounted is not found,
  * and the helpers then do nothing.
  */
 
 const rowOf = (root: ParentNode, key: string): HTMLElement | null =>
-	root.querySelector<HTMLElement>(`[role="treegrid"] [role="row"][data-key="${CSS.escape(key)}"]`);
+	// The Gantt stays in the page, hidden, behind the Plan tab: only a list that shows counts.
+	[
+		...root.querySelectorAll<HTMLElement>(
+			`:is([role="treegrid"] [role="row"], [role="tree"] [role="treeitem"])[data-key="${CSS.escape(key)}"]`,
+		),
+	].find((el) => el.closest('[hidden]') === null) ?? null;
 
 /** Puts the keyboard focus back on a task's row in the list; false when it is not mounted. */
 export function focusRow(key: string | null, root: ParentNode = document): boolean {

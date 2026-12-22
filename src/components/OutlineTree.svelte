@@ -7,10 +7,14 @@
 	the editor. On the phone's Plan tab (`onreveal` given) that is two actions: a tap or Enter only
 	selects, and the selected row has its own "Show in text" button, so the Plan tab's Add task (+)
 	can act on the selection (polish 23).
+
+	Over 400 lines: the window, the roving focus, the scroll and the open row's extra height share the
+	same measurements, and the rows are drawn from them; the actions and the words are apart.
 -->
 <script lang="ts">
-	import { tick, untrack } from 'svelte';
+	import { tick, untrack, type Snippet } from 'svelte';
 	import { strings, toastStrings } from '../lib/strings';
+	import type { RowFacts } from '../lib/state/outline-facts';
 	import Icon from './Icon.svelte';
 	import {
 		visibleRows,
@@ -38,6 +42,17 @@
 		 * tree while another tab shows): written as they scroll and select, read when mounted.
 		 */
 		view?: OutlineView | undefined;
+		/**
+		 * What a row's second line says (the Plan tab); null while its code or a schedule is on the way.
+		 * Given at all, every row is two lines high, so the list does not jump when the words come.
+		 */
+		facts?: ((id: string) => RowFacts) | null | undefined;
+		/**
+		 * The selected row's actions (the Plan tab), right under its words: part of the row, so the row is
+		 * higher while it is selected. `stop` says whether its buttons are in the tab order;
+		 * `labelId` is for the button with words, which are part of the row's name (WCAG 2.5.3).
+		 */
+		actions?: Snippet<[node: OutlineNode, stop: boolean, labelId: string]> | undefined;
 		/** The app's selected key, followed while the tree is shown (the Plan tab); undefined: the tree's own. */
 		selected?: string | null | undefined;
 	}
@@ -51,6 +66,8 @@
 		onselect,
 		onreveal,
 		view,
+		facts,
+		actions,
 		selected,
 	}: Props = $props();
 
@@ -97,7 +114,10 @@
 	// Measure a row once there is one, since the height follows the pointer type and font size.
 	$effect(() => {
 		void shown.length;
-		const first = scroller?.querySelector<HTMLElement>('[role="treeitem"]');
+		// Not the selected row, which its actions make higher than the others.
+		const first =
+			scroller?.querySelector<HTMLElement>('[role="treeitem"]:not(.open)') ??
+			scroller?.querySelector<HTMLElement>('[role="treeitem"]');
 		if (first && first.offsetHeight > 0) {
 			untrack(() => {
 				rowHeight = first.offsetHeight;
@@ -105,6 +125,29 @@
 			});
 		}
 	});
+
+	/** The row whose actions are open, and how much higher they make it. */
+	const openIndex = $derived(
+		actions && selectedKey !== null ? rows.findIndex((r) => r.node.key === selectedKey) : -1,
+	);
+	let extra = $state(0);
+
+	// A move of the selected task keeps its buttons under the finger: the list scrolls by as much as
+	// the row moved, where it can. Only for a changed tree, not for a group folded above it.
+	$effect.pre(() => {
+		void nodes;
+		untrack(() => {
+			const top = openRow()?.getBoundingClientRect().top;
+			if (top === undefined) return;
+			void tick().then(() => {
+				const now = openRow()?.getBoundingClientRect().top;
+				if (scroller && now !== undefined && now !== top) scroller.scrollTop += now - top;
+			});
+		});
+	});
+	function openRow(): HTMLElement | null {
+		return scroller?.querySelector<HTMLElement>('.row.open') ?? null;
+	}
 
 	function indexOfKey(key: string): number {
 		return rows.findIndex((r) => r.node.key === key);
@@ -115,7 +158,7 @@
 		const row = rows[index];
 		if (!row || !scroller) return;
 		focusKey = row.node.key;
-		const top = index * rowHeight;
+		const top = index * rowHeight + (openIndex >= 0 && openIndex < index ? extra : 0);
 		if (top < scroller.scrollTop) scroller.scrollTop = top;
 		else if (top + rowHeight > scroller.scrollTop + scroller.clientHeight) {
 			scroller.scrollTop = top + rowHeight - scroller.clientHeight;
@@ -134,6 +177,8 @@
 			view.focus = focusKey;
 		}
 		onselect(row.node);
+		// Its actions open under it: they are brought into view when the row is the last one.
+		if (actions) void tick().then(() => openRow()?.scrollIntoView({ block: 'nearest' }));
 	}
 
 	function onkeydown(event: KeyboardEvent, row: OutlineRow, index: number): void {
@@ -173,7 +218,7 @@
 	}
 
 	function onclick(event: MouseEvent, row: OutlineRow): void {
-		if ((event.target as Element).closest('.reveal')) return;
+		if ((event.target as Element).closest('.reveal, .actions')) return;
 		const twisty = (event.target as Element).closest('.twisty');
 		focusKey = row.node.key;
 		if (twisty && row.expandable) ontoggle(row.node.key);
@@ -194,7 +239,10 @@
 		}}
 	>
 		<div role="tree" aria-label={label} class="tree">
-			{#if win.before > 0}<div aria-hidden="true" style:height="{win.before}px"></div>{/if}
+			{#if win.before > 0}<div
+					aria-hidden="true"
+					style:height="{win.before + (openIndex >= 0 && openIndex < win.start ? extra : 0)}px"
+				></div>{/if}
 			{#each shown as row, i (row.node.key)}
 				{@const n = row.node}
 				{@const errorCount = errors.get(n.key) ?? 0}
@@ -204,6 +252,8 @@
 				<div
 					role="treeitem"
 					class="row"
+					class:two={facts !== undefined}
+					class:open={openIndex === win.start + i}
 					class:selected={selectedKey === n.key}
 					data-key={n.key}
 					aria-level={n.level}
@@ -212,10 +262,10 @@
 					aria-expanded={row.expandable ? row.expanded : undefined}
 					aria-selected={selectedKey === n.key}
 					aria-labelledby={reveal
-						? `${uid}-t${n.textOnly ? ` ${uid}-x` : ''}${errorCount > 0 ? ` ${uid}-e` : ''}`
+						? `${uid}-t${n.textOnly ? ` ${uid}-x` : ''}${errorCount > 0 ? ` ${uid}-e` : ''}${actions ? ` ${uid}-d` : ''}`
 						: undefined}
 					tabindex={tabKey === n.key ? 0 : -1}
-					style:padding-inline-start="calc(var(--space-2) + {n.level - 1} * var(--space-4))"
+					style:--indent="calc(var(--space-2) + {n.level - 1} * var(--space-4))"
 					onclick={(e) => onclick(e, row)}
 					onkeydown={(e) => onkeydown(e, row, win.start + i)}
 				>
@@ -224,13 +274,29 @@
 								><Icon name="chevronRight" size={14} /></span
 							>{/if}
 					</span>
-					<span class="text" id={reveal ? `${uid}-t` : undefined}>
-						{#if n.id === null}
-							<span class="id written">{n.localId}</span>
-							{#if n.name}<span class="name">{n.name}</span>{/if}
-						{:else}
-							<span class="name">{n.name ?? n.localId}</span>
-							{#if n.name && n.name !== n.localId}<span class="id">{n.localId}</span>{/if}
+					<span class="words" id={reveal ? `${uid}-t` : undefined}>
+						<span class="text">
+							{#if n.id === null}
+								<span class="id written">{n.localId}</span>
+								{#if n.name}<span class="name">{n.name}</span>{/if}
+							{:else}
+								<span class="name">{n.name ?? n.localId}</span>
+								{#if n.name && n.name !== n.localId}<span class="id">{n.localId}</span>{/if}
+							{/if}
+						</span>
+						{#if facts && n.id !== null}
+							{@const f = facts(n.id)}
+							<span class="facts">
+								<span class="dates">{f.dates ?? strings.outline.notScheduled}</span>
+								{#if f.size}<span>{f.size}</span>{/if}
+								{#if f.complete !== null}
+									<span class="done"
+										><span class="meter" aria-hidden="true"
+											><span style:inline-size="{f.complete}%"></span></span
+										>{strings.outline.done(f.complete)}</span
+									>
+								{/if}
+							</span>
 						{/if}
 					</span>
 					{#if n.textOnly}
@@ -257,9 +323,17 @@
 							<Icon name="code" size={18} />
 						</button>
 					{/if}
+					{#if actions && openIndex === win.start + i}
+						<div class="actions" bind:offsetHeight={extra}>
+							{@render actions(n, focusKey === n.key, `${uid}-d`)}
+						</div>
+					{/if}
 				</div>
 			{/each}
-			{#if win.after > 0}<div aria-hidden="true" style:height="{win.after}px"></div>{/if}
+			{#if win.after > 0}<div
+					aria-hidden="true"
+					style:height="{win.after + (openIndex >= win.end ? extra : 0)}px"
+				></div>{/if}
 		</div>
 	</div>
 {/if}
@@ -274,7 +348,7 @@
 		flex: 1 1 auto;
 	}
 	.tree {
-		padding-block: var(--space-1);
+		padding-block: var(--space-1) calc(var(--space-1) + var(--tree-inset, 0px));
 	}
 	.empty {
 		margin: 0;
@@ -287,7 +361,7 @@
 		align-items: center;
 		gap: var(--space-2);
 		block-size: var(--size-row);
-		padding-inline-end: var(--space-2);
+		padding-inline: var(--indent) var(--space-2);
 		cursor: pointer;
 		white-space: nowrap;
 		border-inline-start: 3px solid transparent;
@@ -317,9 +391,63 @@
 		text-align: center;
 		color: var(--color-text-muted);
 	}
-	.text {
+	.words {
 		flex: 1 1 auto;
 		min-inline-size: 0;
+	}
+	/* The Plan tab's rows: the name, then when, how big and how far along. */
+	.row.two {
+		block-size: 3.75rem;
+	}
+	/* The selected task's actions wrap under its words, as wide as the list whatever its level. */
+	.row.open {
+		flex-wrap: wrap;
+		row-gap: 0;
+		block-size: auto;
+	}
+	.row.open .words {
+		display: flex;
+		flex: 1 1 0;
+		flex-direction: column;
+		justify-content: center;
+		block-size: 3.75rem;
+	}
+	.actions {
+		flex: none;
+		inline-size: calc(100% + var(--indent) + var(--space-2));
+		margin-inline: calc(-1 * var(--indent)) calc(-1 * var(--space-2));
+	}
+	.facts {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		margin-block-start: 2px;
+		overflow: hidden;
+		color: var(--color-text-muted);
+		font-size: var(--text-xs);
+		font-variant-numeric: tabular-nums;
+	}
+	/* On a narrow phone the meter gives way, not the words. */
+	.done {
+		display: inline-flex;
+		min-inline-size: 0;
+		align-items: center;
+		gap: var(--space-2);
+	}
+	.meter {
+		flex: 0 1 2.5rem;
+		min-inline-size: 0;
+		block-size: 5px;
+		border-radius: var(--radius-pill);
+		background: var(--color-border-strong);
+		overflow: hidden;
+	}
+	.meter span {
+		display: block;
+		block-size: 100%;
+		background: var(--color-accent);
+	}
+	.text {
 		display: flex;
 		align-items: baseline;
 		gap: var(--space-2);

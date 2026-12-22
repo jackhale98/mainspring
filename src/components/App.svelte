@@ -226,8 +226,22 @@
 	 * The details are on screen with the Gantt, and with the people table (the Resources view, the
 	 * phone's Team segment), where they are the selected person's (phase-3.md 9.1, 9.6).
 	 */
+	let planAsked = $state(false);
+	const planDetails = $derived(phone && app.phoneTab === 'plan' && planAsked);
+	// Asked for on the Plan tab, for as long as they are open there: another tab forgets it.
+	$effect(() => {
+		if (app.phoneTab !== 'plan' || !app.inspector.sheet) planAsked = false;
+	});
+	function openPlanDetails(): void {
+		// The details read what the Gantt draws, so it is made (hidden) if this visit has not yet.
+		ganttSeen = true;
+		app.inspector.show();
+		planAsked = true;
+	}
 	const showDetails = $derived(
-		showGantt || (showPeople && (phone ? people.segment === 'team' : people.view === 'resources')),
+		showGantt ||
+			planDetails ||
+			(showPeople && (phone ? people.segment === 'team' : people.view === 'resources')),
 	);
 	const showEditor = $derived(phone ? app.phoneTab === 'text' : mode !== 'visual');
 	// The details beside the people table talk about people when nothing is selected.
@@ -517,6 +531,7 @@
 											onadd: (mode) => addFromPlan(mode),
 										}}
 								ontext={openText}
+								ondetails={openPlanDetails}
 								selectOnly
 							/>
 						</div>

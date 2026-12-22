@@ -5,8 +5,9 @@
 	import type { AddMode } from '../lib/gantt/add-task';
 	import type { AppState } from '../lib/state/app.svelte';
 	import { strings } from '../lib/strings';
-	import type { OutlineView } from '../lib/state/outline';
+	import type { OutlineNode, OutlineView } from '../lib/state/outline';
 	import AddTaskMenu from './gantt/AddTaskMenu.svelte';
+	import type { RowFacts } from '../lib/state/outline-facts';
 	import EmptyState from './app/EmptyState.svelte';
 	import OutlineTree from './OutlineTree.svelte';
 
@@ -33,6 +34,8 @@
 		 * under it) and the selected row has "Show in text". Resources keep revealing on a tap.
 		 */
 		selectOnly?: boolean;
+		/** The Plan tab: opens the details of the selected task (its bar of actions, PlanActions.svelte). */
+		ondetails?: (() => void) | undefined;
 	}
 	let {
 		app,
@@ -42,12 +45,43 @@
 		add,
 		ontext,
 		selectOnly = false,
+		ondetails,
 	}: Props = $props();
+
+	// The rows' second line and the selected row's actions (the Plan tab) load with the tab: a first
+	// load has none of them.
+	const fetchPlanTab = () =>
+		Promise.all([import('../lib/state/outline-facts'), import('./PlanActions.svelte')]).then(
+			([facts, actions]) => ({ rowFacts: facts.rowFacts, PlanActions: actions.default }),
+		);
+	let lazy = $state.raw<Awaited<ReturnType<typeof fetchPlanTab>> | null>(null);
+	$effect(() => {
+		if (!selectOnly || lazy) return;
+		// A failed fetch leaves the names, as before; the next visit to the tab asks again.
+		fetchPlanTab().then(
+			(m) => (lazy = m),
+			() => undefined,
+		);
+	});
+	const facts = $derived<((id: string) => RowFacts) | null>(
+		lazy ? lazy.rowFacts(app.run?.lastGood?.result ?? null, app.index) : null,
+	);
 </script>
+
+{#snippet taskActions(node: OutlineNode, stop: boolean, labelId: string)}
+	{#if lazy && ondetails}
+		<lazy.PlanActions {app} {node} {stop} {labelId} {ondetails} />
+	{/if}
+{/snippet}
 
 <div class="panel">
 	{#if showTitle}<h2 class="title">{strings.outline.title}</h2>{/if}
-	<section class="tasks" aria-labelledby="outline-tasks">
+	<!-- An open details sheet covers the list's end: room to scroll the last row above it. -->
+	<section
+		class="tasks"
+		aria-labelledby="outline-tasks"
+		style:--tree-inset={ondetails ? `${app.inspector.sheetHeight}px` : undefined}
+	>
 		{#if add}
 			<div class="head">
 				<h3 id="outline-tasks">{strings.outline.tasks}</h3>
@@ -69,6 +103,8 @@
 				onselect={(n) => (selectOnly ? app.selectTask(n.key) : app.revealNode(n))}
 				onreveal={selectOnly ? (n) => app.revealNode(n) : undefined}
 				selected={selectOnly ? app.selectedTask : undefined}
+				facts={selectOnly ? facts : undefined}
+				actions={ondetails && lazy && !app.readOnly ? taskActions : undefined}
 				view={views?.tasks}
 			/>
 		{/if}

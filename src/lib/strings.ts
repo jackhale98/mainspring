@@ -978,6 +978,11 @@ export const strings = {
 		textOnly: 'text only',
 		errors: (n: number) => plural(n, 'error', 'errors'),
 		reason: textOnlyStrings,
+		/** The phone's Plan tab: a row's second line, and the selected task's bar of actions. */
+		notScheduled: 'Not scheduled',
+		done: (percent: number) => `${percent}% done`,
+		actionsFor: (name: string) => `Actions for ${name}`,
+		details: 'Details',
 	},
 	/** The switch between the editor, both side by side, and the Gantt (src/components/gantt). */
 	view: {

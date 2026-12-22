@@ -1252,7 +1252,7 @@ needs an ADR. The kanban view (polish 28) stays in Phase 5 with its own ADR.
 Each ships with unit tests, an e2e spec on desktop, Pixel 7 and iPhone 14, axe, and phone screenshots. The
 first-load caps hold; what is only used on demand loads on demand.
 
-## 37. Requests of 2026-12-22, second part (waiting for the user's design choice)
+## 37. Requests of 2026-12-22, second part
 
 The user asked for four things: rearrange and delete tasks from the Plan tab; an audit of the task details and of
 the way to plan health ("hard to get to, very long with a lot of detail"), improved without removing features;
@@ -1267,14 +1267,22 @@ coupling"), in the app:
 | Plan health | Two taps, through the status card; the status button shows no count | One click; the button has a number and no name |
 | Plan tab | Names only; no move, delete or way to the details | Not on a desktop |
 
-Proposal, shown to the user as a mock-up to try. **Nothing below is built until the user has chosen.**
+Shown to the user as a mock-up to try. The user approved the direction (2026-12-22) with these notes:
+
+- Outlines need room between them, and the optional settings are not a group of pills: a plain list.
+- The actions open under the task that was tapped, "where my finger was", not in a bar at the bottom.
+- The Gantt, the people views and the text editor stay on phones as they are.
+- On a desktop the details are laid out for a side panel, not as the phone's sheet: fields always open, the label
+  beside the value.
 
 | # | Task | Notes |
 | --- | --- | --- |
-| T33 | Move, indent, outdent and delete on the Plan tab | The Gantt's row actions (`reorder` and `delete` through the edit dispatcher), one undo step each; buttons on the selected row, and dragging. Built with T32: the same rows |
+| T33 | Move, indent, outdent and delete on the Plan tab | The Gantt's row actions (`reorder` and `delete` through the edit dispatcher), one undo step each; buttons under the selected task, which stay under the finger while it moves (the list scrolls). Built with T32: the same rows. Dragging follows |
 | T34 | Shorter task details | What matters first, one line each, edited in place; other settings show when set, or from "Add a setting"; a desktop can keep all of them open. No setting is removed |
 | T35 | Plan health within reach | A count on the phone's top bar that opens it in one tap; a mark on the affected rows; a task's own findings in its details; one line per finding |
 
-Task management goes to Phase 5 with the board (polish 28) and an ADR. The recommendation is a "My work" list for one
-person (late, now, next) that reads the schedule and writes only `complete`. TaskJuggler's `complete` has no
-effect on the scheduler, and a task without a size is a milestone, so a general to-do list does not fit.
+Task management goes to Phase 5 with the board (polish 28): a "My work" list for one person (late, now, next) that
+reads the schedule and writes only `complete`, and small tasks from the git host's issues, the user's idea,
+proposed in [ADR-0021](../decisions/0021-small-tasks-from-the-git-host.md) (**not approved yet**). TaskJuggler's
+`complete` has no effect on the scheduler, and a task without a size is a milestone, so small tasks do not
+belong in the plan's text until they are planned.

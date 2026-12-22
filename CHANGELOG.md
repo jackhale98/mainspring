@@ -27,6 +27,8 @@ All notable changes to Mainspring are recorded here. The format follows
 - New file in the file switcher adds a `.tji` file to the plan and includes it in the plan.
 - Files that no `include` line reads are marked "Not included". Nothing is deleted.
 - Copy the Gantt as an image, and export the tasks as CSV.
+- On a phone, the Plan tab shows each task's dates, effort and progress. Tap a task to move it, indent it, delete it
+  or open its details.
 - The text editor's text size can be changed in Settings.
 - Go to where a task or a person is declared from any use of its id: F12, Ctrl or Cmd and click, or the Docs button.
 - Works offline after one visit. Settings shows "Ready to work offline" when the app and the
