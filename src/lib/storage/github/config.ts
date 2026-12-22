@@ -22,9 +22,13 @@ const CLIENT_ID = /^[A-Za-z0-9._-]{1,100}$/;
 export function githubAppConfig(
 	env: Readonly<Record<string, unknown>> = import.meta.env,
 ): GitHubAppConfig | null {
-	const relayOrigin = env['PUBLIC_GITHUB_RELAY_ORIGIN'];
-	const clientId = env['PUBLIC_GITHUB_APP_CLIENT_ID'];
-	if (typeof relayOrigin !== 'string' || !isRelayOrigin(relayOrigin)) return null;
-	if (typeof clientId !== 'string' || !CLIENT_ID.test(clientId)) return null;
+	const relay = env['PUBLIC_GITHUB_RELAY_ORIGIN'];
+	const id = env['PUBLIC_GITHUB_APP_CLIENT_ID'];
+	if (typeof relay !== 'string') return null;
+	// An address copied from a browser ends in a slash (user, 2026-12-22).
+	const relayOrigin = relay.trim().replace(/\/$/, '');
+	if (!isRelayOrigin(relayOrigin)) return null;
+	const clientId = typeof id === 'string' ? id.trim() : '';
+	if (!CLIENT_ID.test(clientId)) return null;
 	return { relayOrigin, clientId };
 }

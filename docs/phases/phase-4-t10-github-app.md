@@ -68,7 +68,7 @@ step 1 is off. An empty answer means the origin or the Client ID does not match 
 In the Mainspring repository: Settings, Secrets and variables, Actions, the **Variables** tab (not
 Secrets: both values are public).
 
-- [ ] `PUBLIC_GITHUB_RELAY_ORIGIN`: `https://mainspring-sign-in.fonur.workers.dev` (no path, no final slash)
+- [ ] `PUBLIC_GITHUB_RELAY_ORIGIN`: `https://mainspring-sign-in.fonur.workers.dev` (no path)
 - [ ] `PUBLIC_GITHUB_APP_CLIENT_ID`: `Iv23livCqB5LLtk1TS0U`
 - [ ] Run the "Pages preview" workflow again (Actions, Pages preview, Run workflow).
 

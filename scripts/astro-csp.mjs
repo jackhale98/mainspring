@@ -185,10 +185,9 @@ const CLIENT_ID = /^[A-Za-z0-9._-]{1,100}$/;
  * @param {Readonly<Record<string, string | undefined>>} env
  */
 export function relayOriginFrom(env) {
-	const origin = env['PUBLIC_GITHUB_RELAY_ORIGIN'];
-	const clientId = env['PUBLIC_GITHUB_APP_CLIENT_ID'];
-	if (typeof origin !== 'string' || typeof clientId !== 'string' || !CLIENT_ID.test(clientId))
-		return null;
+	const origin = env['PUBLIC_GITHUB_RELAY_ORIGIN']?.trim().replace(/\/$/, '');
+	const clientId = env['PUBLIC_GITHUB_APP_CLIENT_ID']?.trim();
+	if (!origin || !clientId || !CLIENT_ID.test(clientId)) return null;
 	try {
 		const u = new URL(origin);
 		const ok =

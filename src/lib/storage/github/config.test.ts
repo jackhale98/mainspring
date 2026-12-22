@@ -19,10 +19,19 @@ describe('githubAppConfig', () => {
 		).toEqual({ relayOrigin: 'https://auth.example.org', clientId: 'Iv1.abc123' });
 	});
 
+	it('takes values as they are pasted: a final slash, spaces around', () => {
+		expect(
+			githubAppConfig({
+				PUBLIC_GITHUB_RELAY_ORIGIN: ' https://auth.example.org/ ',
+				PUBLIC_GITHUB_APP_CLIENT_ID: 'Iv1.abc123\n',
+			}),
+		).toEqual({ relayOrigin: 'https://auth.example.org', clientId: 'Iv1.abc123' });
+	});
+
 	it('refuses a relay that is not an https origin, and a malformed client id', () => {
 		for (const relay of [
 			'http://auth.example.org',
-			'https://auth.example.org/',
+			'https://auth.example.org//',
 			'https://auth.example.org/relay',
 			'https://u:p@auth.example.org',
 			'auth.example.org',
