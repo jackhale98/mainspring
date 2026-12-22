@@ -50,7 +50,7 @@
 			? 'refused'
 			: k.keep.kind === 'failed' && app.unkept
 				? 'failed'
-				: app.readOnly
+				: app.readOnly && !app.past
 					? app.heldElsewhere !== null
 						? 'elsewhere'
 						: 'taken'
@@ -94,6 +94,17 @@
 		}
 	}}
 />
+<!-- The bar over a past version (T42). Without its chunk there is no way back in it: the plan opens. -->
+{#if app.past}
+	{@const past = app.past}
+	<LazyMount
+		when
+		load={() => import('../sync/VersionBar.svelte')}
+		props={{ app, past }}
+		id={past}
+		onfail={() => void app.openStored(past.of)}
+	/>
+{/if}
 {#if kind}
 	<div class="notice" role="status" data-testid="plan-notice" data-kind={kind}>
 		<p>{S[kind]}</p>

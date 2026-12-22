@@ -113,6 +113,8 @@
 		onheight?: (px: number) => void;
 		/** Where the focus goes when the person closes a sheet that is not modal; true: handled. */
 		onreturn?: () => boolean;
+		/** What sits before the title in the header (a Back button). */
+		lead?: Snippet | undefined;
 		/** What sits after the title in the header (a button, say). */
 		actions?: Snippet;
 		children: Snippet;
@@ -121,6 +123,7 @@
 		open,
 		side,
 		title,
+		lead,
 		closeLabel = strings.editor.close,
 		modal = true,
 		detent,
@@ -425,6 +428,7 @@
 				</button>
 			{/if}
 			<header>
+				{@render lead?.()}
 				<h2 id={titleId}>{title}</h2>
 				{@render actions?.()}
 				<button type="button" class="close" onclick={dismiss}>

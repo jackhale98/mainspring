@@ -24,6 +24,7 @@ import { githubAppConfig, type GitHubAppConfig } from './config';
 import { createCredentialStore } from './credentials';
 import { createGitHubListing, type GitHubListing } from './listing';
 import { createGitHubProvider, type GitHubProvider } from './provider';
+import { createGitHubVersions, type GitHubVersions } from './versions';
 
 export interface GitHubClient {
 	/** The app's sign-in configuration; null in a build without one (T10). */
@@ -31,6 +32,8 @@ export interface GitHubClient {
 	readonly auth: GitHubAuth;
 	readonly provider: GitHubProvider;
 	readonly listing: GitHubListing;
+	/** A plan's past versions, and new branches (T42). */
+	readonly versions: GitHubVersions;
 	readonly store: CredentialStore;
 }
 
@@ -75,5 +78,6 @@ export function createGitHubClient(o: GitHubClientOptions = {}): GitHubClient {
 		store,
 		provider: createGitHubProvider({ api, auth }),
 		listing: createGitHubListing(api, store),
+		versions: createGitHubVersions(api),
 	};
 }

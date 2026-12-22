@@ -50,8 +50,9 @@ import {
 	type WorkspaceId,
 	type WorkspacePath,
 } from '../storage/types';
-import type { SyncOutcome } from '../sync/types';
+import type { SyncController, SyncOutcome } from '../sync/types';
 import type { GitHubOpen } from './plan-files-github';
+import type { PastVersion } from './plan-versions';
 import { storageStrings } from '../strings-storage';
 import type { SampleWorkspace } from '../workspace/samples';
 import type { Workspace } from '../workspace/workspace';
@@ -129,6 +130,11 @@ export interface PlanFilesHost {
 	 */
 	adopt(ws: Workspace, o: Opening): boolean;
 	flush(): Promise<boolean>;
+	/** The open plan's sync controller, and the past version that is open (plan-versions.ts, T42). */
+	sync(): SyncController | null;
+	past(): PastVersion | null;
+	/** Opens a past version read only, with `entry` as its main file. */
+	show(past: PastVersion, entry: WorkspacePath): Promise<boolean>;
 	/** Asks before writing files that had bytes that are not UTF-8 (18.11); false to write nothing. */
 	lossy(files: readonly string[], what: 'save' | 'export'): Promise<boolean>;
 	say(message: string, sticky?: boolean): void;

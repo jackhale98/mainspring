@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/**
+ * The copy of branches and past versions (phase-4.md 44, T42), which loads lazily with them: the Sync
+ * panel's two lists, the bar over an open past version and what bringing one back says.
+ */
+import type { StorageErrorKind } from './storage/types';
+
+const failed: Partial<Record<StorageErrorKind, string>> & { readonly default: string } = {
+	offline: 'You are offline. This needs a connection to GitHub.',
+	auth: 'Your GitHub sign-in has ended. Go back and press Sync now to sign in again.',
+	permission: 'This account cannot do that in this repository.',
+	'rate-limited': 'GitHub is limiting requests for now. Try again in a few minutes.',
+	quota: 'This browser has no room left to keep another plan.',
+	default: 'That did not work. Try again.',
+};
+
+export const versionStrings = {
+	loading: 'Loading…',
+	retry: 'Try again',
+	failed,
+	branches: {
+		hint: 'Each branch keeps its own changes on this device. Switching never discards them.',
+		current: 'Open now',
+		main: 'Default',
+		make: 'New branch…',
+		name: 'Name of the new branch',
+		makeHint:
+			'It starts from the commit your plan is based on. Changes that you have not committed go along.',
+		create: 'Create branch',
+		creating: 'Creating…',
+		cancel: 'Cancel',
+		problem: {
+			empty: 'Type a name.',
+			name: 'A branch name cannot have spaces or any of ~ ^ : ? * [ \\, two dots in a row, or a slash or dot at its ends.',
+			exists: 'There is already a branch with this name.',
+			busy: 'Something is still waiting to be sent or merged. Finish that first, then make the branch.',
+		},
+		now: (name: string) => `Now on the branch ${name}.`,
+		noPlan: (name: string) => `The branch ${name} has no plan in this folder.`,
+		github: 'Merge or compare on GitHub',
+		newTab: '(opens in a new tab)',
+	},
+	versions: {
+		hint: 'Every commit that changed this plan. Opening one does not change yours.',
+		none: 'There are no commits for this plan yet.',
+		older: 'Show older versions',
+		open: 'Open now',
+		noPlan: 'This version has no plan in the folder: the commit removed it.',
+	},
+	noMessage: '(no message)',
+	/** "ana · 12 Dec 2026, 14:03". */
+	meta: (who: string | null, when: string | null) => [who, when].filter(Boolean).join(' · '),
+	bar: {
+		label: 'Past version',
+		text: 'Past version',
+		back: 'Back to plan',
+		changes: 'Changes',
+		changesLabel: 'Text changes',
+		bring: 'Restore',
+		bringLabel: 'Restore this version',
+		only: {
+			entry:
+				'The main plan file had another name then, so this version can be read but not brought back.',
+			lossy:
+				'This version has bytes that are not UTF-8 text, so it can be read but not brought back.',
+		},
+		changesTitle: 'Text changes',
+		changesIntro: (subject: string) => `What “${subject}” changed.`,
+		noChanges: 'This commit changed no text of the plan.',
+	},
+	undoLabel: (subject: string) => `Bring back “${subject}”`,
+	brought: (subject: string) =>
+		`Brought back “${subject}”. Undo takes it away again. Commit to keep it on GitHub.`,
+	same: 'Your plan already has the text of that version.',
+	clash: (paths: readonly string[]) =>
+		`Not brought back: ${paths.join(', ')} differs from a file of your plan only in upper and lower case.`,
+};
+
+/** The sentence for a failure. */
+export const versionProblem = (kind: StorageErrorKind): string => failed[kind] ?? failed.default;

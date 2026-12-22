@@ -27,6 +27,7 @@ export const OPERATIONS = [
 	['get', '/user/installations/{installation_id}/repositories'],
 	['get', '/user/repos'],
 	['get', '/repos/{owner}/{repo}/branches'],
+	['get', '/repos/{owner}/{repo}/commits'],
 	['get', '/repos/{owner}/{repo}/git/ref/{ref}'],
 	['get', '/repos/{owner}/{repo}/git/commits/{commit_sha}'],
 	['get', '/repos/{owner}/{repo}/git/trees/{tree_sha}'],
@@ -34,6 +35,7 @@ export const OPERATIONS = [
 	['post', '/repos/{owner}/{repo}/git/blobs'],
 	['post', '/repos/{owner}/{repo}/git/trees'],
 	['post', '/repos/{owner}/{repo}/git/commits'],
+	['post', '/repos/{owner}/{repo}/git/refs'],
 	['patch', '/repos/{owner}/{repo}/git/refs/{ref}'],
 ];
 

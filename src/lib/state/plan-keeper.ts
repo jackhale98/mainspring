@@ -50,6 +50,7 @@ import type { ScheduleCache } from '../storage/schedule-cache';
 import type { ScheduleRunner } from '../workspace/run-types';
 import type { SampleWorkspace } from '../workspace/samples';
 import type { Workspace } from '../workspace/workspace';
+import type { PastVersion } from './plan-versions';
 import type { ListedStorage } from './storage';
 
 export type Acquire = (
@@ -127,6 +128,8 @@ export interface Opening {
 	readonly keptAt?: number;
 	/** Opened because the last plan could not be: it does not become the last plan (T4 review H2). */
 	readonly fallback?: boolean;
+	/** A past version of a plan (T42): read only, unstored, under the plan's preference key. */
+	readonly past?: PastVersion;
 	/** Where it lives (T5); default: only in this browser, from nothing known, nothing lossy. */
 	readonly where?: Where;
 	/**

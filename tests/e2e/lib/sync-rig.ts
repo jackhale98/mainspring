@@ -147,12 +147,14 @@ export async function warm(page: Page): Promise<void> {
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
-/** axe finds nothing in the control and in what is open (the panel or the Commit sheet). */
+/** axe finds nothing in the control and in what is open (the panel, the Commit sheet, a past version's bar). */
 export async function axeClean(page: Page, what: string): Promise<void> {
 	const r = await new AxeBuilder({ page })
 		.include('[data-testid="sync-status"]')
 		.include('[data-testid="sync-panel"]')
 		.include('[data-testid="commit-sheet"]')
+		.include('[data-testid="version-bar"]')
+		.include('[data-testid="version-changes"]')
 		.withTags(TAGS)
 		.analyze();
 	expect(

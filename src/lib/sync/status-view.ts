@@ -66,6 +66,8 @@ export function viewOf(s: Shown): StatusView {
 				`${s.kind}-${s.where}-${s.error.kind}`,
 				true,
 			);
+		case 'past':
+			return view(L.past, 'clock', 'attention', s.kind);
 		case 'read-only':
 			return view(L.readOnly, 'lock', 'attention', s.kind);
 	}

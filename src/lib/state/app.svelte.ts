@@ -126,12 +126,13 @@ import type { LocalStore } from '../storage/store-types';
 import { storageError, type WorkspaceId } from '../storage/types';
 import type { TjpDiagnostic } from '../tjp/diagnostics-types';
 import type { SyncController, SyncOutcome } from '../sync/types';
-import type { AppStorageState } from './app-storage';
+import { planKey, type AppStorageState } from './app-storage';
 import { Keeping } from './keeping.svelte';
 import type { Acquire, MadeAt, Opening, Unstored, Where } from './plan-keeper';
 import type { GitHubAsk } from './github-ask';
 import type { ChoosePlan, LossyAsk, PlanAsk, PlanFilesHost } from './plan-files';
 import type { GitHubOpen } from './plan-files-github';
+import type { PastVersion } from './plan-versions';
 import type { FolderLocation, GitHubLocation, Location } from '../storage/types';
 
 export type PhoneTab = 'plan' | 'gantt' | 'people' | 'text';
@@ -226,6 +227,8 @@ export class AppState implements AppStorageState {
 	storedId = $state<WorkspaceId | null>(null);
 	heldElsewhere = $state<WorkspaceId | null>(null);
 	readOnly = $state(false);
+	/** The past version that is open, over its plan (plan-versions.ts, T42): read only. */
+	past = $state.raw<PastVersion | null>(null);
 	/** Keeping plans in this browser (keeping.svelte.ts): the line, the plans, the notices. */
 	readonly keeping: Keeping;
 	/**
@@ -617,6 +620,13 @@ export class AppState implements AppStorageState {
 		return this.#files((m, h) => m.openGitHub(h, loc, o.choose, o.report), false);
 	}
 
+	/** Branches and past versions of a GitHub plan (plan-versions.ts, T42); rejects when it cannot load. */
+	async versions<T>(
+		f: (m: typeof import('./plan-versions'), h: PlanFilesHost) => Promise<T>,
+	): Promise<T> {
+		return f(await import('./plan-versions'), this.#filesHost());
+	}
+
 	/** Save to… a folder (plan-files.ts); GitHub is T8's. */
 	saveTo(target: Location): Promise<SyncOutcome> {
 		return this.#writing(() =>
@@ -750,6 +760,18 @@ export class AppState implements AppStorageState {
 			},
 			adopt: (ws, o) => this.#adopt(ws, o),
 			flush: () => this.flush(),
+			sync: () => this.sync,
+			past: () => this.past,
+			show: (past, entry) =>
+				this.#load({
+					key: planKey(past.of),
+					label: past.label,
+					load: () => Promise.resolve({ entry, files: Object.fromEntries(past.files) }),
+					stored: null,
+					unstored: null,
+					past,
+					where: { location: past.location, from: null, lossy: new Set() },
+				}),
 			lossy: (files, what) => this.#askLossy(files, what),
 			exporter: () => this.#exportChunk,
 			say: (m, sticky = false) => this.edits?.say(m, sticky),
@@ -952,6 +974,7 @@ export class AppState implements AppStorageState {
 		// Editable again before the editor support is attached (#attachEditor reads it).
 		this.heldElsewhere = null;
 		this.readOnly = false;
+		this.past = o.past ?? null;
 		const ws = createWorkspace(seed);
 		const runner = createScheduleRunner({
 			workspace: ws,
@@ -1016,7 +1039,7 @@ export class AppState implements AppStorageState {
 		if (o.key !== NEW_PLAN_ID && !o.fallback) writePref(this.#prefs, LAST_PLAN_KEY, o.key);
 		this.keeping.opened(ws, o, runner);
 		if (stored) this.keeping.refresh();
-		if (stored && !stored.lock) this.#readOnlyNow();
+		if (o.past || (stored && !stored.lock)) this.#readOnlyNow();
 		else if (stored) this.#attachSync(ws, runner, stored.id, this.#where.location, o);
 		this.phase = 'ready';
 		return true;

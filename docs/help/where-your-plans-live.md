@@ -25,6 +25,8 @@ Safari, Firefox, Android, and iPhone and iPad cannot open a folder. There you ca
 ## A GitHub repository
 
 - Sign in to GitHub, then choose a repository, a branch and a folder. Open the plan from there.
+- The Sync panel names the branch. Press it to open the plan on another branch or to make a new one. Changes that you have not committed stay with their branch, and a new branch takes them along.
+- Past versions, in the Sync panel, lists the commits that changed the plan. Press one to look at it. It is read only, and Restore gives your plan its text again as one change that you can undo.
 - Commit writes the changed files to the branch as one commit. The commit message is written from the change to the schedule. You can edit it.
 - Before a commit, Mainspring checks the schedule. If the plan has errors, the Commit sheet lists them and the button reads Commit anyway.
 - Mainspring never deletes a file on GitHub. It never overwrites a commit that someone else made.

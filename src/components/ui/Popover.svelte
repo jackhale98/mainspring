@@ -29,6 +29,8 @@
 		id: string;
 		/** A heading drawn in the card; without it, `label` names the card. */
 		title?: string | undefined;
+		/** What sits before the heading (a Back button). */
+		lead?: Snippet | undefined;
 		/**
 		 * The card is a dialog named by its heading (`title`): for a button that says `aria-haspopup="dialog"`.
 		 * Without it a card with a heading has no role of its own.
@@ -58,6 +60,7 @@
 	let {
 		id,
 		title,
+		lead,
 		dialog = false,
 		label,
 		testid,
@@ -155,7 +158,12 @@
 		if (e.key === 'Escape') e.stopPropagation();
 	}}
 >
-	{#if title}<h2 id="{id}-title">{title}</h2>{/if}
+	{#if title}
+		<div class="head">
+			{@render lead?.()}
+			<h2 id="{id}-title">{title}</h2>
+		</div>
+	{/if}
 	{@render children()}
 </div>
 
@@ -190,8 +198,14 @@
 			inline-size: auto;
 		}
 	}
+	.head {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		margin-block-end: var(--space-2);
+	}
 	h2 {
-		margin: 0 0 var(--space-2);
+		margin: 0;
 		font-family: var(--font-display);
 		font-size: var(--text-lg);
 		font-weight: 400;

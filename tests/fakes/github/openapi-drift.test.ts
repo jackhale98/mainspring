@@ -367,6 +367,7 @@ const STRICT: ReadonlySet<GitHubEndpointName> = new Set([
 	'createBlob',
 	'createTree',
 	'createCommit',
+	'createRef',
 	'updateRef',
 ]);
 
@@ -392,6 +393,8 @@ describe('the fake against the description', () => {
 			),
 		userRepos: () => send(gh, 'userRepos', {}, { token: 'me' }),
 		branches: () => send(gh, 'branches', P, { token: 'me' }),
+		commits: () =>
+			send(gh, 'commits', P, { token: 'me', query: { sha: head, path: 'inc', per_page: '30' } }),
 		ref: () => send(gh, 'ref', { ...P, ref: 'heads/main' }, { token: 'me' }),
 		commit: () => send(gh, 'commit', { ...P, commit_sha: head }, { token: 'me' }),
 		tree: () =>
@@ -409,6 +412,8 @@ describe('the fake against the description', () => {
 			}),
 		createCommit: () =>
 			send(gh, 'createCommit', P, { token: 'me', body: { message: 'm', tree, parents: [head] } }),
+		createRef: () =>
+			send(gh, 'createRef', P, { token: 'me', body: { ref: 'refs/heads/new', sha: head } }),
 		updateRef: () =>
 			send(
 				gh,

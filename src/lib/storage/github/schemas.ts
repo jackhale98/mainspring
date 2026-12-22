@@ -83,6 +83,16 @@ export interface GitTreeWrite {
 	readonly sha: string;
 }
 
+/** One entry of `commits` (T42): the commit's own data is under `commit`. */
+export interface GitHubCommit {
+	readonly sha: string;
+	readonly commit: {
+		readonly message: string;
+		readonly author: { readonly name?: string; readonly date?: string } | null;
+	};
+	readonly parents: readonly { readonly sha: string }[];
+}
+
 /** Request bodies and responses per endpoint (`body: null` for a GET). */
 export interface GitHubIo {
 	user: { body: null; response: GitHubUser };
@@ -99,6 +109,7 @@ export interface GitHubIo {
 	};
 	userRepos: { body: null; response: readonly GitHubRepository[] };
 	branches: { body: null; response: readonly GitHubBranch[] };
+	commits: { body: null; response: readonly GitHubCommit[] };
 	ref: { body: null; response: GitRef };
 	commit: { body: null; response: GitCommit };
 	tree: { body: null; response: GitTree };
@@ -115,6 +126,7 @@ export interface GitHubIo {
 		body: { readonly message: string; readonly tree: string; readonly parents: readonly string[] };
 		response: GitCommit;
 	};
+	createRef: { body: { readonly ref: string; readonly sha: string }; response: GitRef };
 	updateRef: { body: { readonly sha: string; readonly force: false }; response: GitRef };
 }
 

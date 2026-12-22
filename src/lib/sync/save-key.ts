@@ -29,6 +29,7 @@ export function planFor(
 			return 'ignore';
 		case 'sample':
 		case 'browser-only':
+		case 'past':
 		case 'read-only':
 		case 'conflict':
 		case 'needs-access':

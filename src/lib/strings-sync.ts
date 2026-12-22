@@ -26,6 +26,12 @@ export const syncStrings = {
 	/** Those buttons wait for the lazy part behind them (a tap then opens its picker at once). */
 	preparing: 'Getting ready…',
 	prepareFailed: 'Could not load this part. Check your connection, then reload the page.',
+	/** The panel's two lists for a plan on GitHub (T42; strings-versions.ts has their copy). */
+	branch: 'Branch',
+	/** The panel's header while a list shows, and its way back. */
+	lists: { branches: 'Branches', versions: 'Past versions' },
+	back: 'Back',
+	pastVersions: 'Past versions',
 	/** Nothing has been kept yet. */
 	notYet: 'Not yet',
 	/** One plain sentence for each state (`lib/sync/panel.ts` picks it). */
@@ -81,6 +87,7 @@ export const syncStrings = {
 			'too-large': 'The plan is larger than this place accepts. Your text is safe in this browser.',
 			server: 'The last save did not go through. Your text is safe in this browser.',
 		},
+		past: 'A past version is open, read only. Your plan is as you left it.',
 		readOnly: 'This plan is open in another tab, so it is read-only here.',
 	},
 	/** The panel's buttons (`panel.ts` `PanelAction`). */

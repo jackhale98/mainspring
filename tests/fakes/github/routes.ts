@@ -128,6 +128,32 @@ function commitJson(r: GitRepo, sha: string): Record<string, unknown> {
 	};
 }
 
+/** An entry of the commit list: the commit's own data under `commit`, the accounts beside it. */
+function listedCommitJson(f: FakeGitHub, r: GitRepo, sha: string): Record<string, unknown> {
+	const c = r.commit(sha);
+	if (!c) throw new GitError(404, 'Not Found');
+	const git = commitJson(r, sha);
+	return {
+		sha,
+		node_id: git['node_id'],
+		url: repoUrl(r, `/commits/${sha}`),
+		html_url: git['html_url'],
+		comments_url: repoUrl(r, `/commits/${sha}/comments`),
+		commit: {
+			url: git['url'],
+			author: git['author'],
+			committer: git['committer'],
+			message: git['message'],
+			tree: git['tree'],
+			comment_count: 0,
+			verification: git['verification'],
+		},
+		author: ownerJson(f, c.author.name),
+		committer: ownerJson(f, c.committer.name),
+		parents: git['parents'],
+	};
+}
+
 function entryJson(r: GitRepo, e: TreeEntry, path: string): Record<string, unknown> {
 	const tree = isTreeMode(e.mode);
 	const type = tree ? 'tree' : e.mode === '160000' ? 'commit' : 'blob';
@@ -305,6 +331,21 @@ function route(f: FakeGitHub, c: Call): Api {
 			return ok(p.items, 200, p.headers);
 		}
 
+		case 'commits': {
+			const r = repoFor(f, c, m.params.owner, m.params.repo, 'read', true);
+			if ('status' in r) return r;
+			const from = m.query['sha'] ?? r.defaultBranch;
+			const start = r.head(from) ?? (r.commit(from) ? from : null);
+			if (start === null) return err(404, 'Not Found');
+			// First-parent history, which is what `git log -- path` lists for a linear one.
+			const p = page(r.touching(start, m.query['path'] ?? ''), c);
+			return ok(
+				p.items.map((sha) => listedCommitJson(f, r, sha)),
+				200,
+				p.headers,
+			);
+		}
+
 		case 'ref': {
 			const r = repoFor(f, c, m.params.owner, m.params.repo, 'read', true);
 			if ('status' in r) return r;
@@ -433,6 +474,20 @@ function route(f: FakeGitHub, c: Call): Api {
 			);
 			f.clock.advance(1000);
 			return ok(commitJson(r, sha), 201);
+		}
+
+		case 'createRef': {
+			const r = repoFor(f, c, m.params.owner, m.params.repo, 'write', true);
+			if ('status' in r) return r;
+			const b = record(c.body);
+			const ref = b?.['ref'];
+			const sha = b?.['sha'];
+			if (typeof ref !== 'string' || typeof sha !== 'string') return err(422, 'Invalid request.');
+			if (!/^refs\/[^/]+\/./.test(ref)) return err(422, 'Reference name must start with refs/.');
+			if (r.refs.has(ref)) return err(422, 'Reference already exists');
+			if (!r.commit(sha)) return err(422, 'Object does not exist');
+			r.setRef(ref, sha);
+			return ok(refJson(r, ref), 201);
 		}
 
 		case 'updateRef': {

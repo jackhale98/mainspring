@@ -38,6 +38,10 @@ All notable changes to Mainspring are recorded here. The format follows
 - A task that has an effort and nobody on it yet says that it needs a person, instead of reporting an error.
 - A task's dates open the device's own date picker, with an optional time of day.
 - The Commit sheet can show the text changes of each file, line by line.
+- Branches: the Sync panel lists the repository's branches, opens the plan on another one, and makes a new one. Each branch
+  keeps its own changes on the device.
+- Past versions: the Sync panel lists the commits that changed the plan. One opens read only, with its own schedule and
+  its text changes, and can be brought back as one undo step.
 - Sign in to GitHub on GitHub's own page and come back to where you were, where the site is set up for it. A code still works.
 - A task's dependencies and successors are plain lists that say when each task runs. The options of a link open under it, from either end.
 - The app says "Dependencies" where it said "Waits for" or "Predecessors", and "Successors" where it said "Followed by".

@@ -960,6 +960,8 @@ export const strings = {
 			failedStore: 'Changes not kept',
 			failedProvider: 'Sync failed',
 			readOnly: 'Read-only',
+			/** A past version of the plan is open (T42). */
+			past: 'Past version',
 		},
 	},
 	panels: {

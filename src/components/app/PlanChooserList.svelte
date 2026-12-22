@@ -50,7 +50,7 @@
 		l.kind === 'folder'
 			? C.where.folder(l.name)
 			: l.kind === 'github'
-				? C.where.github(l.owner, l.repo)
+				? C.where.github(l.owner, l.repo, l.branch)
 				: C.where.browser;
 	const kept = $derived(
 		app.keeping.plans.map((p) => ({

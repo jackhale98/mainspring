@@ -47,6 +47,8 @@
  *   the GitHub URL named beside it and adds the client secret to a refresh and to
  *   the web flow's exchange (phase-4.md 45). T10 sets up the
  *   worker; if its routes differ, this table is the one place to change.
+ * - `commits` and `createRef` (T42, phase-4.md 44) list the versions of a plan's folder and make a
+ *   branch. `createRef` answers 422 when the branch is there already (versions.ts asks `ref` then).
  * - Pagination: list endpoints take `per_page` (at most 100) and `page`; the provider asks for the
  *   next page while a page is full.
  *
@@ -142,6 +144,15 @@ export const GITHUB_ENDPOINTS = {
 		conditional: false,
 		signIn: 'both',
 	},
+	/** The commits that touched `path`, from `sha` back (T42): newest first. */
+	commits: {
+		method: 'GET',
+		path: '/repos/{owner}/{repo}/commits',
+		ok: [200],
+		query: ['sha', 'path', ...LIST],
+		conditional: false,
+		signIn: 'both',
+	},
 	/** The head of a branch: `ref` is `heads/<branch>` (`branchRef`). */
 	ref: {
 		method: 'GET',
@@ -194,6 +205,15 @@ export const GITHUB_ENDPOINTS = {
 	createCommit: {
 		method: 'POST',
 		path: '/repos/{owner}/{repo}/git/commits',
+		ok: [201],
+		query: [],
+		conditional: false,
+		signIn: 'both',
+	},
+	/** Makes a branch (T42): the body's `ref` is `refs/heads/<branch>`. */
+	createRef: {
+		method: 'POST',
+		path: '/repos/{owner}/{repo}/git/refs',
 		ok: [201],
 		query: [],
 		conditional: false,

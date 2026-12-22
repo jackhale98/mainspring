@@ -61,7 +61,8 @@ export type GitHubOpen =
 	| { readonly kind: 'no-plan' }
 	| { readonly kind: 'failed'; readonly error: StorageError };
 
-const sameRepoFolder = (a: Location, b: GitHubLocation): boolean =>
+/** Whether a kept plan's place is this repository folder, on this branch, for this account. */
+export const sameRepoFolder = (a: Location, b: GitHubLocation): boolean =>
 	a.kind === 'github' &&
 	a.account === b.account &&
 	a.owner.toLowerCase() === b.owner.toLowerCase() &&

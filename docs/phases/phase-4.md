@@ -1396,7 +1396,7 @@ For a plan on GitHub. The user agreed to have this before Phase 5; the design be
   committed go along to it. It needs a connection.
 - **Past versions.** "Past versions" lists the commits that touched the plan's folder: message, who, when. A press opens
   that version read only, in every view and with its own schedule from the engine, under a bar that says so.
-- **Bringing one back.** "Bring this version back" puts its text into the plan as one undo step. It reaches GitHub as an
+- **Bringing one back.** "Restore" puts its text into the plan as one undo step. It reaches GitHub as an
   ordinary new commit: history is never rewritten and nothing is force-pushed. A file that the old version did not have
   stays, marked "Not included".
 - **Text changes** (user, 2026-12-22). "Show the text changes" in the Commit sheet shows the changed lines of each file: old
@@ -1405,6 +1405,12 @@ For a plan on GitHub. The user agreed to have this before Phase 5; the design be
 - **Words.** The panel says what its buttons do in git's terms: Commit also pushes, Sync fetches and merges.
 - **Not in it.** Merging one branch into another and pull requests stay on GitHub (the panel links to the branch
   there), and the schedule diff between branches stays later.
+
+**As built** (2026-12-22). A past version closes the plan it is of, as opening any plan does: its text and changes are kept, its
+undo history is not. A new branch keeps the history, and the branch it left stays on the device as its last
+commit has it. Making one waits for a sync under way and is refused while commits are queued or a conflict or a merge
+is open. A version whose main file had another name, or that is not UTF-8, can be read but not brought back. The code is
+`state/plan-versions.ts`, `storage/github/versions.ts`, `sync/PlanLists.svelte` and `sync/VersionBar.svelte`.
 
 Two endpoints join the table in ADR-0019 #3: `GET /repos/{o}/{r}/commits` (with `sha` and `path`) and
 `POST /repos/{o}/{r}/git/refs`. The app's permission for repository contents covers both.

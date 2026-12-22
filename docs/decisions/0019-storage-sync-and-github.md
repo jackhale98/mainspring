@@ -54,6 +54,7 @@ ADR-0002 #13, ADR-0003 #1, ADR-0008 #1 and #3, ADR-0018 (`changesSince`), ADR-00
    | Who is signed in, installations, repositories | `GET /user`, `GET /user/installations`, `GET /user/installations/{id}/repositories`; with a token, `GET /user/repos` |
    | Head of the branch | `GET /repos/{o}/{r}/git/ref/heads/{branch}` |
    | The plan's files at a commit | `GET .../git/commits/{sha}`, `GET .../git/trees/{tree}?recursive=1`, `GET .../git/blobs/{sha}` |
+   | Past versions, a new branch (amendment 2026-12-22) | `GET /repos/{o}/{r}/commits` with `sha` and `path`, `POST .../git/refs` |
    | Commit | `POST .../git/blobs`, `POST .../git/trees`, `POST .../git/commits`, `PATCH .../git/refs/heads/{branch}` with `force: false` |
 
    isomorphic-git can return later for GitLab or Bitbucket, behind the same interface.

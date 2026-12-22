@@ -139,7 +139,7 @@ import type { TjpDiagnostic } from '../tjp/diagnostics-types';
 import type { ResourceId, SymbolIndex, TaskId } from '../tjp/index';
 import type { WorkspaceSnapshot } from '../workspace/workspace';
 import type { Resolution, WorkspaceMerge } from '../tjp/merge/types';
-import type { PendingWrite, StoredConflict } from '../storage/store-types';
+import type { PendingWrite, StoredConflict, SyncBase } from '../storage/store-types';
 import type { Access, Location, StorageError, WorkspacePath } from '../storage/types';
 
 export type {
@@ -387,6 +387,12 @@ export interface SyncController {
 	 * controller with no such setting (a browser-only plan's) leaves it out.
 	 */
 	setAutoSave?(on: boolean): void;
+	/**
+	 * Runs `f` between syncs, with the text kept and the base as it is (T42: a new branch starts there).
+	 * Null, with `f` not run, while something waits: queued commits, a conflict, a merge that is not
+	 * committed, or text the store refused. Left out by a controller with no provider.
+	 */
+	atRest?<T>(f: (base: SyncBase) => Promise<T>): Promise<T | null>;
 	/** Stops listening (online, focus, visibility) and cancels open calls (`cancelled`). */
 	dispose(): void;
 }

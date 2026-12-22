@@ -18,6 +18,7 @@
  */
 import { onReturn } from '../storage/folder-changes';
 import type { GitHubAsk } from '../state/github-ask';
+import type { SyncBase } from '../storage/store-types';
 import type { Location } from '../storage/types';
 import type { CommitDraft, ConflictState, MergeReview, Resolution, SaveOptions } from './types';
 import type { ResolveOptions } from './types';
@@ -161,6 +162,17 @@ export class Controller implements SyncController {
 
 	sync(): Promise<SyncOutcome> {
 		return this.core.sync();
+	}
+
+	async atRest<T>(f: (base: SyncBase) => Promise<T>): Promise<T | null> {
+		let out: T | null = null;
+		const { core } = this;
+		await core.run(async () => {
+			const waits = core.queue.length > 0 || core.stored || core.conflict || core.base.merge;
+			if (!waits && (await core.flushed())) out = await f(core.base);
+			return { kind: 'cancelled' };
+		});
+		return out;
 	}
 
 	resolve(r: readonly Resolution[], opts?: ResolveOptions): Promise<SyncOutcome> {

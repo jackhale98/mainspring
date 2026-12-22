@@ -17,6 +17,8 @@
 
 	While the controller works the buttons stay, but ask nothing (`aria-disabled`, so that the focus
 	stays on the one pressed). What a tap came to is said under them in a polite live region.
+	A plan on GitHub has two rows under where it lives (T42): its branch and its past versions, whose lists
+	(PlanLists.svelte, lazy) take the panel's place until Back, in its header (SyncPanel.svelte).
 	The Settings… button (T17) is last.
 -->
 <script lang="ts">
@@ -44,6 +46,7 @@
 	import type { TjpDiagnostic } from '../../lib/tjp/diagnostics-types';
 	import { storageStrings } from '../../lib/strings-storage';
 	import { syncStrings as S } from '../../lib/strings-sync';
+	import LazyMount from '../app/LazyMount.svelte';
 	import ReviewEdits from './ReviewEdits.svelte';
 	import ReviewList from './ReviewList.svelte';
 	import SyncQueue from './SyncQueue.svelte';
@@ -52,10 +55,22 @@
 		app: AppState;
 		/** Closes the panel (the Commit sheet and "Show in text" uncover the page). */
 		close?: (() => void) | undefined;
+		/** The panel is showing: closed, it goes back from a list to its own content. */
+		open?: boolean;
+		/** A plan on GitHub: its branches or past versions (T42) take the panel's place while open. */
+		list?: 'branches' | 'versions' | null;
 	}
-	let { app, close }: Props = $props();
+	let { app, close, open = true, list = $bindable(null) }: Props = $props();
 	const N = storageStrings.notice;
 
+	let listFailed = $state(false);
+	const github = $derived.by(() => {
+		const l = locationOf(app);
+		return l.kind === 'github' ? l : null;
+	});
+	$effect(() => {
+		if (!open || !github) list = null;
+	});
 	const s = $derived(statusOf(app));
 	const v = $derived(viewOf(s));
 	const place = $derived(locationOf(app).kind);
@@ -187,7 +202,24 @@
 	const other = $derived(place === 'folder' ? 'folder' : 'github');
 </script>
 
-<div class="body" data-testid="sync-panel-body" data-kind={s.kind} data-tone={v.tone}>
+{#if list && github}
+	<LazyMount
+		when
+		load={() => import('./PlanLists.svelte')}
+		props={{ app, view: list, location: github, close }}
+		onfail={() => {
+			list = null;
+			listFailed = true;
+		}}
+	/>
+{/if}
+<div
+	class="body"
+	data-testid="sync-panel-body"
+	data-kind={s.kind}
+	data-tone={v.tone}
+	hidden={list !== null && github !== null}
+>
 	<p class="state" tabindex="-1" bind:this={stateLine}>{sentenceOf(s, place)}</p>
 	<dl>
 		<!-- A sample is not stored anywhere yet: the sentence says where its copy will be. -->
@@ -195,7 +227,7 @@
 			<dt>{S.where}</dt>
 			<dd data-testid="sync-location">{locationLine(locationOf(app))}</dd>
 		{/if}
-		{#if savingLine(locationOf(app))}
+		{#if s.kind !== 'past' && savingLine(locationOf(app))}
 			<dt>{S.saving}</dt>
 			<dd data-testid="sync-saving">{savingLine(locationOf(app))}</dd>
 		{/if}
@@ -204,6 +236,26 @@
 			<dd>{kept.at === null ? S.notYet : formatKept(kept.at, Date.now())}</dd>
 		{/if}
 	</dl>
+	{#if github}
+		<div class="lists" data-testid="sync-lists">
+			{#snippet row(id: 'branches' | 'versions', label: string, value: string)}
+				<button
+					type="button"
+					class="row"
+					data-list={id}
+					onclick={() => {
+						listFailed = false;
+						list = id;
+					}}
+					><span>{label}</span><span class="value">{value}</span><span aria-hidden="true">›</span
+					></button
+				>
+			{/snippet}
+			{@render row('branches', S.branch, github.branch)}
+			{@render row('versions', S.pastVersions, '')}
+			{#if listFailed}<p class="note" role="alert">{S.prepareFailed}</p>{/if}
+		</div>
+	{/if}
 	{#if s.kind === 'blocked' && errors.length > 0}
 		<ReviewList {app} messages={errors} kind="errors" intro={S.review.errorsIntro} onshow={close} />
 	{:else if s.kind === 'review' && warnings.length > 0}
@@ -296,6 +348,36 @@
 		flex-direction: column;
 		gap: var(--space-3);
 		font-size: var(--text-sm);
+	}
+	.body[hidden] {
+		display: none;
+	}
+	.lists {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+	}
+	button.row {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		border-color: transparent;
+		border-radius: var(--radius-md);
+		background: var(--color-surface-sunken);
+		text-align: start;
+	}
+	button.row:hover {
+		background: var(--color-row-hover);
+	}
+	.value {
+		flex: 1;
+		min-inline-size: 0;
+		overflow: hidden;
+		color: var(--color-text-muted);
+		font-weight: 400;
+		text-align: end;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.state {
 		margin: 0;

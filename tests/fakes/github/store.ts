@@ -129,6 +129,24 @@ export class GitRepo {
 		return false;
 	}
 
+	/** The object at `path` ('' the root) in a commit; null when it is not there. */
+	at(sha: string, path: string): string | null {
+		let cur = this.commit(sha)?.tree ?? null;
+		for (const part of path === '' ? [] : path.split('/')) {
+			if (cur === null) return null;
+			cur = this.tree(cur)?.entries.find((e) => e.name === part)?.sha ?? null;
+		}
+		return cur;
+	}
+
+	/** The first-parent commits that changed `path`, newest first. */
+	touching(sha: string, path: string): string[] {
+		return this.history(sha).filter((c) => {
+			const parent = this.commit(c)?.parents[0];
+			return this.at(c, path) !== (parent === undefined ? null : this.at(parent, path));
+		});
+	}
+
 	/** The commit's first-parent history, newest first. */
 	history(sha: string | null): string[] {
 		const out: string[] = [];

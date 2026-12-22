@@ -49,8 +49,9 @@ import zlib from 'node:zlib';
  * filter and dragging on the Plan tab (T31 to T43), all in lazy chunks, measured 782,974.
  * Raised from 790,000 to 800,000 (2026-12-22): the sign-in on GitHub's page and the text changes in the Commit
  * sheet measured 791,467, with branches and past versions (T42) still to come, all in lazy chunks.
+ * Raised from 800,000 to 810,000 (2026-12-22): T42 measured 801,097.
  */
-export const TOTAL_CAP = 800_000;
+export const TOTAL_CAP = 810_000;
 export const VISUAL_FIRST_CAP = 360_000;
 export const TEXT_FIRST_CAP = 470_000;
 /**
@@ -123,7 +124,8 @@ export const CHUNK_CAPS = [
 	// 2026-11-24 with T5's "which plan?" question).
 	// T17 (2026-12-02): the same chunk mounts Settings and the install hint (the host), so that a first
 	// load holds no mount of its own for them: 1,343 bytes.
-	{ name: 'plan-notice', pattern: /^PlanNotice\./, cap: 1_450, lazy: true },
+	// 1,876 with the mount of a past version's bar and what that preloads (T42, 2026-12-22).
+	{ name: 'plan-notice', pattern: /^PlanNotice\./, cap: 2_000, lazy: true },
 	// Settings and the install hint (T17, phase-4.md 9.2, 11.1, 18.21): the host (the hint, and the mount of
 	// the sheet), loaded when Settings is asked for and on a visit after plans were kept; never by a first
 	// visit (1,856 bytes on 2026-12-02).
@@ -144,7 +146,14 @@ export const CHUNK_CAPS = [
 	// 2026-12-01 with T14 part two's provider buttons, the queue and the note under them, whose
 	// lists and review views are the chunks below).
 	// Raised from 3,600 to 3,700 for T17 (2026-12-02): the Settings… button (3,612 bytes).
-	{ name: 'sync-panel', pattern: /^SyncPanel\./, cap: 3_700, lazy: true },
+	// 4,663 with the branch and past version rows and the mount of their lists (T42, 2026-12-22).
+	{ name: 'sync-panel', pattern: /^SyncPanel\./, cap: 4_900, lazy: true },
+	// Branches and past versions (T42, phase-4.md 44): the panel's two lists, what they do with its copy
+	// (plan-versions.ts, strings-versions.ts), and the bar over a past version, each fetched when
+	// first asked for (2,935, 3,073 and 1,352 bytes on 2026-12-22).
+	{ name: 'plan-lists', pattern: /^PlanLists\./, cap: 3_200, lazy: true },
+	{ name: 'plan-versions', pattern: /^plan-versions\./, cap: 3_400, lazy: true },
+	{ name: 'version-bar', pattern: /^VersionBar\./, cap: 1_500, lazy: true },
 	// The Commit sheet (T14 part two): the message, the files, the check line, "Commit anyway", the
 	// question and the problem views, and its copy (strings-commit.ts); fetched by the panel's Commit or
 	// Ctrl or Cmd+S, never by a first load (4,049 bytes on 2026-12-01; 4,944 with the draft taken again when the text

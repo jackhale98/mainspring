@@ -18,7 +18,7 @@ export const chooserStrings = {
 	where: {
 		browser: 'Only in this browser',
 		folder: (name: string) => `Folder “${name}”`,
-		github: (owner: string, repo: string) => `GitHub: ${owner}/${repo}`,
+		github: (owner: string, repo: string, branch: string) => `GitHub: ${owner}/${repo}, ${branch}`,
 	},
 	/** The row of the plan that is open. */
 	open: 'Open now',

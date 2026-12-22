@@ -24,6 +24,7 @@ const EXPECTED: Record<GitHubEndpointName, string> = {
 	installationRepos: 'GET /user/installations/{installation_id}/repositories',
 	userRepos: 'GET /user/repos',
 	branches: 'GET /repos/{owner}/{repo}/branches',
+	commits: 'GET /repos/{owner}/{repo}/commits',
 	ref: 'GET /repos/{owner}/{repo}/git/ref/{ref}',
 	commit: 'GET /repos/{owner}/{repo}/git/commits/{commit_sha}',
 	tree: 'GET /repos/{owner}/{repo}/git/trees/{tree_sha}',
@@ -31,6 +32,7 @@ const EXPECTED: Record<GitHubEndpointName, string> = {
 	createBlob: 'POST /repos/{owner}/{repo}/git/blobs',
 	createTree: 'POST /repos/{owner}/{repo}/git/trees',
 	createCommit: 'POST /repos/{owner}/{repo}/git/commits',
+	createRef: 'POST /repos/{owner}/{repo}/git/refs',
 	updateRef: 'PATCH /repos/{owner}/{repo}/git/refs/{ref}',
 };
 

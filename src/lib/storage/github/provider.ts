@@ -71,6 +71,8 @@ import {
 import type { GitTreeWrite } from './schemas';
 
 export interface GitHubProvider extends StorageProvider<GitHubLocation> {
+	/** `at` reads the folder at that commit instead of the branch's head (a past version, T42). */
+	read(loc: GitHubLocation, signal?: AbortSignal, at?: string): Promise<RemoteSnapshot>;
 	/**
 	 * Every file under `dir` whose name ends in `.tjp` or `.tji` in any case, sorted: "Save to
 	 * GitHub…" writes only into a folder without them (7.3). A folder that is not there has none.
@@ -160,8 +162,12 @@ export function createGitHubProvider(o: ProviderOptions): GitHubProvider {
 	const params = (loc: GitHubLocation) => ({ owner: loc.owner, repo: loc.repo });
 	const opt = (signal?: AbortSignal) => (signal ? { signal } : {});
 
-	async function read(loc: GitHubLocation, signal?: AbortSignal): Promise<RemoteSnapshot> {
-		const sha = await git.head(loc, signal);
+	async function read(
+		loc: GitHubLocation,
+		signal?: AbortSignal,
+		at?: string,
+	): Promise<RemoteSnapshot> {
+		const sha = at ?? (await git.head(loc, signal));
 		if (sha === null) throw fail('not-found', 'github: no such branch');
 		const c = await git.commit(loc, sha, signal);
 		const dir = await git.dir(loc, c.tree, signal);

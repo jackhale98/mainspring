@@ -105,6 +105,8 @@ export function sentenceOf(
 			return s.error.kind === 'quota' || s.error.kind === 'not-owner'
 				? T.failedStore[s.error.kind]
 				: T.failedStore.default;
+		case 'past':
+			return T.past;
 		case 'read-only':
 			return T.readOnly;
 	}
@@ -159,7 +161,7 @@ export function actionsOf(
 ): readonly PanelAction[] {
 	const out: PanelAction[] = [];
 	if (s.kind === 'failed' && s.where === 'store') out.push('copy-text');
-	if (readOnly) out.push('open-here');
+	if (readOnly && s.kind !== 'past') out.push('open-here');
 	if (readOnly || place === 'browser') return out;
 	const github = place === 'github';
 	switch (s.kind) {
@@ -190,6 +192,7 @@ export function actionsOf(
 		case 'working':
 		case 'browser-only':
 		case 'sample':
+		case 'past':
 		case 'read-only':
 			break;
 	}

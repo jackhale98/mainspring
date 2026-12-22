@@ -88,8 +88,10 @@ export function fits(name: GitHubEndpointName, json: unknown): boolean {
 			return Array.isArray(o?.['repositories']);
 		case 'userRepos':
 		case 'branches':
+		case 'commits':
 			return Array.isArray(json);
 		case 'ref':
+		case 'createRef':
 		case 'updateRef':
 			return sha(o?.['object'], 'sha');
 		case 'commit':

@@ -56,7 +56,7 @@
 
 	function onplan(key: string): void {
 		panel.open = false;
-		if (key === app.planKey) return;
+		if (key === app.planKey && !app.past) return;
 		void (key.startsWith('ws:') ? app.openStored(key.slice(3)) : app.openSample(key));
 	}
 	function onnew(): void {
