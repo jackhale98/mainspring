@@ -27,8 +27,9 @@ Status: **Accepted**, 2026-12-22 (user: "I agree with your recommendations", pha
    The part shown and the person are remembered per plan in the browser. The board's filter is the Gantt's.
 7. **The board has columns of cards on every screen.** On a phone one column takes most of the width, the edge of the next
    shows, and a swipe goes between them. A tap opens a card in place with its actions under the finger. Start takes the view
-   along, with the progress open; after Done or Not started the column stays, with the next task under the finger. A mouse
-   can drag; every move can also be made with a button or a key. My work is a list on every screen.
+   along, with the progress open; after Done or Not started the column stays, with the next task under the finger. A card is dragged with a mouse, or
+   held for a moment with a finger and then dragged, and the board scrolls on at its edges (user, 2026-12-22); every move
+   can also be made with a button or a key. My work is a list on every screen.
    (Amended 2026-12-22. The first version had one list on a phone, and the user said it did not look like a kanban board.)
 8. **Between the edit and the engine's answer** the moved card already stands where it goes. The next result replaces it.
 

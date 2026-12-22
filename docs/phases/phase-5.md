@@ -429,7 +429,7 @@ export function compareScenarios(r: ScheduleResult, a: string, b: string): reado
 | Compare | A list: name and the shift in days; a tap opens both dates | The list in the side panel, ghosts in the chart |
 
 - Space between outlined things, no groups of pills, 44 px targets, fields at 16 px or more (polish 18).
-- No drag on the phone's board: a finger scrolls the column and swipes to the next, and the buttons move a card.
+- On the phone's board a finger scrolls the column and swipes to the next; held for a moment on a card, it drags the card (user, 2026-12-22). The buttons do the same.
 - People are shown by initials (`gantt/avatar.ts`), not host pictures: those would need another host in the page's policy.
 - Progress controls say once: "Progress is recorded. It does not move dates; recording work does."
 - No existing control is removed.

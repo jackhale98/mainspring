@@ -2,8 +2,8 @@
 <!--
 	One task of the Work view (phase-5.md section 6): a line in My work (name, then what it asks and
 	when), a card on the board. A press opens it in place, right under the finger: its group, dates and people,
-	what can be done with it, and its progress. The header is a `div` with the button role, because
-	Firefox does not start a drag from inside a `button`.
+	what can be done with it, and its progress. The header is a `div` with the button role: a
+	press on it can also become a drag.
 -->
 <script lang="ts">
 	import { workStrings as S } from '../../lib/strings-work';
@@ -17,7 +17,10 @@
 		item: WorkItem;
 		/** A card of the board: the group and the people show. */
 		card?: boolean;
-		drag?: boolean;
+		/** The card is in hand: its place stays, faint. */
+		held?: boolean;
+		/** A press on the header that may become a drag; undefined where cards do not move. */
+		onpick?: ((e: PointerEvent, card: HTMLElement) => void) | undefined;
 		readOnly: boolean;
 		/** This row is its list's tab stop. */
 		stop: boolean;
@@ -25,7 +28,17 @@
 		/** Opens the task's details; undefined while they are on screen beside the view. */
 		ondetails: (() => void) | undefined;
 	}
-	let { w, item, card = false, drag = false, readOnly, stop, onfocus, ondetails }: Props = $props();
+	let {
+		w,
+		item,
+		card = false,
+		held = false,
+		onpick,
+		readOnly,
+		stop,
+		onfocus,
+		ondetails,
+	}: Props = $props();
 	const uid = $props.id();
 
 	const open = $derived(w.open === item.task);
@@ -82,20 +95,7 @@
 	}
 </script>
 
-<li
-	class="row"
-	class:card
-	class:open
-	data-task={item.task}
-	data-column={item.column}
-	draggable={drag && !readOnly}
-	ondragstart={(e) => {
-		w.dragging = item;
-		e.dataTransfer?.setData('text/plain', item.name);
-		if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
-	}}
-	ondragend={() => (w.dragging = null)}
->
+<li class="row" class:card class:open data-task={item.task} data-column={item.column} class:held>
 	<!-- svelte-ignore a11y_click_events_have_key_events (WorkView handles the keys of every row) -->
 	<div
 		class="head"
@@ -105,6 +105,8 @@
 		aria-expanded={open}
 		aria-controls={open ? `${uid}-more` : undefined}
 		aria-keyshortcuts={card && !readOnly ? 'Shift+ArrowLeft Shift+ArrowRight' : undefined}
+		class:grab={onpick !== undefined}
+		onpointerdown={(e) => onpick?.(e, e.currentTarget.parentElement as HTMLElement)}
 		onclick={() => w.press(item.task)}
 		{onfocus}
 	>
@@ -328,6 +330,17 @@
 		border-radius: var(--radius-md);
 		background: var(--color-surface);
 		contain-intrinsic-block-size: auto 84px;
+	}
+	/* Still drawn when the board has scrolled it away: the finger's events go to it. */
+	.card.held {
+		content-visibility: visible;
+		opacity: 0.4;
+	}
+	/* A held finger picks the card up: no text selection and no menu of the browser's. */
+	.grab {
+		user-select: none;
+		-webkit-user-select: none;
+		-webkit-touch-callout: none;
 	}
 	.card.open {
 		border-color: var(--color-accent);

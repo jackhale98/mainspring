@@ -45,6 +45,7 @@ export const workStrings = {
 	noWork: (name: string) =>
 		`${name} is not booked on any task. Tasks they are only responsible for are not listed here.`,
 	noMatch: 'No task matches the filter.',
-	/** On a board with room for its columns, once: how a card moves without a mouse. */
+	/** Under the board: how a card moves without its buttons. */
+	hold: 'Hold a card to drag it to another column.',
 	keys: 'Drag a card to another column, or press Shift with an arrow key.',
 };

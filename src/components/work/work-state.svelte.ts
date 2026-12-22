@@ -69,8 +69,6 @@ export class WorkState {
 	readonly #toggled = new SvelteSet<string>();
 	/** The board's filter: the tasks it keeps, or null without one. */
 	kept = $state.raw<ReadonlySet<TaskId> | null>(null);
-	/** The card being dragged (with a mouse). */
-	dragging = $state<WorkItem | null>(null);
 	/** The task a press just sent to Done or Not started (WorkView: a swiped board stays where it is). */
 	leaving: TaskId | null = null;
 	readonly #moved = new SvelteMap<TaskId, { percent: number; version: number }>();

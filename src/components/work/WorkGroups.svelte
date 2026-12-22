@@ -4,15 +4,17 @@
 	top, carry their counts and shut (Done and Later start shut). The board (`columns`) has its three columns
 	side by side at every width, each scrolling by itself. Where they do not fit (`swipe`: a phone, a
 	narrow panel) a column takes most of the width, the next one shows at the edge, and a swipe goes from one to
-	the next. With a mouse a card is dragged from one to another. The columns take only what a move can
+	the next. A card is dragged from one to another with
+	a mouse, or held for a moment with a finger and then dragged (card-drag.svelte.ts). The columns take only what a move can
 	write: a milestone is not In progress.
 -->
 <script lang="ts">
 	import { workStrings as S } from '../../lib/strings-work';
 	import type { TaskId } from '../../lib/tjp/index';
 	import { percentFor } from '../../lib/work/items';
-	import type { BoardColumn } from '../../lib/work/types';
+	import type { BoardColumn, WorkItem } from '../../lib/work/types';
 	import Icon from '../Icon.svelte';
+	import { CardDrag } from './card-drag.svelte';
 	import WorkRow from './WorkRow.svelte';
 	import type { WorkGroup, WorkState } from './work-state.svelte';
 
@@ -20,51 +22,38 @@
 		w: WorkState;
 		columns: boolean;
 		swipe: boolean;
-		/** Cards can be dragged (not with a finger: that scrolls). */
-		drag: boolean;
 		readOnly: boolean;
 		ondetails: (() => void) | undefined;
 	}
-	let { w, columns, swipe, drag, readOnly, ondetails }: Props = $props();
+	let { w, columns, swipe, readOnly, ondetails }: Props = $props();
 	const uid = $props.id();
 
 	/** The row that has the focus, or had it last: its list's tab stop. */
 	let focused = $state<TaskId | null>(null);
 	const stopOf = (g: WorkGroup): TaskId | undefined =>
 		(g.items.find((i) => i.task === focused) ?? g.items[0])?.task;
-	let over = $state<string | null>(null);
-	const takes = (id: string): boolean =>
-		w.dragging !== null && percentFor(id as BoardColumn, w.dragging) !== null;
+
+	let el: HTMLDivElement | undefined = $state();
+	const drag = new CardDrag<WorkItem>({
+		scroller: () => el,
+		takes: (item, column) => percentFor(column as BoardColumn, item) !== null,
+		drop: (item, column) => void w.move(item, column as BoardColumn),
+	});
+	$effect(() => (el && columns ? drag.attach(el) : undefined));
 </script>
 
 <div
 	class="groups"
 	class:columns
 	class:swipe
+	class:dragging={drag.view !== null}
+	bind:this={el}
 	data-scroller={columns ? undefined : ''}
 	data-work-list
 >
 	{#each w.groups as g (g.id)}
 		{@const shut = !columns && w.isShut(g.id)}
-		<section
-			aria-labelledby="{uid}-{g.id}"
-			data-group={g.id}
-			class:over={over === g.id && takes(g.id)}
-			ondragover={(e) => {
-				if (!columns || !takes(g.id)) return;
-				e.preventDefault();
-				over = g.id;
-			}}
-			ondragleave={(e) => {
-				if (!e.currentTarget.contains(e.relatedTarget as Node | null)) over = null;
-			}}
-			ondrop={(e) => {
-				if (!w.dragging || !takes(g.id)) return;
-				e.preventDefault();
-				over = null;
-				void w.move(w.dragging, g.id as BoardColumn);
-			}}
-		>
+		<section aria-labelledby="{uid}-{g.id}" data-group={g.id} class:over={drag.view?.over === g.id}>
 			<!-- svelte-ignore a11y_no_noninteractive_tabindex (takes the focus when its last card has left) -->
 			<h2 class:late={g.late && g.items.length > 0} tabindex={columns ? -1 : undefined}>
 				{#if columns}
@@ -100,7 +89,8 @@
 								{w}
 								{item}
 								card={columns}
-								{drag}
+								held={drag.view?.item.task === item.task}
+								onpick={columns && !readOnly ? (e, card) => drag.down(e, item, card) : undefined}
 								{readOnly}
 								stop={stopOf(g) === item.task}
 								onfocus={() => (focused = item.task)}
@@ -113,6 +103,19 @@
 		</section>
 	{/each}
 </div>
+
+{#if drag.view}
+	<div
+		class="ghost"
+		style:inline-size="{drag.view.width}px"
+		style:transform="translate({drag.view.x}px, {drag.view.y}px) rotate(1.5deg)"
+		data-testid="card-ghost"
+		aria-hidden="true"
+	>
+		<span>{drag.view.item.name}</span>
+		{#if drag.view.item.path.length > 0}<small>{drag.view.item.path.join(' › ')}</small>{/if}
+	</div>
+{/if}
 
 <style>
 	.groups {
@@ -228,6 +231,28 @@
 		outline-offset: -3px;
 		border-radius: var(--radius-lg, 14px);
 	}
+	/* The card in hand. */
+	.ghost {
+		position: fixed;
+		z-index: 40;
+		inset-block-start: 0;
+		inset-inline-start: 0;
+		display: grid;
+		gap: 4px;
+		box-sizing: border-box;
+		padding: var(--space-3);
+		border: 1px solid var(--color-accent);
+		border-radius: var(--radius-md);
+		background: var(--color-surface);
+		box-shadow: 0 10px 28px rgb(0 0 0 / 0.24);
+		font-weight: 500;
+		pointer-events: none;
+	}
+	.ghost small {
+		color: var(--color-text-muted);
+		font-size: var(--text-xs);
+		font-weight: 400;
+	}
 	/* No room for three: one at a time, with the edge of the next, and a swipe between them. */
 	.columns.swipe {
 		display: flex;
@@ -238,6 +263,10 @@
 		scroll-padding-inline: var(--space-3);
 		scroll-snap-type: x mandatory;
 		scrollbar-width: none;
+	}
+	/* The board scrolls under the card in hand: a snap would pull it back. */
+	.swipe.dragging {
+		scroll-snap-type: none;
 	}
 	.swipe section {
 		flex: 0 0 min(82%, 22rem);

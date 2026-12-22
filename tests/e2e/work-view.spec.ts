@@ -5,6 +5,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { workStrings as W } from '../../src/lib/strings-work';
+import { Rig } from './lib/gantt-rig';
 import { READY_TIMEOUT_MS, phone, press, text } from './lib/new-file-rig';
 
 const view = (page: Page): Locator => page.getByTestId('work-view');
@@ -216,10 +217,68 @@ test.describe('the Work view', () => {
 		await axe(page);
 	});
 
+	test('a finger holds a card and drags it to another column; a swipe does not', async ({
+		page,
+	}, info) => {
+		test.skip(!phone(info), 'the desktop drags with a mouse, below');
+		await openBoard(page, info);
+		const before = await text(page);
+		const rig = new Rig(page, info);
+		const wide = page.viewportSize()!.width;
+		const from = (await head(page, 'discover.findings').boundingBox())!;
+		const at = { x: from.x + 90, y: from.y + 30 };
+		const ghost = page.getByTestId('card-ghost');
+		// Held, it follows the finger; at the edge the board scrolls on, as far as Done.
+		await rig.drag(
+			at,
+			{ x: wide - 14, y: at.y + 10 },
+			{
+				hold: rig.hold,
+				pause: async () => {
+					const box = (await ghost.boundingBox({ timeout: 5000 }))!;
+					expect(box.x + 90).toBeGreaterThan(wide - 40);
+					await expect
+						.poll(async () => (await group(page, 'done').boundingBox())!.x)
+						.toBeLessThan(wide * 0.3);
+					await expect(page.locator('section.over')).toHaveAttribute('data-group', 'done');
+					await shot(page, info, 'drag');
+				},
+			},
+		);
+		await expect(ghost).toHaveCount(0);
+		await expect(group(page, 'done').locator('[data-task="discover.findings"]')).toBeVisible();
+		// The release did not open it, and it is one edit.
+		await expect(view(page).locator('.row.open')).toHaveCount(0);
+		expect((await text(page)).match(/complete 100/g)).toHaveLength(2);
+		await page.getByRole('button', { name: /^Undo/ }).first().tap();
+		await expect.poll(() => text(page)).toBe(before);
+		// Without the hold it is a swipe or a scroll: nothing is picked up, nothing is written.
+		const done = (await head(page, 'discover.interviews').boundingBox())!;
+		const on = { x: done.x + 60, y: done.y + 30 };
+		await rig.drag(
+			on,
+			{ x: on.x + 60, y: on.y },
+			{ steps: 4, pause: () => expect(ghost).toHaveCount(0) },
+		);
+		expect(await text(page)).toBe(before);
+	});
+
 	test('a wide board takes a drag, and arrow keys', async ({ page }, info) => {
-		test.skip(phone(info), 'a finger scrolls the board');
+		test.skip(phone(info), 'a finger holds a card first, above');
 		await openBoard(page, info);
 		await head(page, 'build.data').dragTo(group(page, 'done'));
+		await expect(group(page, 'done').locator('[data-task="build.data"]')).toBeVisible();
+		await expect(view(page).locator('.row.open')).toHaveCount(0);
+		// Escape puts a card back.
+		const b = (await head(page, 'build.data').boundingBox())!;
+		const to = (await group(page, 'todo').boundingBox())!;
+		await page.mouse.move(b.x + 20, b.y + 20);
+		await page.mouse.down();
+		await page.mouse.move(to.x + 60, to.y + 90, { steps: 5 });
+		await expect(page.getByTestId('card-ghost')).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(page.getByTestId('card-ghost')).toHaveCount(0);
+		await page.mouse.up();
 		await expect(group(page, 'done').locator('[data-task="build.data"]')).toBeVisible();
 		await head(page, 'build.data').focus();
 		await page.keyboard.press('Shift+ArrowLeft');

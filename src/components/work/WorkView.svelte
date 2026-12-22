@@ -255,15 +255,8 @@
 					{/each}
 				</ul>
 			{:else}
-				<WorkGroups
-					{w}
-					{columns}
-					{swipe}
-					drag={columns && !phone}
-					readOnly={app.readOnly}
-					{ondetails}
-				/>
-				{#if columns && !swipe && !app.readOnly}<p class="keys">{S.keys}</p>{/if}
+				<WorkGroups {w} {columns} {swipe} readOnly={app.readOnly} {ondetails} />
+				{#if columns && !app.readOnly}<p class="keys">{phone ? S.hold : S.keys}</p>{/if}
 			{/if}
 		{/if}
 	</div>
