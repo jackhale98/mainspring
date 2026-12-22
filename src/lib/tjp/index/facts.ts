@@ -14,6 +14,7 @@ import type { TopContext, TjpFile } from '../document';
 import type { TextOnly } from '../text-only';
 import type { SourceRange } from '../tree';
 import { parseIdList, parseValue, type TypedValue, type ValueKind } from '../values';
+import type { CustomParts } from './custom-value';
 import type { RangeIndex } from './ranges';
 import type { AttrSite, DeclSite, PropertyKind } from './types';
 
@@ -36,6 +37,8 @@ export interface AttrFact {
 	readonly items: readonly ListItemFact[];
 	/** `ExtensionStatement`: the attribute name token. */
 	readonly custom: SourceRange | null;
+	/** `ExtensionStatement`: its value as written; null when it is not plain text. */
+	readonly customParts: CustomParts | null;
 }
 
 export interface DeclFact {

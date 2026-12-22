@@ -10,7 +10,7 @@
 import type { AttrFact, ListItemFact } from './facts';
 import type { LinkState, Scope } from './link-state';
 import { stronger } from './ranges';
-import type { Prefix } from './types';
+import type { CustomAttributeUse, Prefix } from './types';
 
 /** An attribute in a task, resource or supplement body. */
 export function declAttr(
@@ -29,14 +29,18 @@ export function declAttr(
 	const owner = scope.prop;
 	const kw = site.keyword;
 	if (fact.custom) {
-		s.customAttributeUses.push({
+		const use: CustomAttributeUse = {
 			scope: owner.kind,
 			name: kw,
 			statement: site.statement,
 			nameAt: fact.custom,
 			owner: owner.id,
+			scenario: site.scenario,
 			declared: false,
-		});
+			value: null,
+		};
+		s.customAttributeUses.push(use);
+		if (fact.customParts) s.customParts.set(use, fact.customParts);
 		return;
 	}
 	if (fact.items.length === 0 && kw !== 'workinghours') return;

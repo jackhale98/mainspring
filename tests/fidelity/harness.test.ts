@@ -110,6 +110,7 @@ describe('the families', () => {
 			'declareFlag',
 			'addInclude',
 			'moveToFile',
+			'setCustomAttr',
 			'format',
 		];
 		const known = new Set<string>([...ENFORCED, ...PENDING.map((p) => p.type)]);

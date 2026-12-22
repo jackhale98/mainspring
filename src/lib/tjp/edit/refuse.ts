@@ -25,6 +25,7 @@
  */
 import type { SyntaxNode } from '@lezer/common';
 import type { TjpFile } from '../document';
+import { findTextOnly, type TextOnly } from '../text-only';
 import { isStatement } from '../tree';
 import { KEYWORD_VALUE_KIND, checkValue, parseValue, type TypedValue } from '../values';
 export { checkMacroAdjacency, checkMacroBreaks, nextSignificant } from './refuse-macro';
@@ -52,9 +53,27 @@ export function checkFresh(ctx: EditContext): Refused | null {
 	return ctx.index.version === ctx.ws.version && ctx.index.isFor(ctx.ws) ? null : refused('stale');
 }
 
-/** The text-only range that blocks editing `span` in `file`, as a refusal. */
-export function checkTextOnly(ctx: EditContext, file: WorkspacePath, span: Span): Refused | null {
-	const t = ctx.index.blocking(file, span.from, span.to);
+/**
+ * The text-only range that blocks editing `span` in `file`, as a refusal; `opaque` as in
+ * `EditOp.opaque`.
+ */
+export function checkTextOnly(
+	ctx: EditContext,
+	file: WorkspacePath,
+	span: Span,
+	opaque: readonly Span[] = [],
+): Refused | null {
+	const read = (t: TextOnly): boolean =>
+		t.reason === 'opaque' && opaque.some((o) => o.from <= t.at.from && t.at.to <= o.to);
+	const t =
+		opaque.length === 0
+			? ctx.index.blocking(file, span.from, span.to)
+			: findTextOnly(
+					ctx.index.textOnly(file).filter((x) => !read(x)),
+					file,
+					span.from,
+					span.to,
+				);
 	if (!t) return null;
 	return refused(t.reason === 'syntax-error' ? 'syntax-error' : 'text-only', [t.at], {
 		textOnly: t.reason,
@@ -117,10 +136,10 @@ export function checkOp(ctx: EditContext, op: EditOp): Refused | null {
 		throw new RangeError(`edit op ${op.from}-${op.to} does not fit ${op.file}`);
 	}
 	return (
-		checkTextOnly(ctx, op.file, op.element) ??
+		checkTextOnly(ctx, op.file, op.element, op.opaque) ??
 		(op.from === op.element.from && op.to === op.element.to
 			? null
-			: checkTextOnly(ctx, op.file, op)) ??
+			: checkTextOnly(ctx, op.file, op, op.opaque)) ??
 		checkStatementErrors(file, op.element) ??
 		checkMacroBreaks(file, op) ??
 		checkMacroAdjacency(ctx, file, op)

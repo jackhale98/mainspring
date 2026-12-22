@@ -41,6 +41,7 @@ import { syntaxIssues } from '../tree';
 import { ALLOCATION_HANDLERS } from './allocation';
 import { WORKING_HOURS_HANDLERS } from './calendar';
 import { LEAVE_HANDLERS } from './calendar-leaves';
+import { CUSTOM_ATTR_HANDLERS } from './custom-attr';
 import { DEPENDENCY_HANDLERS } from './deps';
 import { FILE_MOVE_HANDLERS } from './file-move';
 import { GAP_TASK_HANDLERS } from './gap-task';
@@ -103,6 +104,7 @@ export const HANDLERS: IntentHandlers = {
 	...GAP_TASK_HANDLERS,
 	...INCLUDE_HANDLERS,
 	...FILE_MOVE_HANDLERS,
+	...CUSTOM_ATTR_HANDLERS,
 };
 
 let seq = 0;

@@ -10,6 +10,7 @@ import type { WorkspaceSnapshot } from '../../workspace/workspace';
 import type { TextOnly } from '../text-only';
 import type { SourceRange } from '../tree';
 import type { ContextTracker } from './calendar';
+import type { CustomParts } from './custom-value';
 import type {
 	AttrFact,
 	DeclFact,
@@ -122,6 +123,8 @@ export class LinkState {
 	readonly scenarios: ScenarioSymbol[] = [];
 	readonly customAttributes: CustomAttribute[] = [];
 	readonly customAttributeUses: CustomAttributeUse[] = [];
+	/** What each use says, until its declared type is known (link-finish.ts). */
+	readonly customParts = new Map<CustomAttributeUse, CustomParts>();
 	readonly supplementHits: SymbolHit[] = [];
 	/** Statement-level macro calls, per visit read (finishLink decides which are safe). */
 	readonly macroCalls: SourceRange[] = [];

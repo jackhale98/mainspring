@@ -270,6 +270,12 @@ describe('subject ids', () => {
 			}),
 		).toEqual([[], ['r']]);
 		expect(subjectsOf({ type: 'addTask', parent: 'g', index: 0, name: 'N' })).toEqual([[], []]);
+		expect(
+			subjectsOf({ type: 'addTask', parent: null, index: 0, name: 'N', people: ['r'] }),
+		).toEqual([[], ['r']]);
+		const custom = { type: 'setCustomAttr', attr: 'Issue', value: null } as const;
+		expect(subjectsOf({ ...custom, kind: 'task', id: 't' })).toEqual([['t'], []]);
+		expect(subjectsOf({ ...custom, kind: 'resource', id: 'r' })).toEqual([[], ['r']]);
 		expect(subjectsOf({ type: 'moveResource', resource: 'r', parent: 'g', index: 0 })).toEqual([
 			[],
 			['r'],
@@ -394,7 +400,7 @@ describe('what can change ids', () => {
 		]);
 		const types = Object.keys(ID_CHANGES);
 		// Every EditIntent type and `text` (the table's type checks that none is missing).
-		expect(types).toHaveLength(33);
+		expect(types).toHaveLength(34);
 		for (const type of types) {
 			const plain = type === 'moveTask' || type === 'renameTask' ? false : ids.has(type);
 			const i = type === 'moveTask' ? { type, task: 'g.x', parent: 'g' } : { type };

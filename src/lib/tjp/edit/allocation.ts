@@ -87,7 +87,11 @@ function ownLists(ctx: EditContext, id: string): Own | Refused {
 }
 
 /** How `resource` is written in `file`, or a refusal (module comment). */
-function resourceText(ctx: EditContext, resource: ResourceId, file: string): string | Refused {
+export function resourceText(
+	ctx: EditContext,
+	resource: ResourceId,
+	file: string,
+): string | Refused {
 	const res = ctx.index.resources.get(resource);
 	if (!res) return refused('unknown-target');
 	const visit = ctx.index.visits.find((v) => v.file === file);

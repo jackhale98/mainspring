@@ -181,6 +181,8 @@ export const refusalStrings = {
 	cycle: 'That would make the tasks depend on each other in a loop.',
 	'unfixable-reference': 'Some references to this item cannot be updated safely.',
 	'undeclared-flag': 'That flag is not declared in the plan.',
+	'undeclared-attribute': 'That field is not declared in the plan.',
+	'declared-otherwise': 'The plan already uses that field for something else.',
 	'unsafe-text': 'That text cannot be written into the plan safely.',
 	'needs-schedule': 'Wait for the schedule to finish, then try again.',
 	'syntax-error': 'Fix the syntax errors in the text first.',
@@ -223,7 +225,8 @@ type AttrIntent =
 	| 'setResourceAttr'
 	| 'removeResourceAttr'
 	| 'setProjectAttr'
-	| 'removeProjectAttr';
+	| 'removeProjectAttr'
+	| 'setCustomAttr';
 
 /**
  * The unified undo history (phase-2.md 6.7, ADR-0008): button text, tooltips such as

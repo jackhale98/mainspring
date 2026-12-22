@@ -19,6 +19,7 @@ import {
 	type MacroFact,
 	type ScenarioFact,
 } from './facts';
+import { readCustom } from './custom-value';
 import { blockingIn } from './ranges';
 import { stringValue, type ScanCtx } from './scan';
 
@@ -66,7 +67,8 @@ export function attrFact(ctx: ScanCtx, stmt: SyntaxNode, site: 'decl' | 'supplem
 		}
 	}
 	const custom = stmt.name === 'ExtensionStatement' && head ? ctx.range(head) : null;
-	return { t: 'attr', site: attr, items, custom };
+	const customParts = custom ? readCustom(stmt, ctx.text) : null;
+	return { t: 'attr', site: attr, items, custom, customParts };
 }
 
 function listItem(ctx: ScanCtx, item: SyntaxNode): ListItemFact {

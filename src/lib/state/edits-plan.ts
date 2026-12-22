@@ -269,6 +269,7 @@ export const ID_CHANGES = {
 	// Including a file reads its declarations: ids can appear (and go again on undo).
 	addInclude: 1,
 	moveToFile: 0,
+	setCustomAttr: 0,
 	format: 0,
 } as const satisfies Record<HistoryIntent['type'], 0 | 1>;
 

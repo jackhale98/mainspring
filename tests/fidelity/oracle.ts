@@ -190,7 +190,8 @@ export function factsFromIndex(snap: WorkspaceSnapshot, index: SymbolIndex): Fac
 			value: a.value ? rgOf(a.value) : null,
 			text: a.value ? text(a.value).trim() : '',
 			items,
-			macro: a.textOnly !== null,
+			// A custom attribute (its id has a capital) is opaque to the grammar, and still plain text.
+			macro: a.textOnly !== null && !(a.textOnly.reason === 'opaque' && /^[A-Z]/.test(a.keyword)),
 			body: a.site === 'decl' ? body : null,
 		};
 	};

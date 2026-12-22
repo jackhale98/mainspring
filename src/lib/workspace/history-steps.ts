@@ -140,6 +140,8 @@ export function labelOf(intent: HistoryIntent): string {
 		case 'removeResourceAttr':
 		case 'removeProjectAttr':
 			return historyStrings.removeAttr(intent.attr);
+		case 'setCustomAttr':
+			return historyStrings[intent.value === null ? 'removeAttr' : 'setAttr'](intent.attr);
 		default:
 			return historyStrings.intent[intent.type];
 	}

@@ -19,11 +19,15 @@
  * `members` (`NewMember`) so one edit adds a group with its first member (user, 2026-12-17).
  * `moveToFile` (user, 2026-12-22) moves a declaration to another file, and adds the refusal
  * `reading-order`.
+ *
+ * Phase 5 (phase-5.md 5.4) adds `setCustomAttr`, `addTask`'s `people` and `custom`, `EditOp.opaque`,
+ * and the refusals `undeclared-attribute` and `declared-otherwise`.
  */
 import type { ChangeSet } from '@codemirror/state';
 import type { WorkspaceEdit, WorkspaceSnapshot } from '../../workspace/workspace';
 import type { WorkspacePath } from '../../workspace/paths';
 import type {
+	CustomValue,
 	PropertyKind,
 	ResourceId,
 	SourceRange,
@@ -34,7 +38,7 @@ import type {
 import type { Span } from '../text-only';
 import type { Weekday } from '../values';
 
-export type { ResourceId, SourceRange, Span, TaskId, Weekday, WorkspacePath };
+export type { CustomValue, ResourceId, SourceRange, Span, TaskId, Weekday, WorkspacePath };
 
 export type TaskAttr =
 	| 'effort'
@@ -76,6 +80,15 @@ export interface NewMember {
 	readonly name: string;
 	readonly id?: string;
 }
+/**
+ * A custom attribute as `extend task|resource { reference Issue "Issue" }` declares it. The id starts
+ * with a capital letter (TaskJuggler's rule); `name` is what report columns show.
+ */
+export interface CustomDecl {
+	id: string;
+	name: string;
+	type: CustomValue['type'];
+}
 /** A leave item, by its range as `LeaveSite.items` gives it (ADR-0018). */
 export interface LeaveRef {
 	readonly item: SourceRange;
@@ -91,6 +104,11 @@ export type EditIntent =
 	 * when that is allowed and `followingId` gives the id that follows the name).
 	 */
 	| { type: 'renameTask'; task: TaskId; name: string; id?: string }
+	/**
+	 * `people`: written as one `allocate`, without anyone the task inherits from its parent.
+	 * `custom`: custom attributes, written first in the body; one that is not declared yet gets its
+	 * `extend` line in the project header, in the same edit (custom-declare.ts).
+	 */
 	| {
 			type: 'addTask';
 			parent: TaskId | null;
@@ -98,6 +116,8 @@ export type EditIntent =
 			id?: string;
 			name: string;
 			attrs?: ReadonlyArray<readonly [TaskAttr, AttrValue]>;
+			people?: readonly ResourceId[];
+			custom?: ReadonlyArray<{ readonly decl: CustomDecl; readonly value: CustomValue }>;
 	  }
 	| { type: 'deleteTask'; task: TaskId }
 	| { type: 'moveTask'; task: TaskId; parent: TaskId | null; index: number }
@@ -175,6 +195,19 @@ export type EditIntent =
 	 * nothing includes yet must be blank: the edit writes its `include` line too.
 	 */
 	| { type: 'moveToFile'; kind: PropertyKind; id: string; file: WorkspacePath }
+	/**
+	 * Sets a custom attribute of a task or a person, or removes it (`value: null`). `declare` writes
+	 * its `extend` line in the project header, in the same edit, when it is not declared yet
+	 * (custom-attr.ts).
+	 */
+	| {
+			type: 'setCustomAttr';
+			kind: PropertyKind;
+			id: string;
+			attr: string;
+			value: CustomValue | null;
+			declare?: CustomDecl;
+	  }
 	/** Produced by formatFile only. */
 	| { type: 'format'; file: WorkspacePath };
 
@@ -192,6 +225,10 @@ export type RefusalReason =
 	| 'cycle'
 	| 'unfixable-reference'
 	| 'undeclared-flag'
+	/** No `extend` declares the custom attribute, and the intent does not ask to declare it. */
+	| 'undeclared-attribute'
+	/** The custom attribute is declared with another type, or with a value for each scenario. */
+	| 'declared-otherwise'
 	| 'unsafe-text'
 	| 'needs-schedule'
 	| 'syntax-error'
@@ -255,6 +292,11 @@ export interface EditOp {
 	readonly target?: Span;
 	/** The part of `insert` (offsets into it) to select after the edit. */
 	readonly select?: Span;
+	/**
+	 * Opaque statements the handler reads itself (an `extend`, a custom attribute): being opaque
+	 * does not make them, or what is in them, text-only for this op. Macros in them still do.
+	 */
+	readonly opaque?: readonly Span[];
 }
 
 /** What an intent handler gives back: the ops of its edit, or a refusal, or a no-op. */

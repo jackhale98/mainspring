@@ -257,7 +257,11 @@ WorkinghoursStatement {
 
 // Statements outside the typed set.
 
-ExtensionStatement { prefix? AttributeName opaqueArgs? }
+// A custom attribute has one value, so a macro call after it is the next statement of the body
+// (`Issue "…"` above `${children}`), not a further argument.
+ExtensionStatement { prefix? AttributeName customArgs? }
+
+customArgs { atom (literalAtom | Comma literalAtom)* bodyArgs? | bodyArgs }
 
 MacroCallStatement { prefix? (headMacro | headMacroWord | headEnvRef) opaqueArgs? }
 
@@ -284,10 +288,11 @@ plainArg { atom | Comma atom }
 
 bodyArgs { Body (Comma atom plainArg* bodyArgs?)? }
 
-atom {
+atom { literalAtom | macroToken }
+
+literalAtom {
   Identifier | AbsoluteId | ScenarioPrefix | Date | Time | Float | Integer | String |
-  templateString | MacroBody | macroToken | Bang | Minus | Plus | Percent | Punct | DateExpr |
-  Group
+  templateString | MacroBody | Bang | Minus | Plus | Percent | Punct | DateExpr | Group
 }
 
 Group { OpenParen (atom | Comma | Body)* CloseParen }

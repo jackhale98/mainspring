@@ -15,6 +15,7 @@
  */
 import { enclosingStatement } from '../tree';
 import { resolveTaskRef } from '../values';
+import { customValue } from './custom-value';
 import { fresh } from './hints';
 import { stronger } from './ranges';
 import type { LinkState, MutableSymbol } from './link-state';
@@ -57,7 +58,10 @@ export function finishLink(s: LinkState): void {
 		});
 	}
 	for (const u of s.customAttributeUses) {
-		u.declared = s.customAttributes.some((a) => a.scope === u.scope && a.id === u.name);
+		const decl = s.customAttributes.find((a) => a.scope === u.scope && a.id === u.name);
+		u.declared = decl !== undefined;
+		const parts = s.customParts.get(u);
+		if (decl && parts) u.value = customValue(parts, decl.type);
 	}
 	sharedTexts(s);
 }

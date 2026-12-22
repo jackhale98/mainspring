@@ -9,6 +9,7 @@
  *   from the name (`slugId`); `needs-schedule` when a child there has an id only the engine
  *   knows. The name must be safe text (`unsafe-text`). `conflicting-attribute` under a leaf with
  *   its own sizing or `milestone`, or for `effort` without an allocation (task-semantics.ts).
+ *   `people` and `custom` are written with the block (task-add-custom.ts).
  * - `deleteTask(task)` removes the block with its attached leading comments, the supplement
  *   blocks of its subtree, and the `depends`/`precedes` items naming the subtree elsewhere
  *   (task-refs.ts); mentions it cannot fix refuse (`unfixable-reference`).
@@ -37,12 +38,14 @@ import {
 	replaceSpan,
 	removeListItems,
 	removeStatements,
+	renderStatement,
 	trailingEnd,
 	type Removal,
 } from './layout';
 import { withAttrs } from './task-add-attrs';
+import { addedLines } from './task-add-custom';
 import { checkMovedText } from './task-order';
-import { destination, insertBlock, siblingsAt } from './task-place';
+import { destination, insertBlock, siblingsAt, type Destination } from './task-place';
 import { checkAncestry, deleteFixes, idMap, moveRewrites } from './task-refs';
 import { movedText } from './task-text';
 import { checkEdited, checkNewParent } from './task-semantics';
@@ -85,6 +88,13 @@ export const blockStart = (s: Pick<TaskSymbol, 'decl'>): number =>
 
 // --- addTask ---------------------------------------------------------------------------------
 
+/** `header` with `lines` as its body, laid out for the destination. */
+function blockText(dest: Destination, header: string, lines: readonly string[]): string {
+	if (lines.length === 0) return header;
+	const text = `${header} {\n${lines.map((l) => `\t${l}`).join('\n')}\n}`;
+	return renderStatement(text, dest.base, dest.unit, dest.eol);
+}
+
 function planAdd(ctx: EditContext, intent: IntentOf<'addTask'>): IntentPlan {
 	const parent = intent.parent === null ? null : taskOf(ctx, intent.parent);
 	if (intent.parent !== null && !parent) return refused('unknown-target');
@@ -113,12 +123,20 @@ function planAdd(ctx: EditContext, intent: IntentOf<'addTask'>): IntentPlan {
 	const early = checkOps(ctx, bare);
 	if (early) return early;
 	const full = pid === null ? id : `${pid}.${id}`;
-	const composed = withAttrs(ctx, bare, full, intent.attrs ?? [], point);
+	const added = addedLines(ctx, intent, full, bare, point);
+	if (isRefused(added)) return added;
+	const block = insertBlock(dest, blockText(dest, header, added.lines), {
+		from: 0,
+		to: header.length,
+	});
+	if (isRefused(block)) return block;
+	const composed = withAttrs(ctx, block, full, intent.attrs ?? [], point);
 	if (isRefused(composed)) return composed;
-	const ops = composed.map((op) => {
+	const placed = composed.map((op) => {
 		const i = op.insert.indexOf(header);
 		return i < 0 ? op : { ...op, select: { from: i, to: i + header.length } };
 	});
+	const ops = [...placed, ...added.header];
 	const children = [...siblings.map((s) => s.id)];
 	children.splice(intent.index, 0, full);
 	const edited = afterEdit(ctx, ops, same);

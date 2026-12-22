@@ -100,6 +100,12 @@ const SHAPES: [string, string, TopContextName, string][] = [
 		'File(ProjectStatement(Keyword,Id(Identifier),Name(String),Interval(Date,Plus,Integer,Unit),Body(OpenBrace,OpaqueStatement(Keyword,Identifier,Body(OpenBrace,OpaqueStatement(Keyword,Identifier,String),CloseBrace)),CloseBrace)),TaskStatement(Keyword,Id(Identifier),Name(String),Body(OpenBrace,ExtensionStatement(AttributeName,String,Body(OpenBrace,OpaqueStatement(Identifier,String),CloseBrace)),CloseBrace)))',
 	],
 	[
+		'a macro call after a custom attribute is a statement; as its value it is not',
+		'task a "A" {\n  Phone "x"\n  ${alloc}\n  Phone ${x}\n  Phone "x" { label "y" }\n  ${alloc}\n}',
+		'global',
+		'File(TaskStatement(Keyword,Id(Identifier),Name(String),Body(OpenBrace,ExtensionStatement(AttributeName,String),MacroCallStatement(MacroCall),ExtensionStatement(AttributeName,MacroCall),ExtensionStatement(AttributeName,String,Body(OpenBrace,OpaqueStatement(Identifier,String),CloseBrace)),MacroCallStatement(MacroCall),CloseBrace)))',
+	],
+	[
 		'macro stmt',
 		'task a "A" {\n  ${alloc}\n  effort ${len}\n  ${x "y"}\n}',
 		'global',

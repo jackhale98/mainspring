@@ -222,7 +222,10 @@ export function subjectsOf(i: EditIntent): Subjects {
 		case 'removeResourceAttr':
 			return [[], [i.resource]];
 		case 'moveToFile':
+		case 'setCustomAttr':
 			return i.kind === 'task' ? [[i.id], []] : [[], [i.id]];
+		case 'addTask':
+			return [[], i.people ?? []];
 		case 'setWorkingHours':
 		case 'addLeave':
 		case 'clearLeave':
@@ -230,7 +233,6 @@ export function subjectsOf(i: EditIntent): Subjects {
 		default:
 			// The intents that act on no id (checked when this compiles; no code at run time).
 			i satisfies IntentOf<
-				| 'addTask'
 				| 'addResource'
 				| 'updateLeave'
 				| 'removeLeave'

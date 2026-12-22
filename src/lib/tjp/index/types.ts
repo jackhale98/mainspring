@@ -12,6 +12,8 @@
  * - `textOnly(file)`, `blocking(file, from, to)` and `contextAt(file, pos)`: the text-only
  *   ranges with engine hints applied (X4 narrowed, X5 added), and the per-position
  *   ProjectContext for `checkValue`.
+ *
+ * Phase 5 (phase-5.md 5.4) adds `CustomValue`, and `value` and `scenario` of a custom attribute use.
  */
 import type { WorkspacePath } from '../../../engine/protocol';
 import type { WorkspaceSnapshot } from '../../workspace/workspace';
@@ -200,14 +202,31 @@ export interface CustomAttribute {
 	scenarioSpecific: boolean;
 }
 
+/**
+ * A custom attribute's value, as `setCustomAttr` writes it and a use reads it. `text` is the string
+ * itself for `text` and `richtext`, and TaskJuggler text (`5`, `2026-03-02`) for the other two.
+ */
+export type CustomValue =
+	| { type: 'text' | 'richtext'; text: string }
+	| { type: 'number' | 'date'; text: string }
+	| { type: 'reference'; url: string; label?: string };
+
 export interface CustomAttributeUse {
 	scope: PropertyKind;
 	name: string;
 	statement: SourceRange;
 	nameAt: SourceRange;
 	owner: string | null;
+	/** The scenario prefix without its colon, or null. */
+	scenario: string | null;
 	/** Some `extend` in the workspace declares this name for the scope. */
 	declared: boolean;
+	/**
+	 * The value, by the declared type. Null when it is not plain text (a macro), when it does not
+	 * fit the type, or when no `extend` the index can read declares the name. Where one task has
+	 * several uses of a name, TaskJuggler takes the last.
+	 */
+	value: CustomValue | null;
 }
 
 export interface ProjectSymbol {
