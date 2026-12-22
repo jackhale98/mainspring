@@ -182,6 +182,8 @@ export interface AppStateOptions {
 	samples?: readonly Sample[];
 	/** Sample id to open first; default the first sample. */
 	initial?: string | null;
+	/** The plan to open instead of the last one (its key): the one left for GitHub's sign-in page. */
+	plan?: string | undefined;
 	/** Asks before replacing edited work; default `window.confirm`. */
 	confirm?: (message: string) => boolean;
 	/** Where the undo and redo keys are bound outside the editor; default the window, null for none. */
@@ -274,6 +276,8 @@ export class AppState implements AppStorageState {
 	 * by Ctrl or Cmd+S on a GitHub plan, and by T16's "Commit merge".
 	 */
 	commitOpen = $state(false);
+	/** The commit message being typed while Reconnect is asked from the Commit sheet; it opens with it. */
+	commitText: string | null = null;
 	/**
 	 * A question the Sync panel's one-tap accept got from the controller (files with bytes that are
 	 * not UTF-8, 18.11): the Commit sheet it opens shows it first (T14 part two review M2).
@@ -517,7 +521,7 @@ export class AppState implements AppStorageState {
 		this.#offKeys = keys ? bindHistoryKeys(keys, this.history) : () => undefined;
 		// On start: the sample the address names, else the last plan (18.7), else the first sample.
 		const asked = this.samples.find((s) => s.id === opts.initial) ?? null;
-		const last = asked ? null : readPref(this.#prefs, LAST_PLAN_KEY);
+		const last = asked ? null : (opts.plan ?? readPref(this.#prefs, LAST_PLAN_KEY));
 		const first = asked ?? this.samples.find((s) => s.id === last) ?? this.samples[0];
 		if (last?.startsWith('ws:')) void this.#restore(last.slice(3), first);
 		else if (first) void this.#load(sampleOpening(first));

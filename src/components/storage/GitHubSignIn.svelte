@@ -124,7 +124,9 @@
 				onclick={() => void s.begin()}
 			>
 				<span class="name">{S.choose.device}</span>
-				<span class="sub">{s.web ? S.choose.webHint : S.choose.deviceHint}</span>
+				<span class="sub"
+					>{s.busy ? S.choose.going : s.web ? S.choose.webHint : S.choose.deviceHint}</span
+				>
 			</button>
 			<button type="button" class="secondary big" data-action="token" onclick={() => s.showToken()}>
 				<span class="name">{S.choose.token}</span>
@@ -191,19 +193,20 @@
 		display: grid;
 		gap: var(--space-2);
 	}
-	.big {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
+	/* Title and hint centred, over the sheet's own pill. */
+	.methods .big.big {
+		display: grid;
+		justify-items: center;
 		gap: 2px;
 		padding-block: var(--space-3);
-		text-align: start;
 		border-radius: var(--radius-md);
+		text-align: center;
 	}
 	.big .sub {
 		font-weight: 400;
 		font-size: var(--text-xs);
 		opacity: 0.9;
+		text-wrap: balance;
 	}
 	.pair {
 		display: flex;

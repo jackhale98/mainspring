@@ -18,6 +18,7 @@
  *   leaves for GitHub's page (`begin`), and the app starts again when GitHub sends the person back
  *   (sign-in-return.ts); `finishWeb` then exchanges the code. Without it the button is the device flow,
  *   which stays as "Sign in with a code" for a browser that does not come back.
+ * - **Over 400 lines:** the three ways to sign in share one state (busy, the problem, what is cancelled).
  * - **Reconnect** (`expect`): after a revoked or expired token the same account has to sign in again.
  *   A sign-in as another account is kept (it is valid) but does not reconnect the plan: it says so.
  * - **Offline** nothing here asks GitHub (`offline` problem from the client); the accounts are read
@@ -69,13 +70,13 @@ export interface SignInDeps {
 	readonly expect?: { readonly account: string; readonly repo: string };
 	/** The web flow: what the sheet is for, to go on with it after GitHub, and how the page leaves. */
 	readonly web?: {
-		readonly ask: Pick<PendingSignIn, 'mode' | 'location'>;
+		readonly ask: Pick<PendingSignIn, 'mode' | 'location' | 'why'>;
 		/** Reconnect: the login to sign in as, when the device still knows it. */
 		readonly login: () => string | null;
 		/** Goes to GitHub's page once what autosave holds is stored; false when the person stays. */
 		readonly leave: (url: string) => Promise<boolean>;
-		/** The app's own page, as the GitHub App lists it, and the query to come back to. */
-		readonly page: () => { readonly uri: string; readonly search: string };
+		/** The app's own page, as the GitHub App lists it, and what to come back to. */
+		readonly page: () => { readonly uri: string } & Pick<PendingSignIn, 'back' | 'plan' | 'commit'>;
 	};
 }
 
@@ -142,25 +143,28 @@ export class SignInState {
 		const w = this.#deps.web;
 		if (this.busy) return;
 		this.busy = true;
+		// Reconnect: GitHub would sign in the browser's own account again, unless it asks which.
+		const wrong = this.problem?.kind === 'other-account';
 		this.problem = null;
 		const serial = this.#serial;
 		try {
 			const gh = await this.#deps.client();
 			if (w && (this.web === true || (await this.#askWays(gh)))) {
-				const { uri, search } = w.page();
+				const { uri, ...rest } = w.page();
+				const login = w.login();
 				const s = await gh.auth.startWebFlow({
 					redirectUri: uri,
-					login: w.login(),
-					choose: this.accounts.length > 0,
+					login,
+					choose: this.accounts.length > 0 || wrong || (!!this.#deps.expect && login === null),
 				});
 				if (serial !== this.#serial) return;
 				const kept = keepPending({
 					...w.ask,
+					...rest,
 					state: s.state,
 					verifier: s.verifier,
 					redirectUri: uri,
 					keep: this.keep,
-					back: search,
 					at: Date.now(),
 				});
 				if (kept) {
@@ -259,6 +263,8 @@ export class SignInState {
 	}
 
 	showToken(): void {
+		// Also ends a sign-in still asking the relay: it must not take the page away from the form.
+		this.stopDevice();
 		this.problem = null;
 		this.screen = 'token';
 	}

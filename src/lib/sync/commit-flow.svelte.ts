@@ -27,6 +27,8 @@ export interface CommitApp {
 	readonly sync: SyncController | null;
 	readonly readOnly: boolean;
 	commitOpen: boolean;
+	/** The message to open with, kept while the person signs in on GitHub's page (`reconnect`). */
+	commitText?: string | null;
 	conflictOpen: boolean;
 	/** A question the panel's accept got: shown first, then cleared (review M2). */
 	commitAsk: CommitAsk | null;
@@ -116,8 +118,10 @@ export class CommitFlow {
 	start(): void {
 		this.stop();
 		this.draft = null;
-		this.message = '';
-		this.edited = false;
+		const kept = this.#app.commitText ?? '';
+		this.#app.commitText = null;
+		this.message = kept;
+		this.edited = kept !== '';
 		this.step = 'edit';
 		this.ask = null;
 		this.problem = null;
@@ -271,7 +275,10 @@ export class CommitFlow {
 		const c = this.#app.sync;
 		if (!c || this.sending) return;
 		this.step = 'sending';
+		// Signing in may leave this page: the message goes along (state/sign-in-return.ts).
+		this.#app.commitText = this.edited ? this.message : '';
 		const o = await c.reconnect();
+		this.#app.commitText = null;
 		this.step = 'edit';
 		this.problem =
 			o.kind === 'needs-access' ? { text: C.problem.access[o.access], reconnect: true } : null;

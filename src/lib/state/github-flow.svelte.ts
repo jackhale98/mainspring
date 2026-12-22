@@ -59,7 +59,7 @@ export class GitHubFlow {
 				? {
 						web: {
 							...deps.web,
-							ask: { mode: ask.mode, location: loc ?? null },
+							ask: { mode: ask.mode, location: loc ?? null, ...(ask.why ? { why: ask.why } : {}) },
 							login: () => this.reconnectLogin,
 						},
 					}

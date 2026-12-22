@@ -11,8 +11,11 @@
  *   runs, so they are in no history entry, no reload and no referrer.
  * - **An answer that is not ours** (another `state`, or nothing kept here: the page came back in another
  *   browser) carries no code on: the sheet says so and offers to try again.
+ * - **The same plan.** The app opens the plan the person left, not the one opened last (another tab's);
+ *   saving and Reconnect go on only with that plan (`resumeSignIn`).
  */
 import type { GitHubLocation } from '../storage/types';
+import type { GitHubAsk } from './github-ask';
 
 const KEY = 'mainspring:github-sign-in';
 /** GitHub's code lasts 10 minutes; signing in there with a second factor may take a few before it. */
@@ -26,6 +29,12 @@ export interface PendingSignIn {
 	readonly mode: 'open' | 'save' | 'reconnect';
 	/** Reconnect: the plan's location. */
 	readonly location: GitHubLocation | null;
+	/** Reconnect: signed out, or shut out of the repository. */
+	readonly why?: 'signed-out' | 'denied';
+	/** The plan that was open (its key): another tab may have opened another one since. */
+	readonly plan: string;
+	/** Reconnect from the Commit sheet: the message typed there (`''`: none), to open it again with. */
+	readonly commit?: string;
 	/** The query of the address to go back to (`''` or `?…`). */
 	readonly back: string;
 	readonly at: number;
@@ -82,4 +91,40 @@ export function takeSignInReturn(e: ReturnEnv): SignInReturn | null {
 		return { kind: 'lost', pending: kept };
 	if (code) return { kind: 'code', code, pending: kept };
 	return { kind: error === 'access_denied' ? 'denied' : 'lost', pending: kept };
+}
+
+/** What `resumeSignIn` needs of the app. */
+export interface ResumeApp {
+	readonly planKey: string;
+	readonly sync: { reconnect(signIn?: boolean): Promise<unknown> } | null;
+	githubAsk: GitHubAsk | null;
+	commitOpen: boolean;
+	commitText: string | null;
+}
+
+/**
+ * The GitHub sheet goes on where it was, once a plan is open. False when saving or Reconnect was about a
+ * plan that is not the one open now: neither may touch another plan.
+ */
+export function resumeSignIn(app: ResumeApp, returned: SignInReturn): boolean {
+	const p = returned.pending;
+	const mode = p?.mode ?? 'open';
+	if (p && mode !== 'open' && p.plan !== app.planKey) return false;
+	app.githubAsk = {
+		mode,
+		...(p?.location ? { location: p.location } : {}),
+		...(p?.why ? { why: p.why } : {}),
+		returned,
+		// Reconnect: the plan's sync found no sign-in when it started, and asks for access again, once.
+		done: (ok) => {
+			if (mode !== 'reconnect') return;
+			void (async () => {
+				if (ok) await app.sync?.reconnect(false);
+				if (p?.commit === undefined || p.plan !== app.planKey) return;
+				app.commitText = p.commit;
+				app.commitOpen = true;
+			})();
+		},
+	};
+	return true;
 }

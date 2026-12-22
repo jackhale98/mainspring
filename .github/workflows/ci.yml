@@ -368,6 +368,17 @@ jobs:
       # Every page of this build (dev pages included) carries the policy with its inline scripts
       # hashed, and _headers matches it (phase-4 T19). The Pages build is checked by test:base-path.
       - run: node scripts/ci/csp-check.mjs dist
+      # Signing in on GitHub's own page and coming back (phase-4.md 45) needs a build with a sign-in relay,
+      # which the end-to-end build has not: one of its own (it replaces dist, so it is last), against the fake GitHub.
+      - name: Sign-in on GitHub's page
+        run: |
+          npm run build
+          npm run test:e2e -- --project=desktop --project=pixel-7 --trace off -g "own page" tests/e2e/github-sheet-account.spec.ts
+        env:
+          MAINSPRING_DEV_PAGES: '1'
+          PUBLIC_GITHUB_RELAY_ORIGIN: https://auth.mainspring.test
+          PUBLIC_GITHUB_APP_CLIENT_ID: Iv1.mainspring-fake
+          PUBLIC_GITHUB_APP_SLUG: mainspring-planner
       - uses: actions/upload-artifact@v4
         if: always()
         with:

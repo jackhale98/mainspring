@@ -5,7 +5,9 @@ import { describe, expect, it, vi } from 'vitest';
 import {
 	keepPending,
 	MAX_AGE_MS,
+	resumeSignIn,
 	takeSignInReturn,
+	type ResumeApp,
 	type PendingSignIn,
 	type SignInReturn,
 } from './sign-in-return';
@@ -18,6 +20,7 @@ const pending: PendingSignIn = {
 	keep: 'device',
 	mode: 'save',
 	location: null,
+	plan: 'ws:a',
 	back: '?mode=text',
 	at: 1000,
 };
@@ -70,5 +73,57 @@ describe('takeSignInReturn', () => {
 			throw new Error('blocked');
 		};
 		expect(keepPending(pending, none)).toBe(false);
+	});
+});
+
+describe('resumeSignIn', () => {
+	const back = (p: Partial<PendingSignIn>): SignInReturn => ({
+		kind: 'code',
+		code: 'c',
+		pending: { ...pending, ...p },
+	});
+	const app = (planKey = 'ws:a') => {
+		const reconnect = vi.fn(async (_signIn?: boolean) => undefined);
+		const a: ResumeApp = {
+			planKey,
+			sync: { reconnect },
+			githubAsk: null,
+			commitOpen: false,
+			commitText: null,
+		};
+		return { a, reconnect };
+	};
+
+	it('goes on with the plan it was for, and never saves or reconnects another', () => {
+		const { a } = app();
+		expect(resumeSignIn(a, back({}))).toBe(true);
+		expect(a.githubAsk).toMatchObject({ mode: 'save', returned: { code: 'c' } });
+		for (const mode of ['save', 'reconnect'] as const) {
+			const other = app('ws:b');
+			expect(resumeSignIn(other.a, back({ mode }))).toBe(false);
+			expect(other.a.githubAsk).toBeNull();
+		}
+		expect(resumeSignIn(app('ws:b').a, back({ mode: 'open' }))).toBe(true);
+		expect(resumeSignIn(app('ws:b').a, { kind: 'lost', pending: null })).toBe(true);
+	});
+
+	it('Reconnect asks for access once, not for another sign-in, and says why it was needed', async () => {
+		const { a, reconnect } = app();
+		resumeSignIn(a, back({ mode: 'reconnect', why: 'denied' }));
+		expect(a.githubAsk?.why).toBe('denied');
+		a.githubAsk!.done!(true);
+		await vi.waitFor(() => expect(reconnect).toHaveBeenCalledExactlyOnceWith(false));
+		expect(a.commitOpen).toBe(false);
+	});
+
+	it('gives back the Commit sheet with its message, also when the person closed the sign-in', async () => {
+		for (const ok of [true, false]) {
+			const { a, reconnect } = app();
+			resumeSignIn(a, back({ mode: 'reconnect', commit: 'My words' }));
+			a.githubAsk!.done!(ok);
+			await vi.waitFor(() => expect(a.commitOpen).toBe(true));
+			expect(a.commitText).toBe('My words');
+			expect(reconnect).toHaveBeenCalledTimes(ok ? 1 : 0);
+		}
 	});
 });

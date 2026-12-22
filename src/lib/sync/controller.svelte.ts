@@ -184,12 +184,12 @@ export class Controller implements SyncController {
 	 * whose sign-in is gone, or whose account is shut out of the repository, then opens the sign-in
 	 * sheet (`signIn`, T15) and waits for it: once the account has signed in again the access is asked
 	 * for once more and the plan syncs; if the person closes the sheet it answers as before, so the
-	 * panel says "Still not connected".
+	 * panel says "Still not connected". `signIn` false: the person has just signed in, so it is not asked.
 	 */
-	async reconnect(): Promise<SyncOutcome> {
+	async reconnect(signIn = true): Promise<SyncOutcome> {
 		const o = await this.core.reconnect();
 		const loc = this.location;
-		if (o.kind !== 'needs-access' || loc.kind !== 'github' || !this.#signIn) return o;
+		if (o.kind !== 'needs-access' || loc.kind !== 'github' || !signIn || !this.#signIn) return o;
 		if (o.access !== 'signed-out' && o.access !== 'denied') return o;
 		const why = o.access;
 		const ask = this.#signIn;

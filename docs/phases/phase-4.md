@@ -1424,8 +1424,13 @@ amendment of the same day). It is the web flow with PKCE (`web-flow.ts`).
   browser that did not ask is not exchanged, and the sheet says so.
 - **"Sign in with a code instead"** stays until the home-screen app on an iPhone is known to come back.
 
+**After the review (2026-12-22).** The app opens the plan the person left, and saving or Reconnect goes on only with that plan;
+Reconnect lets the person choose the account when GitHub would send back the wrong one; a commit message being typed comes back with
+the Commit sheet; Reconnect asks for access once after the sign-in. CI signs in this way in a build of its own (the JS sizes job).
+
 ## 46. A task's links, tidied (user, 2026-12-22)
 
-"Waits for" and "Followed by" are plain lists. A row is the other task: its name, which opens it, when it runs, its id, and
+"Waits for" and "Followed by" are now "Dependencies" and "Successors", the words people know from other planners; the Gantt's
+columns and Plan health say the same (the user, 2026-12-22). Both are plain lists. A row is the other task: its name, which opens it, when it runs, its id, and
 its gap when the link has one. The arrow at the end opens the options: the gap, "Link details" and Remove. A link has
 the same options from both of its ends (before, only from the task that waits). Each list ends with its Add button.

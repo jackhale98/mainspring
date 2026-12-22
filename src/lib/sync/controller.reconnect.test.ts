@@ -54,6 +54,14 @@ describe('Reconnect on GitHub (T15)', () => {
 		expect(d.texts()['plan.tjp']).toContain('effort 5d');
 	});
 
+	it('does not ask again right after a sign-in', async () => {
+		const signIn = vi.fn();
+		const { d, fake } = await rig(signIn);
+		fake.tokens.get(TOKEN)!.repos = new Set<string>();
+		expect(await d.c.reconnect(false)).toEqual({ kind: 'needs-access', access: 'denied' });
+		expect(signIn).not.toHaveBeenCalled();
+	});
+
 	it('answers needs-access when the sheet is closed without signing in', async () => {
 		const done = vi.fn();
 		const { d, fake } = await rig((ask) => {

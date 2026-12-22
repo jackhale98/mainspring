@@ -33,7 +33,7 @@ function make(r: Rig, ask: GitHubAsk, stays = false) {
 			edits: { say: () => undefined },
 		},
 		client: () => Promise.resolve(r.client),
-		web: { leave, page: () => ({ uri: APP, search: '?mode=text' }) },
+		web: { leave, page: () => ({ uri: APP, back: '?mode=text', plan: 'ws:a' }) },
 	};
 	return { flow: new GitHubFlow(ask, deps, () => undefined), leave };
 }
@@ -141,7 +141,45 @@ describe('signing in on GitHub’s page', () => {
 			await b.flow.start();
 			if (ok) expect(done).toHaveBeenCalledExactlyOnceWith(true);
 			else expect(b.flow.sign.problem).toEqual({ kind: 'other-account', login });
-			if (!ok) expect(b.flow.sign.screen).toBe('choose');
+			if (ok) continue;
+			expect(b.flow.sign.screen).toBe('choose');
+			// Trying again: GitHub asks which account, or it would send the same one back.
+			await b.flow.sign.begin();
+			expect(b.leave.mock.calls[0]![0]).toContain('prompt=select_account');
 		}
+	});
+
+	it('Reconnect lets the person choose when the device no longer knows the login', async () => {
+		const r = githubRig();
+		r.gh.device.web = true;
+		const location: GitHubLocation = {
+			kind: 'github',
+			account: '999',
+			owner: 'octo',
+			repo: 'plans',
+			branch: 'main',
+			dir: '',
+		};
+		const a = make(r, { mode: 'reconnect', location, why: 'denied' });
+		await a.flow.start();
+		await a.flow.sign.begin();
+		const url = a.leave.mock.calls[0]![0];
+		expect(url).toContain('prompt=select_account');
+		expect(url).not.toContain('login=');
+		const { pending } = back(r.gh.device.authorize(url, { login: 'octo' }));
+		expect(pending).toMatchObject({ why: 'denied', plan: 'ws:a' });
+	});
+
+	it('does not leave the page once the token form was opened instead', async () => {
+		const r = githubRig();
+		r.gh.device.web = true;
+		const a = make(r, { mode: 'open' });
+		await a.flow.start();
+		const going = a.flow.sign.begin();
+		a.flow.sign.showToken();
+		await going;
+		expect(a.leave).not.toHaveBeenCalled();
+		expect(a.flow.sign.busy).toBe(false);
+		expect(a.flow.sign.screen).toBe('token');
 	});
 });

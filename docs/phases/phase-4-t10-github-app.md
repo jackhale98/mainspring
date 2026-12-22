@@ -104,6 +104,8 @@ there, the app shows a code as before. Do the steps in this order; nothing has t
 
 Never put the secret in a chat, an issue or a file. If it gets out: generate a new one on GitHub, replace the value in
 Cloudflare, then delete the old one on GitHub. To go back to codes, delete the secret in Cloudflare.
+Sign-ins made on GitHub's page then end within 8 hours, because GitHub renews them only with the secret: those people sign in
+again, with a code.
 
 ## If the site moves to its own domain
 

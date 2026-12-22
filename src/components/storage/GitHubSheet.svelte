@@ -49,7 +49,12 @@
 	/** The app's own page is the callback address the GitHub App lists: its path, with no query. */
 	const web = {
 		leave: (url: string) => app.reloadPage(url),
-		page: () => ({ uri: new URL(sitePath('app/'), location.origin).href, search: location.search }),
+		page: () => ({
+			uri: new URL(sitePath('app/'), location.origin).href,
+			back: location.search,
+			plan: app.planKey,
+			...(app.commitOpen && app.commitText !== null ? { commit: app.commitText } : {}),
+		}),
 	};
 
 	/** The flow of the ask now, kept while the sheet slides away. */

@@ -65,6 +65,7 @@ function browser() {
 	const tab = (
 		o: {
 			initial?: string;
+			plan?: string;
 			store?: LocalStore;
 			confirm?: () => boolean;
 			keeper?: () => Promise<typeof import('./plan-keeper')>;
@@ -77,6 +78,7 @@ function browser() {
 			confirm: o.confirm ?? (() => true),
 			keyTarget: null,
 			initial: o.initial ?? null,
+			plan: o.plan,
 			prefs,
 			store: o.store ?? createLocalStore({ indexedDB: factory, marker: prefs }),
 			acquire: o.acquire ?? createAcquire({ locks, handoverMs: 200 }),
@@ -201,6 +203,20 @@ describe('plans kept in the browser', () => {
 		expect(linked.planKey).toBe('two');
 		expect(linked.storedId).toBeNull();
 		expect(linked.readOnly).toBe(false);
+	});
+
+	it('opens the plan it is told to, not the one another tab opened last', async () => {
+		const b = browser();
+		const first = await ready(b.tab());
+		type(first, 'plan.tjp', '# mine\n');
+		await vi.waitFor(() => expect(first.storedId).not.toBeNull(), { timeout: 3000 });
+		const mine = first.planKey;
+		await first.flush();
+		first.dispose();
+		b.prefs.setItem(LAST_PLAN_KEY, 'two');
+		const back = await ready(b.tab({ plan: mine }));
+		expect(back.planKey).toBe(mine);
+		expect(back.readOnly).toBe(false);
 	});
 
 	it('stores a new plan at once, and lists it as "Name (new)" after a reload', async () => {

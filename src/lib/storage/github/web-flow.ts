@@ -49,13 +49,23 @@ export type WebOutcome =
 	| { readonly status: 'expired' }
 	| { readonly status: 'failed'; readonly error: StorageError };
 
+/** A relay that does not answer soon is not waited for: a code can be used at once. */
+const WAYS_MS = 8_000;
+
 /** Whether the relay can finish a web sign-in; false when it does not say so (module comment). */
 export async function webFlowReady(net: Net, app: GitHubAppConfig | null): Promise<boolean> {
 	if (!app) return false;
 	try {
-		const r = await relayCall(net, app, 'ways', { client_id: app.clientId }, undefined, {
-			retries: 0,
-		});
+		const r = await relayCall(
+			net,
+			app,
+			'ways',
+			{ client_id: app.clientId },
+			AbortSignal.timeout(WAYS_MS),
+			{
+				retries: 0,
+			},
+		);
 		return typeof r === 'object' && r !== null && (r as Record<string, unknown>)['web'] === true;
 	} catch {
 		return false;

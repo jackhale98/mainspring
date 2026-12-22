@@ -132,8 +132,9 @@ export const CHUNK_CAPS = [
 	// 2026-12-02; 5,775 with the editor's text size, T29, 2026-12-22).
 	{ name: 'settings', pattern: /^SettingsSheet\./, cap: 6_000, lazy: true },
 	// What Settings and the sheet for signing in share: the problems' words (sign-in-text.ts) with the copy
-	// they use (strings-github.ts), named after one of its modules (1,548 bytes on 2026-12-02).
-	{ name: 'sign-in-text', pattern: /^sign-in-text\./, cap: 1_700, lazy: true },
+	// they use (strings-github.ts), named after one of its modules (1,548 bytes on 2026-12-02;
+	// 2,004 with the sign-in on GitHub's own page, 2026-12-22).
+	{ name: 'sign-in-text', pattern: /^sign-in-text\./, cap: 2_100, lazy: true },
 	// The Sync panel behind the status control (T14, phase-4.md 11.1): a popover or a bottom sheet with
 	// the state's sentence, the location and the actions that exist, and its copy (strings-sync.ts), fetched
 	// by the first press of the control and by no first load (2,445 bytes on 2026-11-24; 2,897 on

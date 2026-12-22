@@ -60,7 +60,7 @@
 	import { followPlan } from '../lib/state/plan-follow';
 	import { AppUpdates } from '../lib/state/updates.svelte';
 	import { sitePath } from '../lib/site-path';
-	import { takeSignInReturn } from '../lib/state/sign-in-return';
+	import { resumeSignIn, takeSignInReturn } from '../lib/state/sign-in-return';
 	import { trackInputModality } from '../lib/ui/input-modality';
 	import type { SourceRange } from '../lib/tjp/index';
 
@@ -74,7 +74,8 @@
 	// is built on its idle timers, which the hook can hold (edit-hooks.ts). Otherwise nothing loads.
 	const editHooks = hookAsked(params, 'edits') ? import('../lib/state/edit-hooks') : null;
 	const app = new AppState({
-		initial: params.get('sample'),
+		initial: returned?.pending ? null : params.get('sample'),
+		plan: returned?.pending?.plan,
 		idle: editHooks?.then((m) => m.indexGate.timers),
 	});
 	const theme = new ThemeState();
@@ -138,16 +139,10 @@
 	$effect(() => {
 		if (resumed || app.workspace === null || returned === null) return;
 		resumed = true;
-		const p = returned.pending;
-		app.githubAsk = {
-			mode: p?.mode ?? 'open',
-			...(p?.location ? { location: p.location } : {}),
-			returned,
-			// Reconnect: the plan's sync found no sign-in when it started, and asks again now.
-			done: (ok) => {
-				if (ok && p?.mode === 'reconnect') void app.sync?.reconnect();
-			},
-		};
+		if (untrack(() => resumeSignIn(app, returned))) return;
+		void import('../lib/strings-github').then((m) =>
+			app.edits?.say(m.githubStrings.signIn.otherPlan),
+		);
 	});
 
 	/** What the phone's Plan tab keeps while it is unmounted (OutlineTree `view`). */

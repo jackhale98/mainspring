@@ -31,6 +31,13 @@ test.beforeEach(async ({ page, github }, info) => {
 	seed(github);
 });
 
+/** The token form: the first screen, or one press on in a build with a sign-in relay. */
+async function toTokenForm(page: Page): Promise<void> {
+	await expect(signIn(page)).toHaveAttribute('data-screen', /^(token|choose)$/);
+	const token = signIn(page).locator('[data-action="token"]');
+	if ((await token.count()) > 0) await token.click();
+}
+
 test('Sign out takes the account off this device', async ({ page }) => {
 	await openApp(page, SAMPLE);
 	await openSheet(page, 'open-github');
@@ -94,6 +101,7 @@ test('Reconnect after a revoked token leads to signing in again, and the plan sy
 	await expect(body(page)).toContainText('octo/home');
 	// The account that must sign in is named (N3).
 	await expect(body(page)).toContainText('Sign in as octo');
+	await toTokenForm(page);
 	await tokenField(page).fill('SECRET-e2e-gh-sheet-renewed');
 	await signIn(page).getByRole('button', { name: 'Sign in', exact: true }).click();
 	await expect(sheet(page)).toBeHidden();
@@ -118,6 +126,7 @@ test('Reconnect with the wrong account says so and keeps the sheet open', async 
 	await openPanel(page);
 	await panel(page).getByRole('button', { name: 'Sync' }).click();
 	await panel(page).getByRole('button', { name: 'Reconnect' }).click();
+	await toTokenForm(page);
 	await tokenField(page).fill('SECRET-e2e-gh-sheet-other');
 	await signIn(page).getByRole('button', { name: 'Sign in', exact: true }).click();
 	// The token is valid and reaches octo/home, but it is someone-else's: not the plan's account (L4).

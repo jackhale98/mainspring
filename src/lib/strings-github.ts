@@ -104,6 +104,9 @@ export const githubStrings = {
 
 	signIn: {
 		heading: 'Sign in',
+		/** Back from GitHub, but the plan the sign-in was for is not the one open. */
+		otherPlan:
+			'You were not signed in, because another plan is open now. Open your plan and try again.',
 		/** Under the heading, by mode. */
 		lead: {
 			open: 'Sign in so that Mainspring can read the plan in a repository and send your changes back to it.',
@@ -136,6 +139,7 @@ export const githubStrings = {
 			webHint: 'You approve on github.com and come straight back here.',
 			/** The device flow, where the web flow is the button above. */
 			code: 'Sign in with a code instead',
+			going: 'Opening GitHub…',
 			finishing: 'Finishing the sign-in with GitHub…',
 			lost: 'GitHub sent you back, but the sign-in could not be finished here. Try again, or sign in with a code instead.',
 			token: 'Use a token instead',

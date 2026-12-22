@@ -258,6 +258,35 @@ describe('Commit', () => {
 	});
 });
 
+describe('a sign-in that leaves the page (phase-4.md 45)', () => {
+	it('hands the typed message over, and opens with it again', async () => {
+		const g = rig({ save: { kind: 'needs-access', access: 'signed-out' } });
+		const h = new CommitFlow(g.app);
+		h.start();
+		await vi.waitFor(() => expect(h.draft).not.toBeNull());
+		h.message = 'My words';
+		h.edit();
+		const during: unknown[] = [];
+		const sync = g.app.sync as unknown as { reconnect: () => Promise<unknown> };
+		sync.reconnect = () => {
+			during.push(g.app.commitText);
+			return Promise.resolve({ kind: 'synced' });
+		};
+		await h.reconnect();
+		expect(during).toEqual(['My words']);
+		expect(g.app.commitText).toBeNull();
+		h.stop();
+
+		g.app.commitText = 'My words';
+		const again = new CommitFlow(g.app);
+		again.start();
+		await vi.waitFor(() => expect(again.draft).not.toBeNull());
+		expect(again.message).toBe('My words');
+		expect(g.app.commitText).toBeNull();
+		again.stop();
+	});
+});
+
 describe('a question the panel got (M2)', () => {
 	it('after Back, Commit asks again; only the question’s own answer sends', async () => {
 		const r = rig();
