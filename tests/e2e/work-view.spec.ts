@@ -27,7 +27,6 @@ async function openBoard(page: Page, info: TestInfo): Promise<void> {
 	await openWork(page, info);
 	await press(info, segment(page, info, W.segment.board));
 	await expect(group(page, 'todo')).toBeVisible();
-	if (phone(info)) await group(page, 'done').getByRole('button').tap();
 }
 async function pickPerson(page: Page, info: TestInfo, name: string): Promise<void> {
 	await press(info, view(page).getByRole('button', { name }));
@@ -184,8 +183,41 @@ test.describe('the Work view', () => {
 		).toBe(true);
 	});
 
+	test('a phone has the columns side by side: one fills the screen, the next shows, a move stays put', async ({
+		page,
+	}, info) => {
+		test.skip(!phone(info), 'the desktop has room for all three');
+		await openBoard(page, info);
+		const box = async (id: string) => (await group(page, id).boundingBox())!;
+		const wide = page.viewportSize()!.width;
+		const [todo, doing] = [await box('todo'), await box('doing')];
+		expect(todo.width).toBeGreaterThan(wide * 0.7);
+		expect(doing.y).toBe(todo.y);
+		// The edge of the next column says that there is one.
+		expect(doing.x).toBeLessThan(wide - 24);
+		expect(doing.x + doing.width).toBeGreaterThan(wide);
+		// Done: the column stays, with the next task under the finger.
+		await head(page, 'discover.findings').tap();
+		await card(page, 'discover.findings').locator('[data-act="done"]').tap();
+		await expect(group(page, 'done').locator('[data-task="discover.findings"]')).toBeAttached();
+		await expect(view(page).locator('.row.open')).toHaveCount(0);
+		expect((await box('todo')).x).toBe(todo.x);
+		// Start: the view goes along, with the progress open.
+		await head(page, 'build.data').tap();
+		await card(page, 'build.data').locator('[data-act="doing"]').tap();
+		await expect(card(page, 'build.data').getByRole('textbox')).toBeInViewport();
+		await expect.poll(async () => (await box('doing')).x).toBeLessThan(wide * 0.2);
+		await page.waitForFunction(() => {
+			const l = document.querySelector('.groups')!;
+			const x = l.scrollLeft;
+			return new Promise((r) => requestAnimationFrame(() => r(l.scrollLeft === x)));
+		});
+		await shot(page, info, 'columns');
+		await axe(page);
+	});
+
 	test('a wide board takes a drag, and arrow keys', async ({ page }, info) => {
-		test.skip(phone(info), 'the phone has one list and no drag');
+		test.skip(phone(info), 'a finger scrolls the board');
 		await openBoard(page, info);
 		await head(page, 'build.data').dragTo(group(page, 'done'));
 		await expect(group(page, 'done').locator('[data-task="build.data"]')).toBeVisible();

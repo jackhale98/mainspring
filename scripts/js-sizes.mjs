@@ -95,8 +95,9 @@ export const CHUNK_CAPS = [
 		cap: 15_800,
 		view: true,
 	},
-	// The board and My work (phase-5.md release 1): fetched when Work first shows (8,102 bytes on 2026-12-22).
-	{ name: 'work', pattern: /^WorkView\./, cap: 8_800, lazy: true },
+	// The board and My work (phase-5.md release 1): fetched when Work first shows (8,102 bytes on 2026-12-22;
+	// 8,723 with the review's fixes and the columns on a phone).
+	{ name: 'work', pattern: /^WorkView\./, cap: 9_200, lazy: true },
 	// Plan health (T18, phase-3.md 9.7). The panel (findings, fixes, settings, the sheet) and "Why
 	// here?" are fetched when first asked for, and not by a first load; `text` is the findings'
 	// sentences (lib/health/text.ts with the panel's copy). Not a People chunk: the Gantt's details

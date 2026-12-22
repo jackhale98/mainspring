@@ -24,5 +24,8 @@ schedule. Tests: `work-state.svelte.test.ts`, over the real dispatcher.
 Differences from the spec: `WorkGroups`, `WorkSlot` and `Avatar` replace `MyWork.svelte` and `Board.svelte`, since both parts
 draw the same rows; My work leaves out a group with nothing in it; the Issues part comes with release 2.
 
+After it went live the user said the phone board did not look like a kanban board: it was one list with headings. It now has
+columns of cards on every screen, swiped on a phone (ADR-0022 #7).
+
 Pictures: `screenshots/phase-5/work-*`. Sizes: the Work view is a lazy chunk with its own limit, and the whole app's guard
 rose from 810,000 to 820,000 bytes (section 15, decision 10).

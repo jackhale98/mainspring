@@ -5,10 +5,12 @@
 	mounted; its rows are drawn only while it is on screen. It reads the newest good schedule and writes
 	only `complete` (work-state.svelte.ts).
 
-	Keys on a row: arrow up and down to the next row, Enter or Space opens it; on a wide board arrow left
+	Keys on a row: arrow up and down to the next row, Enter or Space opens it; on the board arrow left
 	and right go to the next column, and with Shift they move the card. A moved row keeps its place under
 	the finger as far as the list can scroll, and the focus goes with it: to the same part of the stepper,
-	else to the row, or to the heading of the shut group it went into.
+	else to the row, or to the heading of the shut group it went into. On a swiped board only a task that is
+	started takes the view along to its column, with its progress open: after Done or Not started the column stays, the
+	focus goes to the card that took its place, and the next task is under the finger.
 -->
 <script lang="ts">
 	import { onDestroy, tick, untrack, type Snippet } from 'svelte';
@@ -61,8 +63,9 @@
 	});
 
 	let width = $state(0);
-	/** Room for three columns. */
-	const columns = $derived(!phone && w.segment === 'board' && width >= 600);
+	const columns = $derived(w.segment === 'board');
+	/** No room for three columns: they stand in a row that is swiped. */
+	const swipe = $derived(columns && width < 600);
 	const message = $derived.by(() => {
 		if (app.emptyPlan) return S.noTasks;
 		if (!w.result) {
@@ -97,14 +100,26 @@
 			const top = held.getBoundingClientRect().top;
 			const column = held.dataset['column'];
 			const part = active?.closest('.stepper') ? active.getAttribute('aria-label') : null;
+			const from = held.closest('section');
+			const at = [...(from?.querySelectorAll('[data-task]') ?? [])].indexOf(held);
 			void tick().then(() => {
 				const now = rowOf(task);
 				if (now?.dataset['column'] === column) return;
+				const left = w.leaving === task;
+				w.leaving = null;
 				const lost = row !== null && !root?.contains(document.activeElement);
-				if (now) {
+				if (now && swipe && left && part === null) {
+					if (w.open === task) w.open = null;
+					const next = from?.querySelectorAll('[data-task]');
+					const to = headOf(next?.[Math.min(at, next.length - 1)]) ?? from?.querySelector('h2');
+					if (lost) to?.focus({ preventScroll: true });
+				} else if (now) {
 					const scroller = now.closest<HTMLElement>('[data-scroller]');
-					if (columns) now.scrollIntoView({ block: 'nearest' });
-					else if (scroller) scroller.scrollTop += now.getBoundingClientRect().top - top;
+					if (columns) {
+						const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+						const behavior = swipe && !still ? 'smooth' : 'auto';
+						now.scrollIntoView({ block: 'nearest', inline: 'center', behavior });
+					} else if (scroller) scroller.scrollTop += now.getBoundingClientRect().top - top;
 					const same = [...now.querySelectorAll<HTMLElement>('.stepper [aria-label]:enabled')].find(
 						(e) => part !== null && e.getAttribute('aria-label') === part,
 					);
@@ -240,8 +255,15 @@
 					{/each}
 				</ul>
 			{:else}
-				<WorkGroups {w} {columns} readOnly={app.readOnly} {ondetails} />
-				{#if columns && !app.readOnly}<p class="keys">{S.keys}</p>{/if}
+				<WorkGroups
+					{w}
+					{columns}
+					{swipe}
+					drag={columns && !phone}
+					readOnly={app.readOnly}
+					{ondetails}
+				/>
+				{#if columns && !swipe && !app.readOnly}<p class="keys">{S.keys}</p>{/if}
 			{/if}
 		{/if}
 	</div>

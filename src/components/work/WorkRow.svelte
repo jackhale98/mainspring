@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
-	One task of the Work view (phase-5.md section 6): a line on a phone (name, then what it asks and
-	when), a card on a wide board. A press opens it in place, right under the finger: its group, dates and people,
+	One task of the Work view (phase-5.md section 6): a line in My work (name, then what it asks and
+	when), a card on the board. A press opens it in place, right under the finger: its group, dates and people,
 	what can be done with it, and its progress. The header is a `div` with the button role, because
 	Firefox does not start a drag from inside a `button`.
 -->
@@ -15,8 +15,9 @@
 	interface Props {
 		w: WorkState;
 		item: WorkItem;
-		/** A card of a wide board: the group and the people show, and it can be dragged. */
+		/** A card of the board: the group and the people show. */
 		card?: boolean;
+		drag?: boolean;
 		readOnly: boolean;
 		/** This row is its list's tab stop. */
 		stop: boolean;
@@ -24,7 +25,7 @@
 		/** Opens the task's details; undefined while they are on screen beside the view. */
 		ondetails: (() => void) | undefined;
 	}
-	let { w, item, card = false, readOnly, stop, onfocus, ondetails }: Props = $props();
+	let { w, item, card = false, drag = false, readOnly, stop, onfocus, ondetails }: Props = $props();
 	const uid = $props.id();
 
 	const open = $derived(w.open === item.task);
@@ -87,7 +88,7 @@
 	class:open
 	data-task={item.task}
 	data-column={item.column}
-	draggable={card && !readOnly}
+	draggable={drag && !readOnly}
 	ondragstart={(e) => {
 		w.dragging = item;
 		e.dataTransfer?.setData('text/plain', item.name);
@@ -321,7 +322,7 @@
 		outline: 3px solid var(--color-focus);
 		outline-offset: 2px;
 	}
-	/* A card of a wide board. */
+	/* A card of the board. */
 	.card {
 		border: 1px solid var(--color-gantt-border-strong);
 		border-radius: var(--radius-md);

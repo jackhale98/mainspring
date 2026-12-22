@@ -25,9 +25,11 @@ Status: **Accepted**, 2026-12-22 (user: "I agree with your recommendations", pha
    now, next (starts within ten working days) and later is a task's group. Groups with nothing in them are left out.
 6. **One view, "Work",** with My work and Board: a fifth tab on a phone, and an entry of the view switcher elsewhere.
    The part shown and the person are remembered per plan in the browser. The board's filter is the Gantt's.
-7. **A phone has one list, not columns.** Its headings stay at the top and carry their counts; a tap opens a task in place with its
-   actions under the finger, and the task keeps that place when it changes group. A wide board has three columns
-   and takes a drag; every move can also be made with a button or a key.
+7. **The board has columns of cards on every screen.** On a phone one column takes most of the width, the edge of the next
+   shows, and a swipe goes between them. A tap opens a card in place with its actions under the finger. Start takes the view
+   along, with the progress open; after Done or Not started the column stays, with the next task under the finger. A mouse
+   can drag; every move can also be made with a button or a key. My work is a list on every screen.
+   (Amended 2026-12-22. The first version had one list on a phone, and the user said it did not look like a kanban board.)
 8. **Between the edit and the engine's answer** the moved card already stands where it goes. The next result replaces it.
 
 ## Consequences

@@ -29,7 +29,7 @@ All notable changes to Mainspring are recorded here. The format follows
 - Copy the Gantt as an image, and export the tasks as CSV.
 - Work: a tab on a phone, and a view beside the Gantt on a desktop. My work lists one person's tasks as late, now, next,
   later and done. The Board shows every task by its recorded progress: not started, in progress and done. Move a card with
-  its buttons, by dragging it on a desktop, or with Shift and an arrow key. A move records progress and changes no date.
+  its buttons, by dragging it on a desktop, or with Shift and an arrow key. A phone shows one column at a time; swipe for the next. A move records progress and changes no date.
 - Fixed: on a smaller desktop window the Workload view's Day, Week, Month and % buttons lost their words.
 - Project settings are a dropdown on a desktop, with everything in view, and short rows on a phone. Its dates use the date
   picker, and the end can be a date or a length.

@@ -69,8 +69,10 @@ export class WorkState {
 	readonly #toggled = new SvelteSet<string>();
 	/** The board's filter: the tasks it keeps, or null without one. */
 	kept = $state.raw<ReadonlySet<TaskId> | null>(null);
-	/** The card being dragged (a wide board). */
+	/** The card being dragged (with a mouse). */
 	dragging = $state<WorkItem | null>(null);
+	/** The task a press just sent to Done or Not started (WorkView: a swiped board stays where it is). */
+	leaving: TaskId | null = null;
 	readonly #moved = new SvelteMap<TaskId, { percent: number; version: number }>();
 	#plan = '';
 	readonly #app: AppState;
@@ -202,7 +204,10 @@ export class WorkState {
 		this.flush(progressKey(item.task));
 		// Started: the card stays open on its progress, so that the real number is one press away.
 		if (to === 'doing' && this.open !== item.task) this.press(item.task);
-		return this.record(item.task, percent);
+		this.leaving = to === 'doing' ? null : item.task;
+		const done = await this.record(item.task, percent);
+		if (!done) this.leaving = null;
+		return done;
 	}
 	async record(task: TaskId, percent: number, coalesceKey?: string): Promise<boolean> {
 		const o = await this.#actor.run(

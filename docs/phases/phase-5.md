@@ -422,14 +422,14 @@ export function compareScenarios(r: ScheduleResult, a: string, b: string): reado
 | --- | --- | --- |
 | Entry | A fifth tab, "Work", with the segments My work, Board, Issues (decision 4) | "Work" in the view switcher, same segments; the Text and Split modes stay |
 | Row or card | One line: name, then date or late mark. A tap opens it in place, with its group, people, progress and actions right under the finger | A card with name, group, people's initials and date |
-| Board | One list with three headings that stay at the top and carry their counts; Done is closed at first. Buttons: Start, Done, Not started, and a progress stepper | Three columns side by side; drag a card, or use its keys and menu |
+| Board | Three columns of cards, one at a time with the edge of the next, swiped (user, 2026-12-22: it must look like a kanban board). Buttons: Start, Done, Not started, and a progress stepper | Three columns side by side; drag a card, or use its keys and menu |
 | Task details | "Open details" in the opened row opens the existing sheet | The existing side panel beside the board: fields open, label beside value |
 | New issue | The title in the list, in place, as adding a task on the Plan tab; assign and text after it | The same, with the fields in the side panel |
 | Add to plan | A sheet with Size, Where and People, one row each | The side panel |
 | Compare | A list: name and the shift in days; a tap opens both dates | The list in the side panel, ghosts in the chart |
 
 - Space between outlined things, no groups of pills, 44 px targets, fields at 16 px or more (polish 18).
-- No drag on the phone's board: the columns are not side by side, and the buttons do the same.
+- No drag on the phone's board: a finger scrolls the column and swipes to the next, and the buttons move a card.
 - People are shown by initials (`gantt/avatar.ts`), not host pictures: those would need another host in the page's policy.
 - Progress controls say once: "Progress is recorded. It does not move dates; recording work does."
 - No existing control is removed.

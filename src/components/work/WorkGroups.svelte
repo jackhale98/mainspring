@@ -1,9 +1,11 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
-	The groups of the Work view (phase-5.md section 6). On a phone, and wherever the view is narrow, one
-	list whose headings stay at the top, carry their counts and shut (Done and Later start shut). A wide
-	board (`columns`) has its three columns side by side, each scrolling by itself, and a card is dragged
-	from one to another. The columns take only what a move can write: a milestone is not In progress.
+	The groups of the Work view (phase-5.md section 6). My work is one list whose headings stay at the
+	top, carry their counts and shut (Done and Later start shut). The board (`columns`) has its three columns
+	side by side at every width, each scrolling by itself. Where they do not fit (`swipe`: a phone, a
+	narrow panel) a column takes most of the width, the next one shows at the edge, and a swipe goes from one to
+	the next. With a mouse a card is dragged from one to another. The columns take only what a move can
+	write: a milestone is not In progress.
 -->
 <script lang="ts">
 	import { workStrings as S } from '../../lib/strings-work';
@@ -17,10 +19,13 @@
 	interface Props {
 		w: WorkState;
 		columns: boolean;
+		swipe: boolean;
+		/** Cards can be dragged (not with a finger: that scrolls). */
+		drag: boolean;
 		readOnly: boolean;
 		ondetails: (() => void) | undefined;
 	}
-	let { w, columns, readOnly, ondetails }: Props = $props();
+	let { w, columns, swipe, drag, readOnly, ondetails }: Props = $props();
 	const uid = $props.id();
 
 	/** The row that has the focus, or had it last: its list's tab stop. */
@@ -32,7 +37,13 @@
 		w.dragging !== null && percentFor(id as BoardColumn, w.dragging) !== null;
 </script>
 
-<div class="groups" class:columns data-scroller={columns ? undefined : ''} data-work-list>
+<div
+	class="groups"
+	class:columns
+	class:swipe
+	data-scroller={columns ? undefined : ''}
+	data-work-list
+>
 	{#each w.groups as g (g.id)}
 		{@const shut = !columns && w.isShut(g.id)}
 		<section
@@ -54,7 +65,8 @@
 				void w.move(w.dragging, g.id as BoardColumn);
 			}}
 		>
-			<h2 class:late={g.late && g.items.length > 0}>
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex (takes the focus when its last card has left) -->
+			<h2 class:late={g.late && g.items.length > 0} tabindex={columns ? -1 : undefined}>
 				{#if columns}
 					<span class="title" id="{uid}-{g.id}">{g.label}</span>
 					<span class="count">{g.items.length}</span>
@@ -88,6 +100,7 @@
 								{w}
 								{item}
 								card={columns}
+								{drag}
 								{readOnly}
 								stop={stopOf(g) === item.task}
 								onfocus={() => (focused = item.task)}
@@ -170,7 +183,7 @@
 		color: var(--color-text-muted);
 		font-size: var(--text-sm);
 	}
-	/* The wide board. */
+	/* The board. */
 	.columns {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -201,7 +214,7 @@
 		flex: 1 1 0;
 		min-block-size: 0;
 		overflow-y: auto;
-		padding: var(--space-1) var(--space-3) var(--space-3);
+		padding: var(--space-1) var(--space-3) max(var(--space-3), var(--tree-inset, 0px));
 	}
 	.columns ul {
 		display: grid;
@@ -209,5 +222,31 @@
 	}
 	.columns .none {
 		padding-inline: var(--space-1);
+	}
+	.columns h2:focus-visible {
+		outline: 3px solid var(--color-focus);
+		outline-offset: -3px;
+		border-radius: var(--radius-lg, 14px);
+	}
+	/* No room for three: one at a time, with the edge of the next, and a swipe between them. */
+	.columns.swipe {
+		display: flex;
+		gap: var(--space-3);
+		padding: var(--space-3);
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+		scroll-padding-inline: var(--space-3);
+		scroll-snap-type: x mandatory;
+		scrollbar-width: none;
+	}
+	.swipe section {
+		flex: 0 0 min(82%, 22rem);
+		scroll-snap-align: center;
+	}
+	.swipe section:first-child {
+		scroll-snap-align: start;
+	}
+	.swipe section:last-child {
+		scroll-snap-align: end;
 	}
 </style>
