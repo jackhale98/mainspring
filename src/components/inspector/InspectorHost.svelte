@@ -271,6 +271,8 @@
 		<div class="scroll"><HealthHost {app} /></div>
 	</aside>
 {:else if !desktop}
+	<!-- On a phone the half height gives the top bar's second row (2.125rem) back to the chart, so that two
+	     of its rows can still be reached above the details. -->
 	<Sheet
 		open={active && inspector.sheet}
 		side="bottom"
@@ -278,6 +280,7 @@
 		{title}
 		closeLabel={S.close}
 		detent={inspector.detent}
+		--half-less={layout === 'phone' ? '2.125rem' : '0px'}
 		focusOnOpen={false}
 		ondetent={(d) => (inspector.detent = d)}
 		onheight={(h) => (inspector.sheetHeight = h)}
