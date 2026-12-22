@@ -234,6 +234,94 @@ describe('compareWithGolden', () => {
 		);
 	});
 
+	it('fails on a mutation of each schema v4 field, with ISO times on recorded work and limits', () => {
+		const plan = (r: ScheduleResult, id: string) =>
+			r.tasks.find((t) => t.id === id)?.scenarios['plan'];
+		const actual = (r: ScheduleResult) => r.tasks[1]?.scenarios['actual'];
+		const cases: Array<[string, Array<[string, (r: ScheduleResult) => void]>]> = [
+			[
+				'syn-26-bookings-tracking',
+				[
+					[
+						'/project/trackingScenario',
+						(r) => {
+							if (r.project) r.project.trackingScenario = null;
+						},
+					],
+					[
+						'/tasks/1/scenarios/actual/expectedComplete',
+						(r) => {
+							const s = actual(r);
+							if (s) s.expectedComplete = 65.1;
+						},
+					],
+					[
+						'/tasks/1/scenarios/actual/gauge',
+						(r) => {
+							const s = actual(r);
+							if (s) s.gauge = 'on';
+						},
+					],
+					[
+						'/tasks/1/scenarios/actual/recorded/0/resource',
+						(r) => {
+							const s = actual(r);
+							if (s?.recorded[0]) s.recorded[0].resource = 'cy';
+						},
+					],
+					[
+						'/tasks/1/scenarios/actual/recorded/0/intervals/0/0: expected 0 (2026-01-05T00:00:00Z)',
+						(r) => {
+							const pair = actual(r)?.recorded[0]?.intervals[0];
+							if (pair) pair[0] += 60;
+						},
+					],
+				],
+			],
+			[
+				'syn-27-limits-allocation-options',
+				[
+					...(['kind', 'minutes', 'resource'] as const).map(
+						(key): [string, (r: ScheduleResult) => void] => [
+							`/tasks/1/scenarios/plan/limits/0/${key}`,
+							(r) => {
+								const limit = plan(r, 'work.capped')?.limits[0];
+								if (limit) Object.assign(limit, { [key]: 'changed' });
+							},
+						],
+					),
+					...(['select', 'persistent', 'mandatory'] as const).map(
+						(key): [string, (r: ScheduleResult) => void] => [
+							`/tasks/5/scenarios/plan/allocate/0/${key}`,
+							(r) => {
+								const item = plan(r, 'work.stick')?.allocate[0];
+								if (item) Object.assign(item, { [key]: 'changed' });
+							},
+						],
+					),
+					[
+						// Before the frame: weeks start on Sunday 2026-01-04, the plan on the 7th.
+						'/resources/0/scenarios/plan/limits/0/interval/0: expected -4320 (2026-01-04T00:00:00Z)',
+						(r) => {
+							const limit = r.resources[0]?.scenarios['plan']?.limits[0];
+							if (limit) limit.interval[0] = 0;
+						},
+					],
+				],
+			],
+		];
+		for (const [id, mutations] of cases) {
+			const golden = byId(id);
+			for (const [path, mutate] of mutations) {
+				const result = asResult(golden);
+				mutate(result);
+				const comparison = compareWithGolden(golden, result);
+				expect(comparison.ok, path).toBe(false);
+				expect(comparison.diffs.join('\n'), path).toContain(path);
+			}
+		}
+	});
+
 	it('fails with one line on a golden of another schema', () => {
 		const golden = byId('upstream-tutorial');
 		const comparison = compareWithGolden({ ...golden, schemaVersion: 1 }, asResult(golden));

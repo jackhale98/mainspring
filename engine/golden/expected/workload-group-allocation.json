@@ -98,6 +98,7 @@
       "start": "2026-01-05T00:00:00Z",
       "timezone": null,
       "timingResolutionMin": 60,
+      "trackingScenario": null,
       "version": null,
       "weekStartsMonday": true,
       "weeklyWorkingDays": 5,
@@ -191,6 +192,7 @@
           "plan": {
             "efficiency": 1,
             "leaves": [],
+            "limits": [],
             "workingTime": []
           }
         },
@@ -209,6 +211,7 @@
           "plan": {
             "efficiency": 1,
             "leaves": [],
+            "limits": [],
             "workingTime": null
           }
         },
@@ -227,6 +230,7 @@
           "plan": {
             "efficiency": 1,
             "leaves": [],
+            "limits": [],
             "workingTime": null
           }
         },
@@ -245,6 +249,7 @@
           "plan": {
             "efficiency": 1,
             "leaves": [],
+            "limits": [],
             "workingTime": null
           }
         },
@@ -274,8 +279,12 @@
             "depends": [],
             "direction": "asap",
             "end": 5340,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 6.7368421052631575,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 540
           }
@@ -297,7 +306,10 @@
               {
                 "candidates": [
                   "team"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -309,8 +321,12 @@
             "depends": [],
             "direction": "asap",
             "end": 2460,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 3.3684210526315788,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 540
           }
@@ -332,7 +348,10 @@
               {
                 "candidates": [
                   "solo"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -343,8 +362,12 @@
             "depends": [],
             "direction": "asap",
             "end": 5340,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 6.7368421052631575,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 540
           }
@@ -357,5 +380,5 @@
       }
     ]
   },
-  "schemaVersion": 3
+  "schemaVersion": 4
 }

@@ -125,6 +125,7 @@
       "start": "2026-05-04T00:00:00Z",
       "timezone": null,
       "timingResolutionMin": 60,
+      "trackingScenario": null,
       "version": null,
       "weekStartsMonday": true,
       "weeklyWorkingDays": 5,
@@ -298,6 +299,7 @@
           "plan": {
             "efficiency": 1,
             "leaves": [],
+            "limits": [],
             "workingTime": null
           }
         },
@@ -316,6 +318,7 @@
           "plan": {
             "efficiency": 1,
             "leaves": [],
+            "limits": [],
             "workingTime": null
           }
         },
@@ -344,8 +347,12 @@
             "depends": [],
             "direction": "asap",
             "end": 20940,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 15.692307692307693,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 540
           }
@@ -367,7 +374,10 @@
               {
                 "candidates": [
                   "vera"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -378,8 +388,12 @@
             "depends": [],
             "direction": "asap",
             "end": 3900,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 15.692307692307693,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 540
           }
@@ -401,7 +415,10 @@
               {
                 "candidates": [
                   "walt"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -419,8 +436,12 @@
             ],
             "direction": "asap",
             "end": 15420,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 12.923076923076923,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 4860
           }
@@ -442,12 +463,18 @@
               {
                 "candidates": [
                   "vera"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               },
               {
                 "candidates": [
                   "walt"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -466,8 +493,12 @@
             ],
             "direction": "asap",
             "end": 20940,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 3.6923076923076925,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 16380
           }
@@ -480,5 +511,5 @@
       }
     ]
   },
-  "schemaVersion": 3
+  "schemaVersion": 4
 }

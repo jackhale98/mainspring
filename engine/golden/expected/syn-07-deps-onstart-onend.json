@@ -189,6 +189,7 @@
       "start": "2026-01-05T00:00:00Z",
       "timezone": null,
       "timingResolutionMin": 60,
+      "trackingScenario": null,
       "version": null,
       "weekStartsMonday": true,
       "weeklyWorkingDays": 5,
@@ -442,6 +443,7 @@
           "plan": {
             "efficiency": 1,
             "leaves": [],
+            "limits": [],
             "workingTime": null
           }
         },
@@ -460,6 +462,7 @@
           "plan": {
             "efficiency": 1,
             "leaves": [],
+            "limits": [],
             "workingTime": null
           }
         },
@@ -488,8 +491,12 @@
             "depends": [],
             "direction": "asap",
             "end": 22620,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 18.440677966101696,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 540
           }
@@ -511,7 +518,10 @@
               {
                 "candidates": [
                   "nina"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -522,8 +532,12 @@
             "depends": [],
             "direction": "asap",
             "end": 6780,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 18.440677966101696,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 540
           }
@@ -545,7 +559,10 @@
               {
                 "candidates": [
                   "omar"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -563,8 +580,12 @@
             ],
             "direction": "asap",
             "end": 15420,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 10.305084745762713,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 10620
           }
@@ -586,7 +607,10 @@
               {
                 "candidates": [
                   "nina"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -604,8 +628,12 @@
             ],
             "direction": "asap",
             "end": 13980,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 4.88135593220339,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 10620
           }
@@ -627,7 +655,10 @@
               {
                 "candidates": [
                   "omar"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -645,8 +676,12 @@
             ],
             "direction": "asap",
             "end": 3900,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 7.322033898305085,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 540
           }
@@ -668,7 +703,10 @@
               {
                 "candidates": [
                   "nina"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -692,8 +730,12 @@
             ],
             "direction": "asap",
             "end": 16860,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 3.2542372881355934,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 14940
           }
@@ -715,7 +757,10 @@
               {
                 "candidates": [
                   "omar"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -726,6 +771,9 @@
             "depends": [],
             "direction": "alap",
             "end": 6780,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 2.711864406779661,
             "precedes": [
               {
@@ -735,6 +783,7 @@
                 "task": "chain.e"
               }
             ],
+            "recorded": [],
             "scheduled": true,
             "start": 4860
           }
@@ -756,7 +805,10 @@
               {
                 "candidates": [
                   "nina"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -774,8 +826,12 @@
             ],
             "direction": "asap",
             "end": 22620,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 3.2542372881355934,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 20700
           }
@@ -797,7 +853,10 @@
               {
                 "candidates": [
                   "omar"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -808,6 +867,9 @@
             "depends": [],
             "direction": "alap",
             "end": 22620,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 4.610169491525424,
             "precedes": [
               {
@@ -817,6 +879,7 @@
                 "task": "chain.g"
               }
             ],
+            "recorded": [],
             "scheduled": true,
             "start": 22140
           }
@@ -829,5 +892,5 @@
       }
     ]
   },
-  "schemaVersion": 3
+  "schemaVersion": 4
 }

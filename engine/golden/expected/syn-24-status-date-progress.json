@@ -1,0 +1,2635 @@
+{
+  "entry": "plan.tjp",
+  "files": [
+    "plan.tjp"
+  ],
+  "id": "syn-24-status-date-progress",
+  "native": {
+    "gems": {
+      "base64": "0.3.0",
+      "bigdecimal": "4.1.3",
+      "drb": "2.2.3",
+      "sync": "0.5.0",
+      "term-ansicolor": "1.11.3",
+      "tins": "1.33.0"
+    },
+    "ruby": "3.4.1",
+    "tjCommit": "3b36c799605621103d7d065c69e3f958a3dd6698",
+    "tjVersion": "3.8.4",
+    "tzdata": "2026e"
+  },
+  "options": {
+    "now": null
+  },
+  "result": {
+    "bookings": [
+      {
+        "intervals": [
+          [
+            540,
+            1020
+          ],
+          [
+            1980,
+            2460
+          ],
+          [
+            3420,
+            3900
+          ],
+          [
+            4860,
+            5340
+          ],
+          [
+            6300,
+            6780
+          ],
+          [
+            10620,
+            11100
+          ],
+          [
+            12060,
+            12540
+          ],
+          [
+            13500,
+            13980
+          ],
+          [
+            14940,
+            15420
+          ],
+          [
+            16380,
+            16860
+          ]
+        ],
+        "resource": "ana",
+        "scenario": "plan",
+        "task": "running.ahead"
+      },
+      {
+        "intervals": [
+          [
+            540,
+            1020
+          ],
+          [
+            1980,
+            2460
+          ],
+          [
+            3420,
+            3900
+          ],
+          [
+            4860,
+            5340
+          ],
+          [
+            6300,
+            6780
+          ],
+          [
+            10620,
+            11100
+          ],
+          [
+            12060,
+            12540
+          ],
+          [
+            13500,
+            13980
+          ],
+          [
+            14940,
+            15420
+          ],
+          [
+            16380,
+            16860
+          ]
+        ],
+        "resource": "ben",
+        "scenario": "plan",
+        "task": "running.on"
+      },
+      {
+        "intervals": [
+          [
+            540,
+            1020
+          ],
+          [
+            1980,
+            2460
+          ],
+          [
+            3420,
+            3900
+          ],
+          [
+            4860,
+            5340
+          ],
+          [
+            6300,
+            6780
+          ],
+          [
+            10620,
+            11100
+          ],
+          [
+            12060,
+            12540
+          ],
+          [
+            13500,
+            13980
+          ],
+          [
+            14940,
+            15420
+          ],
+          [
+            16380,
+            16860
+          ]
+        ],
+        "resource": "cy",
+        "scenario": "plan",
+        "task": "running.behind"
+      },
+      {
+        "intervals": [
+          [
+            10620,
+            11100
+          ],
+          [
+            12060,
+            12540
+          ],
+          [
+            13500,
+            13980
+          ],
+          [
+            14940,
+            15420
+          ],
+          [
+            16380,
+            16860
+          ],
+          [
+            20700,
+            21180
+          ],
+          [
+            22140,
+            22620
+          ]
+        ],
+        "resource": "dee",
+        "scenario": "plan",
+        "task": "running.hair"
+      },
+      {
+        "intervals": [
+          [
+            4860,
+            5340
+          ],
+          [
+            6300,
+            6780
+          ],
+          [
+            10620,
+            11100
+          ],
+          [
+            12060,
+            12540
+          ],
+          [
+            13500,
+            13980
+          ],
+          [
+            14940,
+            15420
+          ],
+          [
+            16380,
+            16860
+          ],
+          [
+            20700,
+            21180
+          ]
+        ],
+        "resource": "eli",
+        "scenario": "plan",
+        "task": "running.pair"
+      },
+      {
+        "intervals": [
+          [
+            4860,
+            5340
+          ],
+          [
+            6300,
+            6780
+          ],
+          [
+            10620,
+            11100
+          ],
+          [
+            12060,
+            12540
+          ],
+          [
+            13500,
+            13980
+          ],
+          [
+            14940,
+            15420
+          ],
+          [
+            16380,
+            16860
+          ],
+          [
+            20700,
+            21180
+          ]
+        ],
+        "resource": "half",
+        "scenario": "plan",
+        "task": "running.pair"
+      },
+      {
+        "intervals": [
+          [
+            540,
+            1020
+          ],
+          [
+            1980,
+            2460
+          ],
+          [
+            3420,
+            3900
+          ]
+        ],
+        "resource": "fay",
+        "scenario": "plan",
+        "task": "quiet.past"
+      },
+      {
+        "intervals": [
+          [
+            4860,
+            5340
+          ],
+          [
+            6300,
+            6780
+          ],
+          [
+            10620,
+            11100
+          ],
+          [
+            12060,
+            12540
+          ],
+          [
+            13500,
+            13980
+          ],
+          [
+            14940,
+            15420
+          ],
+          [
+            16380,
+            16860
+          ],
+          [
+            20700,
+            21180
+          ],
+          [
+            22140,
+            22620
+          ],
+          [
+            23580,
+            24060
+          ],
+          [
+            25020,
+            25500
+          ]
+        ],
+        "resource": "fay",
+        "scenario": "plan",
+        "task": "quiet.current"
+      },
+      {
+        "intervals": [
+          [
+            40860,
+            41340
+          ],
+          [
+            42300,
+            42780
+          ],
+          [
+            43740,
+            44220
+          ],
+          [
+            45180,
+            45660
+          ],
+          [
+            46620,
+            47100
+          ]
+        ],
+        "resource": "fay",
+        "scenario": "plan",
+        "task": "quiet.later"
+      },
+      {
+        "intervals": [
+          [
+            540,
+            1020
+          ],
+          [
+            1980,
+            2460
+          ]
+        ],
+        "resource": "gus",
+        "scenario": "plan",
+        "task": "clock.mixed.done"
+      },
+      {
+        "intervals": [
+          [
+            40860,
+            41340
+          ],
+          [
+            42300,
+            42780
+          ],
+          [
+            43740,
+            44220
+          ],
+          [
+            45180,
+            45660
+          ]
+        ],
+        "resource": "gus",
+        "scenario": "plan",
+        "task": "clock.mixed.early"
+      },
+      {
+        "intervals": [
+          [
+            540,
+            1020
+          ],
+          [
+            1980,
+            2460
+          ],
+          [
+            3420,
+            3900
+          ],
+          [
+            4860,
+            5340
+          ],
+          [
+            6300,
+            6780
+          ],
+          [
+            10620,
+            11100
+          ],
+          [
+            12060,
+            12540
+          ],
+          [
+            13500,
+            13980
+          ],
+          [
+            14940,
+            15420
+          ],
+          [
+            16380,
+            16860
+          ],
+          [
+            20700,
+            21180
+          ],
+          [
+            22140,
+            22620
+          ]
+        ],
+        "resource": "ana",
+        "scenario": "actual",
+        "task": "running.ahead"
+      },
+      {
+        "intervals": [
+          [
+            540,
+            1020
+          ],
+          [
+            1980,
+            2460
+          ],
+          [
+            3420,
+            3900
+          ],
+          [
+            4860,
+            5340
+          ],
+          [
+            6300,
+            6780
+          ],
+          [
+            10620,
+            11100
+          ],
+          [
+            12060,
+            12540
+          ],
+          [
+            13500,
+            13980
+          ],
+          [
+            14940,
+            15420
+          ],
+          [
+            16380,
+            16860
+          ]
+        ],
+        "resource": "ben",
+        "scenario": "actual",
+        "task": "running.on"
+      },
+      {
+        "intervals": [
+          [
+            540,
+            1020
+          ],
+          [
+            1980,
+            2460
+          ],
+          [
+            3420,
+            3900
+          ],
+          [
+            4860,
+            5340
+          ],
+          [
+            6300,
+            6780
+          ],
+          [
+            10620,
+            11100
+          ],
+          [
+            12060,
+            12540
+          ],
+          [
+            13500,
+            13980
+          ],
+          [
+            14940,
+            15420
+          ],
+          [
+            16380,
+            16860
+          ]
+        ],
+        "resource": "cy",
+        "scenario": "actual",
+        "task": "running.behind"
+      },
+      {
+        "intervals": [
+          [
+            10620,
+            11100
+          ],
+          [
+            12060,
+            12540
+          ],
+          [
+            13500,
+            13980
+          ],
+          [
+            14940,
+            15420
+          ],
+          [
+            16380,
+            16860
+          ],
+          [
+            20700,
+            21180
+          ],
+          [
+            22140,
+            22620
+          ]
+        ],
+        "resource": "dee",
+        "scenario": "actual",
+        "task": "running.hair"
+      },
+      {
+        "intervals": [
+          [
+            4860,
+            5340
+          ],
+          [
+            6300,
+            6780
+          ],
+          [
+            10620,
+            11100
+          ],
+          [
+            12060,
+            12540
+          ],
+          [
+            13500,
+            13980
+          ],
+          [
+            14940,
+            15420
+          ],
+          [
+            16380,
+            16860
+          ],
+          [
+            20700,
+            21180
+          ]
+        ],
+        "resource": "eli",
+        "scenario": "actual",
+        "task": "running.pair"
+      },
+      {
+        "intervals": [
+          [
+            4860,
+            5340
+          ],
+          [
+            6300,
+            6780
+          ],
+          [
+            10620,
+            11100
+          ],
+          [
+            12060,
+            12540
+          ],
+          [
+            13500,
+            13980
+          ],
+          [
+            14940,
+            15420
+          ],
+          [
+            16380,
+            16860
+          ],
+          [
+            20700,
+            21180
+          ]
+        ],
+        "resource": "half",
+        "scenario": "actual",
+        "task": "running.pair"
+      },
+      {
+        "intervals": [
+          [
+            540,
+            1020
+          ],
+          [
+            1980,
+            2460
+          ],
+          [
+            3420,
+            3900
+          ]
+        ],
+        "resource": "fay",
+        "scenario": "actual",
+        "task": "quiet.past"
+      },
+      {
+        "intervals": [
+          [
+            4860,
+            5340
+          ],
+          [
+            6300,
+            6780
+          ],
+          [
+            10620,
+            11100
+          ],
+          [
+            12060,
+            12540
+          ],
+          [
+            13500,
+            13980
+          ],
+          [
+            14940,
+            15420
+          ],
+          [
+            16380,
+            16860
+          ],
+          [
+            20700,
+            21180
+          ],
+          [
+            22140,
+            22620
+          ],
+          [
+            23580,
+            24060
+          ],
+          [
+            25020,
+            25500
+          ]
+        ],
+        "resource": "fay",
+        "scenario": "actual",
+        "task": "quiet.current"
+      },
+      {
+        "intervals": [
+          [
+            50940,
+            51420
+          ],
+          [
+            52380,
+            52860
+          ],
+          [
+            53820,
+            54300
+          ],
+          [
+            55260,
+            55740
+          ],
+          [
+            56700,
+            57180
+          ]
+        ],
+        "resource": "fay",
+        "scenario": "actual",
+        "task": "quiet.later"
+      },
+      {
+        "intervals": [
+          [
+            540,
+            1020
+          ],
+          [
+            1980,
+            2460
+          ]
+        ],
+        "resource": "gus",
+        "scenario": "actual",
+        "task": "clock.mixed.done"
+      },
+      {
+        "intervals": [
+          [
+            40860,
+            41340
+          ],
+          [
+            42300,
+            42780
+          ],
+          [
+            43740,
+            44220
+          ],
+          [
+            45180,
+            45660
+          ]
+        ],
+        "resource": "gus",
+        "scenario": "actual",
+        "task": "clock.mixed.early"
+      }
+    ],
+    "messages": [],
+    "ok": true,
+    "project": {
+      "dailyWorkingHours": 8,
+      "end": "2026-03-27T00:00:00Z",
+      "id": "progress24",
+      "leaves": [],
+      "monthlyWorkingDays": 21.726166666666668,
+      "name": "Progress at a status date",
+      "now": "2026-01-14T13:00:00Z",
+      "scenarios": [
+        {
+          "active": true,
+          "id": "plan",
+          "name": "Plan",
+          "parent": null
+        },
+        {
+          "active": true,
+          "id": "actual",
+          "name": "Actual",
+          "parent": "plan"
+        }
+      ],
+      "start": "2026-01-05T00:00:00Z",
+      "timezone": null,
+      "timingResolutionMin": 60,
+      "trackingScenario": null,
+      "version": null,
+      "weekStartsMonday": true,
+      "weeklyWorkingDays": 5,
+      "workingTime": [
+        [
+          540,
+          1020
+        ],
+        [
+          1980,
+          2460
+        ],
+        [
+          3420,
+          3900
+        ],
+        [
+          4860,
+          5340
+        ],
+        [
+          6300,
+          6780
+        ],
+        [
+          10620,
+          11100
+        ],
+        [
+          12060,
+          12540
+        ],
+        [
+          13500,
+          13980
+        ],
+        [
+          14940,
+          15420
+        ],
+        [
+          16380,
+          16860
+        ],
+        [
+          20700,
+          21180
+        ],
+        [
+          22140,
+          22620
+        ],
+        [
+          23580,
+          24060
+        ],
+        [
+          25020,
+          25500
+        ],
+        [
+          26460,
+          26940
+        ],
+        [
+          30780,
+          31260
+        ],
+        [
+          32220,
+          32700
+        ],
+        [
+          33660,
+          34140
+        ],
+        [
+          35100,
+          35580
+        ],
+        [
+          36540,
+          37020
+        ],
+        [
+          40860,
+          41340
+        ],
+        [
+          42300,
+          42780
+        ],
+        [
+          43740,
+          44220
+        ],
+        [
+          45180,
+          45660
+        ],
+        [
+          46620,
+          47100
+        ],
+        [
+          50940,
+          51420
+        ],
+        [
+          52380,
+          52860
+        ],
+        [
+          53820,
+          54300
+        ],
+        [
+          55260,
+          55740
+        ],
+        [
+          56700,
+          57180
+        ],
+        [
+          61020,
+          61500
+        ],
+        [
+          62460,
+          62940
+        ],
+        [
+          63900,
+          64380
+        ],
+        [
+          65340,
+          65820
+        ],
+        [
+          66780,
+          67260
+        ],
+        [
+          71100,
+          71580
+        ],
+        [
+          72540,
+          73020
+        ],
+        [
+          73980,
+          74460
+        ],
+        [
+          75420,
+          75900
+        ],
+        [
+          76860,
+          77340
+        ],
+        [
+          81180,
+          81660
+        ],
+        [
+          82620,
+          83100
+        ],
+        [
+          84060,
+          84540
+        ],
+        [
+          85500,
+          85980
+        ],
+        [
+          86940,
+          87420
+        ],
+        [
+          91260,
+          91740
+        ],
+        [
+          92700,
+          93180
+        ],
+        [
+          94140,
+          94620
+        ],
+        [
+          95580,
+          96060
+        ],
+        [
+          97020,
+          97500
+        ],
+        [
+          101340,
+          101820
+        ],
+        [
+          102780,
+          103260
+        ],
+        [
+          104220,
+          104700
+        ],
+        [
+          105660,
+          106140
+        ],
+        [
+          107100,
+          107580
+        ],
+        [
+          111420,
+          111900
+        ],
+        [
+          112860,
+          113340
+        ],
+        [
+          114300,
+          114780
+        ],
+        [
+          115740,
+          116220
+        ]
+      ],
+      "yearlyWorkingDays": 260.714
+    },
+    "resources": [
+      {
+        "group": false,
+        "id": "ana",
+        "name": "Ana",
+        "parent": null,
+        "scenarios": {
+          "actual": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          },
+          "plan": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 16
+        }
+      },
+      {
+        "group": false,
+        "id": "ben",
+        "name": "Ben",
+        "parent": null,
+        "scenarios": {
+          "actual": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          },
+          "plan": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 17
+        }
+      },
+      {
+        "group": false,
+        "id": "cy",
+        "name": "Cy",
+        "parent": null,
+        "scenarios": {
+          "actual": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          },
+          "plan": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 18
+        }
+      },
+      {
+        "group": false,
+        "id": "dee",
+        "name": "Dee",
+        "parent": null,
+        "scenarios": {
+          "actual": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          },
+          "plan": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 19
+        }
+      },
+      {
+        "group": false,
+        "id": "eli",
+        "name": "Eli",
+        "parent": null,
+        "scenarios": {
+          "actual": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          },
+          "plan": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 20
+        }
+      },
+      {
+        "group": false,
+        "id": "half",
+        "name": "Half speed",
+        "parent": null,
+        "scenarios": {
+          "actual": {
+            "efficiency": 0.5,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          },
+          "plan": {
+            "efficiency": 0.5,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 21
+        }
+      },
+      {
+        "group": false,
+        "id": "fay",
+        "name": "Fay",
+        "parent": null,
+        "scenarios": {
+          "actual": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          },
+          "plan": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 24
+        }
+      },
+      {
+        "group": false,
+        "id": "gus",
+        "name": "Gus",
+        "parent": null,
+        "scenarios": {
+          "actual": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          },
+          "plan": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 25
+        }
+      }
+    ],
+    "tasks": [
+      {
+        "id": "running",
+        "milestone": false,
+        "name": "Running",
+        "parent": null,
+        "scenarios": {
+          "actual": {
+            "allocate": [],
+            "allocated": [
+              "ana",
+              "ben",
+              "cy",
+              "dee",
+              "eli",
+              "half"
+            ],
+            "complete": null,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 22620,
+            "expectedComplete": 58.14,
+            "gauge": "behind",
+            "limits": [],
+            "pathCriticalness": 19.52542372881356,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 540
+          },
+          "plan": {
+            "allocate": [],
+            "allocated": [
+              "ana",
+              "ben",
+              "cy",
+              "dee",
+              "eli",
+              "half"
+            ],
+            "complete": null,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 22620,
+            "expectedComplete": 58.14,
+            "gauge": "behind",
+            "limits": [],
+            "pathCriticalness": 13.559322033898304,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 540
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 27
+        }
+      },
+      {
+        "id": "running.ahead",
+        "milestone": false,
+        "name": "Ahead",
+        "parent": "running",
+        "scenarios": {
+          "actual": {
+            "allocate": [
+              {
+                "candidates": [
+                  "ana"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "ana"
+            ],
+            "complete": 90,
+            "criticalness": 19.52542372881356,
+            "depends": [],
+            "direction": "asap",
+            "end": 22620,
+            "expectedComplete": 62.5,
+            "gauge": "ahead",
+            "limits": [],
+            "pathCriticalness": 19.52542372881356,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 540
+          },
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "ana"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "ana"
+            ],
+            "complete": 90,
+            "criticalness": 13.559322033898304,
+            "depends": [],
+            "direction": "asap",
+            "end": 16860,
+            "expectedComplete": 75,
+            "gauge": "ahead",
+            "limits": [],
+            "pathCriticalness": 13.559322033898304,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 540
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 28
+        }
+      },
+      {
+        "id": "running.on",
+        "milestone": false,
+        "name": "On schedule to the digit",
+        "parent": "running",
+        "scenarios": {
+          "actual": {
+            "allocate": [
+              {
+                "candidates": [
+                  "ben"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "ben"
+            ],
+            "complete": 75,
+            "criticalness": 13.559322033898304,
+            "depends": [],
+            "direction": "asap",
+            "end": 16860,
+            "expectedComplete": 75,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 13.559322033898304,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 540
+          },
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "ben"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "ben"
+            ],
+            "complete": 75,
+            "criticalness": 13.559322033898304,
+            "depends": [],
+            "direction": "asap",
+            "end": 16860,
+            "expectedComplete": 75,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 13.559322033898304,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 540
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 35
+        }
+      },
+      {
+        "id": "running.behind",
+        "milestone": false,
+        "name": "Behind",
+        "parent": "running",
+        "scenarios": {
+          "actual": {
+            "allocate": [
+              {
+                "candidates": [
+                  "cy"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "cy"
+            ],
+            "complete": 40,
+            "criticalness": 13.559322033898304,
+            "depends": [],
+            "direction": "asap",
+            "end": 16860,
+            "expectedComplete": 75,
+            "gauge": "behind",
+            "limits": [],
+            "pathCriticalness": 13.559322033898304,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 540
+          },
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "cy"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "cy"
+            ],
+            "complete": 40,
+            "criticalness": 13.559322033898304,
+            "depends": [],
+            "direction": "asap",
+            "end": 16860,
+            "expectedComplete": 75,
+            "gauge": "behind",
+            "limits": [],
+            "pathCriticalness": 13.559322033898304,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 540
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 41
+        }
+      },
+      {
+        "id": "running.hair",
+        "milestone": false,
+        "name": "Behind by a hair",
+        "parent": "running",
+        "scenarios": {
+          "actual": {
+            "allocate": [
+              {
+                "candidates": [
+                  "dee"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "dee"
+            ],
+            "complete": 35.7,
+            "criticalness": 6.6440677966101696,
+            "depends": [],
+            "direction": "asap",
+            "end": 22620,
+            "expectedComplete": 35.714285714285715,
+            "gauge": "behind",
+            "limits": [],
+            "pathCriticalness": 6.6440677966101696,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 10620
+          },
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "dee"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "dee"
+            ],
+            "complete": 35.7,
+            "criticalness": 6.6440677966101696,
+            "depends": [],
+            "direction": "asap",
+            "end": 22620,
+            "expectedComplete": 35.714285714285715,
+            "gauge": "behind",
+            "limits": [],
+            "pathCriticalness": 6.6440677966101696,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 10620
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 47
+        }
+      },
+      {
+        "id": "running.pair",
+        "milestone": false,
+        "name": "Two people, one at half speed",
+        "parent": "running",
+        "scenarios": {
+          "actual": {
+            "allocate": [
+              {
+                "candidates": [
+                  "eli"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              },
+              {
+                "candidates": [
+                  "half"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "eli",
+              "half"
+            ],
+            "complete": 50,
+            "criticalness": 9.76271186440678,
+            "depends": [],
+            "direction": "asap",
+            "end": 21180,
+            "expectedComplete": 56.25,
+            "gauge": "behind",
+            "limits": [],
+            "pathCriticalness": 9.76271186440678,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 4860
+          },
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "eli"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              },
+              {
+                "candidates": [
+                  "half"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "eli",
+              "half"
+            ],
+            "complete": 50,
+            "criticalness": 9.76271186440678,
+            "depends": [],
+            "direction": "asap",
+            "end": 21180,
+            "expectedComplete": 56.25,
+            "gauge": "behind",
+            "limits": [],
+            "pathCriticalness": 9.76271186440678,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 4860
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 53
+        }
+      },
+      {
+        "id": "quiet",
+        "milestone": false,
+        "name": "Nothing recorded",
+        "parent": null,
+        "scenarios": {
+          "actual": {
+            "allocate": [],
+            "allocated": [
+              "fay"
+            ],
+            "complete": null,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 66240,
+            "expectedComplete": 48.18181818181818,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 28.338983050847457,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 540
+          },
+          "plan": {
+            "allocate": [],
+            "allocated": [
+              "fay"
+            ],
+            "complete": null,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 66240,
+            "expectedComplete": 48.18181818181818,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 28.338983050847457,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 540
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 61
+        }
+      },
+      {
+        "id": "quiet.past",
+        "milestone": false,
+        "name": "Past",
+        "parent": "quiet",
+        "scenarios": {
+          "actual": {
+            "allocate": [
+              {
+                "candidates": [
+                  "fay"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "fay"
+            ],
+            "complete": null,
+            "criticalness": 7.728813559322033,
+            "depends": [],
+            "direction": "asap",
+            "end": 3900,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 7.728813559322033,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 540
+          },
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "fay"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "fay"
+            ],
+            "complete": null,
+            "criticalness": 7.728813559322033,
+            "depends": [],
+            "direction": "asap",
+            "end": 3900,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 7.728813559322033,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 540
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 62
+        }
+      },
+      {
+        "id": "quiet.current",
+        "milestone": false,
+        "name": "Under way",
+        "parent": "quiet",
+        "scenarios": {
+          "actual": {
+            "allocate": [
+              {
+                "candidates": [
+                  "fay"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "fay"
+            ],
+            "complete": null,
+            "criticalness": 28.338983050847457,
+            "depends": [],
+            "direction": "asap",
+            "end": 25500,
+            "expectedComplete": 40.909090909090914,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 28.338983050847457,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 4860
+          },
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "fay"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "fay"
+            ],
+            "complete": null,
+            "criticalness": 28.338983050847457,
+            "depends": [],
+            "direction": "asap",
+            "end": 25500,
+            "expectedComplete": 40.909090909090914,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 28.338983050847457,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 4860
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 67
+        }
+      },
+      {
+        "id": "quiet.later",
+        "milestone": false,
+        "name": "Later",
+        "parent": "quiet",
+        "scenarios": {
+          "actual": {
+            "allocate": [
+              {
+                "candidates": [
+                  "fay"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "fay"
+            ],
+            "complete": null,
+            "criticalness": 12.88135593220339,
+            "depends": [],
+            "direction": "asap",
+            "end": 57180,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 12.88135593220339,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 50940
+          },
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "fay"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "fay"
+            ],
+            "complete": null,
+            "criticalness": 12.88135593220339,
+            "depends": [],
+            "direction": "asap",
+            "end": 47100,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 12.88135593220339,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 40860
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 72
+        }
+      },
+      {
+        "id": "quiet.gate_past",
+        "milestone": true,
+        "name": "Gate passed",
+        "parent": "quiet",
+        "scenarios": {
+          "actual": {
+            "allocate": [],
+            "allocated": [],
+            "complete": null,
+            "criticalness": 1,
+            "depends": [],
+            "direction": "asap",
+            "end": 5760,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 1,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 5760
+          },
+          "plan": {
+            "allocate": [],
+            "allocated": [],
+            "complete": null,
+            "criticalness": 1,
+            "depends": [],
+            "direction": "asap",
+            "end": 5760,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 1,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 5760
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 78
+        }
+      },
+      {
+        "id": "quiet.gate_later",
+        "milestone": true,
+        "name": "Gate to come",
+        "parent": "quiet",
+        "scenarios": {
+          "actual": {
+            "allocate": [],
+            "allocated": [],
+            "complete": null,
+            "criticalness": 1,
+            "depends": [],
+            "direction": "asap",
+            "end": 66240,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 1,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 66240
+          },
+          "plan": {
+            "allocate": [],
+            "allocated": [],
+            "complete": null,
+            "criticalness": 1,
+            "depends": [],
+            "direction": "asap",
+            "end": 66240,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 1,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 66240
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 82
+        }
+      },
+      {
+        "id": "clock",
+        "milestone": false,
+        "name": "By the calendar",
+        "parent": null,
+        "scenarios": {
+          "actual": {
+            "allocate": [],
+            "allocated": [
+              "gus"
+            ],
+            "complete": null,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 45660,
+            "expectedComplete": 36.666666666666664,
+            "gauge": "behind",
+            "limits": [],
+            "pathCriticalness": 3.2542372881355934,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 540
+          },
+          "plan": {
+            "allocate": [],
+            "allocated": [
+              "gus"
+            ],
+            "complete": null,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 45660,
+            "expectedComplete": 36.666666666666664,
+            "gauge": "behind",
+            "limits": [],
+            "pathCriticalness": 3.2542372881355934,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 540
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 88
+        }
+      },
+      {
+        "id": "clock.length_run",
+        "milestone": false,
+        "name": "Length",
+        "parent": "clock",
+        "scenarios": {
+          "actual": {
+            "allocate": [],
+            "allocated": [],
+            "complete": 60,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 21180,
+            "expectedComplete": 59.34426229508196,
+            "gauge": "ahead",
+            "limits": [],
+            "pathCriticalness": 0,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 2880
+          },
+          "plan": {
+            "allocate": [],
+            "allocated": [],
+            "complete": 60,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 21180,
+            "expectedComplete": 59.34426229508196,
+            "gauge": "ahead",
+            "limits": [],
+            "pathCriticalness": 0,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 2880
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 89
+        }
+      },
+      {
+        "id": "clock.duration_run",
+        "milestone": false,
+        "name": "Duration",
+        "parent": "clock",
+        "scenarios": {
+          "actual": {
+            "allocate": [],
+            "allocated": [],
+            "complete": 30,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 31680,
+            "expectedComplete": 40.67460317460318,
+            "gauge": "behind",
+            "limits": [],
+            "pathCriticalness": 0,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 1440
+          },
+          "plan": {
+            "allocate": [],
+            "allocated": [],
+            "complete": 30,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 31680,
+            "expectedComplete": 40.67460317460318,
+            "gauge": "behind",
+            "limits": [],
+            "pathCriticalness": 0,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 1440
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 94
+        }
+      },
+      {
+        "id": "clock.mixed",
+        "milestone": false,
+        "name": "Group with a value of its own",
+        "parent": "clock",
+        "scenarios": {
+          "actual": {
+            "allocate": [],
+            "allocated": [
+              "gus"
+            ],
+            "complete": 20,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 45660,
+            "expectedComplete": 55,
+            "gauge": "ahead",
+            "limits": [],
+            "pathCriticalness": 3.2542372881355934,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 540
+          },
+          "plan": {
+            "allocate": [],
+            "allocated": [
+              "gus"
+            ],
+            "complete": 20,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 45660,
+            "expectedComplete": 55,
+            "gauge": "ahead",
+            "limits": [],
+            "pathCriticalness": 3.2542372881355934,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 540
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 99
+        }
+      },
+      {
+        "id": "clock.mixed.done",
+        "milestone": false,
+        "name": "Done",
+        "parent": "clock.mixed",
+        "scenarios": {
+          "actual": {
+            "allocate": [
+              {
+                "candidates": [
+                  "gus"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "gus"
+            ],
+            "complete": 100,
+            "criticalness": 1.6271186440677967,
+            "depends": [],
+            "direction": "asap",
+            "end": 2460,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 1.6271186440677967,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 540
+          },
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "gus"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "gus"
+            ],
+            "complete": 100,
+            "criticalness": 1.6271186440677967,
+            "depends": [],
+            "direction": "asap",
+            "end": 2460,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 1.6271186440677967,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 540
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 101
+        }
+      },
+      {
+        "id": "clock.mixed.early",
+        "milestone": false,
+        "name": "Started early",
+        "parent": "clock.mixed",
+        "scenarios": {
+          "actual": {
+            "allocate": [
+              {
+                "candidates": [
+                  "gus"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "gus"
+            ],
+            "complete": 10,
+            "criticalness": 3.2542372881355934,
+            "depends": [],
+            "direction": "asap",
+            "end": 45660,
+            "expectedComplete": 0,
+            "gauge": "ahead",
+            "limits": [],
+            "pathCriticalness": 3.2542372881355934,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 40860
+          },
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "gus"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "gus"
+            ],
+            "complete": 10,
+            "criticalness": 3.2542372881355934,
+            "depends": [],
+            "direction": "asap",
+            "end": 45660,
+            "expectedComplete": 0,
+            "gauge": "ahead",
+            "limits": [],
+            "pathCriticalness": 3.2542372881355934,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 40860
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 107
+        }
+      },
+      {
+        "id": "later",
+        "milestone": false,
+        "name": "Dates against the record",
+        "parent": null,
+        "scenarios": {
+          "actual": {
+            "allocate": [],
+            "allocated": [],
+            "complete": null,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 67680,
+            "expectedComplete": 46.25,
+            "gauge": "behind",
+            "limits": [],
+            "pathCriticalness": 1,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 0
+          },
+          "plan": {
+            "allocate": [],
+            "allocated": [],
+            "complete": null,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 67680,
+            "expectedComplete": 40,
+            "gauge": "behind",
+            "limits": [],
+            "pathCriticalness": 1,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 0
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 116
+        }
+      },
+      {
+        "id": "later.slip",
+        "milestone": false,
+        "name": "Past, not finished",
+        "parent": "later",
+        "scenarios": {
+          "actual": {
+            "allocate": [],
+            "allocated": [],
+            "complete": 85,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 5760,
+            "expectedComplete": 100,
+            "gauge": "behind",
+            "limits": [],
+            "pathCriticalness": 0,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 0
+          },
+          "plan": {
+            "allocate": [],
+            "allocated": [],
+            "complete": 60,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 5760,
+            "expectedComplete": 100,
+            "gauge": "behind",
+            "limits": [],
+            "pathCriticalness": 0,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 0
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 117
+        }
+      },
+      {
+        "id": "later.gate_missed",
+        "milestone": true,
+        "name": "Gate not reached",
+        "parent": "later",
+        "scenarios": {
+          "actual": {
+            "allocate": [],
+            "allocated": [],
+            "complete": 0,
+            "criticalness": 1,
+            "depends": [],
+            "direction": "asap",
+            "end": 10080,
+            "expectedComplete": 100,
+            "gauge": "behind",
+            "limits": [],
+            "pathCriticalness": 1,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 10080
+          },
+          "plan": {
+            "allocate": [],
+            "allocated": [],
+            "complete": 0,
+            "criticalness": 1,
+            "depends": [],
+            "direction": "asap",
+            "end": 10080,
+            "expectedComplete": 100,
+            "gauge": "behind",
+            "limits": [],
+            "pathCriticalness": 1,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 10080
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 123
+        }
+      },
+      {
+        "id": "later.gate_early",
+        "milestone": true,
+        "name": "Gate reached early",
+        "parent": "later",
+        "scenarios": {
+          "actual": {
+            "allocate": [],
+            "allocated": [],
+            "complete": 100,
+            "criticalness": 1,
+            "depends": [],
+            "direction": "asap",
+            "end": 51840,
+            "expectedComplete": 0,
+            "gauge": "ahead",
+            "limits": [],
+            "pathCriticalness": 1,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 51840
+          },
+          "plan": {
+            "allocate": [],
+            "allocated": [],
+            "complete": 100,
+            "criticalness": 1,
+            "depends": [],
+            "direction": "asap",
+            "end": 51840,
+            "expectedComplete": 0,
+            "gauge": "ahead",
+            "limits": [],
+            "pathCriticalness": 1,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 51840
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 128
+        }
+      },
+      {
+        "id": "later.idle",
+        "milestone": false,
+        "name": "Recorded as not begun",
+        "parent": "later",
+        "scenarios": {
+          "actual": {
+            "allocate": [],
+            "allocated": [],
+            "complete": 0,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 67680,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 0,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 60480
+          },
+          "plan": {
+            "allocate": [],
+            "allocated": [],
+            "complete": 0,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 67680,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 0,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 60480
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 133
+        }
+      }
+    ]
+  },
+  "schemaVersion": 4
+}

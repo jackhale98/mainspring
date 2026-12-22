@@ -447,6 +447,7 @@
       "start": "2026-01-05T00:00:00Z",
       "timezone": null,
       "timingResolutionMin": 60,
+      "trackingScenario": null,
       "version": null,
       "weekStartsMonday": true,
       "weeklyWorkingDays": 5,
@@ -796,16 +797,19 @@
           "delayed": {
             "efficiency": 1,
             "leaves": [],
+            "limits": [],
             "workingTime": null
           },
           "plan": {
             "efficiency": 1,
             "leaves": [],
+            "limits": [],
             "workingTime": null
           },
           "worst": {
             "efficiency": 1,
             "leaves": [],
+            "limits": [],
             "workingTime": null
           }
         },
@@ -824,16 +828,19 @@
           "delayed": {
             "efficiency": 1,
             "leaves": [],
+            "limits": [],
             "workingTime": null
           },
           "plan": {
             "efficiency": 1,
             "leaves": [],
+            "limits": [],
             "workingTime": null
           },
           "worst": {
             "efficiency": 1,
             "leaves": [],
+            "limits": [],
             "workingTime": null
           }
         },
@@ -862,8 +869,12 @@
             "depends": [],
             "direction": "asap",
             "end": 34140,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 31.16867469879518,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 540
           },
@@ -878,8 +889,12 @@
             "depends": [],
             "direction": "asap",
             "end": 25500,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 18.44578313253012,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 540
           },
@@ -894,8 +909,12 @@
             "depends": [],
             "direction": "asap",
             "end": 41340,
+            "expectedComplete": 70.83333333333334,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 47.36144578313253,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 540
           }
@@ -917,7 +936,10 @@
               {
                 "candidates": [
                   "hal"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -928,8 +950,12 @@
             "depends": [],
             "direction": "asap",
             "end": 6780,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 31.16867469879518,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 540
           },
@@ -938,7 +964,10 @@
               {
                 "candidates": [
                   "hal"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -949,8 +978,12 @@
             "depends": [],
             "direction": "asap",
             "end": 6780,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 18.44578313253012,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 540
           },
@@ -959,7 +992,10 @@
               {
                 "candidates": [
                   "hal"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -970,8 +1006,12 @@
             "depends": [],
             "direction": "asap",
             "end": 6780,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 47.36144578313253,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 540
           }
@@ -993,12 +1033,18 @@
               {
                 "candidates": [
                   "hal"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               },
               {
                 "candidates": [
                   "ivy"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -1017,8 +1063,12 @@
             ],
             "direction": "asap",
             "end": 22620,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 25.385542168674696,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 10620
           },
@@ -1027,12 +1077,18 @@
               {
                 "candidates": [
                   "hal"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               },
               {
                 "candidates": [
                   "ivy"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -1051,8 +1107,12 @@
             ],
             "direction": "asap",
             "end": 16860,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 13.626506024096386,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 10620
           },
@@ -1061,12 +1121,18 @@
               {
                 "candidates": [
                   "hal"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               },
               {
                 "candidates": [
                   "ivy"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -1085,8 +1151,12 @@
             ],
             "direction": "asap",
             "end": 26940,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 40.13253012048193,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 10620
           }
@@ -1108,7 +1178,10 @@
               {
                 "candidates": [
                   "ivy"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -1126,8 +1199,12 @@
             ],
             "direction": "asap",
             "end": 34140,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 8.518072289156628,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 23580
           },
@@ -1136,7 +1213,10 @@
               {
                 "candidates": [
                   "ivy"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -1154,8 +1234,12 @@
             ],
             "direction": "asap",
             "end": 25500,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 4.46987951807229,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 20700
           },
@@ -1164,7 +1248,10 @@
               {
                 "candidates": [
                   "ivy"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -1182,8 +1269,12 @@
             ],
             "direction": "asap",
             "end": 41340,
+            "expectedComplete": 83.33333333333334,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 10.253012048192772,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 30780
           }
@@ -1215,8 +1306,12 @@
             ],
             "direction": "asap",
             "end": 34140,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 1,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 34140
           },
@@ -1235,8 +1330,12 @@
             ],
             "direction": "asap",
             "end": 25500,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 1,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 25500
           },
@@ -1255,8 +1354,12 @@
             ],
             "direction": "asap",
             "end": 41340,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 1,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 41340
           }
@@ -1269,5 +1372,5 @@
       }
     ]
   },
-  "schemaVersion": 3
+  "schemaVersion": 4
 }

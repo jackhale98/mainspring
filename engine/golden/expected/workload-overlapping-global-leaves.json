@@ -129,6 +129,7 @@
       "start": "2026-03-30T00:00:00Z",
       "timezone": null,
       "timingResolutionMin": 60,
+      "trackingScenario": null,
       "version": null,
       "weekStartsMonday": true,
       "weeklyWorkingDays": 5,
@@ -249,6 +250,7 @@
                 "type": "holiday"
               }
             ],
+            "limits": [],
             "workingTime": null
           }
         },
@@ -271,7 +273,10 @@
               {
                 "candidates": [
                   "ada"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -282,8 +287,12 @@
             "depends": [],
             "direction": "asap",
             "end": 34140,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 85.71428571428572,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 540
           }
@@ -296,5 +305,5 @@
       }
     ]
   },
-  "schemaVersion": 3
+  "schemaVersion": 4
 }

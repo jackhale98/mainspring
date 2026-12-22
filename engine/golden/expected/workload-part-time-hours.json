@@ -158,6 +158,7 @@
       "start": "2026-01-05T00:00:00Z",
       "timezone": null,
       "timingResolutionMin": 60,
+      "trackingScenario": null,
       "version": null,
       "weekStartsMonday": true,
       "weeklyWorkingDays": 5,
@@ -291,6 +292,7 @@
           "plan": {
             "efficiency": 1,
             "leaves": [],
+            "limits": [],
             "workingTime": [
               [
                 540,
@@ -426,6 +428,7 @@
           "plan": {
             "efficiency": 1,
             "leaves": [],
+            "limits": [],
             "workingTime": null
           }
         },
@@ -453,8 +456,12 @@
             "depends": [],
             "direction": "asap",
             "end": 33900,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 24.82758620689655,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 540
           }
@@ -476,7 +483,10 @@
               {
                 "candidates": [
                   "part"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -487,8 +497,12 @@
             "depends": [],
             "direction": "asap",
             "end": 16620,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 24.82758620689655,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 540
           }
@@ -510,7 +524,10 @@
               {
                 "candidates": [
                   "part"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -521,8 +538,12 @@
             "depends": [],
             "direction": "asap",
             "end": 33900,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 19.862068965517242,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 20700
           }
@@ -549,8 +570,12 @@
             "depends": [],
             "direction": "asap",
             "end": 6780,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 6.8965517241379315,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 540
           }
@@ -572,7 +597,10 @@
               {
                 "candidates": [
                   "full"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -583,8 +611,12 @@
             "depends": [],
             "direction": "asap",
             "end": 6780,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 6.8965517241379315,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 540
           }
@@ -597,5 +629,5 @@
       }
     ]
   },
-  "schemaVersion": 3
+  "schemaVersion": 4
 }

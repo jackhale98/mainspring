@@ -60,6 +60,7 @@
       "start": "2026-03-02T00:00:00Z",
       "timezone": null,
       "timingResolutionMin": 60,
+      "trackingScenario": null,
       "version": null,
       "weekStartsMonday": true,
       "weeklyWorkingDays": 5,
@@ -263,8 +264,12 @@
             "depends": [],
             "direction": "asap",
             "end": null,
+            "expectedComplete": null,
+            "gauge": "unknown",
+            "limits": [],
             "pathCriticalness": 0,
             "precedes": [],
+            "recorded": [],
             "scheduled": false,
             "start": null
           },
@@ -276,8 +281,12 @@
             "depends": [],
             "direction": "asap",
             "end": null,
+            "expectedComplete": null,
+            "gauge": "unknown",
+            "limits": [],
             "pathCriticalness": 0,
             "precedes": [],
+            "recorded": [],
             "scheduled": false,
             "start": null
           }
@@ -302,8 +311,12 @@
             "depends": [],
             "direction": "asap",
             "end": null,
+            "expectedComplete": null,
+            "gauge": "unknown",
+            "limits": [],
             "pathCriticalness": 0,
             "precedes": [],
+            "recorded": [],
             "scheduled": false,
             "start": null
           },
@@ -315,8 +328,12 @@
             "depends": [],
             "direction": "asap",
             "end": null,
+            "expectedComplete": null,
+            "gauge": "unknown",
+            "limits": [],
             "pathCriticalness": 0,
             "precedes": [],
+            "recorded": [],
             "scheduled": false,
             "start": null
           }
@@ -348,8 +365,12 @@
             ],
             "direction": "asap",
             "end": null,
+            "expectedComplete": null,
+            "gauge": "unknown",
+            "limits": [],
             "pathCriticalness": 0,
             "precedes": [],
+            "recorded": [],
             "scheduled": false,
             "start": null
           },
@@ -368,8 +389,12 @@
             ],
             "direction": "asap",
             "end": null,
+            "expectedComplete": null,
+            "gauge": "unknown",
+            "limits": [],
             "pathCriticalness": 0,
             "precedes": [],
+            "recorded": [],
             "scheduled": false,
             "start": null
           }
@@ -394,8 +419,12 @@
             "depends": [],
             "direction": "asap",
             "end": null,
+            "expectedComplete": null,
+            "gauge": "unknown",
+            "limits": [],
             "pathCriticalness": 0,
             "precedes": [],
+            "recorded": [],
             "scheduled": false,
             "start": null
           },
@@ -407,8 +436,12 @@
             "depends": [],
             "direction": "asap",
             "end": null,
+            "expectedComplete": null,
+            "gauge": "unknown",
+            "limits": [],
             "pathCriticalness": 0,
             "precedes": [],
+            "recorded": [],
             "scheduled": false,
             "start": null
           }
@@ -433,8 +466,12 @@
             "depends": [],
             "direction": "asap",
             "end": null,
+            "expectedComplete": null,
+            "gauge": "unknown",
+            "limits": [],
             "pathCriticalness": 0,
             "precedes": [],
+            "recorded": [],
             "scheduled": false,
             "start": null
           },
@@ -446,8 +483,12 @@
             "depends": [],
             "direction": "asap",
             "end": null,
+            "expectedComplete": null,
+            "gauge": "unknown",
+            "limits": [],
             "pathCriticalness": 0,
             "precedes": [],
+            "recorded": [],
             "scheduled": false,
             "start": null
           }
@@ -485,8 +526,12 @@
             ],
             "direction": "asap",
             "end": null,
+            "expectedComplete": null,
+            "gauge": "unknown",
+            "limits": [],
             "pathCriticalness": 0,
             "precedes": [],
+            "recorded": [],
             "scheduled": false,
             "start": null
           },
@@ -511,8 +556,12 @@
             ],
             "direction": "asap",
             "end": null,
+            "expectedComplete": null,
+            "gauge": "unknown",
+            "limits": [],
             "pathCriticalness": 0,
             "precedes": [],
+            "recorded": [],
             "scheduled": false,
             "start": null
           }
@@ -550,8 +599,12 @@
             ],
             "direction": "asap",
             "end": null,
+            "expectedComplete": null,
+            "gauge": "unknown",
+            "limits": [],
             "pathCriticalness": 0,
             "precedes": [],
+            "recorded": [],
             "scheduled": false,
             "start": null
           },
@@ -576,8 +629,12 @@
             ],
             "direction": "asap",
             "end": null,
+            "expectedComplete": null,
+            "gauge": "unknown",
+            "limits": [],
             "pathCriticalness": 0,
             "precedes": [],
+            "recorded": [],
             "scheduled": false,
             "start": null
           }
@@ -609,6 +666,9 @@
             ],
             "direction": "asap",
             "end": null,
+            "expectedComplete": null,
+            "gauge": "unknown",
+            "limits": [],
             "pathCriticalness": 0,
             "precedes": [
               {
@@ -618,6 +678,7 @@
                 "task": "base"
               }
             ],
+            "recorded": [],
             "scheduled": false,
             "start": null
           },
@@ -629,6 +690,9 @@
             "depends": [],
             "direction": "alap",
             "end": null,
+            "expectedComplete": null,
+            "gauge": "unknown",
+            "limits": [],
             "pathCriticalness": 0,
             "precedes": [
               {
@@ -638,6 +702,7 @@
                 "task": "base"
               }
             ],
+            "recorded": [],
             "scheduled": false,
             "start": null
           }
@@ -650,5 +715,5 @@
       }
     ]
   },
-  "schemaVersion": 3
+  "schemaVersion": 4
 }

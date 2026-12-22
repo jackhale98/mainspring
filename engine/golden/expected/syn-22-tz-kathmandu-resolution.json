@@ -54,6 +54,7 @@
       "start": "2026-02-02T00:00:00Z",
       "timezone": "Asia/Kathmandu",
       "timingResolutionMin": 60,
+      "trackingScenario": null,
       "version": null,
       "weekStartsMonday": true,
       "weeklyWorkingDays": 5,
@@ -63,5 +64,5 @@
     "resources": [],
     "tasks": []
   },
-  "schemaVersion": 3
+  "schemaVersion": 4
 }

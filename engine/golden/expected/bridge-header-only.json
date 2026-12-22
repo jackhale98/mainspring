@@ -54,6 +54,7 @@
       "start": "2026-03-02T00:00:00Z",
       "timezone": "Europe/Berlin",
       "timingResolutionMin": 60,
+      "trackingScenario": null,
       "version": "0.9",
       "weekStartsMonday": true,
       "weeklyWorkingDays": 5,
@@ -156,5 +157,5 @@
     "resources": [],
     "tasks": []
   },
-  "schemaVersion": 3
+  "schemaVersion": 4
 }

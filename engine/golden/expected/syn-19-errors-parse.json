@@ -55,6 +55,7 @@
       "start": "2026-01-05T00:00:00Z",
       "timezone": null,
       "timingResolutionMin": 60,
+      "trackingScenario": null,
       "version": null,
       "weekStartsMonday": true,
       "weeklyWorkingDays": 5,
@@ -64,5 +65,5 @@
     "resources": [],
     "tasks": []
   },
-  "schemaVersion": 3
+  "schemaVersion": 4
 }

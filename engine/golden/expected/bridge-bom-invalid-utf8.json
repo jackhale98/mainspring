@@ -44,6 +44,7 @@
       "start": "2026-03-02T00:00:00Z",
       "timezone": null,
       "timingResolutionMin": 60,
+      "trackingScenario": null,
       "version": null,
       "weekStartsMonday": true,
       "weeklyWorkingDays": 5,
@@ -159,8 +160,12 @@
             "depends": [],
             "direction": "asap",
             "end": 2880,
+            "expectedComplete": 18.75,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 0,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 0
           }
@@ -192,8 +197,12 @@
             ],
             "direction": "asap",
             "end": 4320,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 0,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 2880
           }
@@ -206,5 +215,5 @@
       }
     ]
   },
-  "schemaVersion": 3
+  "schemaVersion": 4
 }

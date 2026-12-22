@@ -117,6 +117,7 @@
       "start": "2026-02-02T00:00:00Z",
       "timezone": "Asia/Kathmandu",
       "timingResolutionMin": 15,
+      "trackingScenario": null,
       "version": null,
       "weekStartsMonday": true,
       "weeklyWorkingDays": 5,
@@ -290,6 +291,7 @@
           "plan": {
             "efficiency": 1,
             "leaves": [],
+            "limits": [],
             "workingTime": null
           }
         },
@@ -308,6 +310,7 @@
           "plan": {
             "efficiency": 1,
             "leaves": [],
+            "limits": [],
             "workingTime": null
           }
         },
@@ -336,8 +339,12 @@
             "depends": [],
             "direction": "asap",
             "end": 33450,
+            "expectedComplete": 50,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 30.97435897435897,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 195
           }
@@ -359,7 +366,10 @@
               {
                 "candidates": [
                   "raj"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -370,8 +380,12 @@
             "depends": [],
             "direction": "asap",
             "end": 3555,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 30.97435897435897,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 195
           }
@@ -393,7 +407,10 @@
               {
                 "candidates": [
                   "sita"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -411,8 +428,12 @@
             ],
             "direction": "asap",
             "end": 12195,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 20.51282051282051,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 4515
           }
@@ -434,7 +455,10 @@
               {
                 "candidates": [
                   "raj"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -445,8 +469,12 @@
             "depends": [],
             "direction": "asap",
             "end": 32010,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 4.3589743589743595,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 30450
           }
@@ -468,7 +496,10 @@
               {
                 "candidates": [
                   "sita"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -492,8 +523,12 @@
             ],
             "direction": "asap",
             "end": 33450,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 4.102564102564102,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 32010
           }
@@ -506,5 +541,5 @@
       }
     ]
   },
-  "schemaVersion": 3
+  "schemaVersion": 4
 }

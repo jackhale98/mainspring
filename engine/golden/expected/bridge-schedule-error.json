@@ -74,6 +74,7 @@
       "start": "2026-03-02T00:00:00Z",
       "timezone": null,
       "timingResolutionMin": 60,
+      "trackingScenario": null,
       "version": null,
       "weekStartsMonday": true,
       "weeklyWorkingDays": 5,
@@ -183,6 +184,7 @@
           "plan": {
             "efficiency": 1,
             "leaves": [],
+            "limits": [],
             "workingTime": null
           }
         },
@@ -205,7 +207,10 @@
               {
                 "candidates": [
                   "r"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -216,8 +221,12 @@
             "depends": [],
             "direction": "asap",
             "end": 3900,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 3.2542372881355934,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 540
           }
@@ -249,8 +258,12 @@
             ],
             "direction": "asap",
             "end": 1440,
+            "expectedComplete": 37.5,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 0,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 0
           }
@@ -263,5 +276,5 @@
       }
     ]
   },
-  "schemaVersion": 3
+  "schemaVersion": 4
 }

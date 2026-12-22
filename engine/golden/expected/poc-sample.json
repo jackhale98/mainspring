@@ -312,6 +312,7 @@
       "start": "2026-11-16T00:00:00Z",
       "timezone": "America/New_York",
       "timingResolutionMin": 60,
+      "trackingScenario": null,
       "version": null,
       "weekStartsMonday": true,
       "weeklyWorkingDays": 5,
@@ -749,6 +750,7 @@
           "plan": {
             "efficiency": 1,
             "leaves": [],
+            "limits": [],
             "workingTime": []
           }
         },
@@ -793,6 +795,7 @@
                 "type": "holiday"
               }
             ],
+            "limits": [],
             "workingTime": null
           }
         },
@@ -837,6 +840,7 @@
                 "type": "holiday"
               }
             ],
+            "limits": [],
             "workingTime": null
           }
         },
@@ -881,6 +885,7 @@
                 "type": "holiday"
               }
             ],
+            "limits": [],
             "workingTime": null
           }
         },
@@ -908,8 +913,12 @@
             "depends": [],
             "direction": "asap",
             "end": 12840,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 43.13333333333333,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 840
           }
@@ -931,7 +940,10 @@
               {
                 "candidates": [
                   "jack"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -942,8 +954,12 @@
             "depends": [],
             "direction": "asap",
             "end": 4200,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 43.13333333333333,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 840
           }
@@ -965,7 +981,10 @@
               {
                 "candidates": [
                   "jack"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -983,8 +1002,12 @@
             ],
             "direction": "asap",
             "end": 12840,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 37.87619047619047,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 5160
           }
@@ -1019,8 +1042,12 @@
             ],
             "direction": "asap",
             "end": 35880,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 30.866666666666667,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 13800
           }
@@ -1042,7 +1069,10 @@
               {
                 "candidates": [
                   "ana"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -1060,8 +1090,12 @@
             ],
             "direction": "asap",
             "end": 25800,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 30.866666666666667,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 13800
           }
@@ -1083,7 +1117,10 @@
               {
                 "candidates": [
                   "jack"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -1101,8 +1138,12 @@
             ],
             "direction": "asap",
             "end": 27240,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 22.714285714285715,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 13800
           }
@@ -1124,12 +1165,18 @@
               {
                 "candidates": [
                   "jack"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               },
               {
                 "candidates": [
                   "ana"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -1160,8 +1207,12 @@
             ],
             "direction": "asap",
             "end": 35880,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 24.39047619047619,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 31080
           }
@@ -1189,8 +1240,12 @@
             "depends": [],
             "direction": "asap",
             "end": 66120,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 8.161904761904761,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 26760
           }
@@ -1212,7 +1267,10 @@
               {
                 "candidates": [
                   "ana"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -1230,8 +1288,12 @@
             ],
             "direction": "asap",
             "end": 41640,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 12.047619047619047,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 26760
           }
@@ -1253,7 +1315,10 @@
               {
                 "candidates": [
                   "ana"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -1271,8 +1336,12 @@
             ],
             "direction": "asap",
             "end": 51720,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 8.161904761904761,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 42600
           }
@@ -1294,7 +1363,10 @@
               {
                 "candidates": [
                   "jack"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -1318,8 +1390,12 @@
             ],
             "direction": "asap",
             "end": 66120,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 12.2,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 52680
           }
@@ -1341,7 +1417,10 @@
               {
                 "candidates": [
                   "rev"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -1359,8 +1438,12 @@
             ],
             "direction": "asap",
             "end": 74760,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 1.6857142857142857,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 71400
           }
@@ -1392,8 +1475,12 @@
             ],
             "direction": "asap",
             "end": 74760,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 1,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 74760
           }
@@ -1406,5 +1493,5 @@
       }
     ]
   },
-  "schemaVersion": 3
+  "schemaVersion": 4
 }

@@ -86,6 +86,7 @@
       "start": "2026-01-05T00:00:00Z",
       "timezone": null,
       "timingResolutionMin": 60,
+      "trackingScenario": null,
       "version": null,
       "weekStartsMonday": true,
       "weeklyWorkingDays": 5,
@@ -201,6 +202,7 @@
                 "type": "annual"
               }
             ],
+            "limits": [],
             "workingTime": [
               [
                 540,
@@ -297,8 +299,12 @@
             "depends": [],
             "direction": "asap",
             "end": 20940,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 4.800000000000001,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 540
           }
@@ -320,7 +326,10 @@
               {
                 "candidates": [
                   "dev"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -331,8 +340,12 @@
             "depends": [],
             "direction": "asap",
             "end": 3900,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 4.800000000000001,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 540
           }
@@ -359,8 +372,22 @@
             "depends": [],
             "direction": "alap",
             "end": 8100,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 0,
             "precedes": [],
+            "recorded": [
+              {
+                "intervals": [
+                  [
+                    7740,
+                    8100
+                  ]
+                ],
+                "resource": "dev"
+              }
+            ],
             "scheduled": true,
             "start": 7740
           }
@@ -387,8 +414,22 @@
             "depends": [],
             "direction": "alap",
             "end": 20940,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 0,
             "precedes": [],
+            "recorded": [
+              {
+                "intervals": [
+                  [
+                    20700,
+                    20940
+                  ]
+                ],
+                "resource": "dev"
+              }
+            ],
             "scheduled": true,
             "start": 20700
           }
@@ -401,5 +442,5 @@
       }
     ]
   },
-  "schemaVersion": 3
+  "schemaVersion": 4
 }

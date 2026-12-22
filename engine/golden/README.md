@@ -192,8 +192,9 @@ checked against native Ruby each time. Before the patch, `syn-15-allocate-select
 different resource in ruby.wasm.
 
 The goldens committed now were recorded with Ruby 3.4.1, the version in the browser engine, on
-2026-12-22 (result schema 3). Every schedule and message was identical to the earlier recording on
-Ruby 3.3.6 (ADR-0003 #5). `--allow-ruby` is only for trying another version; do not commit from it.
+2026-12-22 (result schema 4, ADR-0023). Every schema 3 field, schedule and message was identical to
+the schema 3 recording of the same day on Ruby 3.4.1, and that one's schedules and messages to the
+earlier recording on Ruby 3.3.6 (ADR-0003 #5). `--allow-ruby` is only for trying another version; do not commit from it.
 
 ### What a run does
 

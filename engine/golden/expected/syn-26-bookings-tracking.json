@@ -1,0 +1,1845 @@
+{
+  "entry": "plan.tjp",
+  "files": [
+    "plan.tjp"
+  ],
+  "id": "syn-26-bookings-tracking",
+  "native": {
+    "gems": {
+      "base64": "0.3.0",
+      "bigdecimal": "4.1.3",
+      "drb": "2.2.3",
+      "sync": "0.5.0",
+      "term-ansicolor": "1.11.3",
+      "tins": "1.33.0"
+    },
+    "ruby": "3.4.1",
+    "tjCommit": "3b36c799605621103d7d065c69e3f958a3dd6698",
+    "tjVersion": "3.8.4",
+    "tzdata": "2026e"
+  },
+  "options": {
+    "now": null
+  },
+  "result": {
+    "bookings": [
+      {
+        "intervals": [
+          [
+            540,
+            1020
+          ],
+          [
+            1980,
+            2460
+          ],
+          [
+            3420,
+            3900
+          ],
+          [
+            4860,
+            5340
+          ],
+          [
+            6300,
+            6780
+          ]
+        ],
+        "resource": "ana",
+        "scenario": "plan",
+        "task": "work.build"
+      },
+      {
+        "intervals": [
+          [
+            540,
+            1020
+          ],
+          [
+            1980,
+            2460
+          ],
+          [
+            3420,
+            3900
+          ],
+          [
+            4860,
+            5340
+          ],
+          [
+            6300,
+            6780
+          ]
+        ],
+        "resource": "ben",
+        "scenario": "plan",
+        "task": "work.build"
+      },
+      {
+        "intervals": [
+          [
+            10620,
+            11100
+          ],
+          [
+            12060,
+            12540
+          ],
+          [
+            13500,
+            13980
+          ],
+          [
+            14940,
+            15420
+          ]
+        ],
+        "resource": "ben",
+        "scenario": "plan",
+        "task": "work.next"
+      },
+      {
+        "intervals": [
+          [
+            540,
+            1020
+          ],
+          [
+            1980,
+            2460
+          ],
+          [
+            3420,
+            3900
+          ]
+        ],
+        "resource": "cy",
+        "scenario": "plan",
+        "task": "work.silent"
+      },
+      {
+        "intervals": [
+          [
+            4860,
+            5340
+          ],
+          [
+            6300,
+            6780
+          ],
+          [
+            10620,
+            11100
+          ],
+          [
+            12060,
+            12540
+          ],
+          [
+            13500,
+            13980
+          ],
+          [
+            14940,
+            15420
+          ],
+          [
+            16380,
+            16860
+          ],
+          [
+            20700,
+            21180
+          ]
+        ],
+        "resource": "dee",
+        "scenario": "plan",
+        "task": "work.current"
+      },
+      {
+        "intervals": [
+          [
+            540,
+            1020
+          ],
+          [
+            1980,
+            2460
+          ],
+          [
+            3420,
+            3900
+          ],
+          [
+            10620,
+            10860
+          ],
+          [
+            13500,
+            13980
+          ],
+          [
+            14940,
+            15300
+          ]
+        ],
+        "resource": "ana",
+        "scenario": "actual",
+        "task": "work.build"
+      },
+      {
+        "intervals": [
+          [
+            1980,
+            2460
+          ],
+          [
+            3420,
+            3900
+          ],
+          [
+            4860,
+            5340
+          ],
+          [
+            13500,
+            13980
+          ],
+          [
+            14940,
+            15300
+          ]
+        ],
+        "resource": "ben",
+        "scenario": "actual",
+        "task": "work.build"
+      },
+      {
+        "intervals": [
+          [
+            15300,
+            15420
+          ],
+          [
+            16380,
+            16860
+          ],
+          [
+            20700,
+            21180
+          ],
+          [
+            22140,
+            22620
+          ],
+          [
+            23580,
+            23940
+          ]
+        ],
+        "resource": "ben",
+        "scenario": "actual",
+        "task": "work.next"
+      },
+      {
+        "intervals": [
+          [
+            13500,
+            13980
+          ],
+          [
+            14940,
+            15420
+          ],
+          [
+            16380,
+            16860
+          ]
+        ],
+        "resource": "cy",
+        "scenario": "actual",
+        "task": "work.silent"
+      },
+      {
+        "intervals": [
+          [
+            13500,
+            13980
+          ],
+          [
+            14940,
+            15420
+          ],
+          [
+            16380,
+            16860
+          ],
+          [
+            20700,
+            21180
+          ],
+          [
+            22140,
+            22620
+          ],
+          [
+            23580,
+            24060
+          ],
+          [
+            25020,
+            25500
+          ],
+          [
+            26460,
+            26940
+          ]
+        ],
+        "resource": "dee",
+        "scenario": "actual",
+        "task": "work.current"
+      },
+      {
+        "intervals": [
+          [
+            540,
+            1020
+          ],
+          [
+            1980,
+            2460
+          ],
+          [
+            3420,
+            3900
+          ],
+          [
+            10620,
+            10860
+          ],
+          [
+            13500,
+            13980
+          ],
+          [
+            14940,
+            15420
+          ],
+          [
+            16380,
+            16860
+          ],
+          [
+            20700,
+            21060
+          ]
+        ],
+        "resource": "ana",
+        "scenario": "forecast",
+        "task": "work.build"
+      },
+      {
+        "intervals": [
+          [
+            1980,
+            2460
+          ],
+          [
+            3420,
+            3900
+          ],
+          [
+            4860,
+            5340
+          ],
+          [
+            13500,
+            13980
+          ],
+          [
+            14940,
+            15420
+          ],
+          [
+            16380,
+            16860
+          ],
+          [
+            20700,
+            21060
+          ]
+        ],
+        "resource": "ben",
+        "scenario": "forecast",
+        "task": "work.build"
+      },
+      {
+        "intervals": [
+          [
+            21060,
+            21180
+          ],
+          [
+            22140,
+            22620
+          ],
+          [
+            23580,
+            24060
+          ],
+          [
+            25020,
+            25500
+          ],
+          [
+            26460,
+            26820
+          ]
+        ],
+        "resource": "ben",
+        "scenario": "forecast",
+        "task": "work.next"
+      },
+      {
+        "intervals": [
+          [
+            13500,
+            13980
+          ],
+          [
+            14940,
+            15420
+          ],
+          [
+            16380,
+            16860
+          ]
+        ],
+        "resource": "cy",
+        "scenario": "forecast",
+        "task": "work.silent"
+      },
+      {
+        "intervals": [
+          [
+            13500,
+            13980
+          ],
+          [
+            14940,
+            15420
+          ],
+          [
+            16380,
+            16860
+          ],
+          [
+            20700,
+            21180
+          ],
+          [
+            22140,
+            22620
+          ],
+          [
+            23580,
+            24060
+          ],
+          [
+            25020,
+            25500
+          ],
+          [
+            26460,
+            26940
+          ]
+        ],
+        "resource": "dee",
+        "scenario": "forecast",
+        "task": "work.current"
+      },
+      {
+        "intervals": [
+          [
+            540,
+            1020
+          ],
+          [
+            13500,
+            13980
+          ],
+          [
+            14940,
+            15420
+          ],
+          [
+            16380,
+            16860
+          ],
+          [
+            20700,
+            21180
+          ],
+          [
+            22140,
+            22380
+          ]
+        ],
+        "resource": "ana",
+        "scenario": "what_if",
+        "task": "work.build"
+      },
+      {
+        "intervals": [
+          [
+            13500,
+            13980
+          ],
+          [
+            14940,
+            15420
+          ],
+          [
+            16380,
+            16860
+          ],
+          [
+            20700,
+            21180
+          ],
+          [
+            22140,
+            22380
+          ]
+        ],
+        "resource": "ben",
+        "scenario": "what_if",
+        "task": "work.build"
+      },
+      {
+        "intervals": [
+          [
+            22380,
+            22620
+          ],
+          [
+            23580,
+            24060
+          ],
+          [
+            25020,
+            25500
+          ],
+          [
+            26460,
+            26940
+          ],
+          [
+            30780,
+            31020
+          ]
+        ],
+        "resource": "ben",
+        "scenario": "what_if",
+        "task": "work.next"
+      },
+      {
+        "intervals": [
+          [
+            540,
+            1020
+          ],
+          [
+            1980,
+            2460
+          ],
+          [
+            3420,
+            3900
+          ]
+        ],
+        "resource": "cy",
+        "scenario": "what_if",
+        "task": "work.silent"
+      },
+      {
+        "intervals": [
+          [
+            4860,
+            5340
+          ],
+          [
+            6300,
+            6780
+          ],
+          [
+            10620,
+            11100
+          ],
+          [
+            12060,
+            12540
+          ],
+          [
+            13500,
+            13980
+          ],
+          [
+            14940,
+            15420
+          ],
+          [
+            16380,
+            16860
+          ],
+          [
+            20700,
+            21180
+          ]
+        ],
+        "resource": "dee",
+        "scenario": "what_if",
+        "task": "work.current"
+      }
+    ],
+    "messages": [],
+    "ok": true,
+    "project": {
+      "dailyWorkingHours": 8,
+      "end": "2026-04-24T00:00:00Z",
+      "id": "booked26",
+      "leaves": [],
+      "monthlyWorkingDays": 21.726166666666668,
+      "name": "Bookings with tracking",
+      "now": "2026-01-14T09:00:00Z",
+      "scenarios": [
+        {
+          "active": true,
+          "id": "plan",
+          "name": "Plan",
+          "parent": null
+        },
+        {
+          "active": true,
+          "id": "actual",
+          "name": "Actual",
+          "parent": "plan"
+        },
+        {
+          "active": true,
+          "id": "forecast",
+          "name": "Forecast",
+          "parent": "actual"
+        },
+        {
+          "active": true,
+          "id": "what_if",
+          "name": "What if",
+          "parent": "plan"
+        }
+      ],
+      "start": "2026-01-05T00:00:00Z",
+      "timezone": null,
+      "timingResolutionMin": 60,
+      "trackingScenario": "actual",
+      "version": null,
+      "weekStartsMonday": true,
+      "weeklyWorkingDays": 5,
+      "workingTime": [
+        [
+          540,
+          1020
+        ],
+        [
+          1980,
+          2460
+        ],
+        [
+          3420,
+          3900
+        ],
+        [
+          4860,
+          5340
+        ],
+        [
+          6300,
+          6780
+        ],
+        [
+          10620,
+          11100
+        ],
+        [
+          12060,
+          12540
+        ],
+        [
+          13500,
+          13980
+        ],
+        [
+          14940,
+          15420
+        ],
+        [
+          16380,
+          16860
+        ],
+        [
+          20700,
+          21180
+        ],
+        [
+          22140,
+          22620
+        ],
+        [
+          23580,
+          24060
+        ],
+        [
+          25020,
+          25500
+        ],
+        [
+          26460,
+          26940
+        ],
+        [
+          30780,
+          31260
+        ],
+        [
+          32220,
+          32700
+        ],
+        [
+          33660,
+          34140
+        ],
+        [
+          35100,
+          35580
+        ],
+        [
+          36540,
+          37020
+        ],
+        [
+          40860,
+          41340
+        ],
+        [
+          42300,
+          42780
+        ],
+        [
+          43740,
+          44220
+        ],
+        [
+          45180,
+          45660
+        ],
+        [
+          46620,
+          47100
+        ],
+        [
+          50940,
+          51420
+        ],
+        [
+          52380,
+          52860
+        ],
+        [
+          53820,
+          54300
+        ],
+        [
+          55260,
+          55740
+        ],
+        [
+          56700,
+          57180
+        ],
+        [
+          61020,
+          61500
+        ],
+        [
+          62460,
+          62940
+        ],
+        [
+          63900,
+          64380
+        ],
+        [
+          65340,
+          65820
+        ],
+        [
+          66780,
+          67260
+        ],
+        [
+          71100,
+          71580
+        ],
+        [
+          72540,
+          73020
+        ],
+        [
+          73980,
+          74460
+        ],
+        [
+          75420,
+          75900
+        ],
+        [
+          76860,
+          77340
+        ],
+        [
+          81180,
+          81660
+        ],
+        [
+          82620,
+          83100
+        ],
+        [
+          84060,
+          84540
+        ],
+        [
+          85500,
+          85980
+        ],
+        [
+          86940,
+          87420
+        ],
+        [
+          91260,
+          91740
+        ],
+        [
+          92700,
+          93180
+        ],
+        [
+          94140,
+          94620
+        ],
+        [
+          95580,
+          96060
+        ],
+        [
+          97020,
+          97500
+        ],
+        [
+          101340,
+          101820
+        ],
+        [
+          102780,
+          103260
+        ],
+        [
+          104220,
+          104700
+        ],
+        [
+          105660,
+          106140
+        ],
+        [
+          107100,
+          107580
+        ],
+        [
+          111420,
+          111900
+        ],
+        [
+          112860,
+          113340
+        ],
+        [
+          114300,
+          114780
+        ],
+        [
+          115740,
+          116220
+        ],
+        [
+          117180,
+          117660
+        ],
+        [
+          121500,
+          121980
+        ],
+        [
+          122940,
+          123420
+        ],
+        [
+          124380,
+          124860
+        ],
+        [
+          125820,
+          126300
+        ],
+        [
+          127260,
+          127740
+        ],
+        [
+          131580,
+          132060
+        ],
+        [
+          133020,
+          133500
+        ],
+        [
+          134460,
+          134940
+        ],
+        [
+          135900,
+          136380
+        ],
+        [
+          137340,
+          137820
+        ],
+        [
+          141660,
+          142140
+        ],
+        [
+          143100,
+          143580
+        ],
+        [
+          144540,
+          145020
+        ],
+        [
+          145980,
+          146460
+        ],
+        [
+          147420,
+          147900
+        ],
+        [
+          151740,
+          152220
+        ],
+        [
+          153180,
+          153660
+        ],
+        [
+          154620,
+          155100
+        ],
+        [
+          156060,
+          156540
+        ]
+      ],
+      "yearlyWorkingDays": 260.714
+    },
+    "resources": [
+      {
+        "group": false,
+        "id": "ana",
+        "name": "Ana",
+        "parent": null,
+        "scenarios": {
+          "actual": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          },
+          "forecast": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          },
+          "plan": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          },
+          "what_if": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 19
+        }
+      },
+      {
+        "group": false,
+        "id": "ben",
+        "name": "Ben",
+        "parent": null,
+        "scenarios": {
+          "actual": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          },
+          "forecast": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          },
+          "plan": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          },
+          "what_if": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 20
+        }
+      },
+      {
+        "group": false,
+        "id": "cy",
+        "name": "Cy",
+        "parent": null,
+        "scenarios": {
+          "actual": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          },
+          "forecast": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          },
+          "plan": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          },
+          "what_if": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 21
+        }
+      },
+      {
+        "group": false,
+        "id": "dee",
+        "name": "Dee",
+        "parent": null,
+        "scenarios": {
+          "actual": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          },
+          "forecast": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          },
+          "plan": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          },
+          "what_if": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 22
+        }
+      }
+    ],
+    "tasks": [
+      {
+        "id": "work",
+        "milestone": false,
+        "name": "Work",
+        "parent": null,
+        "scenarios": {
+          "actual": {
+            "allocate": [],
+            "allocated": [
+              "ana",
+              "ben",
+              "cy",
+              "dee"
+            ],
+            "complete": null,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 26940,
+            "expectedComplete": 42.5,
+            "gauge": "behind",
+            "limits": [],
+            "pathCriticalness": 11.175322411990239,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 540
+          },
+          "forecast": {
+            "allocate": [],
+            "allocated": [
+              "ana",
+              "ben",
+              "cy",
+              "dee"
+            ],
+            "complete": null,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 26940,
+            "expectedComplete": 42.5,
+            "gauge": "ahead",
+            "limits": [],
+            "pathCriticalness": 17.92889508539561,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 540
+          },
+          "plan": {
+            "allocate": [],
+            "allocated": [
+              "ana",
+              "ben",
+              "cy",
+              "dee"
+            ],
+            "complete": null,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 21180,
+            "expectedComplete": 55,
+            "gauge": "behind",
+            "limits": [],
+            "pathCriticalness": 10.734177215189874,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 540
+          },
+          "what_if": {
+            "allocate": [],
+            "allocated": [
+              "ana",
+              "ben",
+              "cy",
+              "dee"
+            ],
+            "complete": null,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 31020,
+            "expectedComplete": 42.5,
+            "gauge": "behind",
+            "limits": [],
+            "pathCriticalness": 10.766634209672183,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 540
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 24
+        }
+      },
+      {
+        "id": "work.build",
+        "milestone": false,
+        "name": "Build",
+        "parent": "work",
+        "scenarios": {
+          "actual": {
+            "allocate": [
+              {
+                "candidates": [
+                  "ana"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              },
+              {
+                "candidates": [
+                  "ben"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "ana",
+              "ben"
+            ],
+            "complete": 50,
+            "criticalness": 7.385848727779713,
+            "depends": [],
+            "direction": "asap",
+            "end": 15300,
+            "expectedComplete": 65,
+            "gauge": "behind",
+            "limits": [],
+            "pathCriticalness": 11.175322411990239,
+            "precedes": [],
+            "recorded": [
+              {
+                "intervals": [
+                  [
+                    0,
+                    4320
+                  ],
+                  [
+                    10620,
+                    10860
+                  ]
+                ],
+                "resource": "ana"
+              },
+              {
+                "intervals": [
+                  [
+                    1440,
+                    5760
+                  ]
+                ],
+                "resource": "ben"
+              }
+            ],
+            "scheduled": true,
+            "start": 540
+          },
+          "forecast": {
+            "allocate": [
+              {
+                "candidates": [
+                  "ana"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              },
+              {
+                "candidates": [
+                  "ben"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "ana",
+              "ben"
+            ],
+            "complete": 50,
+            "criticalness": 13.297316138027188,
+            "depends": [],
+            "direction": "asap",
+            "end": 21060,
+            "expectedComplete": 46.42857142857143,
+            "gauge": "ahead",
+            "limits": [],
+            "pathCriticalness": 17.92889508539561,
+            "precedes": [],
+            "recorded": [
+              {
+                "intervals": [
+                  [
+                    0,
+                    4320
+                  ],
+                  [
+                    10620,
+                    10860
+                  ]
+                ],
+                "resource": "ana"
+              },
+              {
+                "intervals": [
+                  [
+                    1440,
+                    5760
+                  ]
+                ],
+                "resource": "ben"
+              }
+            ],
+            "scheduled": true,
+            "start": 540
+          },
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "ana"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              },
+              {
+                "candidates": [
+                  "ben"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "ana",
+              "ben"
+            ],
+            "complete": 50,
+            "criticalness": 7.088607594936709,
+            "depends": [],
+            "direction": "asap",
+            "end": 6780,
+            "expectedComplete": 100,
+            "gauge": "behind",
+            "limits": [],
+            "pathCriticalness": 10.734177215189874,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 540
+          },
+          "what_if": {
+            "allocate": [
+              {
+                "candidates": [
+                  "ana"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              },
+              {
+                "candidates": [
+                  "ben"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "ana",
+              "ben"
+            ],
+            "complete": 50,
+            "criticalness": 7.121064589419019,
+            "depends": [],
+            "direction": "asap",
+            "end": 22380,
+            "expectedComplete": 10,
+            "gauge": "ahead",
+            "limits": [],
+            "pathCriticalness": 10.766634209672183,
+            "precedes": [],
+            "recorded": [
+              {
+                "intervals": [
+                  [
+                    0,
+                    1440
+                  ]
+                ],
+                "resource": "ana"
+              }
+            ],
+            "scheduled": true,
+            "start": 540
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 25
+        }
+      },
+      {
+        "id": "work.silent",
+        "milestone": false,
+        "name": "Done, no booking",
+        "parent": "work",
+        "scenarios": {
+          "actual": {
+            "allocate": [
+              {
+                "candidates": [
+                  "cy"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "cy"
+            ],
+            "complete": 100,
+            "criticalness": 0.9113924050632911,
+            "depends": [],
+            "direction": "asap",
+            "end": 16860,
+            "expectedComplete": 0,
+            "gauge": "ahead",
+            "limits": [],
+            "pathCriticalness": 0.9113924050632911,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 13500
+          },
+          "forecast": {
+            "allocate": [
+              {
+                "candidates": [
+                  "cy"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "cy"
+            ],
+            "complete": 100,
+            "criticalness": 0.9113924050632911,
+            "depends": [],
+            "direction": "asap",
+            "end": 16860,
+            "expectedComplete": 0,
+            "gauge": "ahead",
+            "limits": [],
+            "pathCriticalness": 0.9113924050632911,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 13500
+          },
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "cy"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "cy"
+            ],
+            "complete": 100,
+            "criticalness": 0.9113924050632911,
+            "depends": [],
+            "direction": "asap",
+            "end": 3900,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 0.9113924050632911,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 540
+          },
+          "what_if": {
+            "allocate": [
+              {
+                "candidates": [
+                  "cy"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "cy"
+            ],
+            "complete": 100,
+            "criticalness": 0.9113924050632911,
+            "depends": [],
+            "direction": "asap",
+            "end": 3900,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 0.9113924050632911,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 540
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 36
+        }
+      },
+      {
+        "id": "work.current",
+        "milestone": false,
+        "name": "Under way, no booking",
+        "parent": "work",
+        "scenarios": {
+          "actual": {
+            "allocate": [
+              {
+                "candidates": [
+                  "dee"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "dee"
+            ],
+            "complete": 20,
+            "criticalness": 6.481012658227848,
+            "depends": [],
+            "direction": "asap",
+            "end": 26940,
+            "expectedComplete": 0,
+            "gauge": "ahead",
+            "limits": [],
+            "pathCriticalness": 6.481012658227848,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 13500
+          },
+          "forecast": {
+            "allocate": [
+              {
+                "candidates": [
+                  "dee"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "dee"
+            ],
+            "complete": 20,
+            "criticalness": 6.481012658227848,
+            "depends": [],
+            "direction": "asap",
+            "end": 26940,
+            "expectedComplete": 0,
+            "gauge": "ahead",
+            "limits": [],
+            "pathCriticalness": 6.481012658227848,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 13500
+          },
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "dee"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "dee"
+            ],
+            "complete": 20,
+            "criticalness": 6.481012658227848,
+            "depends": [],
+            "direction": "asap",
+            "end": 21180,
+            "expectedComplete": 50,
+            "gauge": "behind",
+            "limits": [],
+            "pathCriticalness": 6.481012658227848,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 4860
+          },
+          "what_if": {
+            "allocate": [
+              {
+                "candidates": [
+                  "dee"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "dee"
+            ],
+            "complete": 20,
+            "criticalness": 6.481012658227848,
+            "depends": [],
+            "direction": "asap",
+            "end": 21180,
+            "expectedComplete": 50,
+            "gauge": "behind",
+            "limits": [],
+            "pathCriticalness": 6.481012658227848,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 4860
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 42
+        }
+      },
+      {
+        "id": "work.next",
+        "milestone": false,
+        "name": "Next",
+        "parent": "work",
+        "scenarios": {
+          "actual": {
+            "allocate": [
+              {
+                "candidates": [
+                  "ben"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "ben"
+            ],
+            "complete": null,
+            "criticalness": 3.789473684210526,
+            "depends": [
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "work.build"
+              }
+            ],
+            "direction": "asap",
+            "end": 23940,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 3.789473684210526,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 15300
+          },
+          "forecast": {
+            "allocate": [
+              {
+                "candidates": [
+                  "ben"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "ben"
+            ],
+            "complete": null,
+            "criticalness": 4.631578947368421,
+            "depends": [
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "work.build"
+              }
+            ],
+            "direction": "asap",
+            "end": 26820,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 4.631578947368421,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 21060
+          },
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "ben"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "ben"
+            ],
+            "complete": null,
+            "criticalness": 3.6455696202531644,
+            "depends": [
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "work.build"
+              }
+            ],
+            "direction": "asap",
+            "end": 15420,
+            "expectedComplete": 50,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 3.6455696202531644,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 10620
+          },
+          "what_if": {
+            "allocate": [
+              {
+                "candidates": [
+                  "ben"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "ben"
+            ],
+            "complete": null,
+            "criticalness": 3.6455696202531644,
+            "depends": [
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "work.build"
+              }
+            ],
+            "direction": "asap",
+            "end": 31020,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 3.6455696202531644,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 22380
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 48
+        }
+      }
+    ]
+  },
+  "schemaVersion": 4
+}

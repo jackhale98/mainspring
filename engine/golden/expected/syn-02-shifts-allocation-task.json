@@ -268,6 +268,7 @@
       "start": "2026-01-05T00:00:00Z",
       "timezone": null,
       "timingResolutionMin": 60,
+      "trackingScenario": null,
       "version": null,
       "weekStartsMonday": true,
       "weeklyWorkingDays": 5,
@@ -521,6 +522,7 @@
           "plan": {
             "efficiency": 1,
             "leaves": [],
+            "limits": [],
             "workingTime": null
           }
         },
@@ -539,6 +541,7 @@
           "plan": {
             "efficiency": 1,
             "leaves": [],
+            "limits": [],
             "workingTime": null
           }
         },
@@ -567,8 +570,12 @@
             "depends": [],
             "direction": "asap",
             "end": 57060,
+            "expectedComplete": 80.20833333333333,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 24.813559322033896,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 540
           }
@@ -590,7 +597,10 @@
               {
                 "candidates": [
                   "cara"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -601,8 +611,12 @@
             "depends": [],
             "direction": "asap",
             "end": 25080,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 24.813559322033896,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 540
           }
@@ -624,7 +638,10 @@
               {
                 "candidates": [
                   "dan"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -635,8 +652,12 @@
             "depends": [],
             "direction": "asap",
             "end": 16860,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 15.322033898305085,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 780
           }
@@ -658,12 +679,18 @@
               {
                 "candidates": [
                   "cara"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               },
               {
                 "candidates": [
                   "dan"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -688,8 +715,12 @@
             ],
             "direction": "asap",
             "end": 34020,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 16,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 25080
           }
@@ -711,7 +742,10 @@
               {
                 "candidates": [
                   "cara"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -729,8 +763,12 @@
             ],
             "direction": "asap",
             "end": 57060,
+            "expectedComplete": 20.833333333333336,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 10.576271186440678,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 34020
           }
@@ -743,5 +781,5 @@
       }
     ]
   },
-  "schemaVersion": 3
+  "schemaVersion": 4
 }

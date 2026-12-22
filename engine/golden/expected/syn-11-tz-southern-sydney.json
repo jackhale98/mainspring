@@ -267,6 +267,7 @@
       "start": "2026-09-21T00:00:00Z",
       "timezone": "Australia/Sydney",
       "timingResolutionMin": 60,
+      "trackingScenario": null,
       "version": null,
       "weekStartsMonday": true,
       "weeklyWorkingDays": 5,
@@ -1004,6 +1005,7 @@
           "plan": {
             "efficiency": 1,
             "leaves": [],
+            "limits": [],
             "workingTime": null
           }
         },
@@ -1022,6 +1024,7 @@
           "plan": {
             "efficiency": 1,
             "leaves": [],
+            "limits": [],
             "workingTime": null
           }
         },
@@ -1050,8 +1053,12 @@
             "depends": [],
             "direction": "asap",
             "end": 286980,
+            "expectedComplete": 20,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 29.720670391061454,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 10020
           }
@@ -1073,7 +1080,10 @@
               {
                 "candidates": [
                   "tam"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -1084,8 +1094,12 @@
             "depends": [],
             "direction": "asap",
             "end": 157320,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 29.720670391061454,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 130920
           }
@@ -1107,7 +1121,10 @@
               {
                 "candidates": [
                   "uma"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -1125,8 +1142,12 @@
             ],
             "direction": "asap",
             "end": 177480,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 12.960893854748603,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 161160
           }
@@ -1148,7 +1169,10 @@
               {
                 "candidates": [
                   "uma"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -1159,8 +1183,12 @@
             "depends": [],
             "direction": "asap",
             "end": 23400,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 7.150837988826815,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 10020
           }
@@ -1182,7 +1210,10 @@
               {
                 "candidates": [
                   "tam"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -1193,8 +1224,12 @@
             "depends": [],
             "direction": "asap",
             "end": 286980,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 8.938547486033519,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 273480
           }
@@ -1216,12 +1251,18 @@
               {
                 "candidates": [
                   "tam"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               },
               {
                 "candidates": [
                   "uma"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -1240,8 +1281,12 @@
             ],
             "direction": "asap",
             "end": 183240,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 4.022346368715084,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 181320
           }
@@ -1254,5 +1299,5 @@
       }
     ]
   },
-  "schemaVersion": 3
+  "schemaVersion": 4
 }

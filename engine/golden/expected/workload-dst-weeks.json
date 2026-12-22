@@ -147,6 +147,7 @@
       "start": "2026-03-23T00:00:00Z",
       "timezone": "Europe/Berlin",
       "timingResolutionMin": 60,
+      "trackingScenario": null,
       "version": null,
       "weekStartsMonday": true,
       "weeklyWorkingDays": 5,
@@ -820,6 +821,7 @@
           "plan": {
             "efficiency": 1,
             "leaves": [],
+            "limits": [],
             "workingTime": null
           }
         },
@@ -838,6 +840,7 @@
           "plan": {
             "efficiency": 1,
             "leaves": [],
+            "limits": [],
             "workingTime": null
           }
         },
@@ -860,7 +863,10 @@
               {
                 "candidates": [
                   "ada"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -871,8 +877,12 @@
             "depends": [],
             "direction": "asap",
             "end": 22500,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 7.024390243902438,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 480
           }
@@ -894,7 +904,10 @@
               {
                 "candidates": [
                   "bo"
-                ]
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
               }
             ],
             "allocated": [
@@ -905,8 +918,12 @@
             "depends": [],
             "direction": "asap",
             "end": 319200,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
             "pathCriticalness": 4.878048780487805,
             "precedes": [],
+            "recorded": [],
             "scheduled": true,
             "start": 302820
           }
@@ -919,5 +936,5 @@
       }
     ]
   },
-  "schemaVersion": 3
+  "schemaVersion": 4
 }
