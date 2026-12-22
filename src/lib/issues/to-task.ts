@@ -4,7 +4,8 @@
  * from which day, and the one edit that writes it. Pure; the form is components/work/AddToPlan.svelte.
  *
  * - **Size.** With a person it is their effort. An effort with nobody on it is an error in TaskJuggler, so
- *   without one it is the working time the task takes (`length`).
+ *   without one it is the working time the task takes (`length`). A group hands its people down to its tasks,
+ *   so there the task has people whoever is chosen, and the form says who (`already`).
  * - **From.** A project that has begun books a new task in the first free time since its start, which is in
  *   the past. So the task starts no earlier than the status date, unless its group already says when it
  *   can start (then a date of its own could contradict it).
@@ -51,14 +52,44 @@ export function personFor(index: SymbolIndex, issue: Pick<Issue, 'assignees'>): 
 	return null;
 }
 
+export interface Already {
+	readonly id: ResourceId | null;
+	readonly name: string;
+	/** The group that has them. */
+	readonly group: string;
+}
+
+/** The people a new task in `parent` gets from its groups, whoever is chosen for it (`allocate` is handed down). */
+export function already(index: SymbolIndex, parent: TaskId | null): readonly Already[] {
+	const out = new Map<string, Already>();
+	let next = parent === null ? null : (index.tasks.get(parent)?.children.at(-1) ?? null);
+	for (let id = parent; id !== null; id = index.tasks.get(id)?.parent ?? null) {
+		const at = next === null ? undefined : index.tasks.get(next)?.decl.block;
+		for (const a of index.allocations) {
+			// One written after the group's tasks does not reach them.
+			const late = at?.file === a.statement.file && at.from < a.statement.from;
+			if (a.task !== id || late) continue;
+			const key = a.resource ?? a.written;
+			const name = index.resources.get(key)?.name ?? key;
+			out.set(key, { id: a.resource, name, group: index.tasks.get(id)?.name ?? id });
+		}
+		next = id;
+	}
+	return [...out.values()];
+}
+
 /** A title that cannot be a name as it is (it would call a macro). */
 export const nameFits = (name: string): boolean => printStringPreferring(name, 'double').ok;
 
 /** What decides when the tasks of a group can start. */
 const TIMED = new Set(['depends', 'precedes', 'end', 'maxend', 'period', 'scheduling']);
 
-/** The status date of a project that has begun and not ended, `2026-12-22`; else null. */
-export function today(p: Pick<ProjectInfo, 'start' | 'end' | 'now' | 'timezone'>): string | null {
+/** The project's days, `2026-12-22`: its first and last, and the status date once it has begun and not ended. */
+export function days(p: Pick<ProjectInfo, 'start' | 'end' | 'now' | 'timezone'>): {
+	readonly first: string | null;
+	readonly last: string | null;
+	readonly today: string | null;
+} {
 	const zone = p.timezone ?? 'UTC';
 	const day = (iso: string): string | null => {
 		const at = new Date(iso);
@@ -80,7 +111,8 @@ export function today(p: Pick<ProjectInfo, 'start' | 'end' | 'now' | 'timezone'>
 		return `${part['year'] ?? ''}-${part['month'] ?? ''}-${part['day'] ?? ''}`;
 	};
 	const [from, now, to] = [day(p.start), day(p.now), day(p.end)];
-	return from !== null && now !== null && to !== null && from < now && now < to ? now : null;
+	const under = from !== null && now !== null && to !== null && from < now && now < to;
+	return { first: from, last: to, today: under ? now : null };
 }
 
 /** Whether a task in `parent` may have a day of its own to start from. */
@@ -119,6 +151,16 @@ export function sizeOf(f: Pick<TaskForm, 'size' | 'unit'>): string | null {
 	return /^\d+(\.\d+)?$/.test(n) && Number(n) > 0 && parseDuration(text).ok ? text : null;
 }
 
+/** The size is less than half a step of the plan's clock, which TaskJuggler would read as nothing. */
+export function tooSmall(
+	f: Pick<TaskForm, 'size' | 'unit'>,
+	p: Pick<ProjectInfo, 'timingResolutionMin' | 'dailyWorkingHours'>,
+): boolean {
+	const hours = f.unit === 'h' ? 1 : p.dailyWorkingHours;
+	const least = Number(f.size.trim().replace(',', '.')) * hours * 60;
+	return f.unit !== 'w' && least < p.timingResolutionMin / 2;
+}
+
 /** The task as one edit; null without a size or a name. */
 export function taskEdit(
 	index: SymbolIndex,
@@ -128,6 +170,7 @@ export function taskEdit(
 	const size = sizeOf(f);
 	const name = f.name.trim();
 	if (size === null || name === '') return null;
+	const worked = f.person !== null || already(index, f.parent).length > 0;
 	const siblings = f.parent === null ? index.taskRoots : index.tasks.get(f.parent)?.children;
 	return {
 		intent: {
@@ -137,7 +180,7 @@ export function taskEdit(
 			name,
 			attrs: [
 				...(f.from === null ? [] : [['start', f.from] as const]),
-				[f.person === null ? 'length' : 'effort', size],
+				[worked ? 'effort' : 'length', size],
 			],
 			...(f.person === null ? {} : { people: [f.person] }),
 			custom: [

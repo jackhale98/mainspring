@@ -74,10 +74,15 @@ Issues and tasks share the card, the columns and the drag (`WorkCard`, `WorkGrou
 Differences from the spec: the form opens in place under the issue, not in a sheet; "Not before" starts a task no earlier than
 the status date in a project under way; a task already in the plan can be linked to an issue in its details.
 
+An independent review of the screens found ten problems and could not get a task added twice or lost; all are fixed. The ones that
+mattered: a task named after an issue such as "Fix #12 on phones" put words into the commit message that close issue 12
+(what the app writes about a name now has a zero-width space there); a group's own people were on the task without the form
+saying so; an open form kept a group that had been deleted, and was lost when the issue moved.
+
 **The parser tables (T9).** An `extend` block no longer makes TaskJuggler build its tables again. An independent review ran 290
 plans against unpatched TaskJuggler and found no difference in the tables, results or messages. It found one fault, now fixed:
 every run of a plan with an `extend` block left 390 KB of memory behind. A test now measures that, and another runs every
 golden plan between plans with custom attributes.
 
-Pictures: `screenshots/phase-5/plan-*`. Sizes: the form is in the lazy Issues chunk (15,420 bytes); the whole app's guard rose
-from 835,000 to 850,000 bytes (841,342 measured). First loads: 352,599 and 465,751 bytes, under their limits.
+Pictures: `screenshots/phase-5/plan-*`. Sizes: the form is in the lazy Issues chunk (16,561 bytes); the whole app's guard rose
+from 835,000 to 850,000 bytes (843,538 measured). First loads: 352,793 and 465,945 bytes, under their limits.

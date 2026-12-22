@@ -3,7 +3,17 @@
 import { describe, expect, it } from 'vitest';
 import { applyIntent } from '../tjp/edit/apply';
 import { setup, textsAfter } from '../tjp/edit/testing';
-import { mayStart, nameFits, personFor, places, sizeOf, taskEdit, today } from './to-task';
+import {
+	already,
+	days,
+	mayStart,
+	nameFits,
+	personFor,
+	places,
+	sizeOf,
+	taskEdit,
+	tooSmall,
+} from './to-task';
 import type { Issue } from './types';
 
 const issue: Issue = {
@@ -91,6 +101,31 @@ describe('an issue made into a task', () => {
 		]);
 	});
 
+	it('says who the group puts on its tasks, and gives those an effort without anybody chosen', () => {
+		const g = setup(`project p "P" 2026-01-05 +6m
+resource ana "Ana"
+resource ben "Ben"
+task app "App" {
+  allocate ana
+  task ui "UI" { task x "X" { effort 1d } allocate ben }
+}
+`);
+		const who = (id: string | null) => already(g.index, id).map((a) => `${a.name}/${a.group}`);
+		// Ben's line is under the group's tasks: it does not reach them.
+		expect([null, 'app', 'app.ui'].map(who)).toEqual([[], ['Ana/App'], ['Ana/App']]);
+		const e = taskEdit(g.index, issue, { ...form, parent: 'app.ui', person: null })!;
+		const r = applyIntent(g.snap, g.index, e.intent);
+		expect(r.status === 'edit' && textsAfter(g.snap, r)['plan.tjp']).toContain('effort 1.5d');
+	});
+
+	it('knows a size the plan would round to nothing', () => {
+		const p = { timingResolutionMin: 60, dailyWorkingHours: 8 };
+		expect(tooSmall({ size: '0.25', unit: 'h' }, p)).toBe(true);
+		expect(tooSmall({ size: '0,5', unit: 'h' }, p)).toBe(false);
+		expect(tooSmall({ size: '0.05', unit: 'd' }, p)).toBe(true);
+		expect(tooSmall({ size: '0.25', unit: 'h' }, { ...p, timingResolutionMin: 15 })).toBe(false);
+	});
+
 	it('knows a title that would call a macro', () => {
 		expect(nameFits('It costs $5 {now}')).toBe(true);
 		for (const bad of ['Show ${total}', 'Run $(HOME)']) expect(nameFits(bad), bad).toBe(false);
@@ -98,6 +133,7 @@ describe('an issue made into a task', () => {
 
 	it('starts today in a project under way, where the group does not say when', () => {
 		const p = { start: '2026-01-05T00:00:00Z', end: '2026-07-01T00:00:00Z', timezone: null };
+		const today = (x: Parameters<typeof days>[0]) => days(x).today;
 		expect(today({ ...p, now: '2026-03-02T09:00:00Z' })).toBe('2026-03-02');
 		expect(today({ ...p, now: '2026-03-02T23:30:00Z', timezone: 'Europe/Berlin' })).toBe(
 			'2026-03-03',

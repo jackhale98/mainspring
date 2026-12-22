@@ -232,3 +232,16 @@ describe('changes the schedule does not show', () => {
 		expect(commitMessage(summary({ b: t }), after, ['plan.tjp']).subject).toBe('Edit plan.tjp');
 	});
 });
+
+describe('names that GitHub would act on', () => {
+	it('close no issue and call nobody', () => {
+		const names = ['Fix #12 on phones', 'Closes #5: retry', 'Ask @octocat', 'fixes GH-7'];
+		names.push('resolves https://github.com/o/r/issues/9');
+		const after = summary(
+			Object.fromEntries(names.map((name, i) => [`t${i}`, { name, start: 0, end: DAY }])),
+		);
+		const text = messageText(commitMessage(summary({}), after, ['plan.tjp']));
+		expect(text).toContain('Fix #\u200b12 on phones');
+		expect(text).not.toMatch(/#\d|@\w|GH-\d|issues\/\d/);
+	});
+});

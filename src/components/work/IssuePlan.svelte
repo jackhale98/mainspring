@@ -12,6 +12,7 @@
 	import { issueStrings } from '../../lib/strings-issues';
 	import type { TaskId } from '../../lib/tjp/index';
 	import Icon from '../Icon.svelte';
+	import type { AddForms } from './add-form.svelte';
 	import AddToPlan from './AddToPlan.svelte';
 
 	interface Props {
@@ -21,10 +22,12 @@
 		plan: string;
 		/** The tasks linked to it. */
 		tasks: readonly TaskId[];
+		/** The open forms. */
+		forms: AddForms;
 		/** Opens the selected task's details; undefined while they are on screen beside the view. */
 		ondetails: (() => void) | undefined;
 	}
-	let { app, issue, plan, tasks, ondetails }: Props = $props();
+	let { app, issue, plan, tasks, forms, ondetails }: Props = $props();
 	const S = issueStrings.plan;
 	const uid = $props.id();
 
@@ -52,10 +55,7 @@
 		return least >= 100 ? S.stillOpen(issue.ref.number) : null;
 	});
 
-	let open = $state(false);
-	/** The text version that has the new task: its link shows once that is read. */
-	let added = $state<number | null>(null);
-	const waiting = $derived(added !== null && (app.index?.version ?? 0) < added);
+	const form = $derived(forms.get(plan, issue));
 
 	let root: HTMLDivElement | undefined = $state();
 	async function focus(): Promise<void> {
@@ -63,14 +63,13 @@
 		root?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
 	}
 	function close(): void {
-		open = false;
+		forms.close(plan, issue);
 		void focus();
 	}
 	// The form goes when the link is there, and the focus goes to the link.
 	$effect(() => {
-		if (added === null || waiting) return;
-		added = null;
-		close();
+		const added = form?.added ?? null;
+		if (added !== null && (app.index?.version ?? 0) >= added) close();
 	});
 	function details(task: TaskId): void {
 		app.selectTask(`task:${task}`);
@@ -96,17 +95,15 @@
 				{/each}
 			</ul>
 			{#if differs}<p>{differs}</p>{/if}
-		{:else if open && app.index}
-			<AddToPlan
-				{app}
-				index={app.index}
-				{issue}
-				{plan}
-				onadded={(version) => (added = version)}
-				{close}
-			/>
+		{:else if form && app.index}
+			{#key form}
+				<AddToPlan {app} index={app.index} {issue} {plan} {form} {close} />
+			{/key}
 		{:else}
-			<button type="button" class="add" onclick={() => (open = true)}
+			<button
+				type="button"
+				class="add"
+				onclick={() => app.index && forms.open(app.index, plan, issue)}
 				><Icon name="plus" size={18} />{S.add}</button
 			>
 		{/if}

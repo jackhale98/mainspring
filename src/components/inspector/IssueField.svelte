@@ -23,13 +23,15 @@
 	});
 	const ours = $derived(link !== null && repo !== null && sameRepo(link.repo, repo));
 	const value = $derived(link === null ? '' : ours ? `#${link.number}` : link.url);
-	let problem = $state(false);
+	/** What was typed that is no issue, until the field has another value or is another task's. */
+	let wrong = $state<{ typed: string; for: string } | null>(null);
+	const here = $derived(`${d.id} ${value}`);
 
 	async function commit(typed: string): Promise<boolean> {
 		const text = typed.trim();
 		const at = text === '' ? null : asIssue(text, repo);
-		problem = text !== '' && at === null;
-		if (problem || (at === null && link === null)) return false;
+		wrong = text !== '' && at === null ? { typed: text, for: here } : null;
+		if (wrong || (at === null && link === null)) return false;
 		const o = await actions.edit({
 			intent: {
 				type: 'setCustomAttr',
@@ -52,7 +54,10 @@
 	}
 </script>
 
-<Field label={D.label.issue} hint={problem ? D.issueInvalid : repo === null ? null : D.issueHint}>
+<Field
+	label={D.label.issue}
+	hint={wrong?.for === here ? D.issueInvalid(wrong.typed) : repo === null ? null : D.issueHint}
+>
 	{#snippet children({ id, disabled, describedby })}
 		<CommitInput {id} {value} {disabled} {describedby} oncommit={commit} />
 	{/snippet}

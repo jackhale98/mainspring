@@ -66,7 +66,13 @@ export const issueStrings = {
 		nobody: 'Nobody yet',
 		/** What the size means while nobody is chosen. */
 		nobodyHint: 'With nobody on it, the size is the working time it takes.',
+		/** The people the group gives every task in it; `also` when somebody is chosen too. */
+		already: (who: string, group: string, also: boolean, many: boolean) =>
+			`${who} ${many ? 'are' : 'is'} ${also ? 'also ' : ''}on it, as on every task in ${group}.`,
+		sizeSmall: (minutes: number) =>
+			`Too short: this plan counts in steps of ${minutes === 60 ? 'an hour' : `${minutes} minutes`}.`,
 		from: 'Not before',
+		fromRange: 'Choose a day inside the project.',
 		fromHint: 'Without a date it is planned in the first free time since the project started.',
 		name: 'Name in the plan',
 		nameHint: 'The plan’s text cannot hold “${” or “$(” in a name.',

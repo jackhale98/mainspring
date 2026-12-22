@@ -192,6 +192,16 @@ function hours(min: number): [string, string] {
 	return [min < 0 ? '-' : '+', String(h)];
 }
 
+/**
+ * GitHub acts on what a commit message says: "Fix #12" closes an issue and "@ana" tells somebody. A name
+ * in the plan (often an issue's title) must do neither, so what the app writes has a zero-width space there.
+ */
+const inert = (text: string): string =>
+	text
+		.replace(/([#@])(?=\w)/g, '$1\u200b')
+		.replace(/\b(GH-)(?=\d)/gi, '$1\u200b')
+		.replace(/(\/(?:issues|pull)\/)(?=\d)/gi, '$1\u200b');
+
 export const commitMessage: CommitMessageFn = (before, after, files) => {
 	const clauses = before ? clausesOf(before, after) : [];
 	const sorted: readonly WorkspacePath[] = [...files].sort();
@@ -216,7 +226,7 @@ export const commitMessage: CommitMessageFn = (before, after, files) => {
 		if (changed.length > 0) body.push(M.booked(changed.join(', ')));
 	}
 	if (sorted.length > 0) body.push(M.files(sorted.join(', ')));
-	return { subject, body: body.join('\n') };
+	return { subject: inert(subject), body: inert(body.join('\n')) };
 };
 
 /** The message as one string: subject, a blank line, the body (types.ts `WriteRequest.message`). */

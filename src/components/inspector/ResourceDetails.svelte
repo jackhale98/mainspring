@@ -163,11 +163,13 @@
 		const own = index ? logins(index).get(d.id) : undefined;
 		return own ?? (app.planLocation?.kind === 'github' ? null : undefined);
 	});
-	let loginProblem = $state(false);
+	let wrongLogin = $state<{ typed: string; for: string } | null>(null);
+	const loginHere = $derived(`${d.id} ${login ?? ''}`);
 	const setLogin = async (typed: string): Promise<boolean> => {
 		const to = asLogin(typed);
-		loginProblem = to === null && typed.trim() !== '';
-		if (loginProblem) return false;
+		wrongLogin =
+			to === null && typed.trim() !== '' ? { typed: typed.trim(), for: loginHere } : null;
+		if (wrongLogin) return false;
 		return ok(
 			actions.edit({
 				intent: {
@@ -304,7 +306,10 @@
 			{/snippet}
 		</Field>
 	{:else if key === 'login'}
-		<Field label={D.login} hint={loginProblem ? D.loginInvalid : D.loginHint}>
+		<Field
+			label={D.login}
+			hint={wrongLogin?.for === loginHere ? D.loginInvalid(wrongLogin.typed) : D.loginHint}
+		>
 			{#snippet children({ id, disabled, describedby })}
 				<CommitInput
 					{id}

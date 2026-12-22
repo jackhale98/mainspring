@@ -53,7 +53,7 @@ import zlib from 'node:zlib';
  * Raised from 810,000 to 820,000 (2026-12-22; phase-5.md decision 10): the board and My work measured 815,521.
  * Raised from 820,000 to 835,000 (2026-12-22; phase-5.md decision 10): Issues measured 831,838;
  * none of it is in a first load.
- * Raised from 835,000 to 850,000 (2026-12-22; phase-5.md decision 10): Add to plan measured 841,342, with the
+ * Raised from 835,000 to 850,000 (2026-12-22; phase-5.md decision 10): Add to plan measured 843,538, with the
  * edits it needs (3,300 of it is in a first load, whose caps stay).
  */
 export const TOTAL_CAP = 850_000;
@@ -104,8 +104,8 @@ export const CHUNK_CAPS = [
 	// dragging a card, by mouse and by finger; 12,034 with the Issues part's way in and the cards it shares).
 	{ name: 'work', pattern: /^WorkView\./, cap: 12_600, lazy: true },
 	// GitHub issues (phase-5.md release 2): fetched when Issues first shows (11,771 bytes on 2026-12-22;
-	// 15,420 with the form that makes an issue a task, release 3).
-	{ name: 'issues', pattern: /^IssuesView\./, cap: 16_000, lazy: true },
+	// 16,561 with the form that makes an issue a task, release 3).
+	{ name: 'issues', pattern: /^IssuesView\./, cap: 17_200, lazy: true },
 	// Plan health (T18, phase-3.md 9.7). The panel (findings, fixes, settings, the sheet) and "Why
 	// here?" are fetched when first asked for, and not by a first load; `text` is the findings'
 	// sentences (lib/health/text.ts with the panel's copy). Not a People chunk: the Gantt's details
@@ -170,7 +170,7 @@ export const CHUNK_CAPS = [
 	// question and the problem views, and its copy (strings-commit.ts); fetched by the panel's Commit or
 	// Ctrl or Cmd+S, never by a first load (4,049 bytes on 2026-12-01; 4,944 with the draft taken again when the text
 	// moves, the version check at Commit and the question the panel hands over, review B1 and M2).
-	// 5,553 with "Show the text changes", 2026-12-22; 5,921 with the offer to close a finished task's issue.
+	// 5,553 with "Show the text changes", 2026-12-22; 6,028 with the offer to close a finished task's issue.
 	{ name: 'commit-sheet', pattern: /^CommitSheet\./, cap: 6_100, lazy: true },
 	// The text changes of the Commit sheet (phase-4.md 44): the line diff and its rows, fetched when they are
 	// first shown (2,095 bytes on 2026-12-22).

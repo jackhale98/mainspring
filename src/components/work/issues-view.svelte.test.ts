@@ -10,6 +10,7 @@ import type { AppState } from '../../lib/state/app.svelte';
 import type { SymbolIndex } from '../../lib/tjp/index';
 import { setup } from '../../lib/tjp/edit/testing';
 import type { GitHubLocation } from '../../lib/storage/types';
+import { workStrings } from '../../lib/strings-work';
 import { issueStrings as S } from '../../lib/strings-issues';
 import WorkView from './WorkView.svelte';
 
@@ -32,7 +33,10 @@ const key = (k: string): void => {
 	flushSync();
 };
 
-async function open(layout: 'list' | 'board', index: SymbolIndex | null = null): Promise<void> {
+let index = $state.raw<SymbolIndex | null>(null);
+
+async function open(layout: 'list' | 'board', text: SymbolIndex | null = null): Promise<void> {
+	index = text;
 	localStorage.setItem('mainspring.work.issues.p1', layout);
 	const app = {
 		get planLocation() {
@@ -45,7 +49,9 @@ async function open(layout: 'list' | 'board', index: SymbolIndex | null = null):
 			return serial;
 		},
 		run: null,
-		index,
+		get index() {
+			return index;
+		},
 		emptyPlan: false,
 		readOnly: false,
 		ganttFilter: '',
@@ -124,6 +130,39 @@ task b "B" { duration 1d ${link(2)} complete 100 }
 		expect(press(2)).toContain(S.plan.stillOpen(2));
 		expect(find('[data-card="2"] .plan .add')).toBeNull();
 		expect(press(3)).toContain(S.plan.add);
+	});
+
+	it('keeps an open form while the issue moves, without a group the plan has no more', async () => {
+		const text = (group: string): SymbolIndex =>
+			setup(`project p "P" 2026-01-05 +6m\n${group}task b "B" { duration 1d }\n`).index;
+		await open('list', text('task g "G" { task a "A" { duration 1d } }\n'));
+		head(1)!.click();
+		flushSync();
+		const size = (): HTMLInputElement => find<HTMLInputElement>('form input[inputmode="decimal"]')!;
+		const where = (): HTMLSelectElement | undefined =>
+			[...document.querySelectorAll<HTMLSelectElement>('form select')].find((s) =>
+				[...s.options].some((o) => o.value === ''),
+			);
+		find('.plan .add')!.click();
+		flushSync();
+		size().value = '7';
+		size().dispatchEvent(new Event('input', { bubbles: true }));
+		where()!.value = 'g';
+		where()!.dispatchEvent(new Event('change', { bubbles: true }));
+		flushSync();
+		// Start: the row is made again in another group.
+		const before = size();
+		[...document.querySelectorAll<HTMLButtonElement>('.row.open button')]
+			.find((b) => b.textContent?.trim() === workStrings.move.doing)!
+			.click();
+		await vi.waitFor(() => expect(document.contains(before)).toBe(false));
+		await vi.waitFor(() => expect(size().value).toBe('7'));
+		expect(where()!.value).toBe('g');
+		// The only group is deleted: the form offers none, and says nothing of it.
+		index = text('');
+		flushSync();
+		expect(where()).toBeUndefined();
+		expect(size().value).toBe('7');
 	});
 
 	it('keeps its controls when a plan of another repository opens', async () => {

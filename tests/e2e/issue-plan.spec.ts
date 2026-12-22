@@ -117,7 +117,7 @@ test('an issue becomes a task in one edit, once, and leads to it; one Undo takes
 	const field = details.getByLabel(D.label.issue, { exact: true }).last();
 	await field.fill('the badges');
 	await field.press('Enter');
-	await expect(details).toContainText(D.issueInvalid);
+	await expect(details).toContainText(D.issueInvalid('the badges'));
 	await field.fill('2');
 	await field.press('Enter');
 	await expect.poll(() => text(page)).toContain('issues/2" { label "#2" }');

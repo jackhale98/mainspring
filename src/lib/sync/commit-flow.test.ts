@@ -32,6 +32,7 @@ function rig(
 		ok?: boolean;
 		save?: SyncOutcome;
 		duringSave?: () => void;
+		closable?: (v: number) => CommitDraft['closable'];
 	} = {},
 ) {
 	let version = 1;
@@ -48,7 +49,7 @@ function rig(
 			ok: o.ok ?? true,
 			errors: o.ok === false ? [diag()] : [],
 			merge: false,
-			closable: [],
+			closable: o.closable?.(version) ?? [],
 		}),
 	);
 	const sync = {
@@ -166,6 +167,47 @@ describe('the draft', () => {
 		expect(f.message).toBe('');
 		expect(f.enabled).toBe(false);
 		f.stop();
+	});
+});
+
+describe('the box that closes an issue', () => {
+	const opened = async (closable: (v: number) => CommitDraft['closable']) => {
+		const r = rig({ closable });
+		const f = new CommitFlow(r.app);
+		f.start();
+		await vi.waitFor(() => expect(f.draft?.version).toBe(1));
+		return { r, f };
+	};
+	const one = [{ number: 1, task: 'A' }];
+
+	it('takes its line along when the task is no longer done, and leaves what was typed', async () => {
+		const { r, f } = await opened((v) => (v === 1 ? one : []));
+		f.message = 'Mine. Fixes #2';
+		f.edit();
+		f.close(1, true);
+		r.move();
+		await vi.waitFor(() => expect(f.draft?.version).toBe(2));
+		expect(f.message).toBe('Mine. Fixes #2');
+		f.stop();
+	});
+
+	it('stays ticked over a sign-in that leaves the page, and the message still follows the plan', async () => {
+		const { r, f } = await opened(() => one);
+		f.close(1, true);
+		let kept: string | null = null;
+		const sync = r.app.sync as unknown as { reconnect: () => Promise<unknown> };
+		sync.reconnect = () => {
+			kept = r.app.commitText ?? null;
+			return Promise.resolve({ kind: 'nothing' });
+		};
+		await f.reconnect();
+		f.stop();
+		r.app.commitText = kept;
+		const back = new CommitFlow(r.app);
+		back.start();
+		await vi.waitFor(() => expect(back.draft?.version).toBe(1));
+		expect(back.message).toBe('Edit v1\n\nCloses #1');
+		back.stop();
 	});
 });
 

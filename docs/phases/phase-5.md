@@ -293,7 +293,8 @@ declared as another type, Add to plan is refused with a sentence.
 place and people. Without a size TaskJuggler would make it a milestone or refuse it, so the size is required. The body,
 labels and dates are not copied. In a project under way the form also has "Not before", set to the status date, since
 TaskJuggler would otherwise book the task in the first free time since the project started; it is left out where the group
-already says when its tasks can start. With nobody chosen the size is a `length`, because an effort without people is an error. Afterwards the plan owns dates and progress, and the issue owns discussion and
+already says when its tasks can start. With nobody chosen the size is a `length`, because an effort without people is an error;
+where the group already has people, who work on every task in it, it is an effort and the form names them. Afterwards the plan owns dates and progress, and the issue owns discussion and
 assignment. When they disagree ("Issue #12 is closed; the task is at 60 %") the app says so and changes neither.
 
 **People.** A resource gets a login only when someone picks one:

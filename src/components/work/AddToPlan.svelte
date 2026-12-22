@@ -11,14 +11,15 @@
 	import { assignable } from '../../lib/inspector/task';
 	import { logins, LOGIN } from '../../lib/issues/links';
 	import {
+		already,
+		days,
 		mayStart,
 		nameFits,
-		personFor,
 		places,
 		SIZE_UNITS,
 		sizeOf,
 		taskEdit,
-		today,
+		tooSmall,
 		type SizeUnit,
 	} from '../../lib/issues/to-task';
 	import type { Issue } from '../../lib/issues/types';
@@ -26,8 +27,9 @@
 	import { browserStorage } from '../../lib/state/storage';
 	import { issueStrings } from '../../lib/strings-issues';
 	import type { SymbolIndex } from '../../lib/tjp/index';
-	import { readAddPlace, writeAddPlace } from '../../lib/work/prefs';
+	import { writeAddPlace } from '../../lib/work/prefs';
 	import Select from '../ui/Select.svelte';
+	import type { AddForm } from './add-form.svelte';
 
 	interface Props {
 		app: AppState;
@@ -35,79 +37,80 @@
 		issue: Issue;
 		/** The plan's preference key. */
 		plan: string;
-		/** The task is in the text of this version. */
-		onadded: (version: number) => void;
+		form: AddForm;
 		close: () => void;
 	}
-	let { app, index, issue, plan, onadded, close }: Props = $props();
+	let { app, index, issue, plan, form, close }: Props = $props();
 	const S = issueStrings.plan;
 	const uid = $props.id();
 	const storage = browserStorage();
 
 	const groups = $derived(places(index));
 	const people = $derived(assignable(index));
-	// svelte-ignore state_referenced_locally
-	const last = readAddPlace(storage, plan);
-	// svelte-ignore state_referenced_locally
-	let parent = $state(groups.some((g) => g.id === last.place) ? last.place : '');
-	let size = $state('1');
-	let unit = $state<SizeUnit>(SIZE_UNITS.find((u) => u === last.unit) ?? 'd');
-	// svelte-ignore state_referenced_locally
-	let person = $state(personFor(index, issue) ?? '');
-	// svelte-ignore state_referenced_locally
-	let name = $state(issue.title);
-	// svelte-ignore state_referenced_locally
-	const askName = !nameFits(issue.title);
-	let remember = $state(false);
-	let busy = $state(false);
-	/** Add was pressed: what is missing is said from then on. */
-	let tried = $state(false);
+	const parent = $derived(groups.some((g) => g.id === form.parent) ? form.parent : '');
+	const person = $derived(people.some((p) => p.id === form.person) ? form.person : '');
+	const given = $derived(already(index, parent || null));
+	let sending = $state(false);
+	const busy = $derived(sending || form.added !== null);
 
-	const day = $derived.by(() => {
-		const project = app.run?.lastGood?.result.project;
-		return project ? today(project) : null;
-	});
+	const project = $derived(app.run?.lastGood?.result.project ?? null);
+	const span = $derived(project ? days(project) : null);
+	const day = $derived(span?.today ?? null);
 	const dated = $derived(day !== null && mayStart(index, parent || null, day));
-	/** The day typed; until then today. */
-	let typed = $state<string | null>(null);
-	const from = $derived(typed ?? day ?? '');
+	const from = $derived(form.from ?? day ?? '');
+	const inside = $derived(
+		!dated || from === '' || (from >= (span?.first ?? '') && from < (span?.last ?? '9')),
+	);
 
-	const sized = $derived(sizeOf({ size, unit }) !== null);
-	const named = $derived(!askName || (name.trim() !== '' && nameFits(name.trim())));
+	const sizeProblem = $derived(
+		sizeOf(form) === null
+			? S.sizeHint
+			: project && tooSmall(form, project)
+				? S.sizeSmall(project.timingResolutionMin)
+				: null,
+	);
+	const named = $derived(!form.askName || (form.name.trim() !== '' && nameFits(form.name.trim())));
 	/** The assignee nobody in the plan is matched to, for a person who has no login yet. */
 	const unknown = $derived.by(() => {
 		if (person === '') return null;
 		const by = logins(index);
 		const known = new Set([...by.values()].map((l) => l.toLowerCase()));
 		if (by.has(person)) return null;
-		return issue.assignees.find((a) => !known.has(a.login.toLowerCase()))?.login ?? null;
+		// With two of them it could be either.
+		const free = issue.assignees.filter((a) => !known.has(a.login.toLowerCase()));
+		return free.length === 1 ? free[0]!.login : null;
 	});
 	const personName = $derived(people.find((p) => p.id === person)?.name ?? person);
+	/** Who is on the task by its group, besides the one chosen. */
+	const also = $derived(given.filter((g) => g.id !== person));
+	const names = new Intl.ListFormat('en', { type: 'conjunction' });
 
 	let sizeField: HTMLInputElement | undefined = $state();
 	let nameField: HTMLInputElement | undefined = $state();
+	let fromField: HTMLInputElement | undefined = $state();
 	const ask = (m: string): boolean => globalThis.confirm(m);
 
 	async function submit(e: SubmitEvent): Promise<void> {
 		e.preventDefault();
 		const edits = app.edits;
 		if (busy || !edits) return;
-		tried = true;
+		form.tried = true;
 		if (!named) return nameField?.focus();
-		if (!sized) return sizeField?.focus();
+		if (sizeProblem !== null) return sizeField?.focus();
+		if (!inside) return fromField?.focus();
 		const edit = taskEdit(index, issue, {
-			name,
-			size,
-			unit,
+			name: form.name,
+			size: form.size,
+			unit: form.unit,
 			parent: parent || null,
 			person: person || null,
 			from: dated && from !== '' ? from : null,
 		});
 		if (!edit) return;
-		busy = true;
+		sending = true;
 		try {
 			// First, so that the Undo of the message is the task's.
-			if (remember && unknown !== null) {
+			if (unknown !== null && form.remember === unknown) {
 				await runIntent(
 					edits,
 					{
@@ -125,10 +128,10 @@
 			const o = await runIntent(edits, edit.intent, edit.label, ask);
 			// A refusal is said by the dispatcher; what was typed stays.
 			if (o.status !== 'applied') return;
-			writeAddPlace(storage, plan, { place: parent, unit });
-			onadded(o.version);
+			writeAddPlace(storage, plan, { place: parent, unit: form.unit });
+			form.added = o.version;
 		} finally {
-			busy = false;
+			sending = false;
 		}
 	}
 	function keydown(e: KeyboardEvent): void {
@@ -138,6 +141,8 @@
 		close();
 	}
 	const start = (node: HTMLInputElement): void => {
+		if (form.focused) return;
+		form.focused = true;
 		node.focus({ preventScroll: true });
 		node.select();
 		node.form?.scrollIntoView({ block: 'nearest' });
@@ -146,12 +151,12 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Escape leaves the form) -->
 <form onsubmit={submit} onkeydown={keydown} aria-label={S.add} data-testid="add-to-plan" novalidate>
-	{#if askName}
+	{#if form.askName}
 		<label for="{uid}-name">{S.name}</label>
 		<input
 			id="{uid}-name"
 			bind:this={nameField}
-			bind:value={name}
+			bind:value={form.name}
 			type="text"
 			autocomplete="off"
 			aria-invalid={!named}
@@ -164,28 +169,30 @@
 		<input
 			id="{uid}-size"
 			bind:this={sizeField}
-			bind:value={size}
+			bind:value={form.size}
 			type="text"
 			inputmode="decimal"
 			autocomplete="off"
 			enterkeyhint="done"
-			aria-invalid={tried && !sized}
-			aria-describedby={tried && !sized
+			aria-invalid={form.tried && sizeProblem !== null}
+			aria-describedby={form.tried && sizeProblem !== null
 				? `${uid}-size-note`
-				: person === ''
+				: person === '' && given.length === 0
 					? `${uid}-nobody`
 					: undefined}
 			{@attach start}
 		/>
 		<Select
 			size="sm"
-			value={unit}
+			value={form.unit}
 			aria-label={S.unit}
 			options={SIZE_UNITS.map((u) => ({ value: u, label: S.units[u] }))}
-			onchange={(u) => void (unit = u as SizeUnit)}
+			onchange={(u) => void (form.unit = u as SizeUnit)}
 		/>
 	</div>
-	{#if tried && !sized}<p class="note" role="alert" id="{uid}-size-note">{S.sizeHint}</p>{/if}
+	{#if form.tried && sizeProblem !== null}
+		<p class="note" role="alert" id="{uid}-size-note">{sizeProblem}</p>
+	{/if}
 	{#if people.length > 0}
 		<label for="{uid}-person">{S.person}</label>
 		<Select
@@ -197,15 +204,28 @@
 				...people.map((p) => ({ value: p.id, label: p.name })),
 			]}
 			onchange={(p) => {
-				person = p;
-				remember = false;
+				form.person = p;
+				form.remember = null;
 			}}
 		/>
 	{/if}
-	{#if person === ''}<p class="note" id="{uid}-nobody">{S.nobodyHint}</p>{/if}
+	{#if also.length > 0}
+		<p class="note">
+			{S.already(
+				names.format(also.map((g) => g.name)),
+				also[0]!.group,
+				person !== '',
+				also.length > 1,
+			)}
+		</p>
+	{:else if person === ''}<p class="note" id="{uid}-nobody">{S.nobodyHint}</p>{/if}
 	{#if unknown !== null}
 		<label class="check"
-			><input type="checkbox" bind:checked={remember} />{S.remember(unknown, personName)}</label
+			><input
+				type="checkbox"
+				checked={form.remember === unknown}
+				onchange={(e) => (form.remember = e.currentTarget.checked ? unknown : null)}
+			/>{S.remember(unknown, personName)}</label
 		>
 	{/if}
 	{#if groups.length > 0}
@@ -218,19 +238,24 @@
 				{ value: '', label: S.top },
 				...groups.map((g) => ({ value: g.id, label: `${'– '.repeat(g.level)}${g.name}` })),
 			]}
-			onchange={(g) => void (parent = g)}
+			onchange={(g) => void (form.parent = g)}
 		/>
 	{/if}
 	{#if dated}
 		<label for="{uid}-from">{S.from}</label>
 		<input
 			id="{uid}-from"
+			bind:this={fromField}
 			type="date"
 			value={from}
-			aria-describedby={from === '' ? `${uid}-from-note` : undefined}
-			oninput={(e) => (typed = e.currentTarget.value)}
+			min={span?.first}
+			max={span?.last}
+			aria-invalid={!inside}
+			aria-describedby={from === '' || !inside ? `${uid}-from-note` : undefined}
+			oninput={(e) => (form.from = e.currentTarget.value)}
 		/>
-		{#if from === ''}<p class="note" id="{uid}-from-note">{S.fromHint}</p>{/if}
+		{#if !inside}<p class="note" role="alert" id="{uid}-from-note">{S.fromRange}</p>
+		{:else if from === ''}<p class="note" id="{uid}-from-note">{S.fromHint}</p>{/if}
 	{/if}
 	<div class="buttons">
 		<button type="submit" class="save" aria-disabled={busy ? 'true' : undefined}>{S.save}</button>

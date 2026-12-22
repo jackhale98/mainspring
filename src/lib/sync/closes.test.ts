@@ -2,7 +2,7 @@
 // The issues a commit can close (closes.ts).
 import { describe, expect, it } from 'vitest';
 import { setup } from '../tjp/edit/testing';
-import { closable, closes, withClosing } from './closes';
+import { closable, closes, closingLines, withClosing } from './closes';
 import type { ScheduleSummary } from './types';
 
 const url = (n: number, repo = 'acme/app'): string => `https://github.com/${repo}/issues/${n}`;
@@ -37,6 +37,22 @@ describe('the issues a commit can close', () => {
 		expect(offered(null, at({ a: '100' }))).toEqual([]);
 	});
 
+	it('count a group as done when all its tasks are', () => {
+		const g = setup(`project p "P" 2026-01-05 +6m { extend task { reference Issue "Issue" } }
+task g "G" { Issue "${url(5)}" task a "A" { } task b "B" { } }
+`).index;
+		const sum = (a: string, b: string): ScheduleSummary =>
+			({
+				tasks: new Map([
+					['g', { name: 'G', parent: null, written: {} }],
+					['g.a', { name: 'A', parent: 'g', written: { complete: `complete ${a}` } }],
+					['g.b', { name: 'B', parent: 'g', written: { complete: `complete ${b}` } }],
+				]),
+			}) as unknown as ScheduleSummary;
+		expect(closable(sum('0', '0'), sum('100', '50'), g, 'acme/app')).toEqual([]);
+		expect(closable(sum('100', '50'), sum('100', '100'), g, 'acme/app')).toHaveLength(1);
+	});
+
 	it('wait until every task of the issue is done', () => {
 		expect(offered(at({}), at({ b: '100' }))).toEqual([]);
 		expect(offered(at({}), at({ c: '100' }))).toEqual([]);
@@ -55,5 +71,16 @@ describe('the line in the message', () => {
 		expect(withClosing(two, 1, false)).toBe('Finish A\n\n- A is done\n\nCloses #12');
 		expect(withClosing(one, 1, false)).toBe('Finish A\n\n- A is done');
 		expect(closes('Closes #12', 1)).toBe(false);
+		expect(closingLines(two)).toBe('Closes #1\nCloses #12');
+		expect(closingLines('Finish A')).toBe('');
+	});
+
+	it('knows the words however they were typed, and takes only them out', () => {
+		for (const said of ['Fixes #1', 'closes #1', 'Done. Resolved: #1.', 'x\n\nFIX #1']) {
+			expect(closes(said, 1), said).toBe(true);
+			expect(withClosing(said, 1, true)).toBe(said);
+		}
+		for (const not of ['See #1', 'prefix #1', 'Fixes #11']) expect(closes(not, 1), not).toBe(false);
+		expect(withClosing('Done. Closes #1, at last', 1, false)).toBe('Done. #1, at last');
 	});
 });

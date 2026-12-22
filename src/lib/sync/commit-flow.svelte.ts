@@ -18,7 +18,7 @@ import type { StorageError } from '../storage/types';
 import type { TjpDiagnostic } from '../tjp/diagnostics-types';
 import type { Workspace } from '../workspace/workspace';
 import { commitStrings as C } from '../strings-commit';
-import { closes, withClosing } from './closes';
+import { closes, closingLines, withClosing } from './closes';
 import { messageText } from './commit-message';
 import { modeOf, nextOf, type CloseResult, type CommitMode } from './commit-view';
 import type { CommitDraft, MergeReview, SyncController } from './types';
@@ -63,6 +63,8 @@ export class CommitFlow {
 	renewed = $state(false);
 	/** The question last shown for this draft: asked again, not answered by a press of Commit. */
 	#asked: CommitAsk | null = null;
+	/** The issues whose box was ticked here. */
+	readonly #ticked = new Set<number>();
 	#opened = 0;
 	#loads = 0;
 	#abort: AbortController | null = null;
@@ -122,7 +124,9 @@ export class CommitFlow {
 		const kept = this.#app.commitText ?? '';
 		this.#app.commitText = null;
 		this.message = kept;
-		this.edited = kept !== '';
+		// Only the lines of ticked boxes: the message itself was not touched.
+		this.edited = kept !== '' && kept !== closingLines(kept);
+		this.#ticked.clear();
 		this.step = 'edit';
 		this.ask = null;
 		this.problem = null;
@@ -165,6 +169,8 @@ export class CommitFlow {
 	/** The box of an issue: a line of the message, so that it is seen and can be changed there. */
 	close(n: number, on: boolean): void {
 		this.message = withClosing(this.message, n, on);
+		if (on) this.#ticked.add(n);
+		else this.#ticked.delete(n);
 	}
 
 	#version(): number | null {
@@ -200,6 +206,10 @@ export class CommitFlow {
 			const ticked = d.closable.filter((c) => closes(this.message, c.number));
 			const text = d.files.length === 0 && !d.merge ? '' : messageText(d.message);
 			this.message = ticked.reduce((m, c) => withClosing(m, c.number, true), text);
+		} else {
+			// A box that is no longer there takes its line along; what was typed stays.
+			for (const n of [...this.#ticked].filter((n) => !d.closable.some((c) => c.number === n)))
+				this.close(n, false);
 		}
 		// More typing during the check: once more, for the text now.
 		if (this.#version() !== null && this.#version() !== d.version) await this.#load(true);
@@ -289,7 +299,7 @@ export class CommitFlow {
 		if (!c || this.sending) return;
 		this.step = 'sending';
 		// Signing in may leave this page: the message goes along (state/sign-in-return.ts).
-		this.#app.commitText = this.edited ? this.message : '';
+		this.#app.commitText = this.edited ? this.message : closingLines(this.message);
 		const o = await c.reconnect();
 		this.#app.commitText = null;
 		this.step = 'edit';

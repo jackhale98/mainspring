@@ -12,6 +12,7 @@
 	import type { TaskId } from '../../lib/tjp/index';
 	import Icon from '../Icon.svelte';
 	import Select from '../ui/Select.svelte';
+	import type { AddForms } from './add-form.svelte';
 	import Avatar from './Avatar.svelte';
 	import IssueField from './IssueField.svelte';
 	import IssuePlan from './IssuePlan.svelte';
@@ -28,12 +29,14 @@
 		/** The plan's preference key, and its tasks that are linked to the issue. */
 		plan: string;
 		tasks: readonly TaskId[];
+		/** The "Add to plan" forms that are open. */
+		forms: AddForms;
 		ondetails: (() => void) | undefined;
 		day: (iso: string) => string;
 		/** The id of the text that says why nothing can be changed now. */
 		blocked: string | undefined;
 	}
-	let { app, s, issue, plan, tasks, ondetails, day, blocked, ...handle }: Props = $props();
+	let { app, s, issue, plan, tasks, forms, ondetails, day, blocked, ...handle }: Props = $props();
 	const uid = $props.id();
 	const id = $derived(s.idOf(issue));
 	const logins = $derived(issue.assignees.map((p) => p.login));
@@ -84,7 +87,7 @@
 		<p class="facts">{S.updated(day(issue.updatedAt))}</p>
 		{#if issue.body.trim() !== ''}<p class="text">{issue.body.trim()}</p>{/if}
 		<MoveButtons column={issue.status} {blocked} onmove={(to) => void s.move(issue, to)} />
-		<IssuePlan {app} {issue} {plan} {tasks} {ondetails} />
+		<IssuePlan {app} {issue} {plan} {tasks} {forms} {ondetails} />
 		<div class="people">
 			<h3 id="{uid}-who">{S.assigned}</h3>
 			{#if logins.length > 0}

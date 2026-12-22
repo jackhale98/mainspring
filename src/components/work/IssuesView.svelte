@@ -66,6 +66,7 @@
 	import SegmentTabs from '../people/SegmentTabs.svelte';
 	import Select from '../ui/Select.svelte';
 	import { CardList } from './card-list.svelte';
+	import { AddForms } from './add-form.svelte';
 	import IssueRow from './IssueRow.svelte';
 	import { IssuesState } from './issues-state.svelte';
 	import IssuesMessage from './IssuesMessage.svelte';
@@ -166,6 +167,7 @@
 	const tasks = $derived(
 		app.index ? tasksByIssue(app.index, `${location.owner}/${location.repo}`) : null,
 	);
+	const forms = new AddForms();
 	const empty = $derived(s.issues.length === 0);
 
 	let root: HTMLDivElement | undefined = $state();
@@ -320,6 +322,7 @@
 					{issue}
 					{plan}
 					tasks={tasks?.get(issue.ref.number) ?? []}
+					{forms}
 					{ondetails}
 					{day}
 					{blocked}
