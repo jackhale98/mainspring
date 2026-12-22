@@ -564,6 +564,7 @@ export const inspectorStrings = {
 	/** The details beside the people table with nobody selected, and when their chunk fails. */
 	personEmpty: 'Select a person to see and change their details.',
 	personLoadFailed: 'The person details could not be loaded.',
+	taskLoadFailed: 'The task details could not be loaded.',
 	close: 'Close',
 	closeDetails: 'Close details',
 	hidePanel: 'Hide details',

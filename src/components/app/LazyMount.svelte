@@ -22,9 +22,11 @@
 		load: () => Promise<{ default: Piece }>;
 		when: boolean;
 		props: Record<string, unknown>;
+		/** The piece mounts anew when this changes (its code stays): one mount per selected task. */
+		id?: unknown;
 		onfail?: () => void;
 	}
-	let { load, when, props, onfail }: Props = $props();
+	let { load, when, props, id, onfail }: Props = $props();
 
 	let View = $state.raw<Piece | null>(null);
 	let loading = false;
@@ -45,4 +47,4 @@
 	});
 </script>
 
-{#if View}<View {...props} />{/if}
+{#if View}{#key id}<View {...props} />{/key}{/if}

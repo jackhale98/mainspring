@@ -1372,3 +1372,14 @@ grip lifts the row; a line shows where it would go, and how far the finger moved
 Gantt's own row drag (`row-drag.svelte.ts`) over the tree's rows, so the drop is the same `reorder` action: one text
 patch, one undo step. The buttons under the row do the same without a drag. There is no grip while a filter is on:
 the places between hidden tasks cannot be seen.
+
+## 43. What a first load no longer fetches (2026-12-22)
+
+The first version of 40 to 42 took the first load past its caps (360,983 and 470,263 bytes). The caps stay as they
+are; what a first load does not show left it:
+
+- a selected task's details (`TaskDetails.svelte`), as a person's already did, with the same retry when the fetch fails;
+- the phone's Plan tab (`PlanTab.svelte`, split from the desktop's outline), fetched once the plan is scheduled;
+- the outline, which a Visual-first load never shows.
+
+A Visual-first load is now 345,768 bytes and a Text-first load 459,003.

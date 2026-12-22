@@ -51,7 +51,6 @@
 	import PeopleSlot from './people/PeopleSlot.svelte';
 	import ViewSwitcher from './people/ViewSwitcher.svelte';
 	import InspectorHost from './inspector/InspectorHost.svelte';
-	import OutlinePanel from './OutlinePanel.svelte';
 	import Sheet from './Sheet.svelte';
 	import StatusStrip from './StatusStrip.svelte';
 	import SplitDivider from './app/SplitDivider.svelte';
@@ -130,6 +129,14 @@
 
 	/** What the phone's Plan tab keeps while it is unmounted (OutlineTree `view`). */
 	const planViews = { tasks: newOutlineView() };
+	const loadPlanTab = () => import('./PlanTab.svelte');
+	/** The task tree's code is fetched where a tree shows: a Visual-first load has none (the JS budget). */
+	const loadOutline = () => import('./OutlinePanel.svelte');
+	const treeFailed = () => app.edits?.say(strings.keep.loadFailed, true);
+	// A phone fetches the tab once the plan is scheduled, so that the first press finds it there.
+	$effect(() => {
+		if (phone && app.run?.lastGood) loadPlanTab().catch(() => undefined);
+	});
 
 	// The preferences of the open plan: its mode and its dividers. A sample's copy keeps what it
 	// shows and only writes under its new key (lib/state/plan-follow.ts).
@@ -491,7 +498,7 @@
 		>
 			{#if kind === 'desktop' && mode === 'text'}
 				<aside class="panel outline" aria-label={strings.outline.title}>
-					<OutlinePanel {app} />
+					<LazyMount when={true} load={loadOutline} props={{ app }} onfail={treeFailed} />
 				</aside>
 			{/if}
 			{#if phone}
@@ -506,21 +513,23 @@
 				     collapse state is the app's; the scroll and the selection are kept in `planViews`. -->
 					{#if app.phoneTab === 'plan'}
 						<div class="grow">
-							<OutlinePanel
-								{app}
-								showTitle={false}
-								views={planViews}
-								showResources={false}
-								add={app.readOnly
-									? undefined
-									: {
-											hasSelection: app.selectedTask !== null,
-											canSubtask: canAddSubtask(app.outline.byKey, app.selectedTask),
-											onadd: addFromPlan,
-										}}
-								ontext={openText}
-								ondetails={openPlanDetails}
-								selectOnly
+							<LazyMount
+								when={true}
+								load={loadPlanTab}
+								props={{
+									app,
+									view: planViews.tasks,
+									add: app.readOnly
+										? undefined
+										: {
+												hasSelection: app.selectedTask !== null,
+												canSubtask: canAddSubtask(app.outline.byKey, app.selectedTask),
+												onadd: addFromPlan,
+											},
+									ontext: openText,
+									ondetails: openPlanDetails,
+								}}
+								onfail={treeFailed}
 							/>
 						</div>
 					{/if}
@@ -639,7 +648,12 @@
 			closeLabel={strings.panels.outlineClose}
 			onclose={() => (app.outlineOpen = false)}
 		>
-			<OutlinePanel {app} showTitle={false} />
+			<LazyMount
+				when={app.outlineOpen}
+				load={loadOutline}
+				props={{ app, showTitle: false }}
+				onfail={treeFailed}
+			/>
 		</Sheet>
 	{/if}
 	<HealthLive {app} />

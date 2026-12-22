@@ -297,7 +297,7 @@
 					aria-expanded={row.expandable ? row.expanded : undefined}
 					aria-selected={selectedKey === n.key}
 					aria-labelledby={reveal
-						? `${uid}-t${n.textOnly ? ` ${uid}-x` : ''}${errorCount > 0 ? ` ${uid}-e` : found > 0 ? ` ${uid}-h` : ''}${actions ? ` ${uid}-d` : ''}`
+						? `${uid}-t${n.textOnly ? ` ${uid}-x` : ''}${errorCount > 0 ? ` ${uid}-e` : ''}${actions ? ` ${uid}-d` : ''}${found > 0 && errorCount === 0 ? ` ${uid}-h` : ''}`
 						: undefined}
 					tabindex={tabKey === n.key ? 0 : -1}
 					style:--indent="calc(var(--space-2) + {n.level - 1} * var(--space-4))"

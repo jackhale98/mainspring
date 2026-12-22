@@ -1,13 +1,14 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
 	What the inspector shows now (phase-2.md 9.3): the link that is selected, else the task that is
-	selected, else the person that is selected (a lazy chunk: ResourcePanel.svelte), else a hint to select one. Everything is read from the index and from the schedule the
+	selected, else the person that is selected (both lazy chunks), else a hint to select one. Everything is read from the index and from the schedule the
 	Gantt shows (`app.inspector.view`), so the details never disagree with the chart. A task or link
 	that has gone from the plan (an undo removed it) says so. The task's details mount once per
 	selected task (`selection.serial`), not per id, so naming a new task, which can set its id
 	(polish item 15), keeps the field that has the focus and never shows the task as gone.
 -->
 <script lang="ts">
+	import type { Component } from 'svelte';
 	import { finishScenario } from '../../lib/schedule/finish';
 	import { resolveLinks } from '../../lib/gantt/links';
 	import { findLink, linksOfTask } from '../../lib/inspector/links';
@@ -16,7 +17,9 @@
 	import LazyMount from '../app/LazyMount.svelte';
 	import { getInspector } from './context';
 	import LinkDetails from './LinkDetails.svelte';
-	import TaskDetails from './TaskDetails.svelte';
+
+	// eslint-disable-next-line @typescript-eslint/no-explicit-any
+	type Load = () => Promise<{ default: Component<any> }>;
 
 	const { app } = getInspector();
 
@@ -61,7 +64,7 @@
 			: null,
 	);
 	const lists = $derived(index && details ? linksOfTask(links, details.id, index, project) : null);
-	/** The selected person: their details are a chunk of their own (ResourcePanel.svelte). */
+	/** The selected person. */
 	const person = $derived(
 		app.selection.current?.kind === 'resource' ? app.selection.current.id : null,
 	);
@@ -81,20 +84,16 @@
 	const one = $derived(index && sel ? findLink(links, sel.pred, sel.succ, index, project) : null);
 </script>
 
-{#if sel}
-	{#if one}
-		<LinkDetails link={one} />
-	{:else}
-		<p class="hint">{S.dependency.missing}</p>
-	{/if}
-{:else if person !== null}
-	<!-- The person's details are a lazy chunk: a failed fetch says so, and retries (a second failure
-	     reloads the page, as the People views do: a browser remembers a failed import). -->
+<!-- The details of a task and of a person are lazy chunks, as a first load shows neither: a failed
+     fetch says so, and retries (a second failure reloads the page, as the People views do: a browser
+     remembers a failed import). -->
+{#snippet lazy(load: Load, props: Record<string, unknown>, id: unknown)}
 	{#key attempt}
 		<LazyMount
 			when
-			load={() => import('./ResourcePanel.svelte')}
-			props={{ id: person }}
+			{load}
+			{props}
+			{id}
 			onfail={() => {
 				failures++;
 				failed = true;
@@ -102,13 +101,23 @@
 		/>
 	{/key}
 	{#if failed}
-		<div class="failed" role="alert" data-testid="person-failed">
-			<p class="hint">{S.personLoadFailed}</p>
+		<div class="failed" role="alert" data-testid="{person === null ? 'task' : 'person'}-failed">
+			<p class="hint">{person === null ? S.taskLoadFailed : S.personLoadFailed}</p>
 			<button type="button" class="button" onclick={retry}>
 				{failures >= 2 ? strings.people.reload : strings.people.retry}
 			</button>
 		</div>
 	{/if}
+{/snippet}
+
+{#if sel}
+	{#if one}
+		<LinkDetails link={one} />
+	{:else}
+		<p class="hint">{S.dependency.missing}</p>
+	{/if}
+{:else if person !== null}
+	{@render lazy(() => import('./ResourcePanel.svelte'), { id: person }, null)}
 {:else if app.selectedTask === null}
 	<p class="hint">{app.inspector.peopleView ? S.personEmpty : S.empty}</p>
 	<button type="button" class="button" onclick={() => (app.inspector.projectOpen = true)}>
@@ -116,14 +125,16 @@
 	</button>
 {:else if details && lists && view}
 	<!-- One mount per selected task: a rename that changes its id keeps the fields (and the focus). -->
-	{#key app.selection.serial}
-		<TaskDetails
-			d={details}
-			model={view.model}
-			waitsFor={lists.waitsFor}
-			followedBy={lists.followedBy}
-		/>
-	{/key}
+	{@render lazy(
+		() => import('./TaskDetails.svelte'),
+		{
+			d: details,
+			model: view.model,
+			waitsFor: lists.waitsFor,
+			followedBy: lists.followedBy,
+		},
+		app.selection.serial,
+	)}
 {:else if !index || !view}
 	<p class="hint">{S.waiting}</p>
 {:else}

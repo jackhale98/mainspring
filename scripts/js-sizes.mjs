@@ -174,6 +174,10 @@ export const CHUNK_CAPS = [
 	// "Move to file…" in a task's and a person's details (phase-4.md 38): the sheet, its check and its
 	// copy; fetched by the first press of the button and by no first load (3,275 bytes on 2026-12-22).
 	{ name: 'move-file', pattern: /^MoveFileSheet\./, cap: 3_700, lazy: true },
+	// A selected task's details (phase-4.md 37 to 40) and the phone's Plan tab (38 to 42): a first load
+	// shows neither (11,483 and 4,290 bytes on 2026-12-22, when both left the first load).
+	{ name: 'task-details', pattern: /^TaskDetails\./, cap: 12_500, lazy: true },
+	{ name: 'plan-tab', pattern: /^PlanTab\./, cap: 4_800, lazy: true },
 	// "Which plan?" and the question about bytes that are not UTF-8 (T15): fetched when one is asked
 	// (976 bytes on 2026-11-30).
 	{ name: 'files-questions', pattern: /^FilesQuestions\./, cap: 1_300, lazy: true },

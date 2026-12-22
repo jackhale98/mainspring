@@ -327,7 +327,7 @@ test.describe('the number and link columns', () => {
 		await open(page);
 		const panel = await openDetails(page, info, 'task:design.sketch');
 		if (isPhone(info)) await openSettings(panel, 'waitsFor', 'followedBy');
-		const waits = panel.getByRole('heading', { name: 'Waits for' });
+		const waits = panel.getByRole('heading', { name: 'Waits for' }).last();
 		await waits.scrollIntoViewIfNeeded();
 		await expect(waits).toBeVisible();
 		// Each linked task: its name as the button, its id beside it.

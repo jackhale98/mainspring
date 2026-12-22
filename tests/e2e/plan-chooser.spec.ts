@@ -137,7 +137,12 @@ test('on a phone the plan name reads whole across the top, and its row opens the
 		const box = await chip(page).boundingBox();
 		const undo = await page.getByTestId('undo').boundingBox();
 		expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
-		expect(box?.width ?? 0).toBeGreaterThan(width - 60);
+		// The name's button fills the row, up to plan health's when the plan has findings (T35).
+		const health = page.getByTestId('health-button');
+		const end = (await health.count()) > 0 ? await health.boundingBox() : box;
+		const right = (box?.x ?? 0) + (box?.width ?? 0);
+		expect((end?.x ?? 0) + (end?.width ?? 0)).toBeGreaterThan(width - 30);
+		if (end !== box) expect((end?.x ?? 0) - right).toBeLessThanOrEqual(12);
 		expect(undo?.y ?? 0).toBeGreaterThanOrEqual((box?.y ?? 0) + (box?.height ?? 0));
 	}
 	await openChooser(page);

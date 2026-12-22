@@ -18,6 +18,7 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { READY_TIMEOUT_MS, deviceName, isTouch } from './lib/gantt-rig';
 import {
 	H8_LONE_PLAN,
+	openFinding,
 	openHealth,
 	openPlan,
 	openSample,
@@ -248,6 +249,7 @@ test('the Health list mid-scroll holds still, and a tapped finding opens its tas
 	const row = panel.locator(`[data-testid="finding"][data-key="${at.key}"]`);
 	await expect(row).toBeVisible();
 	const task = await row.getAttribute('data-task');
+	await openFinding(row);
 	await row.locator('button.task').tap();
 	await expect.poll(async () => (await selectionOf(page))?.id).toBe(task);
 	await shot('health-list-finding-tapped');
