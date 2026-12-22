@@ -14,7 +14,7 @@ export default defineConfig({
 		conditions: ['browser'],
 	},
 	test: {
-		include: ['src/**/*.test.ts', 'tests/**/*.test.ts'],
+		include: ['src/**/*.test.ts', 'tests/**/*.test.ts', 'relay/**/*.test.ts'],
 		// P4 of the patch-fidelity suite boots the engine; `npm run test:fidelity` runs it
 		// (vitest.fidelity.config.ts). Its text-only properties run here.
 		exclude: [

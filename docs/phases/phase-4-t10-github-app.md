@@ -40,80 +40,27 @@ On GitHub: your picture, Settings, Developer settings, GitHub Apps, **New GitHub
 GitHub's two sign-in addresses do not answer a web page directly, so a small worker passes those two
 calls on. It never sees a plan: the app reads and writes repositories at `api.github.com` itself.
 
-A worker of its own is simplest. In the Cloudflare dashboard: Workers & Pages, Create, Worker. Name it
-`mainspring-sign-in`, and replace its code with this:
+The worker is in this repository: `relay/worker.ts`, with its settings in `relay/wrangler.jsonc` and its
+tests in `relay/worker.test.ts`. It keeps no secret, stores nothing and logs nothing. Cloudflare builds
+it from the repository, so a later change to it deploys itself.
 
-```js
-// SPDX-License-Identifier: GPL-2.0-or-later
-// Relays GitHub's device-flow sign-in for Mainspring. Two routes, no storage, no logging.
-const ROUTES = {
-	'/github/login/device/code': {
-		to: 'https://github.com/login/device/code',
-		fields: ['client_id'],
-	},
-	'/github/login/oauth/access_token': {
-		to: 'https://github.com/login/oauth/access_token',
-		fields: ['client_id', 'device_code', 'grant_type', 'refresh_token'],
-	},
-};
+First, `CLIENT_ID` in `relay/wrangler.jsonc` on `main` must be the app's Client ID (public). Then, in the
+Cloudflare dashboard: Workers & Pages, **Create application**, **GitHub**, and choose `mainspring`.
 
-export default {
-	async fetch(request, env) {
-		const origin = request.headers.get('origin') ?? '';
-		const allowed = (env.ALLOWED_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-		if (!allowed.includes(origin)) return new Response(null, { status: 403 });
-		const headers = {
-			'access-control-allow-origin': origin,
-			'cache-control': 'no-store',
-			vary: 'origin',
-		};
-		const route = ROUTES[new URL(request.url).pathname];
-		if (!route) return new Response(null, { status: 404, headers });
-		if (request.method === 'OPTIONS') {
-			return new Response(null, {
-				status: 204,
-				headers: {
-					...headers,
-					'access-control-allow-methods': 'POST',
-					'access-control-allow-headers': 'accept, content-type',
-					'access-control-max-age': '86400',
-				},
-			});
-		}
-		if (request.method !== 'POST') return new Response(null, { status: 405, headers });
-		const text = await request.text();
-		if (text.length > 4096) return new Response(null, { status: 413, headers });
-		let sent;
-		try {
-			sent = JSON.parse(text);
-		} catch {
-			return new Response(null, { status: 400, headers });
-		}
-		if (sent?.client_id !== env.CLIENT_ID) return new Response(null, { status: 400, headers });
-		const body = {};
-		for (const f of route.fields) if (typeof sent[f] === 'string') body[f] = sent[f];
-		const answer = await fetch(route.to, {
-			method: 'POST',
-			headers: { accept: 'application/json', 'content-type': 'application/json' },
-			body: JSON.stringify(body),
-			redirect: 'manual',
-		});
-		return new Response(await answer.text(), {
-			status: answer.status,
-			headers: { ...headers, 'content-type': 'application/json' },
-		});
-	},
-};
-```
-
-In the worker's Settings, Variables and Secrets, add two plain-text variables:
-
-| Name | Value |
+| Setting | Value |
 | --- | --- |
-| `ALLOWED_ORIGINS` | `https://jackhale98.github.io` (no path and no final slash; more origins are separated by commas) |
-| `CLIENT_ID` | The app's Client ID |
+| Project name | `mainspring-sign-in` (it must match `relay/wrangler.jsonc`) |
+| Production branch | `main` |
+| Root directory | `relay` |
+| Build command | Leave empty |
+| Deploy command | `npx wrangler deploy` (the default) |
+| Build watch paths, if offered | `relay/*` |
 
-- [ ] Deploy it, and copy its address, for example `https://mainspring-sign-in.<you>.workers.dev`.
+- [ ] Save and Deploy, and copy the address, for example `https://mainspring-sign-in.<you>.workers.dev`.
+
+`ALLOWED_ORIGINS` in the same file is `https://jackhale98.github.io` (no path and no final slash). Change
+both values in the file, not in the dashboard: each deploy writes the file's values again.
+
 - [ ] Check that it answers, with your address and Client ID filled in:
 
 ```sh
@@ -123,7 +70,7 @@ curl -s -X POST https://mainspring-sign-in.<you>.workers.dev/github/login/device
 ```
 
 It should print a `device_code` and a `user_code`. `device_flow_disabled` means the Device Flow box in
-step 1 is off. An empty answer means the origin or the Client ID does not match the worker's variables.
+step 1 is off. An empty answer means the origin or the Client ID does not match `relay/wrangler.jsonc`.
 
 ## 3. Tell the build
 
@@ -162,7 +109,7 @@ The same app carries on: keep its Client ID, and nobody has to install or approv
 flow has no callback address, so GitHub does not tie the sign-in to the site's address.
 
 - [ ] In the app's settings, change the Homepage URL.
-- [ ] In the worker, add the new address to `ALLOWED_ORIGINS`, and keep the old one until everyone has moved.
+- [ ] In `relay/wrangler.jsonc`, add the new address to `ALLOWED_ORIGINS` (after a comma), and keep the old one until everyone has moved.
 - [ ] In the Mainspring repository, set the custom domain for Pages, and change `MAINSPRING_BASE` in
       `.github/workflows/pages.yml` from `/mainspring/` to `/`.
 - [ ] The worker can stay at its `workers.dev` address. If it moves, change `PUBLIC_GITHUB_RELAY_ORIGIN`.

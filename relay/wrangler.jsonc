@@ -1,0 +1,17 @@
+// The sign-in relay (relay/worker.ts), a worker of its own beside the static site.
+// Deploy: `npx wrangler deploy` in this folder, or Workers Builds with "relay" as the root directory.
+{
+	"name": "mainspring-sign-in",
+	"main": "worker.ts",
+	"compatibility_date": "2026-10-01",
+	"workers_dev": true,
+	"preview_urls": false,
+	// Tokens pass through: nothing is logged.
+	"observability": { "enabled": false },
+	"vars": {
+		// No path and no final slash; more origins are separated by commas.
+		"ALLOWED_ORIGINS": "https://jackhale98.github.io",
+		// The GitHub App's Client ID. Public: it is in the app's own code too.
+		"CLIENT_ID": "",
+	},
+}
