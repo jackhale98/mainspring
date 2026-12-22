@@ -76,6 +76,22 @@ Done when:
    the status date.
 3. A booking that TaskJuggler would refuse is refused before it is written, with a sentence.
 
+### Release 4a: Ask for updates
+
+Added by the user on 2026-12-22, right after Tracking (ADR-0024, proposed).
+
+- "Ask for updates" lists the people with work that is late, running or due soon, each with Email and Copy link.
+- The link opens a small page with that person's tasks. It works without an account, and its reply is a link too.
+- The manager reviews a reply and accepts it. The list says who has answered.
+
+Done when:
+
+1. A link holds one person's tasks and nothing about anybody else's, and stays under 2,000 characters on every golden plan.
+2. The page makes no request with the link's data in it, loads no engine, and works without a connection once it is open.
+3. An accepted reply is one edit and one Undo; it changes only tasks that were sent, and only the ones ticked.
+4. A reply already taken in, one from an older round, and a task whose progress changed since are marked and start unticked.
+5. A cut, changed or made-up link never changes the plan, and says what is wrong.
+
 ### Release 5: Scenarios and baseline
 
 - "Start tracking against this plan" keeps today's plan as the baseline and adds a scenario "Actual".
@@ -99,8 +115,8 @@ that matches native output.
 
 ### 3.1 In
 
-The six releases, and ADR-0022 (board and My work) and ADR-0023 (tracking, scenarios, schema v4). ADR-0021 is accepted
-with the details of 5.2. The next free ADR number is 0022.
+The six releases and 4a, and ADR-0022 (board and My work), ADR-0023 (tracking, scenarios, schema v4) and ADR-0024 (ask for updates). ADR-0021 is accepted
+with the details of 5.2. The next free ADR number is 0025.
 
 ### 3.2 Already there, so not built again
 
@@ -448,6 +464,9 @@ Every UI task ships unit tests, an e2e spec and phone screenshots with it.
 | T11 | ADR-0023; schema v4 contract, serializer, new golden plans, one recording | `engine-specialist`; `fixture-maker`; **user** approves the recording | `src/engine/protocol.ts`, `engine/bridge/serialize.rb`, `engine/golden/` | Decisions 7 to 9 |
 | T12 | `addBooking`, `removeBooking` | `grammar-specialist`; `reviewer` | `src/lib/tjp/edit/bookings*.ts`, `index/types.ts` | T11 contract |
 | T13 | Badges, status date control, Record work on the lanes | `ui-builder` | `src/lib/work/items.ts`, `lib/gantt/paint/bars.ts`, `components/resources/Lanes.svelte` | T11, T12 |
+| T23 | Interface PR: the link's format, `ask`, `reply` and the round's store; limits and a fuzz test | Main session; `reviewer` | `src/lib/updates/{types,codec,round}.ts` | T12, T13; ADR-0024 accepted |
+| T24 | The page `/update/`: the tasks, the answers kept, Send back | `ui-builder` | `src/pages/update/`, `src/components/updates/` | T23 |
+| T25 | Ask for updates, the review of a reply, one edit | `ui-builder`; `reviewer` | `src/components/updates/`, `src/lib/updates/apply.ts` | T23 |
 | T14 | `shownScenario` in every view, no visible change | `ui-builder` | the callers of `finishScenario` | T11 |
 | T15 | `addScenario`, `scenario` on `setAttr` and `removeAttr` | `grammar-specialist`; `reviewer` | `src/lib/tjp/edit/{scenarios,task-attrs,task-attrs-timing}.ts` | T11 contract |
 | T16 | Switcher, Start tracking, ghosts, compare list | `ui-builder` | `src/lib/schedule/scenarios.ts`, `components/scenarios/`, `lib/gantt/{model,preview}.ts` | T14, T15 |
@@ -468,6 +487,7 @@ At most three tracks. An interface is merged before its consumers start.
 | 2 | T7 | T9 | T8 finished | **Release 2** after T7 |
 | 3 | T10 | T11 contract, then serializer | T12 once the contract is merged | **Release 3** after T10 |
 | 4 | T13 | T11 recorded | T15 | **Release 4** after T13 |
+| 4a | T23, then T24 and T25 | | T15 finished | **Release 4a** after T25 |
 | 5 | T14, T16 | | T17 | **Release 5** after T16 |
 | 6 | T18 | | fixes | **Release 6** after T18, then the gate |
 
