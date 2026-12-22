@@ -136,8 +136,8 @@
 #   Task with the scenario index, which is how TaskJuggler calls them from
 #   other objects (Task#method_missing, reports/MspXmlRE.rb:205).
 # - TaskScenarioResult.recorded: the task's Booking objects (Booking.rb) for
-#   the scenario, as TaskScenario#findBookings picks them (2747-2758: a
-#   scenario below the tracking scenario uses the tracking scenario's), from
+#   the scenario, as TaskScenario#findBookings picks them (2747-2758: a leaf
+#   scenario below the tracking scenario uses its parent's), from
 #   `booking` in the task or in the person (TjpSyntaxRules.rb:4762-4772,
 #   5989-6010; both land in the task's 'booking' attribute). The intervals are
 #   the written ones; which of their slots were booked depends on `sloppy` and

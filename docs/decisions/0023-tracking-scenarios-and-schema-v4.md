@@ -24,14 +24,15 @@ Extends ADR-0002, ADR-0007 and ADR-0014. Related: ADR-0022.
    badge compares the numbers and does not read a group's `gauge`.
 4. **`recorded` is what the `booking` lines say,** per person, merged. With `sloppy` a line spans nights and leave. The hours
    worked are these intervals cut with `bookings`; the lines cannot be found again from the hours, so the lines are sent.
-   A scenario below the tracking scenario shows the bookings it inherits.
+   Of the scenarios below the tracking scenario, only those with none below them inherit bookings, each from the one above it.
 5. **A limit has the interval TaskJuggler counts in,** moved to midnight, the week's start or the first of the month. It may
    start before the plan. A cap drawn from it then starts over when the scheduler's does.
 6. **The baseline is the plan as it stands** (decision 7). Later changes go to a scenario "Actual" below it.
 7. **The app never writes `trackingscenario`** (decision 8). It would move all past work without bookings to after today.
    A plan that has one is respected.
 8. **The goldens are recorded once for v4** (decision 9), on Ruby 3.4.1, after a script has shown that every v3 field,
-   message and date is unchanged. The recorder now also compares `expectedComplete` and `gauge` with tj3's own report.
+   message and date is unchanged. The recorder now also compares `gauge` with tj3's own report, and
+   the whole percents of `expectedComplete` for tasks without a recorded value (engine/golden/README.md).
 
 ## Consequences
 

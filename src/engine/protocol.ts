@@ -171,7 +171,9 @@ export interface ProjectInfo {
 	/**
 	 * v4. The id of the scenario `trackingscenario` names, or null. TaskJuggler plans it and every
 	 * scenario below it in projection mode: nobody is booked before `now` except by `booking`
-	 * lines, and the scenarios below it use its bookings.
+	 * lines. Of the scenarios below it, only those with no scenario below themselves inherit
+	 * bookings, each from the scenario right above it; one in the middle has only its own. The id
+	 * may name a scenario that is not active, and then no task has a result for it.
 	 */
 	trackingScenario: string | null;
 }
@@ -273,7 +275,8 @@ export interface TaskScenarioResult {
 	 * calcTaskCompletion (TaskScenario.rb:2439-2474). Not rounded. A task without subtasks: 100
 	 * when it ended by `now`, 0 when it has not started, else the share of its effort booked before
 	 * `now`, or of its calendar time for a length or duration task. It never reads the task's own
-	 * `complete`.
+	 * `complete`. More than 100 when more work is recorded than the task's effort (TaskJuggler only
+	 * warns): show at most 100.
 	 *
 	 * A group: the average of its direct children, where a child counts with its recorded
 	 * `complete` when it has one and with its calculated value otherwise. So a group's number is
@@ -293,8 +296,8 @@ export interface TaskScenarioResult {
 	gauge: TaskGauge;
 	/**
 	 * v4. The work the plan's `booking` lines record for this task in this scenario, one entry per
-	 * person, in resource pre-order; [] when there are none. A scenario below the tracking scenario
-	 * shows the bookings it inherits. The intervals are the lines' own, so with `sloppy` they span
+	 * person, in resource pre-order; [] when there are none. A scenario that inherits its bookings
+	 * (`ProjectInfo.trackingScenario`) shows those. The intervals are the lines' own, so with `sloppy` they span
 	 * nights, weekends and leave: the slots actually worked are these intervals cut with the
 	 * task's `ScheduleResult.bookings` of the same person. `bookings` holds what the lines and the
 	 * scheduler booked together; this is only what was written down.

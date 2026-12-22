@@ -148,6 +148,17 @@ describe.skipIf(!REQUIRED && !fs.existsSync(ENGINE))('bookings on the engine', (
 		]);
 	});
 
+	it('only the last scenarios below the tracking one inherit the record', async () => {
+		const scenarios =
+			'  scenario plan "P" { scenario mid "M" { scenario deep "D" } scenario leaf "L" }\n  trackingscenario plan\n';
+		const base = head('UTC', '2026-03-14', scenarios) + TASK;
+		const r = await schedule(edited(base, record({ start: '2026-03-02', end: '2026-03-04' })));
+		expect(errorIds(r)).toEqual([]);
+		const of = r.tasks[0]?.scenarios ?? {};
+		const has = Object.entries(of).map(([id, s]) => `${id} ${s.recorded.length}`);
+		expect(has.sort()).toEqual(['deep 0', 'leaf 1', 'mid 0', 'plan 1']);
+	});
+
 	it('someone who is not allocated to the task can have worked on it', async () => {
 		const base = `${head('UTC', '2026-03-14')}resource bob "Bob"\n${TASK}`;
 		const r = await schedule(

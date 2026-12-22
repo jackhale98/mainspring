@@ -175,6 +175,7 @@ describe('the rules of protocol.ts, on every golden', () => {
 						leaves++;
 						const expected = s.expectedComplete ?? Number.NaN;
 						const recorded = s.complete ?? expected;
+						// Above 100 only where more work is recorded than the effort; no golden plan has that.
 						expect(expected >= 0 && expected <= 100, where).toBe(true);
 						expect(s.gauge, where).toBe(
 							recorded > expected ? 'ahead' : recorded < expected ? 'behind' : 'on',
