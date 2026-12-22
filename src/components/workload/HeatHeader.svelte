@@ -68,7 +68,7 @@
 				style:width="{(g.c1 - g.c0) * colWidth}px"
 			>
 				{#if g.show}<span class="label"
-						>{g.name}{#if g.year !== ''}<span class="year"> {g.year}</span>{/if}</span
+						>{g.name}{#if g.year !== ''}<span class="year">{g.year}</span>{/if}</span
 					>{/if}
 			</div>
 		{/each}
@@ -118,6 +118,7 @@
 		white-space: nowrap;
 	}
 	.year {
+		margin-inline-start: 0.3em;
 		color: var(--color-gantt-text-faint);
 		font-style: italic;
 	}

@@ -505,7 +505,7 @@ At most three tracks. An interface is merged before its consumers start.
 | 3 | T10 | T11 contract, then serializer | T12 once the contract is merged | **Release 3** after T10 |
 | 4 | T13 | T11 recorded | T15 | **Release 4** after T13 |
 | 4d | T26, then T27 | | T13 finished | **Release 4d**, after each step |
-| 4a | T23, then T24 and T25 | | T15 finished | **Release 4a** after T25 |
+| 4a | T23, then T24 and T25 | | T27 finished | **Release 4a** after T25 |
 | 5 | T14, T16 | | T17 | **Release 5** after T16 |
 | 6 | T18 | | fixes | **Release 6** after T18, then the gate |
 

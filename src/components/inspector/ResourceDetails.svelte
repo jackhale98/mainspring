@@ -471,12 +471,11 @@
 		gap: var(--space-3);
 		margin-block-start: var(--space-3);
 	}
-	/* Under the group's list, in the fields' column (Field.svelte, `data-beside`). */
+	/* Under the group's list, across the panel: the fields' column is too narrow for both. */
 	.person[data-beside] > .order {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
-		margin-block-start: calc(-1 * var(--space-2));
-		margin-inline-start: calc(6.5rem + var(--space-3));
+		margin-block-start: 0;
 	}
 	.order .button {
 		padding-inline: var(--space-3);

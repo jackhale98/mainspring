@@ -260,6 +260,7 @@
 		background: var(--color-row-hover);
 	}
 	.counts.plain {
+		min-block-size: 0;
 		padding: 0;
 		border: 0;
 		background: transparent;
@@ -291,9 +292,6 @@
 		.counts,
 		.retry {
 			min-block-size: var(--size-tap);
-		}
-		.counts.plain {
-			min-block-size: 0;
 		}
 	}
 	/* The browser centres a popover (fixed, inset 0, auto margins); keep that, set the size. */
