@@ -24,6 +24,10 @@ open. Related: ADR-0019, ADR-0020, ADR-0022, ADR-0023.
    open in another browser than the one that has the plan.
 5. **Nothing is applied without a look.** The app shows each answer beside the value sent and the value now. Accepting writes one
    edit with one Undo, through the edit API. A reference that is no task of the plan is named and skipped.
+   A plan of several files works the same: a task is known by its full id, whichever file it is in, and one accepted reply may
+   change several files. A task moved to another file is still found; one whose id changed is named as not found. A task from a
+   file that is included more than once shares its text with its copies, so it is marked and starts unticked. The edit API takes one
+   intent at a time today; taking several as one edit is part of this work.
 6. **Older and repeated replies** are found by the round and the values sent: a reply already taken in, an older round, or a task
    whose progress changed since is marked and starts unticked.
 7. **The round is kept in the manager's browser,** per plan: who was asked, when, and who answered. The plan's text gets only

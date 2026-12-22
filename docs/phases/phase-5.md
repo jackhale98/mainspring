@@ -88,7 +88,8 @@ Done when:
 
 1. A link holds one person's tasks and nothing about anybody else's, and stays under 2,000 characters on every golden plan.
 2. The page makes no request with the link's data in it, loads no engine, and works without a connection once it is open.
-3. An accepted reply is one edit and one Undo; it changes only tasks that were sent, and only the ones ticked.
+3. An accepted reply is one edit and one Undo, also when its tasks are in several files; it changes only tasks that were
+   sent, and only the ones ticked.
 4. A reply already taken in, one from an older round, and a task whose progress changed since are marked and start unticked.
 5. A cut, changed or made-up link never changes the plan, and says what is wrong.
 
@@ -464,7 +465,7 @@ Every UI task ships unit tests, an e2e spec and phone screenshots with it.
 | T11 | ADR-0023; schema v4 contract, serializer, new golden plans, one recording | `engine-specialist`; `fixture-maker`; **user** approves the recording | `src/engine/protocol.ts`, `engine/bridge/serialize.rb`, `engine/golden/` | Decisions 7 to 9 |
 | T12 | `addBooking`, `removeBooking` | `grammar-specialist`; `reviewer` | `src/lib/tjp/edit/bookings*.ts`, `index/types.ts` | T11 contract |
 | T13 | Badges, status date control, Record work on the lanes | `ui-builder` | `src/lib/work/items.ts`, `lib/gantt/paint/bars.ts`, `components/resources/Lanes.svelte` | T11, T12 |
-| T23 | Interface PR: the link's format, `ask`, `reply` and the round's store; limits and a fuzz test | Main session; `reviewer` | `src/lib/updates/{types,codec,round}.ts` | T12, T13; ADR-0024 accepted |
+| T23 | Interface PR: the link's format, `ask`, `reply` and the round's store; limits and a fuzz test; several intents as one edit | Main session; `reviewer` | `src/lib/updates/{types,codec,round}.ts`, `src/lib/state/edits*.ts` | T12, T13; ADR-0024 accepted |
 | T24 | The page `/update/`: the tasks, the answers kept, Send back | `ui-builder` | `src/pages/update/`, `src/components/updates/` | T23 |
 | T25 | Ask for updates, the review of a reply, one edit | `ui-builder`; `reviewer` | `src/components/updates/`, `src/lib/updates/apply.ts` | T23 |
 | T14 | `shownScenario` in every view, no visible change | `ui-builder` | the callers of `finishScenario` | T11 |
