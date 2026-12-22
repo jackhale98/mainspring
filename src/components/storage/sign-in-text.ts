@@ -19,5 +19,7 @@ export function problemText(p: SignInProblem): string {
 			return S.device.denied;
 		case 'expired':
 			return S.device.expired;
+		case 'lost':
+			return S.choose.lost;
 	}
 }

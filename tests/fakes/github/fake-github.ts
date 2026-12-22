@@ -32,7 +32,7 @@ import { makeCommit, type Bytes, type Signature } from './git';
 import { routeApi, type Api } from './routes';
 import { GitRepo, type FileRef } from './store';
 
-export type FakeEndpoint = GitHubEndpointName | 'deviceCode' | 'accessToken';
+export type FakeEndpoint = GitHubEndpointName | 'deviceCode' | 'accessToken' | 'ways';
 export type Files = Readonly<Record<string, string | Bytes | null>>;
 
 export interface FakeGitHubOptions {
@@ -594,7 +594,11 @@ export class FakeGitHub {
 			if (rec.method !== 'POST') return this.json(404, { message: 'Not Found' });
 			return this.json(
 				200,
-				relayName === 'deviceCode' ? this.device.code(body) : this.device.token(body),
+				relayName === 'ways'
+					? { web: this.device.web }
+					: relayName === 'deviceCode'
+						? this.device.code(body)
+						: this.device.token(body),
 			);
 		}
 		if (match === null) return this.json(404, { message: 'Not Found' });

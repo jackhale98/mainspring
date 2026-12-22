@@ -118,7 +118,7 @@ export async function startDeviceFlow(d: DeviceDeps, signal?: AbortSignal): Prom
 				if (!isStorageFailure(e)) throw e;
 				return { status: 'failed', error: e.error };
 			}
-			if (!('error' in reply)) return finish(d, reply, w);
+			if (!('error' in reply)) return keepTokens(d, reply, w);
 			switch (reply.error) {
 				case 'authorization_pending':
 					w.onState?.('pending');
@@ -143,7 +143,12 @@ export async function startDeviceFlow(d: DeviceDeps, signal?: AbortSignal): Prom
 	return { userCode, verificationUri: DEVICE_VERIFICATION_URL, expiresAt, wait };
 }
 
-async function finish(d: DeviceDeps, t: Tokens, w: DeviceWait): Promise<DeviceOutcome> {
+/** Names the account of new tokens and keeps them (either flow; web-flow.ts). */
+export async function keepTokens(
+	d: DeviceDeps,
+	t: Tokens,
+	w: Pick<DeviceWait, 'keep' | 'signal'>,
+): Promise<Extract<DeviceOutcome, { status: 'signed-in' | 'failed' }>> {
 	const at = d.now();
 	const signal = w.signal ? { signal: w.signal } : {};
 	try {

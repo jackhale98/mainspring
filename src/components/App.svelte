@@ -60,9 +60,15 @@
 	import { followPlan } from '../lib/state/plan-follow';
 	import { AppUpdates } from '../lib/state/updates.svelte';
 	import { sitePath } from '../lib/site-path';
+	import { takeSignInReturn } from '../lib/state/sign-in-return';
 	import { trackInputModality } from '../lib/ui/input-modality';
 	import type { SourceRange } from '../lib/tjp/index';
 
+	// Back from GitHub's sign-in page: its answer is taken out of the address before anything reads it.
+	const returned = takeSignInReturn({
+		url: location.href,
+		replace: (url) => history.replaceState(history.state, '', url),
+	});
 	const params = new URLSearchParams(location.search);
 	// End-to-end tests only: with ?hooks=edits the hook's module is fetched at once, and the runner
 	// is built on its idle timers, which the hook can hold (edit-hooks.ts). Otherwise nothing loads.
@@ -126,6 +132,23 @@
 			if (!phone && mode !== 'text' && people.view === 'gantt') people.setView('resources');
 		},
 	};
+
+	// The GitHub sheet goes on where it was once a plan is open (Save to GitHub… is about that plan).
+	let resumed = returned === null;
+	$effect(() => {
+		if (resumed || app.workspace === null || returned === null) return;
+		resumed = true;
+		const p = returned.pending;
+		app.githubAsk = {
+			mode: p?.mode ?? 'open',
+			...(p?.location ? { location: p.location } : {}),
+			returned,
+			// Reconnect: the plan's sync found no sign-in when it started, and asks again now.
+			done: (ok) => {
+				if (ok && p?.mode === 'reconnect') void app.sync?.reconnect();
+			},
+		};
+	});
 
 	/** What the phone's Plan tab keeps while it is unmounted (OutlineTree `view`). */
 	const planViews = { tasks: newOutlineView() };

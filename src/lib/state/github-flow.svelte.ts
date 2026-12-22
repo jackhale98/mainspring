@@ -19,7 +19,7 @@ import type { AccountInfo } from '../storage/store-types';
 import type { GitHubLocation } from '../storage/types';
 import { githubStrings as G } from '../strings-github';
 import { PickState, type PickApp } from './github-pick.svelte';
-import { SignInState } from './github-signin.svelte';
+import { SignInState, type SignInDeps } from './github-signin.svelte';
 import type { GitHubAsk } from './github-ask';
 
 export type FlowStep = 'sign-in' | 'repos' | 'place' | 'working' | 'plan';
@@ -27,6 +27,8 @@ export type FlowStep = 'sign-in' | 'repos' | 'place' | 'working' | 'plan';
 export interface FlowDeps {
 	readonly app: PickApp & { readonly edits: { say(message: string): void } | null };
 	readonly client: () => Promise<GitHubClient>;
+	/** Leaving for GitHub's sign-in page (github-signin.svelte.ts `SignInDeps.web`). */
+	readonly web?: Pick<NonNullable<SignInDeps['web']>, 'leave' | 'page'>;
 }
 
 export class GitHubFlow {
@@ -52,6 +54,15 @@ export class GitHubFlow {
 			signedIn: (a, repos) => this.#signedIn(a, repos),
 			...(ask.mode === 'reconnect' && loc
 				? { expect: { account: loc.account, repo: `${loc.owner}/${loc.repo}` } }
+				: {}),
+			...(deps.web
+				? {
+						web: {
+							...deps.web,
+							ask: { mode: ask.mode, location: loc ?? null },
+							login: () => this.reconnectLogin,
+						},
+					}
 				: {}),
 		});
 		this.pick = new PickState({
@@ -93,7 +104,7 @@ export class GitHubFlow {
 				this.reconnectLogin = null;
 			}
 		}
-		await this.sign.load();
+		await (this.#ask.returned ? this.sign.finishWeb(this.#ask.returned) : this.sign.load());
 	}
 
 	/** Continue as an account that is signed in already. */

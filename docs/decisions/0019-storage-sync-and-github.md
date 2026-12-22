@@ -42,7 +42,8 @@ ADR-0002 #13, ADR-0003 #1, ADR-0008 #1 and #3, ADR-0018 (`changesSince`), ADR-00
    - "Use a token instead" takes a fine-grained personal token. It needs no worker. Both options
      feed the same token store and transport.
    - A sign-in is kept on this device by default. A session-only option is offered.
-   - The web flow with PKCE is for later.
+   - The web flow with PKCE is for later. **Amended 2026-12-22 (user): it is the default now**, see the
+     amendment at the end.
 
 3. **Transport (18.3).** The app calls the REST Git Data API from the page. Plan content never
    passes through a proxy, and no clone is made on a phone. A commit writes new blobs, a tree and a
@@ -161,3 +162,19 @@ engine build and, for a plan whose `now` comes from the clock, the same day. ADR
 A plan on GitHub can switch and create branches, and open and bring back past versions, before Phase 5 (Phase 4 spec,
 section 44, T42). Decision 3's table gains `GET /repos/{o}/{r}/commits` and `POST /repos/{o}/{r}/git/refs`. Decision 10
 is unchanged: a version that is brought back is a new commit, and Mainspring never force-pushes.
+
+## Amendment 2026-12-22: sign-in on GitHub's own page (user)
+
+"Sign in with GitHub" goes to GitHub's page and comes back (the web flow with PKCE), instead of showing a code to
+copy (Phase 4 spec, section 45). This replaces the same day's amendment to decision 2: **the relay holds the
+app's client secret again**, because GitHub asks for one to exchange the web page's code, with PKCE too, and to
+renew tokens that came from it.
+
+- **Why.** Nothing to copy; and GitHub advises against the device flow where a browser is at hand, because anyone
+  can start one in the app's name and talk a person into entering the code.
+- **The secret** is a Cloudflare secret, saved by the app's owner, in no file and no build. The relay sends it to
+  github.com only. On its own it opens no repository: it is good only together with a person's one-time code, which
+  GitHub sends to the app's own address, or with a stolen refresh token. GitHub allows two at a time, so it can
+  be replaced without signing anyone out.
+- **The device flow stays** as "Sign in with a code instead", and is used where the relay has no secret. It goes once
+  the web flow has worked on a phone's home-screen app.

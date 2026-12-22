@@ -22,6 +22,7 @@
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { LayoutState } from '../../lib/state/layout.svelte';
 	import { Online } from '../../lib/state/online.svelte';
+	import { sitePath } from '../../lib/site-path';
 	import { githubStrings as G } from '../../lib/strings-github';
 	import Sheet from '../Sheet.svelte';
 	import GitHubPlace from './GitHubPlace.svelte';
@@ -45,6 +46,12 @@
 	const client = () =>
 		import('../../lib/storage/github/github-shared').then((m) => m.githubClient());
 
+	/** The app's own page is the callback address the GitHub App lists: its path, with no query. */
+	const web = {
+		leave: (url: string) => app.reloadPage(url),
+		page: () => ({ uri: new URL(sitePath('app/'), location.origin).href, search: location.search }),
+	};
+
 	/** The flow of the ask now, kept while the sheet slides away. */
 	let flow = $state.raw<GitHubFlow | null>(null);
 	$effect(() => {
@@ -53,7 +60,7 @@
 		untrack(() => {
 			flow?.close();
 			detent = 'full';
-			const made = new GitHubFlow(ask, { app, client }, () => {
+			const made = new GitHubFlow(ask, { app, client, web }, () => {
 				// Only the ask this flow is for: a newer one is not cleared by an older flow's end.
 				if (app.githubAsk === ask) app.githubAsk = null;
 			});
@@ -81,6 +88,13 @@
 			void tick().then(() => top?.querySelector<HTMLButtonElement>('[data-plan-choice]')?.focus());
 	});
 </script>
+
+<svelte:window onpageshow={() => flow?.sign.cameBack()} />
+<svelte:document
+	onvisibilitychange={() => {
+		if (document.visibilityState === 'visible') flow?.sign.cameBack();
+	}}
+/>
 
 <Sheet
 	open={app.githubAsk !== null}

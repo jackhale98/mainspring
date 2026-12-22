@@ -1409,3 +1409,23 @@ Two endpoints join the table in ADR-0019 #3: `GET /repos/{o}/{r}/commits` (with 
 Done when: unit tests cover the provider calls against the fake GitHub; an end-to-end test on a desktop and a phone
 switches a branch with unsent changes and finds them again, makes a branch, opens a past version and brings it
 back; screenshots; a `reviewer` pass, as this is sync work.
+
+## 45. Sign in on GitHub's own page (user, 2026-12-22)
+
+"Sign in with GitHub" goes to GitHub's page, where the person approves, and comes back to the step they were at (ADR-0019,
+amendment of the same day). It is the web flow with PKCE (`web-flow.ts`).
+
+- **Which way.** The app asks the relay whether it holds the client secret (`/github/login/ways`). If not, the button shows
+  a code as before. So the change can go live before the secret exists, and saving it switches the sign-in over.
+- **Going.** What autosave holds is stored first (`AppState.reloadPage`). The tab keeps the state and the verifier, what the
+  sheet was asked for and the address (`sign-in-return.ts`, `sessionStorage`; neither is a token).
+- **Coming back.** The code leaves the address before anything else runs. The sheet opens again where it was: repositories
+  for Open and Save, and Reconnect lets the plan's sync go on. An answer with another `state`, too old, or in a
+  browser that did not ask is not exchanged, and the sheet says so.
+- **"Sign in with a code instead"** stays until the home-screen app on an iPhone is known to come back.
+
+## 46. A task's links, tidied (user, 2026-12-22)
+
+"Waits for" and "Followed by" are plain lists. A row is the other task: its name, which opens it, when it runs, its id, and
+its gap when the link has one. The arrow at the end opens the options: the gap, "Link details" and Remove. A link has
+the same options from both of its ends (before, only from the task that waits). Each list ends with its Add button.

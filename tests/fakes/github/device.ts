@@ -66,6 +66,9 @@ function userCodeOf(n: number): string {
 
 export class DeviceFlows {
 	readonly flows: DeviceFlow[] = [];
+	/** The relay holds the client secret: the web flow works (web-flow.ts). */
+	web = false;
+	private readonly codes = new Map<string, { challenge: string; uri: string; as: Approval }>();
 	private readonly queue: DeviceOutcome[] = [];
 
 	constructor(private readonly deps: DeviceDeps) {}
@@ -98,6 +101,38 @@ export class DeviceFlows {
 		this.queue.push(...outcomes);
 	}
 
+	/**
+	 * GitHub's web page: the person approves the address the app sent them to, and gets the address they
+	 * are sent back to; with `deny`, the one GitHub uses for a refusal.
+	 */
+	authorize(url: string, o: Approval & { readonly deny?: boolean } = {}): string {
+		const q = new URL(url).searchParams;
+		const uri = q.get('redirect_uri') ?? '';
+		if (q.get('client_id') !== this.deps.clientId || uri === '')
+			throw new Error('fake GitHub: 404');
+		const back = new URL(uri);
+		back.searchParams.set('state', q.get('state') ?? '');
+		const { deny, ...as } = o;
+		if (deny) back.searchParams.set('error', 'access_denied');
+		else {
+			const code = createHash('sha1').update(`web-${this.codes.size}`).digest('hex').slice(0, 20);
+			this.codes.set(code, { challenge: q.get('code_challenge') ?? '', uri, as });
+			back.searchParams.set('code', code);
+		}
+		return back.href;
+	}
+
+	private exchange(body: Record<string, unknown>): AccessTokenResponse | { error: string } {
+		if (!this.web) return { error: 'incorrect_client_credentials' };
+		const code = String(body['code']);
+		const c = this.codes.get(code);
+		this.codes.delete(code);
+		const hash = createHash('sha256').update(String(body['code_verifier'])).digest('base64url');
+		if (!c || c.challenge !== hash) return { error: 'bad_verification_code' };
+		if (c.uri !== body['redirect_uri']) return { error: 'redirect_uri_mismatch' };
+		return this.response(this.deps.mint(c.as));
+	}
+
 	code(body: Record<string, unknown>): DeviceCodeResponse | { error: string } {
 		if (body['client_id'] !== this.deps.clientId) return { error: 'incorrect_client_credentials' };
 		const n = this.flows.length + 1;
@@ -123,6 +158,7 @@ export class DeviceFlows {
 	token(body: Record<string, unknown>): AccessTokenResponse | { error: string; interval?: number } {
 		if (body['client_id'] !== this.deps.clientId) return { error: 'incorrect_client_credentials' };
 		const grant = body['grant_type'];
+		if (body['code'] !== undefined) return this.exchange(body);
 		if (grant === 'refresh_token') {
 			const rt = body['refresh_token'];
 			const minted = typeof rt === 'string' ? this.deps.refresh(rt) : null;

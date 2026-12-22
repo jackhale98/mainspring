@@ -39,7 +39,7 @@ test('Sign out takes the account off this device', async ({ page }) => {
 	await expect(signIn(page)).toHaveAttribute('data-screen', 'accounts');
 	await expect(signIn(page).getByRole('button', { name: 'Continue as octo' })).toBeVisible();
 	await signIn(page).getByRole('button', { name: 'Sign out octo' }).click();
-	await expect(signIn(page)).toHaveAttribute('data-screen', 'token');
+	await expect(signIn(page)).toHaveAttribute('data-screen', /^(token|choose)$/);
 	await expect(signIn(page).getByRole('button', { name: 'Continue as octo' })).toHaveCount(0);
 	// Still signed out after a reload.
 	await page.reload();
@@ -47,7 +47,7 @@ test('Sign out takes the account off this device', async ({ page }) => {
 		timeout: READY_TIMEOUT_MS,
 	});
 	await openSheet(page, 'open-github');
-	await expect(signIn(page)).toHaveAttribute('data-screen', 'token');
+	await expect(signIn(page)).toHaveAttribute('data-screen', /^(token|choose)$/);
 });
 
 test('a session-only sign-in is gone after a reload', async ({ page }) => {
@@ -61,7 +61,7 @@ test('a session-only sign-in is gone after a reload', async ({ page }) => {
 		timeout: READY_TIMEOUT_MS,
 	});
 	await openSheet(page, 'open-github');
-	await expect(signIn(page)).toHaveAttribute('data-screen', 'token');
+	await expect(signIn(page)).toHaveAttribute('data-screen', /^(token|choose)$/);
 });
 
 test('Reconnect after a revoked token leads to signing in again, and the plan syncs', async ({
@@ -129,6 +129,54 @@ test('Reconnect with the wrong account says so and keeps the sheet open', async 
 	await sheet(page).getByRole('button', { name: 'Close' }).click();
 	await expect(sheet(page)).toBeHidden();
 	await expect(chip(page)).toBeVisible();
+});
+
+test('signing in on GitHub’s own page comes back to the same step, where the build has a relay', async ({
+	page,
+	github,
+}, info) => {
+	github.device.web = true;
+	// GitHub's page: the person approves, and is sent back to the app.
+	const asked: string[] = [];
+	await page.route('https://github.com/login/oauth/authorize?*', async (route) => {
+		asked.push(route.request().url());
+		const deny = asked.length === 1;
+		const to = github.device.authorize(route.request().url(), { login: 'octo', deny });
+		// A page that goes on, as WebKit fulfils no redirect.
+		await route.fulfill({
+			contentType: 'text/html',
+			body: `<script>location.replace(${JSON.stringify(to)})</script>`,
+		});
+	});
+	await openApp(page, SAMPLE);
+	// GitHub sends the person to the page's full address, /app/ (the callback address).
+	const before = page.url().replace(/\/app(?=\?|$)/, '/app/');
+	await openSheet(page, 'open-github');
+	await expect(signIn(page)).not.toHaveAttribute('data-screen', 'loading');
+	const go = signIn(page).locator('[data-action="device"]');
+	test.skip((await go.count()) === 0, 'this build has no sign-in relay (T10)');
+	await expect(go).toContainText('come straight back');
+	await expect(signIn(page).locator('[data-action="code"]')).toBeVisible();
+	if (process.env['DETAIL_SHOTS'])
+		await page.screenshot({
+			path: `${process.env['DETAIL_SHOTS']}/web-signin-${info.project.name}.png`,
+		});
+	// Refused on GitHub: back in the app, with what happened and the ways to try again.
+	await go.click();
+	await expect(page.getByTestId('github-signin-problem')).toContainText('was refused', {
+		timeout: 60_000,
+	});
+	expect(page.url()).toBe(before);
+	// Approved: the sheet goes on at the repositories, and the address shows nothing of it.
+	await go.click();
+	await expect(page.getByTestId('github-repos')).toContainText('Signed in as octo', {
+		timeout: 60_000,
+	});
+	expect(page.url()).toBe(before);
+	expect(asked).toHaveLength(2);
+	expect(asked[1]).toContain('code_challenge_method=S256');
+	expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
+	expect(github.requestsOf('deviceCode')).toHaveLength(0);
 });
 
 test('the device flow shows a code and signs in, where the build has a relay', async ({

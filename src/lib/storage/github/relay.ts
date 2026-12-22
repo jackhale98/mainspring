@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
- * The two sign-in calls the worker relays (endpoints.ts `SIGN_IN_RELAY`; phase-4.md 7.3 option B):
- * a device code, and an access token (the device-code exchange or a refresh). Both are `POST`
+ * The sign-in calls of the worker (endpoints.ts `SIGN_IN_RELAY`; phase-4.md 7.3 option B):
+ * a device code, an access token (an exchange of either flow, or a refresh) and `ways`. All are `POST`
  * with a JSON body to the configured relay (config.ts) through net.ts, which sends them there and
  * nowhere else, never with a token of ours. GitHub answers 200 with the tokens or `{ error }`; any
  * other status from the relay, or a body that is neither, is `server`. Without a relay the calls
@@ -37,6 +37,8 @@ const KNOWN_ERRORS: readonly string[] = [
 	'expired_token',
 	'access_denied',
 	'incorrect_device_code',
+	'bad_verification_code',
+	'redirect_uri_mismatch',
 	'bad_refresh_token',
 	'unsupported_grant_type',
 	'incorrect_client_credentials',

@@ -2,7 +2,8 @@
 <!--
 	Signing in to GitHub, the first step of the GitHub sheet (phase-4.md 7.3, 10.1, 11.1, 18.2; T15):
 	the accounts signed in on this device (continue as one, sign one out), then the two ways to sign
-	in, "Sign in with GitHub" (the device flow, GitHubDevice.svelte, only where the build has a relay)
+	in, "Sign in with GitHub" (GitHub's own page and back, or the device flow, GitHubDevice.svelte, where the
+	relay cannot finish that; only where the build has a relay)
 	and "Use a token instead" (GitHubToken.svelte, always). What it holds and does is
 	lib/state/github-signin.svelte.ts; this draws the screens and the account list.
 
@@ -77,6 +78,8 @@
 <div class="signin" data-testid="github-signin" data-screen={s.loaded ? s.screen : 'loading'}>
 	{#if !s.loaded}
 		<GitHubNote kind="loading" text={S.accounts.loading} />
+	{:else if s.screen === 'web'}
+		<GitHubNote kind="loading" text={S.choose.finishing} />
 	{:else if s.screen === 'accounts'}
 		{@render signedOutNote()}
 		<h3 tabindex="-1" bind:this={heading}>{S.accounts.heading}</h3>
@@ -117,16 +120,22 @@
 				type="button"
 				class="primary big"
 				data-action="device"
-				onclick={() => void s.beginDevice()}
+				aria-disabled={s.busy ? 'true' : undefined}
+				onclick={() => void s.begin()}
 			>
 				<span class="name">{S.choose.device}</span>
-				<span class="sub">{S.choose.deviceHint}</span>
+				<span class="sub">{s.web ? S.choose.webHint : S.choose.deviceHint}</span>
 			</button>
 			<button type="button" class="secondary big" data-action="token" onclick={() => s.showToken()}>
 				<span class="name">{S.choose.token}</span>
 				<span class="sub">{S.choose.tokenHint}</span>
 			</button>
 		</div>
+		{#if s.web}
+			<button type="button" class="plain" data-action="code" onclick={() => void s.beginDevice()}
+				>{S.choose.code}</button
+			>
+		{/if}
 		<GitHubKeep {flow} />
 		{@render problem()}
 	{:else if s.screen === 'device'}

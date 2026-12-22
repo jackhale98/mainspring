@@ -18,7 +18,8 @@ On GitHub: your picture, Settings, Developer settings, GitHub Apps, **New GitHub
 | --- | --- |
 | GitHub App name | `Mainspring`. Names are unique on GitHub: if it is taken, use `Mainspring Planner` or similar |
 | Homepage URL | `https://jackhale98.github.io/mainspring/` |
-| Callback URL, Setup URL | Leave empty |
+| Callback URL | `https://jackhale98.github.io/mainspring/app/`, exactly, with the last slash (step 5) |
+| Setup URL | Leave empty |
 | Expire user authorization tokens | **On** (tokens last 8 hours and are renewed) |
 | Request user authorization (OAuth) during installation | Off |
 | Enable Device Flow | **On** |
@@ -31,7 +32,7 @@ On GitHub: your picture, Settings, Developer settings, GitHub Apps, **New GitHub
 
 - [ ] Create the app.
 - [ ] Copy the **Client ID** (not the App ID). It is public.
-- [ ] Do **not** create a client secret or a private key (see "No secret" below).
+- [ ] Do **not** create a private key. The client secret is step 5.
 - [ ] On the app's page choose **Install App**, then "Only select repositories", and pick one test
       repository.
 
@@ -41,7 +42,7 @@ GitHub's two sign-in addresses do not answer a web page directly, so a small wor
 calls on. It never sees a plan: the app reads and writes repositories at `api.github.com` itself.
 
 The worker is in this repository: `relay/worker.ts`, with its settings in `relay/wrangler.jsonc` and its
-tests in `relay/worker.test.ts`. It keeps no secret, stores nothing and logs nothing.
+tests in `relay/worker.test.ts`. It stores nothing and logs nothing, and holds one secret (step 5).
 
 - [x] Deployed on 2026-12-22 as `mainspring-sign-in`, at `https://mainspring-sign-in.fonur.workers.dev`.
 - [x] Checked live: GitHub answers with a device code for the app's Client ID, and another site or another
@@ -87,21 +88,29 @@ is missing or malformed, the build leaves the sign-in button out.
 - [ ] Sign out, and check that the app asks again.
 - [ ] Do the same on the iPhone home-screen app and Android Chrome (part of the 18.15 smoke).
 
-## No secret
+## 5. Sign in without a code
 
-ADR-0019 #2 says the relay holds the client secret, for renewing tokens. GitHub's page on refreshing
-says `client_secret` is required "unless the user access token was generated using the device flow",
-and the device flow is the only one Mainspring uses. So this relay holds no secret, and there is
-nothing in it to leak. The user agreed on 2026-12-22, and
-ADR-0019 #2 is amended. If the 8-hour check in step 4 fails, a secret and one line in the
-worker put it back as the ADR first had it.
+Signing in on GitHub's own page needs a client secret in the relay (ADR-0019, amendment of 2026-12-22). Until it is
+there, the app shows a code as before. Do the steps in this order; nothing has to be built or deployed again.
+
+- [ ] On GitHub: Settings, Developer settings, GitHub Apps, your app, **Edit**. Under "Callback URL" enter
+      `https://jackhale98.github.io/mainspring/app/`, exactly, with the last slash. Save changes.
+- [ ] On the same page, under "Client secrets": **Generate a new client secret**, and copy it. GitHub shows it once.
+- [ ] In Cloudflare: Workers & Pages, `mainspring-sign-in`, Settings, Variables and Secrets, **Add**. Type **Secret**,
+      name `CLIENT_SECRET`, value: paste it. Deploy.
+- [ ] In the app: "Open from GitHub…" now says "You approve on github.com and come straight back here".
+- [ ] Try it on a computer, in the phone's browser, and in the home-screen app on the iPhone. If the last one does
+      not come back into the app, use "Sign in with a code instead" there, and report it.
+
+Never put the secret in a chat, an issue or a file. If it gets out: generate a new one on GitHub, replace the value in
+Cloudflare, then delete the old one on GitHub. To go back to codes, delete the secret in Cloudflare.
 
 ## If the site moves to its own domain
 
-The same app carries on: keep its Client ID, and nobody has to install or approve it again. The device
-flow has no callback address, so GitHub does not tie the sign-in to the site's address.
+The same app carries on: keep its Client ID, and nobody has to install or approve it again. GitHub
+sends people back only to an address the app lists, so the new one has to be added.
 
-- [ ] In the app's settings, change the Homepage URL.
+- [ ] In the app's settings, change the Homepage URL, and add the new address's `…/app/` as a second Callback URL.
 - [ ] In `relay/wrangler.jsonc`, add the new address to `ALLOWED_ORIGINS` (after a comma), and keep the old one until everyone has moved.
 - [ ] In the Mainspring repository, set the custom domain for Pages, and change `MAINSPRING_BASE` in
       `.github/workflows/pages.yml` from `/mainspring/` to `/`.

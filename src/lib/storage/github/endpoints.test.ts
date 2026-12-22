@@ -85,7 +85,8 @@ describe('the endpoint table (7.3)', () => {
 	it('names the relayed sign-in calls with the GitHub URL each forwards to', () => {
 		expect(SIGN_IN_RELAY.deviceCode.github).toBe('https://github.com/login/device/code');
 		expect(SIGN_IN_RELAY.accessToken.github).toBe('https://github.com/login/oauth/access_token');
-		for (const r of Object.values(SIGN_IN_RELAY)) {
+		expect(SIGN_IN_RELAY.ways.github).toBeNull();
+		for (const r of [SIGN_IN_RELAY.deviceCode, SIGN_IN_RELAY.accessToken]) {
 			expect(r.method).toBe('POST');
 			expect(r.path.startsWith('/')).toBe(true);
 			expect(new URL(r.github).pathname.endsWith(r.path.replace(/^\/github/, ''))).toBe(true);

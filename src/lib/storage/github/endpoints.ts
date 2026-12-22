@@ -44,7 +44,8 @@
  *   default preselected (11.1), and 7.3 lists no call that lists branches. The repository's
  *   `default_branch` comes from the repository lists.
  * - The sign-in relay's paths (`SIGN_IN_RELAY`) are T3's proposal: the worker forwards each to
- *   the GitHub URL named beside it and adds the client secret to a refresh only. T10 sets up the
+ *   the GitHub URL named beside it and adds the client secret to a refresh and to
+ *   the web flow's exchange (phase-4.md 45). T10 sets up the
  *   worker; if its routes differ, this table is the one place to change.
  * - Pagination: list endpoints take `per_page` (at most 100) and `page`; the provider asks for the
  *   next page while a page is full.
@@ -325,9 +326,10 @@ export function matchGitHubRequest(method: string, url: string): GitHubRequestMa
 }
 
 /**
- * The sign-in calls the worker relays (7.3 option B, ADR-0019 #2), by path on the worker origin,
- * each with the GitHub URL it forwards to. Both are `POST` with a JSON body and
- * `Accept: application/json`, and GitHub answers 200 with either a result or `{ error }`.
+ * The sign-in calls of the worker (7.3 option B, ADR-0019 #2), by path on the worker origin, each with
+ * the GitHub URL it forwards to. All are `POST` with a JSON body and `Accept: application/json`, and
+ * GitHub answers 200 with either a result or `{ error }`. `ways` is the worker's own: `{ web: true }`
+ * when it holds the client secret, so that the web flow can be finished (web-flow.ts).
  */
 export const SIGN_IN_RELAY = {
 	deviceCode: {
@@ -340,7 +342,11 @@ export const SIGN_IN_RELAY = {
 		path: '/github/login/oauth/access_token',
 		github: 'https://github.com/login/oauth/access_token',
 	},
+	ways: { method: 'POST', path: '/github/login/ways', github: null },
 } as const;
+
+/** Where the web flow sends the page: GitHub's own sign-in and approval (never fetched). */
+export const AUTHORIZE_URL = 'https://github.com/login/oauth/authorize';
 
 /** Where the user enters the device code (opened in a new tab, never fetched). */
 export const DEVICE_VERIFICATION_URL = 'https://github.com/login/device';

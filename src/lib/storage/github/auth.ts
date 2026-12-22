@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * Signing in to GitHub (phase-4.md 7.3, 10.1, 18.2; ADR-0019 #2): "Use a token instead"
- * (token-sign-in.ts), the GitHub App's device flow (device-flow.ts), and the tokens the API uses,
+ * (token-sign-in.ts), the GitHub App's web flow (web-flow.ts) and device flow (device-flow.ts), and the tokens the API uses,
  * with app tokens refreshed. Credentials go only to the `CredentialStore` (credentials.ts);
  * `accounts()` gives no token. Lazy, with the provider.
  *
@@ -45,9 +45,19 @@ import { createGitHubApi, type TokenSource } from './api';
 import type { GitHubAppConfig } from './config';
 import { startDeviceFlow, type DeviceFlow } from './device-flow';
 import { expiries, failure, relayCall, tokenReply } from './relay';
+import {
+	finishWebFlow,
+	startWebFlow,
+	webFlowReady,
+	type WebFinish,
+	type WebOutcome,
+	type WebStart,
+	type WebStartOptions,
+} from './web-flow';
 import { signInWithToken, type TokenSignIn, type TokenSignInOptions } from './token-sign-in';
 
 export type { DeviceFlow, DeviceOutcome, DeviceWait } from './device-flow';
+export type { WebFinish, WebOutcome, WebStart, WebStartOptions } from './web-flow';
 export type { TokenProblem, TokenSignIn, TokenSignInOptions } from './token-sign-in';
 
 /** The Web Lock a refresh of one account holds, in every tab (`<name><account>`). */
@@ -65,6 +75,10 @@ export interface GitHubAuth extends TokenSource {
 	signInWithToken(token: string, o: TokenSignInOptions): Promise<TokenSignIn>;
 	/** Asks the relay for a code; rejects with `StorageFailure` (`unsupported` without a relay). */
 	startDeviceFlow(signal?: AbortSignal): Promise<DeviceFlow>;
+	/** Whether the web flow can be used: the relay holds the client secret (web-flow.ts). */
+	webFlow(): Promise<boolean>;
+	startWebFlow(o: WebStartOptions): Promise<WebStart>;
+	finishWebFlow(o: WebFinish): Promise<WebOutcome>;
 	/** Whether the stored credential works without signing in again (module comment). */
 	usable(account: string): Promise<boolean>;
 	signOut(account: string): Promise<void>;
@@ -252,12 +266,16 @@ export function createGitHubAuth(o: AuthOptions): GitHubAuth {
 		},
 	};
 	const api = createGitHubApi(net, tokens);
+	const deps = { net, api, store, app, now, sleep };
 
 	return {
 		...tokens,
 		deviceFlow: app !== null,
 		signInWithToken: (token, so) => signInWithToken(api, store, token, so),
-		startDeviceFlow: (signal) => startDeviceFlow({ net, api, store, app, now, sleep }, signal),
+		startDeviceFlow: (signal) => startDeviceFlow(deps, signal),
+		webFlow: () => webFlowReady(net, app),
+		startWebFlow: (so) => startWebFlow(app, so),
+		finishWebFlow: (so) => finishWebFlow(deps, so),
 		async usable(account) {
 			const c = await store.get(account).catch(() => null);
 			if (!c) return false;

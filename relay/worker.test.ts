@@ -7,7 +7,7 @@ import worker, { type Env } from './worker';
 
 const APP = 'https://jackhale98.github.io';
 const ENV: Env = { ALLOWED_ORIGINS: `${APP}, http://localhost:4399`, CLIENT_ID: 'Iv1.test' };
-const { deviceCode, accessToken } = SIGN_IN_RELAY;
+const { deviceCode, accessToken, ways } = SIGN_IN_RELAY;
 
 function github(answer: () => Response = () => Response.json({ device_code: 'd' })) {
 	const spy = vi.fn((_url: string, _init: RequestInit) => Promise.resolve(answer()));
@@ -53,6 +53,37 @@ describe('sign-in relay', () => {
 				{ client_id: 'Iv1.test', grant_type: 'refresh_token', refresh_token: 'ghr_1' },
 			],
 		]);
+	});
+
+	it('adds the client secret to a web code and a refresh, and never to a device code or an answer', async () => {
+		const gh = github();
+		const env = { ...ENV, CLIENT_SECRET: 'kept-here' };
+		const id = { client_id: 'Iv1.test' };
+		const web = { ...id, code: 'c', code_verifier: 'v', redirect_uri: `${APP}/mainspring/app/` };
+		const refresh = { ...id, grant_type: 'refresh_token', refresh_token: 'r' };
+		const device = { ...id, grant_type: 'device', device_code: 'd' };
+		const answers: string[] = [];
+		for (const b of [{ ...web, client_secret: 'no' }, refresh, device])
+			answers.push(await (await call(accessToken.path, b, { env })).text());
+		answers.push(await (await call(deviceCode.path, id, { env })).text());
+		expect(gh.mock.calls.map(([, init]) => JSON.parse(init.body as string))).toEqual([
+			{ ...web, client_secret: 'kept-here' },
+			{ ...refresh, client_secret: 'kept-here' },
+			device,
+			id,
+		]);
+		expect(answers.join('')).not.toContain('kept-here');
+	});
+
+	it('says whether a web sign-in can be finished, without asking GitHub', async () => {
+		const gh = github();
+		const ask = async (env: Env) =>
+			(await call(ways.path, { client_id: 'Iv1.test' }, { env })).json();
+		expect(await ask(ENV)).toEqual({ web: false });
+		expect(await ask({ ...ENV, CLIENT_SECRET: 'kept-here' })).toEqual({ web: true });
+		expect((await call(ways.path, { client_id: 'other' })).status).toBe(400);
+		expect((await call(ways.path, {}, { origin: 'https://evil.test' })).status).toBe(403);
+		expect(gh).not.toHaveBeenCalled();
 	});
 
 	it('answers the browser’s preflight', async () => {

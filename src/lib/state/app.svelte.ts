@@ -538,11 +538,15 @@ export class AppState implements AppStorageState {
 		return this.keeping.flush();
 	}
 
-	/** A reload the app starts (a retry that a failed chunk needs): stores first, asks if it would lose changes. */
-	async reloadPage(): Promise<boolean> {
+	/**
+	 * A reload the app starts (a retry that a failed chunk needs), or, with `to`, leaving for GitHub's
+	 * sign-in page: stores first, asks if it would lose changes.
+	 */
+	async reloadPage(to?: string): Promise<boolean> {
 		await this.flush();
 		if (this.unkept && !this.#confirm(strings.update.confirmReload)) return false;
-		globalThis.location.reload();
+		if (to === undefined) globalThis.location.reload();
+		else globalThis.location.assign(to);
 		return true;
 	}
 

@@ -14,6 +14,10 @@
  * - **The device flow** shows the code from the relay, which the person enters at github.com/login/device,
  *   and polls until GitHub says yes, no or too late (device-flow.ts). It is cancelled by Cancel, by
  *   going back and by closing the sheet; a flow that ended (expired, denied, failed) offers a new code.
+ * - **The web flow** (phase-4.md 45), where the relay holds the client secret (`web`): "Sign in with GitHub"
+ *   leaves for GitHub's page (`begin`), and the app starts again when GitHub sends the person back
+ *   (sign-in-return.ts); `finishWeb` then exchanges the code. Without it the button is the device flow,
+ *   which stays as "Sign in with a code" for a browser that does not come back.
  * - **Reconnect** (`expect`): after a revoked or expired token the same account has to sign in again.
  *   A sign-in as another account is kept (it is valid) but does not reconnect the plan: it says so.
  * - **Offline** nothing here asks GitHub (`offline` problem from the client); the accounts are read
@@ -23,6 +27,7 @@ import type { StorageError } from '../storage/types';
 import type { AccountInfo } from '../storage/store-types';
 import type { GitHubClient } from '../storage/github/github-client';
 import type { DeviceFlow, TokenProblem } from '../storage/github/auth';
+import { keepPending, type PendingSignIn, type SignInReturn } from './sign-in-return';
 import type { RepoChoice } from '../storage/github/listing';
 import { isStorageFailure } from '../storage/types';
 
@@ -33,10 +38,12 @@ export type SignInProblem =
 	/** A valid sign-in, but not the account the plan was opened with (Reconnect). */
 	| { readonly kind: 'other-account'; readonly login: string }
 	| { readonly kind: 'denied' }
-	| { readonly kind: 'expired' };
+	| { readonly kind: 'expired' }
+	/** The web flow's answer cannot be used in this browser (sign-in-return.ts), or came too late. */
+	| { readonly kind: 'lost' };
 
 /** Which screen of the sign-in is showing. */
-export type SignInScreen = 'accounts' | 'choose' | 'device' | 'token';
+export type SignInScreen = 'accounts' | 'choose' | 'device' | 'token' | 'web';
 
 /** What the person sees of a device flow in progress. */
 export interface DeviceView {
@@ -60,6 +67,16 @@ export interface SignInDeps {
 	readonly signedIn: (account: AccountInfo, repos: readonly RepoChoice[] | null) => void;
 	/** Reconnect: only this account (its id) reconnects the plan; `repo` is `owner/name`. */
 	readonly expect?: { readonly account: string; readonly repo: string };
+	/** The web flow: what the sheet is for, to go on with it after GitHub, and how the page leaves. */
+	readonly web?: {
+		readonly ask: Pick<PendingSignIn, 'mode' | 'location'>;
+		/** Reconnect: the login to sign in as, when the device still knows it. */
+		readonly login: () => string | null;
+		/** Goes to GitHub's page once what autosave holds is stored; false when the person stays. */
+		readonly leave: (url: string) => Promise<boolean>;
+		/** The app's own page, as the GitHub App lists it, and the query to come back to. */
+		readonly page: () => { readonly uri: string; readonly search: string };
+	};
 }
 
 export class SignInState {
@@ -69,6 +86,8 @@ export class SignInState {
 	screen = $state<SignInScreen>('choose');
 	/** Whether the device flow exists in this build (the relay is configured). */
 	deviceFlow = $state(false);
+	/** The web flow can be used (the relay holds the client secret); null until the relay answered. */
+	web = $state<boolean | null>(null);
 	keep = $state<'device' | 'session'>('device');
 	busy = $state(false);
 	problem = $state.raw<SignInProblem | null>(null);
@@ -80,6 +99,8 @@ export class SignInState {
 	/** The device flow, or the token check, was ended by the person: nothing says it failed. */
 	#abort: AbortController | null = null;
 	#serial = 0;
+	/** The page was sent to GitHub (`begin`). */
+	#left = false;
 	readonly #deps: SignInDeps;
 
 	constructor(deps: SignInDeps) {
@@ -93,6 +114,7 @@ export class SignInState {
 		try {
 			const gh = await this.#deps.client();
 			this.deviceFlow = gh.auth.deviceFlow;
+			if (this.deviceFlow && this.web === null) void this.#askWays(gh);
 			rows = await Promise.all(
 				(await gh.store.accounts()).map(async (a) => ({
 					...a,
@@ -108,6 +130,100 @@ export class SignInState {
 		this.screen = this.accounts.length > 0 ? 'accounts' : this.first();
 	}
 
+	async #askWays(gh: GitHubClient): Promise<boolean> {
+		const web = this.#deps.web !== undefined && (await gh.auth.webFlow());
+		// "No" is not kept: the relay may just not have answered (offline).
+		this.web = web || null;
+		return web;
+	}
+
+	/** "Sign in with GitHub": GitHub's page where the relay can finish it, else a code. */
+	async begin(): Promise<void> {
+		const w = this.#deps.web;
+		if (this.busy) return;
+		this.busy = true;
+		this.problem = null;
+		const serial = this.#serial;
+		try {
+			const gh = await this.#deps.client();
+			if (w && (this.web === true || (await this.#askWays(gh)))) {
+				const { uri, search } = w.page();
+				const s = await gh.auth.startWebFlow({
+					redirectUri: uri,
+					login: w.login(),
+					choose: this.accounts.length > 0,
+				});
+				if (serial !== this.#serial) return;
+				const kept = keepPending({
+					...w.ask,
+					state: s.state,
+					verifier: s.verifier,
+					redirectUri: uri,
+					keep: this.keep,
+					back: search,
+					at: Date.now(),
+				});
+				if (kept) {
+					// Gone to GitHub: the button stays busy until the page goes.
+					this.#left = await w.leave(s.url);
+					if (!this.#left) this.busy = false;
+					return;
+				}
+			}
+		} catch (e) {
+			if (serial === this.#serial) {
+				this.problem = failure(e);
+				this.busy = false;
+			}
+			return;
+		}
+		if (serial !== this.#serial) return;
+		this.busy = false;
+		await this.beginDevice();
+	}
+
+	/** The person is here again without GitHub's answer (the browser's Back): the button works again. */
+	cameBack(): void {
+		if (!this.#left) return;
+		this.#left = false;
+		this.busy = false;
+	}
+
+	/** Back from GitHub's page: exchanges the code, or says why it cannot. */
+	async finishWeb(r: SignInReturn): Promise<void> {
+		await this.load();
+		this.keep = r.pending?.keep ?? 'device';
+		if (r.kind !== 'code') {
+			this.screen = this.first();
+			this.problem = { kind: r.kind === 'denied' ? 'denied' : 'lost' };
+			return;
+		}
+		this.screen = 'web';
+		const serial = this.#serial;
+		const ask = new AbortController();
+		this.#abort = ask;
+		try {
+			const gh = await this.#deps.client();
+			const { verifier, redirectUri, keep } = r.pending;
+			const out = await gh.auth.finishWebFlow({
+				code: r.code,
+				verifier,
+				redirectUri,
+				keep,
+				signal: ask.signal,
+			});
+			if (serial !== this.#serial || ask.signal.aborted) return;
+			if (out.status === 'signed-in') this.#done(out.account, null);
+			else if (out.status === 'expired') this.problem = { kind: 'lost' };
+			else this.problem = { kind: 'failed', error: out.error };
+		} catch (e) {
+			if (serial === this.#serial && !ask.signal.aborted) this.problem = failure(e);
+		} finally {
+			if (this.#abort === ask) this.#abort = null;
+			if (this.screen === 'web' && this.problem) this.screen = this.first();
+		}
+	}
+
 	/** The first sign-in screen when there is no account to continue as. */
 	first(): SignInScreen {
 		return this.deviceFlow ? 'choose' : 'token';
@@ -117,6 +233,7 @@ export class SignInState {
 	get before(): SignInScreen | null {
 		switch (this.screen) {
 			case 'accounts':
+			case 'web':
 				return null;
 			case 'choose':
 				return this.accounts.length > 0 ? 'accounts' : null;

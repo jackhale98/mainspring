@@ -1,10 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * The sign-in relay (ADR-0019 #2; docs/phases/phase-4-t10-github-app.md): a Cloudflare Worker that
- * passes GitHub's two device-flow calls on, because github.com does not let a web page read their
- * answers (no CORS). Two routes, the app's own (src/lib/storage/github/endpoints.ts `SIGN_IN_RELAY`).
+ * passes GitHub's two sign-in calls on, because github.com does not let a web page read their answers
+ * (no CORS). The routes are the app's own (src/lib/storage/github/endpoints.ts `SIGN_IN_RELAY`).
  *
- * It holds no secret, stores nothing and logs nothing. It answers only the origins in
+ * It may hold one secret, the GitHub App's client secret (`CLIENT_SECRET`, saved in Cloudflare by the
+ * app's owner), which GitHub asks for when a sign-in comes back from its web page. The relay adds it to
+ * that exchange and to a refresh, sends it to github.com only, and tells the app no more than that it is
+ * there (`ways`). Without it the app signs in with a code, which needs none.
+ *
+ * It stores nothing and logs nothing. It answers only the origins in
  * `ALLOWED_ORIGINS`, takes only our own app's client id, and sends GitHub only the fields it knows.
  * A plan never comes here: the app reads and writes repositories at api.github.com itself.
  */
@@ -14,7 +19,12 @@ export interface Env {
 	readonly ALLOWED_ORIGINS?: string;
 	/** The GitHub App's client id (public). */
 	readonly CLIENT_ID?: string;
+	/** The GitHub App's client secret: a Cloudflare secret, never in wrangler.jsonc. */
+	readonly CLIENT_SECRET?: string;
 }
+
+/** Says which ways to sign in work: nothing is sent to GitHub. */
+const WAYS = '/github/login/ways';
 
 const ROUTES: Readonly<
 	Record<string, { readonly to: string; readonly fields: readonly string[] }>
@@ -25,7 +35,15 @@ const ROUTES: Readonly<
 	},
 	'/github/login/oauth/access_token': {
 		to: 'https://github.com/login/oauth/access_token',
-		fields: ['client_id', 'device_code', 'grant_type', 'refresh_token'],
+		fields: [
+			'client_id',
+			'device_code',
+			'grant_type',
+			'refresh_token',
+			'code',
+			'code_verifier',
+			'redirect_uri',
+		],
 	},
 };
 
@@ -45,7 +63,7 @@ export async function relay(request: Request, env: Env): Promise<Response> {
 
 	const path = new URL(request.url).pathname;
 	const route = Object.hasOwn(ROUTES, path) ? ROUTES[path] : undefined;
-	if (!route) return only(404);
+	if (!route && path !== WAYS) return only(404);
 	if (request.method === 'OPTIONS') {
 		return new Response(null, {
 			status: 204,
@@ -70,10 +88,16 @@ export async function relay(request: Request, env: Env): Promise<Response> {
 	if (typeof sent !== 'object' || sent === null) return only(400);
 	const given = sent as Readonly<Record<string, unknown>>;
 	if (!env.CLIENT_ID || given['client_id'] !== env.CLIENT_ID) return only(400);
+	if (!route) return Response.json({ web: Boolean(env.CLIENT_SECRET) }, { headers });
 	const body: Record<string, string> = {};
 	for (const f of route.fields) {
 		const v = given[f];
 		if (typeof v === 'string') body[f] = v;
+	}
+
+	// A code from the web page, or a refresh. A device code is exchanged without it.
+	if (env.CLIENT_SECRET && ('code' in body || 'refresh_token' in body)) {
+		body['client_secret'] = env.CLIENT_SECRET;
 	}
 
 	try {

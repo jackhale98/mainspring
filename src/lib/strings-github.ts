@@ -133,6 +133,11 @@ export const githubStrings = {
 			heading: 'How do you want to sign in?',
 			device: 'Sign in with GitHub',
 			deviceHint: 'Mainspring shows a code. You enter it on github.com and approve.',
+			webHint: 'You approve on github.com and come straight back here.',
+			/** The device flow, where the web flow is the button above. */
+			code: 'Sign in with a code instead',
+			finishing: 'Finishing the sign-in with GitHub…',
+			lost: 'GitHub sent you back, but the sign-in could not be finished here. Try again, or sign in with a code instead.',
 			token: 'Use a token instead',
 			tokenHint: 'Paste a fine-grained personal access token. Nothing else is needed.',
 		},

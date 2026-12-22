@@ -6,6 +6,7 @@
  * holds it while the sheet is open; a type only, so that it costs no bytes.
  */
 import type { GitHubLocation } from '../storage/types';
+import type { SignInReturn } from './sign-in-return';
 
 export interface GitHubAsk {
 	readonly mode: 'open' | 'save' | 'reconnect';
@@ -13,6 +14,8 @@ export interface GitHubAsk {
 	readonly location?: GitHubLocation;
 	/** Reconnect: signed out, or the account cannot reach the repository any more. */
 	readonly why?: 'signed-out' | 'denied';
+	/** GitHub has just sent the person back from its sign-in page (sign-in-return.ts): finish it first. */
+	readonly returned?: SignInReturn;
 	/** The sheet is done: `true` when the work was done (a plan opened or saved, the account signed in again). */
 	readonly done?: (ok: boolean) => void;
 }

@@ -135,7 +135,7 @@ export interface DeviceCodeResponse {
 	/** Seconds between polls; `slow_down` adds 5. */
 	readonly interval: number;
 }
-/** The device-code exchange (no secret), or a refresh (the worker adds the client secret). */
+/** The exchange of either flow, or a refresh (the worker adds the client secret to all but the device code's). */
 export type AccessTokenRequest =
 	| {
 			readonly client_id: string;
@@ -146,6 +146,12 @@ export type AccessTokenRequest =
 			readonly client_id: string;
 			readonly refresh_token: string;
 			readonly grant_type: 'refresh_token';
+	  }
+	| {
+			readonly client_id: string;
+			readonly code: string;
+			readonly code_verifier: string;
+			readonly redirect_uri: string;
 	  };
 export type AccessTokenError =
 	| 'authorization_pending'
@@ -153,6 +159,8 @@ export type AccessTokenError =
 	| 'expired_token'
 	| 'access_denied'
 	| 'incorrect_device_code'
+	| 'bad_verification_code'
+	| 'redirect_uri_mismatch'
 	| 'bad_refresh_token'
 	| 'unsupported_grant_type'
 	| 'incorrect_client_credentials'
