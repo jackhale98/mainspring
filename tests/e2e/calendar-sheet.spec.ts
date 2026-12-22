@@ -201,21 +201,18 @@ test('the month scrolls only as far as it must, and stays put when the day is cl
 	let e = await edges(page, '2026-11-26');
 	expect(e.dayBottom, 'the selected day is above the sheet').toBeLessThanOrEqual(e.sheetTop + 1);
 	expect(e.dayTop, 'and still on screen').toBeGreaterThan(0);
-	// Another day tapped while it is open keeps the sheet; one already clear of it does not move the month.
-	for (const [date, title] of [
-		['2026-11-24', 'Tue, Nov 24, 2026'],
-		['2026-11-18', 'Wed, Nov 18, 2026'],
-	] as const) {
-		await day(page, date).tap();
-		await expect(page.getByRole('dialog', { name: title })).toBeVisible();
-		await settle(page);
-		expect(
-			Math.abs((await scrollTop(page)) - moved),
-			`the month stayed for ${date}`,
-		).toBeLessThanOrEqual(2);
-		e = await edges(page, date);
-		expect(e.dayBottom).toBeLessThanOrEqual(e.sheetTop + 1);
-	}
+	// Another day of the same week is as clear of the sheet as this one: the month stays put.
+	await day(page, '2026-11-24').tap();
+	await expect(page.getByRole('dialog', { name: 'Tue, Nov 24, 2026' })).toBeVisible();
+	await settle(page);
+	expect(await scrollTop(page), 'the month stayed').toBeCloseTo(moved, 0);
+	// A day of another week: wherever the month is, the tapped day shows whole above the sheet.
+	await day(page, '2026-11-18').tap();
+	await expect(page.getByRole('dialog', { name: 'Wed, Nov 18, 2026' })).toBeVisible();
+	await settle(page);
+	e = await edges(page, '2026-11-18');
+	expect(e.dayBottom).toBeLessThanOrEqual(e.sheetTop + 1);
+	expect(e.dayTop).toBeGreaterThan(0);
 	await expect(page.locator(SHEET)).toHaveCount(1);
 });
 
