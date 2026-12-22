@@ -134,9 +134,9 @@ module MainspringRecord
     end
 
     golden = {
-      # GOLDEN_SCHEMA_VERSION in engine/golden/lib.mjs; 3 since the bridge
-      # schema v3 fields (docs/phases/phase-3.md 5.3, 6.1).
-      'schemaVersion' => 3,
+      # GOLDEN_SCHEMA_VERSION in engine/golden/lib.mjs; 4 since the bridge
+      # schema v4 fields (docs/phases/phase-5.md 5.3).
+      'schemaVersion' => 4,
       'id' => opts[:id] || File.basename(opts[:entry], '.*'),
       'entry' => opts[:entry],
       'files' => files.keys.sort,

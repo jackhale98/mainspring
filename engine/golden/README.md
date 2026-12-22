@@ -11,13 +11,15 @@ The manifest holds 72 plans: the five upstream examples (read in place from
 18.1), the 12 workload fixtures in `tests/fixtures/workload/` (kind `workload`) and the 18 health
 pass and fail plans in `tests/fixtures/health/` (kind `health`, one pair per check H1 to H9).
 
-Every golden holds result schema 3 (`GoldenFile.schemaVersion`, `GOLDEN_SCHEMA_VERSION` in
-`lib.mjs`): the phase-0 fields, the bridge v2 fields of `docs/phases/phase-2.md` 6.1 (ADR-0007)
-and the bridge v3 fields of `docs/phases/phase-3.md` 6.1 (ADR-0014; see "Fields worth knowing").
+Every golden holds result schema 4 (`GoldenFile.schemaVersion`, `GOLDEN_SCHEMA_VERSION` in
+`lib.mjs`): the phase-0 fields, the bridge v2 fields of `docs/phases/phase-2.md` 6.1 (ADR-0007),
+the v3 fields of `docs/phases/phase-3.md` 6.1 (ADR-0014) and the v4 fields of
+`docs/phases/phase-5.md` 5.3 (ADR-0023; see "Fields worth knowing").
 A golden of another schema fails the parity test with one line that says to re-record it.
 
 Cross-check limits: tj3's task report (`cross-check.tji`) checks task dates, dependencies (the
-other task and which ends each edge joins) and every `complete` the plan sets, but:
+other task and which ends each edge joins), every `complete` the plan sets, and since schema 4
+the expected progress and the gauge, but:
 
 - TaskJuggler has no report column for dependency gaps, the scheduling direction, the
   project's working time or the unit day counts (`dailyworkinghours`, `weeklyWorkingDays`,
@@ -28,8 +30,15 @@ other task and which ends each edge joins) and every `complete` the plan sets, b
   `syn-07-deps-onstart-onend` and `syn-08-deps-gaps-alap` cover which list an edge is in.
 - Precursors are compared only for results that are `ok`. A run that stops with an error may
   stop inside `TaskScenario#Xref`, so tj3's lists hold only the tasks it reached, while the
-  golden lists every entry TaskJuggler would accept (`bridge-xref-stop`). Completion is
-  compared for every run.
+  golden lists every entry TaskJuggler would accept (`bridge-xref-stop`). A `complete` the plan
+  sets is compared for every run.
+- The gauge and the completion tj3 calculates for a task without a `complete` are compared only
+  for results that are `ok` too: tj3's queries for both compare dates such a run may not have set.
+  tj3 prints the integer part, and for a task with a `complete` of its own that value alone; parity
+  and `syn-24-status-date-progress` cover the rest of `expectedComplete`.
+- No report shows a task's `booking` lines, its limits or a person's, how an allocation picks
+  (`select`, `persistent`, `mandatory`) or the tracking scenario. Parity and the fixtures cover them
+  (`syn-03`, `syn-04`, `syn-06`, `syn-15` and `syn-25` to `syn-27`).
 
 The weekly load report (`cross-check-load.tji`, schema 3) checks every resource's bookings
 times efficiency, free time, time off and four leave types against `bookings`, `workingTime` and
@@ -197,7 +206,7 @@ bridge code (`engine/bridge/request.rb`, `engine/bridge/serialize.rb`), never th
 3. If the two runs' outputs differ, the plan fails (nondeterminism) and nothing is written.
 4. Serializer cross-check: the real `tj3` CLI (`engine/tj/bin/tj3`) runs on the same
    workspace with `cross-check.tji` as a second file and writes a CSV report of every task's
-   start, end, precursors and completion per active scenario. Both sides of the parity test
+   start, end, precursors, gauge and completion per active scenario. Both sides of the parity test
    share `serialize.rb`, so this is what catches serializer bugs. tj3 must agree with the
    golden on:
    - every task's start and end in every active scenario, row by row;
@@ -206,11 +215,14 @@ bridge code (`engine/bridge/request.rb`, `engine/bridge/serialize.rb`), never th
      that name it), each as the other task's id and which ends it joins (`]->[`, `[->[`,
      `]->]`), compared as a sorted list with the one `cross-check-rows.mjs` derives from the golden's
      `depends` and `precedes`, for results that are `ok` only (see "Cross-check limits"
-     above). For any other result the report runs without that column: tj3's
-     `query_precursors` reads lists only `TaskScenario#prepareScheduling` creates, so a
-     scenario that scheduling never prepared ends the report with a `NoMethodError`;
-   - every `complete` the plan sets, as tj3 prints it (integer part and `%`); tj3 prints a
-     computed completion for the others, which the golden leaves `null`;
+     above). For any other result the report runs without that column and without the gauge:
+     tj3's `query_precursors` reads lists only `TaskScenario#prepareScheduling` creates, so a
+     scenario that scheduling never prepared ends the report with a `NoMethodError`, and
+     `calcGauge` ends it the same way for a task without dates;
+   - every `complete` the plan sets, as tj3 prints it (integer part and `%`). For the others tj3
+     prints the completion it calculates, which must be the golden's `expectedComplete` (schema 4,
+     results that are `ok`);
+   - every task's gauge (schema 4, results that are `ok`);
    - the project's `start`, `end` and `now`, and the list of active scenarios;
    - every message up to the end of scheduling: level, id, file, line and text;
    - when neither side parses: tj3 exits non-zero and its first error has the same id,
@@ -293,6 +305,18 @@ recorder sets `LANG=C.UTF-8`, passes `-EUTF-8` to Ruby, and the bridge sets
   `resources` and `bookings` are empty.
 - `milestone` is scenario-specific in TaskJuggler; `TaskResult.milestone` is its value in
   the first active scenario.
+- Schema 4 (`docs/phases/phase-5.md` 5.3, ADR-0023; sources cited in `engine/bridge/serialize.rb`,
+  meanings in `src/engine/protocol.ts`):
+  - Per task and scenario, `expectedComplete` and `gauge`, TaskJuggler's own calculation at `now`,
+    not rounded; `null` and `unknown` where a date is missing. A group's `expectedComplete` averages
+    its children, each with its recorded `complete` if it has one; a group's `gauge` is the worst of
+    its children's.
+  - Per task and scenario, `recorded`: what the `booking` lines say, by person, merged. With `sloppy`
+    a line spans nights and leave; the slots it booked are in `bookings`.
+  - `limits` per task and per resource, as TaskJuggler counts them: a task's own only, a person's
+    after inheritance, the interval moved to the start of its day, week or month (so a bound can be
+    negative).
+  - `select`, `persistent` and `mandatory` per `allocate` item, and `ProjectInfo.trackingScenario`.
 - Schema 3 (`docs/phases/phase-3.md` 6.1; sources cited in `engine/bridge/serialize.rb`):
   - `ProjectInfo.weekStartsMonday`, and `ProjectInfo.leaves`: the global leaves in parse order
     (`vacation` as `holiday`), bounds as written, `name` always null (TaskJuggler 3.8.4 keeps no

@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # serialize.rb - turn a parsed and scheduled TaskJuggler project into a
-# ScheduleResult v3 (docs/phases/phase-0.md, section 3.1, plus the fields of
-# docs/phases/phase-2.md, section 6.1, and docs/phases/phase-3.md, section
-# 6.1), without `revision` and `timings`, which the caller adds.
+# ScheduleResult v4 (docs/phases/phase-0.md, section 3.1, plus the fields of
+# docs/phases/phase-2.md, section 6.1, docs/phases/phase-3.md, section 6.1, and
+# docs/phases/phase-5.md, section 5.3), without `revision` and `timings`,
+# which the caller adds.
 #
 # Shared by the browser bridge (tj_bridge.rb on ruby.wasm) and the native
 # golden recorder (native/record.rb). It must load on plain native Ruby with
@@ -117,9 +118,47 @@
 #   #candidates returns the list sorted by the selection mode once scheduling
 #   has cached one (Allocation.rb:75-78, 123), so the list is read directly.
 #
-# Progress: one beat site per task and per resource (progress.rb), so that the
-# client's watchdog sees a long serialization advance. Natively nothing is
-# connected and the call returns at once; it changes no output.
+# Schema v4 adds fields only (phase-5 spec 5.3, ADR-0023); every v3 field is
+# unchanged:
+#
+# - TaskScenarioResult.expectedComplete and gauge: TaskJuggler's own
+#   TaskScenario#calcTaskCompletion (TaskScenario.rb:2439-2474) and #calcGauge
+#   (2500-2531), called on the scheduled plan. Both write into it: the first
+#   stores a calculated `complete` in every child it averages that has none
+#   (calcCompletion, 2425-2437), the second also in the task itself. So they
+#   run in a second pass, after every `complete` was read (#add_progress).
+#   They write nothing else, give no message, and the plan they write into is
+#   dropped after the run: the fast path keeps a copy made before scheduling
+#   (fast_path.rb). Neither checks for missing dates the way calcCompletion
+#   does, and that one answers nil the first time and 0.0 the next, so the
+#   serializer decides from the dates itself when TaskJuggler cannot say.
+#   These methods, and findBookings below, are private; they are called on the
+#   Task with the scenario index, which is how TaskJuggler calls them from
+#   other objects (Task#method_missing, reports/MspXmlRE.rb:205).
+# - TaskScenarioResult.recorded: the task's Booking objects (Booking.rb) for
+#   the scenario, as TaskScenario#findBookings picks them (2747-2758: a
+#   scenario below the tracking scenario uses the tracking scenario's), from
+#   `booking` in the task or in the person (TjpSyntaxRules.rb:4762-4772,
+#   5989-6010; both land in the task's 'booking' attribute). The intervals are
+#   the written ones; which of their slots were booked depends on `sloppy` and
+#   `overtime` (ResourceScenario#bookBooking, ResourceScenario.rb:221-258).
+# - TaskScenarioResult.limits and ResourceScenarioResult.limits: the scenario
+#   attribute 'limits' (Project.rb:220 for resources, inherited from the group
+#   and the project; 293 for tasks, not inherited), a Limits (Limits.rb) or
+#   nil. Each Limit has the keyword as its name, its value in slots, one
+#   Resource or nil, and its ScoreboardInterval after Limits#setLimit moved the
+#   bounds to midnight, the week's start or the first of the month
+#   (Limits.rb:180-236), so it can start before the frame.
+# - AllocateItem.select, persistent and mandatory: the Allocation's
+#   (Allocation.rb:29-61); #setSelectionMode turns the keyword into its index
+#   in SELECT_MODES.
+# - ProjectInfo.trackingScenario: the project attribute 'trackingScenarioIdx'
+#   (Project.rb:102, TjpSyntaxRules.rb:3364-3371).
+#
+# Progress: one beat per task, one more per task and scenario in the second
+# pass, and one per resource (progress.rb), so that the client's watchdog sees
+# a long serialization advance. Natively nothing is connected and the call
+# returns at once; it changes no output.
 require 'json'
 require_relative 'progress'
 
@@ -131,6 +170,11 @@ module MainspringBridge
   class Serializer
     ANSI_RE = /\e\[[0-9;]*[A-Za-z]/.freeze
     LEVELS = %i[fatal error warning info debug].freeze
+    # Allocation#setSelectionMode's list (Allocation.rb:56-60), by index.
+    SELECT_MODES = %w[order minallocated minloaded maxloaded random].freeze
+    # The states TaskScenario#calcGauge gives (TaskScenario.rb:2508-2529).
+    GAUGES = { 'on schedule' => 'on', 'ahead of schedule' => 'ahead',
+               'behind schedule' => 'behind', 'unknown' => 'unknown' }.freeze
     # One leaf resource's scoreboard in one scenario, as slot runs (#scan_scoreboard).
     Scan = Struct.new(:working, :leaves, :runs)
 
@@ -195,6 +239,8 @@ module MainspringBridge
       @globalLeaves = project['leaves'].map { |l| leave_slots(l) }
 
       out['tasks'] = tasks.map { |t| task(t) }
+      # Only now: it writes into the plan's `complete` (see the header).
+      add_progress(tasks, out['tasks'])
       out['resources'] = resources.map { |r| resource(r) }
       out['bookings'] = bookings(project, resources)
       out
@@ -229,7 +275,9 @@ module MainspringBridge
         'workingTime' => scheduled ? working_time(p) : [],
         # v3 (phase-3 spec 6.1); sources in the header comment.
         'weekStartsMonday' => p['weekStartsMonday'] ? true : false,
-        'leaves' => scheduled ? project_leaves(p) : []
+        'leaves' => scheduled ? project_leaves(p) : [],
+        # v4 (phase-5 spec 5.3); sources in the header comment.
+        'trackingScenario' => (idx = p['trackingScenarioIdx']) && p.scenario(idx).fullId
       }
     end
 
@@ -298,8 +346,14 @@ module MainspringBridge
           # order; groups stay groups (TaskScenario#candidates expands them
           # only for booking). Sources in the header comment.
           'allocate' => t['allocate', idx].map do |a|
-            { 'candidates' => a.instance_variable_get(:@candidates).map(&:fullId) }
-          end
+            { 'candidates' => a.instance_variable_get(:@candidates).map(&:fullId),
+              'select' => SELECT_MODES.fetch(a.selectionMode),
+              'persistent' => a.persistent ? true : false,
+              'mandatory' => a.mandatory ? true : false }
+          end,
+          # v4 (phase-5 spec 5.3); expectedComplete and gauge: #add_progress.
+          'recorded' => recorded(t, idx),
+          'limits' => limits(t['limits', idx])
         }
       end
       # 'milestone' is scenario-specific in TaskJuggler; the protocol has one
@@ -311,6 +365,60 @@ module MainspringBridge
         'milestone' => milestone ? true : false,
         'scenarios' => scenarios
       }
+    end
+
+    # expectedComplete and gauge of every task, written into _rows_ (#task's
+    # Hashes, in the order of _tasks_).
+    def add_progress(tasks, rows)
+      @active.each do |id, idx|
+        by_task = {}.compare_by_identity
+        tasks.each_with_index { |t, i| by_task[t] = rows[i]['scenarios'][id] }
+        tasks.each do |t|
+          Progress.tick
+          progress(t, idx, by_task)
+        end
+      end
+    end
+
+    # Fills in and returns _t_'s row. A child's comes first, for an adopted
+    # one is not always behind its parent in _tasks_.
+    def progress(t, idx, rows)
+      row = rows[t]
+      return row if row.key?('gauge')
+
+      kids = t.kids.map { |k| progress(k, idx, rows) }
+      # calcTaskCompletion needs the task's own dates, and a value of every
+      # child: its recorded `complete` or, failing that, a calculated one.
+      known = row['start'] && row['end'] &&
+              kids.all? { |k| k['complete'] || k['expectedComplete'] }
+      row['expectedComplete'] = known ? finite(t.calcTaskCompletion(idx)) : nil
+      known = row['expectedComplete'] && kids.none? { |k| k['gauge'] == 'unknown' }
+      row['gauge'] = known ? GAUGES.fetch(t.calcGauge(idx)) : 'unknown'
+      row
+    end
+
+    # RecordedWork entries: _t_'s bookings in scenario _idx_ by person, in
+    # resource pre-order, as written.
+    def recorded(t, idx)
+      list = t.findBookings(idx)
+      return [] if list.empty?
+
+      list.group_by(&:resource).sort_by { |r, _| @resourceRank[r] }.map do |r, bookings|
+        pairs = bookings.flat_map { |b| b.intervals.map { |iv| [minutes(iv.start), minutes(iv.end)] } }
+        { 'resource' => r.fullId, 'intervals' => merge(pairs.sort) }
+      end
+    end
+
+    # LimitResult entries of a Limits object or nil. Limit has no reader for
+    # its value.
+    def limits(list)
+      return [] unless list
+
+      list.limits.map do |l|
+        { 'kind' => l.name, 'minutes' => l.instance_variable_get(:@value) * @slotMin,
+          'interval' => [minutes(l.interval.startDate), minutes(l.interval.endDate)],
+          'resource' => l.resource && l.resource.fullId }
+      end
     end
 
     # DependencyResult entries for _owner_'s 'depends' or 'precedes' list, in
@@ -364,6 +472,7 @@ module MainspringBridge
           scan = (@scans[idx][r] = resource_scan(r, idx))
           rs['workingTime'], rs['leaves'] = (@scanOutput[scan] ||= scan_output(scan))
         end
+        rs['limits'] = limits(r['limits', idx]) # v4
         scenarios[id] = rs
       end
       {

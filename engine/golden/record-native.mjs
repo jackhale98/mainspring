@@ -30,7 +30,7 @@ import { parseArgs } from 'node:util';
 import { LOAD_CSV, LOAD_REPORT_ID, LOAD_TJI, loadDiffs, loadReport } from './cross-check-load.mjs';
 import {
 	csvLinkRows, csvRows, expectedLinkRows, expectedRows, linkRowDiffs, parseCsv, rowDiffs,
-	withoutPrecursors,
+	withoutScheduleColumns,
 } from './cross-check-rows.mjs';
 import {
 	GOLDEN_SCHEMA_VERSION, canonical, canonicalJson, diffPaths, firstError, manifestProblems,
@@ -209,7 +209,8 @@ function recordOnce(plan, workspace) {
 // resources, the weekly resource report of cross-check-load.tji in the same tj3 run: per resource
 // and active scenario, the weekly effort must equal the golden's bookings times efficiency, and
 // free time, time off and the leave types must match its workingTime and leaves
-// (cross-check-load.mjs loadDiffs).
+// (cross-check-load.mjs loadDiffs). Schema v4 (phase-5 spec 5.3) adds the gauge column, and checks
+// expectedComplete with the completion tj3 calculates for a task without `complete`.
 function crossCheck(plan, result, workspace, tmp) {
 	const template = fs.readFileSync(path.join(GOLDEN, 'cross-check.tji'), 'utf8');
 	if (!MACRO_RE.test(template)) throw new Error('cross-check.tji lost its scenario macro line');
@@ -218,9 +219,10 @@ function crossCheck(plan, result, workspace, tmp) {
 	const active = (result.project?.scenarios ?? []).filter((s) => s.active);
 	const ids = active.length ? active.map((s) => s.id) : ['plan'];
 	const report = template.replace(MACRO_RE, `macro mainspring_crosscheck_scenarios [${ids.join(', ')}]`);
-	// A result that is not ok compares no precursors, and tj3 cannot report them for a scenario
-	// scheduling never prepared (see withoutPrecursors), so that report leaves the column out.
-	fs.writeFileSync(path.join(root, CROSS_TJI), result.ok ? report : withoutPrecursors(report));
+	// A result that is not ok compares no precursors and no gauge, and tj3 cannot report them for a
+	// scenario scheduling never prepared or finished (see withoutScheduleColumns), so that report
+	// leaves both columns out.
+	fs.writeFileSync(path.join(root, CROSS_TJI), result.ok ? report : withoutScheduleColumns(report));
 	// The load report needs resources to report on (Fedora 20 has none, phase-3 spec 19.1).
 	const load = result.project !== null && result.resources.length > 0;
 	const loadArgs = [];
@@ -272,7 +274,8 @@ function crossCheck(plan, result, workspace, tmp) {
 	} else {
 		const csv = parseCsv(fs.readFileSync(csvPath, 'utf8'));
 		problems.push(...rowDiffs(expectedRows(result), csvRows(csv)));
-		// Precursors only for complete runs (see linkRowDiffs); completion always.
+		// Precursors, gauge and calculated completions only for complete runs (see linkRowDiffs and
+		// expectedLinkRows); a completion the plan sets always.
 		problems.push(...linkRowDiffs(expectedLinkRows(result), csvLinkRows(csv), 10, result.ok));
 	}
 	let loadNote = 'no resources, so no load report';
@@ -291,7 +294,7 @@ function crossCheck(plan, result, workspace, tmp) {
 		m + (t.scenarios[s.id]?.depends.length ?? 0) + (t.scenarios[s.id]?.precedes.length ?? 0), 0), 0);
 	const deps = result.ok ? `${edges} dependencies` : `dependencies not compared (not ok)`;
 	return `agree: ${result.tasks.length} tasks x ${active.length} scenario(s) (dates, ${deps}, ` +
-		`completion), project frame, ${msgs.length} message(s); ${loadNote}`;
+		`completion${result.ok ? ', gauge' : ''}), project frame, ${msgs.length} message(s); ${loadNote}`;
 }
 
 function processPlan(plan, verify) {

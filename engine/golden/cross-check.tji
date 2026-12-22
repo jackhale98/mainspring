@@ -12,7 +12,7 @@
 #
 # tj3 then writes mainspring-cross-check.csv (into its working directory) with
 # one row per task and active scenario: scenario name, full task id, start
-# and end in UTC, the task's precursors and its completion. The script checks
+# and end in UTC, the task's precursors, its gauge and its completion. The script checks
 # them against what the shared serializer (engine/bridge/serialize.rb) wrote
 # into the golden file. Parity alone cannot catch serializer bugs, because
 # both sides run the same serializer.
@@ -25,10 +25,14 @@
 # list from the golden's depends and precedes (cross-check-rows.mjs
 # expectedLinkRows), so the other task and both ends of every edge are
 # checked. Completion checks a `complete` the plan sets, as tj3 prints it: the
-# integer part and '%'. Precursors are compared only when the golden's result
-# is ok, and for any other run the script removes the precursors line: tj3
-# cannot report them for a scenario scheduling never prepared
-# (cross-check-rows.mjs withoutPrecursors).
+# integer part and '%'. For a task without one tj3 prints what it calculates
+# from the dates, which must be the golden's expectedComplete (schema v4,
+# docs/phases/phase-5.md 5.3), and the gauge must be the golden's. Precursors,
+# the gauge and calculated completions are compared only when the golden's
+# result is ok. For any other run the script removes the lines of precursors
+# and gauge: tj3 cannot report the first for a scenario scheduling never
+# prepared, nor the second for a task without dates (cross-check-rows.mjs
+# withoutScheduleColumns).
 #
 # TaskJuggler's task report has no column for gaps, the scheduling direction
 # (`scheduling` prints ASAP for every leaf, TaskScenario.rb:1538), the
@@ -49,6 +53,7 @@ taskreport mainspring_crosscheck "mainspring-cross-check" {
   scenarios ${mainspring_crosscheck_scenarios}
   columns scenario, id, start, end,
           precursors { listitem "<-query attribute='id'-> <-query attribute='dependency'->" },
+          gauge,
           complete
   hidetask 0
   sorttasks tree, seqno.up

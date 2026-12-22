@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Unit tests for engine/golden/cross-check-rows.mjs: the parser for the CSV that tj3 writes
 // from cross-check.tji, and the rows that report should hold for a golden's result (dates,
-// precursors and completion). Split from record-lib.test.ts.
+// precursors, completion and gauge). Split from record-lib.test.ts.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
@@ -13,7 +13,7 @@ import {
 	linkRowDiffs,
 	parseCsv,
 	rowDiffs,
-	withoutPrecursors,
+	withoutScheduleColumns,
 } from '../../engine/golden/cross-check-rows.mjs';
 import { minutesToIso } from '../../engine/golden/lib.mjs';
 
@@ -33,8 +33,9 @@ describe('parseCsv', () => {
 	});
 });
 
-const none = { depends: [], precedes: [], complete: null };
+const none = { depends: [], precedes: [], complete: null, expectedComplete: 0, gauge: 'on' };
 const result = {
+	ok: true,
 	project: {
 		start: '2026-01-05T00:00:00Z',
 		scenarios: [
@@ -47,7 +48,7 @@ const result = {
 		{
 			id: 'top',
 			scenarios: {
-				plan: { start: 480, end: 3840, ...none },
+				plan: { start: 480, end: 3840, ...none, expectedComplete: 50.9, gauge: 'behind' },
 				delayed: { start: 480, end: null, ...none },
 			},
 		},
@@ -55,7 +56,7 @@ const result = {
 			id: 'top.x',
 			scenarios: {
 				plan: { start: 480, end: 960, ...none, complete: 40.5 },
-				delayed: { start: 480, end: 960, ...none, complete: 40.5 },
+				delayed: { start: 480, end: 960, ...none, complete: 40.5, gauge: 'ahead' },
 			},
 		},
 		{
@@ -67,6 +68,8 @@ const result = {
 					depends: [{ task: 'top.x', onEnd: true }],
 					precedes: [{ task: 'top.z', onEnd: true }],
 					complete: null,
+					expectedComplete: 100,
+					gauge: 'on',
 				},
 				delayed: {
 					start: 960,
@@ -74,6 +77,8 @@ const result = {
 					depends: [{ task: 'top.x', onEnd: false }],
 					precedes: [],
 					complete: 0,
+					expectedComplete: 0,
+					gauge: 'unknown',
 				},
 			},
 		},
@@ -86,6 +91,8 @@ const result = {
 					depends: [{ task: 'top.x', onEnd: true }],
 					precedes: [],
 					complete: null,
+					expectedComplete: 0,
+					gauge: 'on',
 				},
 				delayed: { start: 1440, end: 1920, ...none },
 			},
@@ -97,14 +104,14 @@ const header = CROSS_CHECK_HEADER.map((h) => `"${h}"`).join(';');
 const csv = parseCsv(
 	[
 		header,
-		'"Plan";"top";"2026-01-05T08:00:00Z";"2026-01-07T16:00:00Z";"";"50%"',
-		'"Delayed";"";"2026-01-05T08:00:00Z";"Error";"";"0%"',
-		'"Plan";"top.x";"2026-01-05T08:00:00Z";"2026-01-05T16:00:00Z";"";"40%"',
-		'"Delayed";"";"2026-01-05T08:00:00Z";"2026-01-05T16:00:00Z";"";"40%"',
-		'"Plan";"top.y";"2026-01-05T16:00:00Z";"2026-01-06T00:00:00Z";"top.x ]->[";"100%"',
-		'"Delayed";"";"2026-01-05T16:00:00Z";"2026-01-06T00:00:00Z";"top.x [->[";"0%"',
-		'"Plan";"top.z";"2026-01-06T00:00:00Z";"2026-01-06T08:00:00Z";"top.y ]->], top.x ]->[";"0%"',
-		'"Delayed";"";"2026-01-06T00:00:00Z";"2026-01-06T08:00:00Z";"";"0%"',
+		'"Plan";"top";"2026-01-05T08:00:00Z";"2026-01-07T16:00:00Z";"";"behind schedule";"50%"',
+		'"Delayed";"";"2026-01-05T08:00:00Z";"Error";"";"on schedule";"0%"',
+		'"Plan";"top.x";"2026-01-05T08:00:00Z";"2026-01-05T16:00:00Z";"";"on schedule";"40%"',
+		'"Delayed";"";"2026-01-05T08:00:00Z";"2026-01-05T16:00:00Z";"";"ahead of schedule";"40%"',
+		'"Plan";"top.y";"2026-01-05T16:00:00Z";"2026-01-06T00:00:00Z";"top.x ]->[";"on schedule";"100%"',
+		'"Delayed";"";"2026-01-05T16:00:00Z";"2026-01-06T00:00:00Z";"top.x [->[";"unknown";"0%"',
+		'"Plan";"top.z";"2026-01-06T00:00:00Z";"2026-01-06T08:00:00Z";"top.y ]->], top.x ]->[";"on schedule";"0%"',
+		'"Delayed";"";"2026-01-06T00:00:00Z";"2026-01-06T08:00:00Z";"";"on schedule";"0%"',
 		'',
 	].join('\n'),
 );
@@ -163,14 +170,14 @@ describe('cross-check rows', () => {
 describe('cross-check dependency and completion rows', () => {
 	it("lists each task's own depends and the precedes that name it, sorted", () => {
 		expect(expectedLinkRows(result)).toEqual([
-			'Plan | top |  | *',
-			'Delayed | top |  | *',
-			'Plan | top.x |  | 40%',
-			'Delayed | top.x |  | 40%',
-			'Plan | top.y | top.x ]->[ | *',
-			'Delayed | top.y | top.x [->[ | 0%',
-			'Plan | top.z | top.x ]->[, top.y ]->] | *',
-			'Delayed | top.z |  | *',
+			'Plan | top |  | 50% | behind schedule',
+			'Delayed | top |  | 0% | on schedule',
+			'Plan | top.x |  | 40% | on schedule',
+			'Delayed | top.x |  | 40% | ahead of schedule',
+			'Plan | top.y | top.x ]->[ | 100% | on schedule',
+			'Delayed | top.y | top.x [->[ | 0% | unknown',
+			'Plan | top.z | top.x ]->[, top.y ]->] | 0% | on schedule',
+			'Delayed | top.z |  | 0% | on schedule',
 		]);
 	});
 
@@ -178,12 +185,35 @@ describe('cross-check dependency and completion rows', () => {
 		const r = structuredClone(result);
 		const y = r.tasks[2]?.scenarios['plan'];
 		if (y) y.precedes = [{ task: 'top.z', onEnd: false }];
-		expect(expectedLinkRows(r)[6]).toBe('Plan | top.z | top.x ]->[, top.y ]->[ | *');
+		expect(expectedLinkRows(r)[6]).toBe('Plan | top.z | top.x ]->[, top.y ]->[ | 0% | on schedule');
 	});
 
-	it('agrees with the report, whatever it prints for an unset completion', () => {
-		expect(csvLinkRows(csv)[6]).toBe('Plan | top.z | top.x ]->[, top.y ]->] | 0%');
+	it('agrees with the report', () => {
+		expect(csvLinkRows(csv)[6]).toBe('Plan | top.z | top.x ]->[, top.y ]->] | 0% | on schedule');
 		expect(linkRowDiffs(expectedLinkRows(result), csvLinkRows(csv))).toEqual([]);
+	});
+
+	it('reports a wrong calculated completion and a wrong gauge', () => {
+		const r = structuredClone(result);
+		const top = r.tasks[0]?.scenarios;
+		if (!top) throw new Error('fixture');
+		top.plan.expectedComplete = 51;
+		top.delayed.gauge = 'ahead';
+		expect(linkRowDiffs(expectedLinkRows(r), csvLinkRows(csv))).toEqual([
+			'row 1: serializer Plan | top |  | 51% | behind schedule; ' +
+				'report Plan | top |  | 50% | behind schedule',
+			'row 2: serializer Delayed | top |  | 0% | ahead of schedule; ' +
+				'report Delayed | top |  | 0% | on schedule',
+		]);
+	});
+
+	it('compares no gauge and no calculated completion when the run is not ok', () => {
+		const r = { ...structuredClone(result), ok: false };
+		expect(expectedLinkRows(r).slice(0, 3)).toEqual([
+			'Plan | top |  | * | *',
+			'Delayed | top |  | * | *',
+			'Plan | top.x |  | 40% | *',
+		]);
 	});
 
 	it('reports a wrong end, a missing edge and a different completion', () => {
@@ -194,10 +224,12 @@ describe('cross-check dependency and completion rows', () => {
 		y['plan'].precedes = [];
 		y['delayed'].complete = 1;
 		expect(linkRowDiffs(expectedLinkRows(r), csvLinkRows(csv))).toEqual([
-			'row 5: serializer Plan | top.y | top.x [->[ | *; report Plan | top.y | top.x ]->[ | 100%',
-			'row 6: serializer Delayed | top.y | top.x [->[ | 1%; report Delayed | top.y | top.x [->[ | 0%',
-			'row 7: serializer Plan | top.z | top.x ]->[ | *; ' +
-				'report Plan | top.z | top.x ]->[, top.y ]->] | 0%',
+			'row 5: serializer Plan | top.y | top.x [->[ | 100% | on schedule; ' +
+				'report Plan | top.y | top.x ]->[ | 100% | on schedule',
+			'row 6: serializer Delayed | top.y | top.x [->[ | 1% | unknown; ' +
+				'report Delayed | top.y | top.x [->[ | 0% | unknown',
+			'row 7: serializer Plan | top.z | top.x ]->[ | 0% | on schedule; ' +
+				'report Plan | top.z | top.x ]->[, top.y ]->] | 0% | on schedule',
 		]);
 	});
 
@@ -209,12 +241,13 @@ describe('cross-check dependency and completion rows', () => {
 		expect(linkRowDiffs(expectedLinkRows(r), csvLinkRows(csv), 10, false)).toEqual([]);
 		y['delayed'].complete = 1;
 		expect(linkRowDiffs(expectedLinkRows(r), csvLinkRows(csv), 10, false)).toEqual([
-			'row 6: serializer Delayed | top.y | top.x [->[ | 1%; report Delayed | top.y | top.x [->[ | 0%',
+			'row 6: serializer Delayed | top.y | top.x [->[ | 1% | unknown; ' +
+				'report Delayed | top.y | top.x [->[ | 0% | unknown',
 		]);
-		expect(linkRowDiffs(['a | b |  | *'], [], 10, false)).toHaveLength(1);
+		expect(linkRowDiffs(['a | b |  | * | *'], [], 10, false)).toHaveLength(1);
 	});
 
-	it('reads a report made without the precursors column', () => {
+	it('reads a report made without the precursors and gauge columns', () => {
 		const short = parseCsv(
 			[
 				'"Scenario";"Id";"Start";"End";"Completion"',
@@ -223,28 +256,28 @@ describe('cross-check dependency and completion rows', () => {
 				'',
 			].join('\n'),
 		);
-		expect(csvLinkRows(short)).toEqual(['Plan | top |  | 0%', 'Delayed | top |  | 40%']);
+		expect(csvLinkRows(short)).toEqual(['Plan | top |  | 0% | ', 'Delayed | top |  | 40% | ']);
 		expect(csvRows(short)).toEqual(['Plan | top | 2026-01-05T08:00:00Z | ', 'Delayed | top |  | ']);
 	});
 
-	it('removes exactly the precursors column line from cross-check.tji', () => {
+	it('removes exactly the precursors and gauge column lines from cross-check.tji', () => {
 		const template = readFileSync(
 			new URL('../../engine/golden/cross-check.tji', import.meta.url),
 			'utf8',
 		);
-		const cut = withoutPrecursors(template);
-		expect(template.split('\n').length - cut.split('\n').length).toBe(1);
-		expect(cut).not.toMatch(/^\s*precursors \{/m);
+		const cut = withoutScheduleColumns(template);
+		expect(template.split('\n').length - cut.split('\n').length).toBe(2);
+		expect(cut).not.toMatch(/^\s*(precursors \{|gauge)/m);
 		expect(cut).toContain('  columns scenario, id, start, end,\n          complete\n');
-		expect(() => withoutPrecursors(cut)).toThrow(/precursors column line/);
+		expect(() => withoutScheduleColumns(cut)).toThrow(/precursors and gauge column lines/);
 	});
 
 	it('reports missing rows and never matches a wildcard to a missing row', () => {
-		expect(linkRowDiffs(['a | b |  | *'], [])).toEqual([
-			'row 1: serializer a | b |  | *; report (none)',
+		expect(linkRowDiffs(['a | b |  | * | *'], [])).toEqual([
+			'row 1: serializer a | b |  | * | *; report (none)',
 		]);
-		expect(linkRowDiffs([], ['a | b |  | 0%'])).toEqual([
-			'row 1: serializer (none); report a | b |  | 0%',
+		expect(linkRowDiffs([], ['a | b |  | 0% | unknown'])).toEqual([
+			'row 1: serializer (none); report a | b |  | 0% | unknown',
 		]);
 	});
 });

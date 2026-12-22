@@ -34,7 +34,8 @@ export function comparable(result: ScheduleResult): Omit<ScheduleResult, 'revisi
 const DIFF_LINE = /^(\/.*?): expected (.*), got (.*)$/;
 /**
  * Paths whose values are instants in minutes: task dates, booking, working-time and leave bounds
- * (schema v3: a resource's `workingTime` and `leaves[].intervals`, a global leave's `interval`).
+ * (schema v3: a resource's `workingTime` and `leaves[].intervals`, a global leave's `interval`),
+ * and since schema v4 those of `recorded[].intervals` and of a limit's `interval`.
  */
 const MINUTE_PATH = /\/(?:start|end|(?:intervals|workingTime)\/\d+\/\d+|interval\/\d+)$/;
 
@@ -42,7 +43,7 @@ function isMinute(text: string): boolean {
 	return text === 'null' || /^-?\d+$/.test(text);
 }
 
-/** Adds the ISO time of start, end, booking, working-time and leave values to a `diffPaths` line. */
+/** Adds the ISO times to a `diffPaths` line whose path is one of MINUTE_PATH. */
 export function annotateMinutes(line: string, projectStart: string | null): string {
 	const m = DIFF_LINE.exec(line);
 	if (!m || projectStart === null || !MINUTE_PATH.test(m[1] ?? '')) return line;
