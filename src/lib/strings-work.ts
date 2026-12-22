@@ -29,6 +29,7 @@ export const workStrings = {
 	move: { todo: 'Not started', doing: 'Start', done: 'Done' },
 	reopen: 'Reopen',
 	details: 'Open details',
+	record: 'Record work',
 	progress: 'Progress',
 	loadingIssues: 'Loading issues…',
 	/** Said once, with the control that records it. */

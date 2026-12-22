@@ -74,6 +74,8 @@ export class WorkState {
 	#chosen = $state<string | null>(null);
 	/** The opened row. */
 	open = $state<TaskId | null>(null);
+	/** Its record of work is open; kept here, as recording can move the task to another group. */
+	recording = $state(false);
 	/** Groups shut or opened by hand: Later and Done start shut. */
 	readonly #toggled = new SvelteSet<string>();
 	/** The board's filter: the tasks it keeps, or null without one. */
@@ -93,6 +95,9 @@ export class WorkState {
 		});
 	}
 
+	get app(): AppState {
+		return this.#app;
+	}
 	get plan(): string {
 		return this.#plan;
 	}
@@ -102,6 +107,7 @@ export class WorkState {
 		this.#segment = readWorkSegment(storage, plan);
 		this.#chosen = readWorkPerson(storage, plan);
 		this.open = null;
+		this.recording = false;
 		this.#toggled.clear();
 		this.#moved.clear();
 	}
@@ -220,6 +226,7 @@ export class WorkState {
 	/** A tap on a row: it opens in place and is the app's selected task; a tap on the open one shuts it. */
 	press(task: TaskId): void {
 		this.open = this.open === task ? null : task;
+		this.recording = false;
 		this.select(task);
 	}
 	select(task: TaskId): void {

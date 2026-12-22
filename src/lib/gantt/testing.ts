@@ -30,6 +30,7 @@ export function row(
 		scheduled: start !== null,
 		allocated: [],
 		complete: null,
+		expected: null,
 		people: [],
 		peopleIndex: [],
 		critical: false,

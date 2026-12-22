@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ProjectInfo } from '../../engine/protocol';
 import { createTimeZoneHost } from '../../engine/timezone';
 import type { GanttCalendar } from '../gantt/ticks';
-import { proposed, recordable, recordedDates, type RecordForm } from './record';
+import { proposed, recordable, recordedDates, recordText, type RecordForm } from './record';
 
 const D = 1440;
 const zones = createTimeZoneHost();
@@ -76,7 +76,12 @@ describe('proposed', () => {
 describe('recordedDates', () => {
 	const { project, cal } = plan('2026-03-16T15:00:00Z');
 	const at = (f: RecordForm, recorded: Array<[number, number]> = []) =>
-		recordedDates(f, project, cal, recorded);
+		recordedDates(f, project, cal, recorded, working);
+	// 7 and 8 March are the weekend.
+	const working: Array<[number, number]> = [
+		[0, 5 * D],
+		[7 * D, 90 * D],
+	];
 	it('writes whole days, the last one included', () => {
 		expect(at(form('2026-03-10', '2026-03-11'))).toEqual({
 			start: '2026-03-10',
@@ -109,12 +114,25 @@ describe('recordedDates', () => {
 		[form('2026-03-17', '2026-03-17'), 'after-status'],
 		[form('2026-03-16', '2026-03-16', '', '16:00'), 'after-status'],
 		[form('2026-02-20', '2026-02-20'), 'before-plan'],
+		[form('2026-03-07', '2026-03-08'), 'day-off'],
 	])('refuses %o: %s', (f, why) => expect(at(f)).toBe(why));
 	it('counts days, not 24 hours, where the clock changes', () => {
 		const b = plan('2026-04-10T22:00:00Z', '2026-03-01T23:00:00Z', 'Europe/Berlin');
-		expect(recordedDates(form('2026-03-28', '2026-03-29'), b.project, b.cal, [])).toEqual({
+		expect(
+			recordedDates(form('2026-03-28', '2026-03-29'), b.project, b.cal, [], [[0, 90 * D]]),
+		).toEqual({
 			start: '2026-03-28',
 			end: '2026-03-30',
 		});
+	});
+});
+
+describe('recordText', () => {
+	const { cal } = plan('2026-03-16T00:00:00Z');
+	it('is the days, and the times where they are not whole', () => {
+		expect(recordText(cal, 0, D)).toBe('Mar 2');
+		expect(recordText(cal, 0, 2 * D)).toBe('Mar 2 – Mar 3');
+		expect(recordText(cal, 600, 900)).toBe('Mar 2, 10:00 – 15:00');
+		expect(recordText(cal, 600, D + 720)).toBe('Mar 2, 10:00 – Mar 3, 12:00');
 	});
 });

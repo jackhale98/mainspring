@@ -6,8 +6,8 @@
  * dates: what is refused is the edit API's to say (tjp/edit/bookings-checks.ts), what is booked the engine's.
  */
 import type { Minutes, ProjectInfo } from '../../engine/protocol';
-import { dayOf, midnightOf, type GanttCalendar } from '../gantt/ticks';
-import { civilFromDays, daysFromCivil } from '../tjp/values/civil';
+import { dayOf, formatMinutes, midnightOf, type GanttCalendar } from '../gantt/ticks';
+import { civilFromDays, daysFromCivil, epochToLocal } from '../tjp/values/civil';
 import { dateFromEpoch, epochAt, printTjDate } from '../tjp/values/date';
 
 type Intervals = ReadonlyArray<readonly [start: Minutes, end: Minutes]>;
@@ -26,7 +26,8 @@ export interface RecordForm {
 	readonly toTime: string;
 }
 
-export type RecordRefusal = 'no-day' | 'backwards' | 'after-status' | 'before-plan' | 'recorded';
+export type RecordRefusal =
+	'no-day' | 'backwards' | 'after-status' | 'before-plan' | 'recorded' | 'day-off';
 
 const two = (n: number): string => String(n).padStart(2, '0');
 const iso = (day: number): string => {
@@ -80,12 +81,16 @@ export function proposed(
 	return { from: iso(from), to: iso(Math.max(from, ends)), fromTime: '', toTime: '' };
 }
 
-/** The dates `addBooking` takes, or why there are none. */
+/**
+ * The dates `addBooking` takes, or why there are none. `working` is the person's working time: days
+ * without any would be written and book nothing.
+ */
 export function recordedDates(
 	form: RecordForm,
 	p: ProjectInfo,
 	cal: GanttCalendar,
 	recorded: Intervals,
+	working: Intervals,
 ): { readonly start: string; readonly end: string } | RecordRefusal {
 	const [a, b] = [dayNumber(form.from), dayNumber(form.to)];
 	if (a === null || b === null) return 'no-day';
@@ -106,6 +111,7 @@ export function recordedDates(
 		for (const [s, e] of recorded) if (s <= start && start < e) start = e;
 		if (start >= end) return 'recorded';
 	}
+	if (!working.some(([s, e]) => s < end && start < e)) return 'day-off';
 	const text = (m: Minutes): string | null => {
 		const d = dateFromEpoch(epochAt(m, cal.startEpoch), cal.env);
 		const t = d && printTjDate(d);
@@ -113,4 +119,18 @@ export function recordedDates(
 	};
 	const [from, to] = [text(start), text(end)];
 	return from === null || to === null ? 'no-day' : { start: from, end: to };
+}
+
+/** A record as a line of the list: "Mar 9 – Mar 11" for whole days, with the times otherwise. */
+export function recordText(cal: GanttCalendar, start: Minutes, end: Minutes): string {
+	const clock = (m: Minutes): string => {
+		const f = epochToLocal(epochAt(m, cal.startEpoch), cal.env);
+		return f ? `${two(f.hour)}:${two(f.minute)}` : '00:00';
+	};
+	const [a, b] = [clock(start), clock(end)];
+	const first = formatMinutes(cal, start, 'month-day');
+	const last = formatMinutes(cal, end - 1, 'month-day');
+	const whole = a === '00:00' && b === '00:00';
+	if (first === last) return whole ? first : `${first}, ${a} – ${b}`;
+	return whole ? `${first} – ${last}` : `${first}, ${a} – ${last}, ${b}`;
 }

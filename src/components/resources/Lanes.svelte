@@ -640,6 +640,7 @@
 	<WorkloadBar
 		variant="lanes"
 		leaveTypes={lanes?.leaveTypes() ?? []}
+		recorded={lanes?.hasRecorded() ?? false}
 		zoom={prefs.zoom}
 		onzoom={(z) => zoomTo(z)}
 		ontoday={goToday}
@@ -752,6 +753,7 @@
 					result={loads.built?.result ?? null}
 					index={loads.built?.index ?? null}
 					{details}
+					resource={details.group || !selected ? null : (model?.rows[selected.row]?.id ?? null)}
 					unit={prefs.unit}
 					{people}
 					{periods}

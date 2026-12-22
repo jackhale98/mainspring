@@ -11,6 +11,7 @@ export const item = (over: Partial<WorkItem> = {}): WorkItem => ({
 	start: null,
 	end: null,
 	recorded: null,
+	expected: null,
 	column: columnOf(over.recorded ?? null),
 	late: null,
 	people: [],

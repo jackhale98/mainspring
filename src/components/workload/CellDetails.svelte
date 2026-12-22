@@ -25,6 +25,7 @@
 	import { onMount, tick } from 'svelte';
 	import type { ScheduleResult } from '../../engine/protocol';
 	import type { AppState } from '../../lib/state/app.svelte';
+	import { workStrings } from '../../lib/strings-work';
 	import { workloadStrings as W } from '../../lib/strings-workload';
 	import type { SymbolIndex } from '../../lib/tjp/index';
 	import { hoursNumber, type CellDetails, type DetailTask } from '../../lib/workload/heat-cell';
@@ -39,6 +40,8 @@
 		result: ScheduleResult | null;
 		index: SymbolIndex | null;
 		details: CellDetails;
+		/** The person whose cell it is, for recording their work; null for a group. */
+		resource: string | null;
 		unit: HeatUnit;
 		/** The people a task can move to (leaf rows), and the periods around the cell's column. */
 		people: ReadonlyArray<{ readonly row: number; readonly name: string }>;
@@ -58,6 +61,7 @@
 		result,
 		index,
 		details,
+		resource,
 		unit,
 		people,
 		periods,
@@ -78,6 +82,8 @@
 		if (!next.delete(task)) next.add(task);
 		whyOpen = next;
 	}
+	/** The task whose "Record work" is open. */
+	let recording = $state<string | null>(null);
 	let heading: HTMLHeadingElement | undefined = $state();
 
 	onMount(() => {
@@ -256,11 +262,31 @@
 										data-testid="why-toggle"
 										onclick={() => toggleWhy(t.task)}>{D.whyHere}</button
 									>
+									{#if resource !== null && t.kind === 'booked' && !app.readOnly}
+										<button
+											type="button"
+											class="show"
+											aria-expanded={recording === t.task}
+											aria-label="{workStrings.record}, {t.name}"
+											data-testid="record-open"
+											onclick={() => (recording = recording === t.task ? null : t.task)}
+											>{workStrings.record}</button
+										>
+									{/if}
 									<button type="button" class="show" onclick={() => onshow(t)}
 										>{D.showInGantt}</button
 									>
 								</span>
 							</div>
+							{#if resource !== null && recording === t.task}
+								<div class="recording">
+									<LazyMount
+										when
+										load={() => import('../tracking/RecordWork.svelte')}
+										props={{ app, task: t.task, person: resource, fixed: true }}
+									/>
+								</div>
+							{/if}
 							{#if whyOpen.has(t.task)}
 								<div class="why" data-testid="cell-why">
 									<LazyMount
@@ -430,6 +456,9 @@
 		margin-block-start: var(--space-1);
 		padding: var(--space-2) var(--space-3);
 		border-inline-start: 3px solid var(--color-border-strong);
+	}
+	.recording {
+		margin-block-start: var(--space-2);
 	}
 	.top {
 		display: flex;

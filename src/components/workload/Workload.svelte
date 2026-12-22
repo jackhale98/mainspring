@@ -669,6 +669,7 @@
 					result={loads.built?.result ?? null}
 					index={loads.built?.index ?? null}
 					{details}
+					resource={details.group || !selected ? null : (model?.rows[selected.row]?.id ?? null)}
 					unit={prefs.unit}
 					{people}
 					{periods}

@@ -5,7 +5,7 @@
  *
  * - `paintLanes`: the lanes. Per row in the window: a leaf person's lane has its leave as hatched
  *   blocks (a pattern per type, lane-patterns.ts), then its bars, each with the task's name where
- *   the name fits, a text-only task's bar dashed and faint with the "T" badge, then the over strip:
+ *   the name fits, the part that is recorded work ruled with a dark line at the bar's foot, a text-only task's bar dashed and faint with the "T" badge, then the over strip:
  *   a hatched red band at the foot of the lane over the periods that are over (never colour alone,
  *   WCAG 1.4.1). A group's row has the roll-up as a thin band in the band colours. One hairline per
  *   column and per row separates them. The count of fills is returned: the budget of 8.1 is 600
@@ -23,7 +23,7 @@ import type { Box, HeatLayout } from '../workload/heat-layout';
 import { paintOverlay, stripes, type OverlayFrame, type PaintStats } from '../workload/heat-paint';
 import type { HeatTheme } from '../workload/heat-theme';
 import type { Band, Thresholds } from '../workload/types';
-import { barBox, groupBox, leaveBox, overBox, visibleRuns } from './lane-geom';
+import { barBox, groupBox, leaveBox, overBox, visibleRuns, xOfMinute } from './lane-geom';
 import type { LaneBar, LanesModel } from './lane-model';
 import { HATCH_OF, hatchPattern } from './lane-patterns';
 import type { LaneTheme } from './lane-theme';
@@ -47,6 +47,8 @@ const BAND_FILL = { off: 'off', spare: 'spare', full: 'full', over: 'over' } as 
 
 const PAD = 6;
 const BADGE = 13;
+/** The height of the line that marks recorded work. */
+const RECORDED = 4;
 
 function fillRun(ctx: Ctx, colour: string, b: Box): void {
 	ctx.fillStyle = colour;
@@ -135,6 +137,30 @@ function paintBar(f: LanesFrame, bar: LaneBar, b: Box): void {
 	ctx.stroke();
 }
 
+/** Recorded work: a line along the bar's foot, as far as the plan says the work is done. */
+function paintRecorded(f: LanesFrame, row: number, bar: LaneBar, b: Box): number {
+	const { ctx, theme, layout, lanes } = f;
+	const done = lanes.recorded(row);
+	if (done.length === 0) return 0;
+	const axis = lanes.load.axis;
+	let fills = 0;
+	ctx.save();
+	roundedRect(ctx, b.x, b.y, b.w, b.h, Math.min(f.lane.barRadius, b.w / 3));
+	ctx.clip();
+	ctx.fillStyle = theme.barInk;
+	const [a, z] = visibleRuns(done, bar.from, bar.to);
+	for (let k = a; k < z; k++) {
+		const r = done[k] as { from: number; to: number };
+		const x0 = Math.max(b.x, xOfMinute(layout, axis, Math.max(r.from, bar.from)));
+		const x1 = Math.min(b.x + b.w, xOfMinute(layout, axis, Math.min(r.to, bar.to)));
+		if (x1 <= x0) continue;
+		ctx.fillRect(x0, b.y + b.h - RECORDED, x1 - x0, RECORDED);
+		fills++;
+	}
+	ctx.restore();
+	return fills;
+}
+
 export function paintLanes(f: LanesFrame): PaintStats {
 	const { ctx, win, dpr, layout, lanes, heat, lane, theme } = f;
 	let fills = 0;
@@ -198,6 +224,7 @@ export function paintLanes(f: LanesFrame): PaintStats {
 			const b = barBox(layout, axis, lane, r, bar);
 			paintBar(f, bar, b);
 			fills++;
+			fills += paintRecorded(f, r, bar, b);
 			if (b.w >= BADGE + 2 * PAD) texts += paintBarText(f, bar, b, lanes.taskName(bar.task));
 		}
 		// The over strip: a red band at the foot of the lane, hatched, over the periods that are over.

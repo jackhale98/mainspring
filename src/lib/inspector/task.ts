@@ -86,6 +86,8 @@ export interface EngineFact {
 	readonly floatMin: number | null;
 	readonly driver: Driver | null;
 	readonly driverName: string | null;
+	/** `expectedComplete`: how far TaskJuggler expects the task to be, not rounded. */
+	readonly expected: number | null;
 }
 
 export interface TaskDetails {
@@ -247,6 +249,7 @@ function engineOf(i: InspectInput, id: TaskId, s: TaskScenarioResult | null): En
 		floatMin: a && dated ? (a.floatMin.get(id) ?? null) : null,
 		driver,
 		driverName: driver?.kind === 'dependency' ? names(driver.pred) : null,
+		expected: s?.expectedComplete ?? null,
 	};
 }
 

@@ -23,6 +23,8 @@ export interface WorkItem {
 	readonly end: Minutes | null;
 	/** `complete` as recorded; null when the plan says nothing. */
 	readonly recorded: number | null;
+	/** How far TaskJuggler expects it to be on the status date, in percent (expected.ts says when it shows). */
+	readonly expected: number | null;
 	readonly column: BoardColumn;
 	readonly late: LateMark | null;
 	/** People the engine booked, in resource order. */

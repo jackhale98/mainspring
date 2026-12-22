@@ -67,6 +67,7 @@ export class LanesModel {
 	readonly #runs = new Map<ResourceId, readonly LaneBar[]>();
 	readonly #leaves = new Map<ResourceId, readonly LaneLeave[]>();
 	readonly #lostOf = new Map<ResourceId, IntervalSet>();
+	#recorded: ReadonlyMap<ResourceId, readonly LeaveRun[]> | null = null;
 	#types: readonly EngineLeaveType[] | null = null;
 	readonly #names: ReadonlyMap<TaskId, string>;
 
@@ -135,6 +136,28 @@ export class LanesModel {
 			this.#leaves.set(r.id, (list = out));
 		}
 		return list;
+	}
+
+	/** The work the plan records for a person on any task, by start: the days its `booking` lines say. */
+	recorded(row: number): readonly LeaveRun[] {
+		const r = this.load.rows[row];
+		return r && this.#person(row) ? (this.#records().get(r.id) ?? []) : [];
+	}
+	hasRecorded(): boolean {
+		return this.#records().size > 0;
+	}
+	#records(): ReadonlyMap<ResourceId, readonly LeaveRun[]> {
+		if (this.#recorded) return this.#recorded;
+		const out = new Map<ResourceId, LeaveRun[]>();
+		const scenario = this.#i.availability.scenario;
+		for (const t of this.#i.result.tasks)
+			for (const x of t.scenarios[scenario]?.recorded ?? []) {
+				const runs = x.intervals.map(([from, to]) => ({ from, to }));
+				out.set(x.resource, [...(out.get(x.resource) ?? []), ...runs]);
+			}
+		for (const runs of out.values()) runs.sort((a, b) => a.from - b.from);
+		this.#recorded = out;
+		return out;
 	}
 
 	/**

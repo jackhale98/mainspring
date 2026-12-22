@@ -35,6 +35,8 @@
 		variant?: 'heat' | 'lanes';
 		/** The leave types the lanes' legend shows. */
 		leaveTypes?: readonly EngineLeaveType[];
+		/** The lanes: the plan records work, so the legend has its mark. */
+		recorded?: boolean;
 		zoom: BucketKind;
 		unit?: HeatUnit;
 		thresholds?: Thresholds;
@@ -56,6 +58,7 @@
 	let {
 		variant = 'heat',
 		leaveTypes = [],
+		recorded = false,
 		zoom,
 		unit = 'hours',
 		thresholds = { spareBelow: 80, overAbove: 100 },
@@ -162,7 +165,7 @@
 {#if hover !== ''}<p class="line hover" aria-hidden="true">{hover}</p>{/if}
 
 <div class="legend">
-	{#if heat}<BandLegend />{:else}<LanesLegend types={leaveTypes} />{/if}
+	{#if heat}<BandLegend />{:else}<LanesLegend types={leaveTypes} {recorded} />{/if}
 	<ul class="lines" aria-label={W.legendLines}>
 		{#if lines.merged}
 			<li class:off={lines.today === 'off'}><i class="ln today"></i>{W.legendBoth}</li>

@@ -31,6 +31,22 @@ layout that is attractive. An audit at 1440 x 900 on 2026-12-22 found:
    screen keeps its sizes.
 9. **No feature and no setting is removed,** and every one keeps its key and its name for assistive technology. The pull request of
    each step has a list of where each control was and where it is.
+10. **Keyboard shortcuts for the whole app** (user, 2026-12-22: "We should add keyboard shortcuts on desktop as well"). Those
+    there are stay: Ctrl or Cmd with 1, 2, 3 for Text, Split, Visual, with S to save, with Z to undo, and the task list's own
+    keys. New, whenever the focus is not in a field, the text or a dialog:
+
+    | Keys | What |
+    | --- | --- |
+    | `G` then `G`, `W`, `L`, `P`, `C` | Go to the Gantt, Work, Workload, People, Calendar |
+    | `G` then `H`, `S` | Open Health, Settings |
+    | `N` | Add what the view adds: a task, a person, an issue, leave |
+    | `/` | Filter the view |
+    | `D` | Open or close the details |
+    | `?` | The list of all shortcuts |
+
+    The list is also in Settings, for every view and not only the task list, and a button's tooltip names its key. Letters
+    without Ctrl can be turned off there (WCAG 2.1.4). A key that the focused list or chart uses itself stays that list's.
+    Alt with a digit was not taken: browsers switch tabs with it on Linux, and on a Mac it types a character.
 
 ## Consequences
 

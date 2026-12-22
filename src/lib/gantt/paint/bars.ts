@@ -10,7 +10,8 @@
  * - A summary is a thin stem with a short cap at each end, in a muted ink: no heavy slab.
  * - A milestone is a brass jewel: a rounded diamond with a gradient and a soft glow.
  * - Beside a bar, avatars with the initials of the people on it; the name of a task that is too
- *   short to hold its own name goes there too.
+ *   short to hold its own name goes there too, and where the recorded progress is not the expected
+ *   one, both numbers.
  *
  * Meaning never rests on colour alone (WCAG 1.4.1): a critical bar is also marked by its heavier edge,
  * gradient and white text and the treegrid's critical column, a text-only bar is dashed, a summary
@@ -18,6 +19,7 @@
  * (an edit broke it) the shapes and lines are drawn faded, the "last good" rule; the labels stay
  * at full strength so that they keep their contrast (WCAG 1.4.3).
  */
+import { progressStrings } from '../../strings';
 import type { GanttRow } from '../model';
 import { rowRange, type GanttLayout, type MutableRect, type Rect } from '../layout';
 import { labelRunInto, tailEndX, type LabelRun } from '../labels';
@@ -289,6 +291,12 @@ function drawBeside(f: PaintFrame, row: GanttRow, x: number, cy: number, withNam
 		ctx.fillStyle = theme.textMuted;
 		ctx.fillText(more, at, cy + 0.5);
 		span.x1 = at + textWidth(ctx, more);
+		at = span.x1 + theme.labelGap;
+	}
+	if (row.expected !== null && row.complete !== null) {
+		ctx.font = labelFont(theme);
+		ctx.fillStyle = theme.text;
+		ctx.fillText(progressStrings.beside(row.complete, row.expected), at, cy + 0.5);
 	}
 }
 

@@ -83,8 +83,10 @@
 	}
 	.head {
 		display: flex;
+		/* A long line of facts goes below the name instead of squeezing it. */
+		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--space-3);
+		gap: 0 var(--space-3);
 		min-block-size: 48px;
 		padding: var(--space-2) var(--space-4);
 		cursor: pointer;
@@ -100,7 +102,7 @@
 		border-radius: var(--radius-sm);
 	}
 	.name {
-		flex: 1 1 auto;
+		flex: 1 1 8rem;
 		min-inline-size: 0;
 		overflow: hidden;
 		font-weight: 500;
@@ -169,6 +171,8 @@
 		white-space: nowrap;
 	}
 	.card .meta {
+		flex-wrap: wrap;
+		gap: 0 var(--space-2);
 		min-block-size: 22px;
 		font-size: var(--text-xs);
 	}

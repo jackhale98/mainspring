@@ -80,7 +80,8 @@ Done when:
 
 Added by the user on 2026-12-22, right after Tracking and before Ask for updates (ADR-0025).
 
-- Step 1: the bar on the left, the one top bar without a footer, the panel that opens with a selection, the Gantt's narrower table.
+- Step 1: the bar on the left, the one top bar without a footer, the panel that opens with a selection, the Gantt's narrower table,
+  and the keyboard shortcuts with their list.
 - Step 2: Settings in one panel, shorter details, People as one table with the timelines, one row of tools in every view.
 
 Done when:
@@ -89,6 +90,7 @@ Done when:
 2. Every control of the desktop before it is still there, by a list, and none is reached with more presses than before.
 3. Each view and each setting has a visible name. No text is cut at 1024, 1280, 1440 and 1920 px, in light and dark.
 4. The phone's screens are unchanged, by their pictures and tests.
+5. Every view, Health, Settings and the filter can be reached with the shortcuts of ADR-0025 #10, and none fires while typing.
 
 ### Release 4a: Ask for updates
 

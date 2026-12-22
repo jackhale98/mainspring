@@ -6,7 +6,10 @@
 -->
 <script lang="ts">
 	import { workStrings as S } from '../../lib/strings-work';
+	import { progressStrings } from '../../lib/strings';
+	import { expectedBeside } from '../../lib/tracking/expected';
 	import type { WorkItem } from '../../lib/work/types';
+	import LazyMount from '../app/LazyMount.svelte';
 	import Stepper from '../inspector/Stepper.svelte';
 	import Avatar from './Avatar.svelte';
 	import MoveButtons from './MoveButtons.svelte';
@@ -48,6 +51,8 @@
 		return item.recorded === null ? `${full} ${S.noProgress}` : full;
 	});
 
+	const expected = $derived(expectedBeside(item.recorded, item.expected));
+
 	// The presses of a burst send the value each reaches; the dispatcher makes them one edit.
 	const key = $derived(progressKey(item.task));
 	let last: Promise<boolean> = Promise.resolve(false);
@@ -86,7 +91,9 @@
 	{#snippet lead()}{#if item.milestone}<span class="diamond" aria-hidden="true"
 			></span>{/if}{/snippet}
 	{#snippet meta()}
-		{#if item.column === 'doing' && item.recorded !== null}
+		{#if item.recorded !== null && expected !== null && item.column !== 'done'}
+			<span class="apart">{progressStrings.beside(item.recorded, expected)}</span>
+		{:else if item.column === 'doing' && item.recorded !== null}
 			<span>{S.percent(item.recorded)}</span>
 		{/if}
 		{#if item.late}<span class="late">{S.late[item.late]}</span>{/if}
@@ -135,11 +142,32 @@
 						oncommit={type}
 					/>
 				</div>
-				<p class="note" id="{uid}-note">{S.recorded}</p>
+				<p class="note" id="{uid}-note">
+					{#if expected !== null}<strong>{progressStrings.expected(expected)}</strong>{/if}
+					{S.recorded}
+				</p>
 			{/if}
 		{/if}
-		{#if ondetails}
-			<button type="button" class="link" onclick={() => details(ondetails)}>{S.details}</button>
+		<div class="links">
+			{#if !readOnly && !item.milestone}
+				<button
+					type="button"
+					class="link"
+					aria-expanded={w.recording}
+					data-testid="record-open"
+					onclick={() => (w.recording = !w.recording)}>{S.record}</button
+				>
+			{/if}
+			{#if ondetails}
+				<button type="button" class="link" onclick={() => details(ondetails)}>{S.details}</button>
+			{/if}
+		</div>
+		{#if w.recording}
+			<LazyMount
+				when
+				load={() => import('../tracking/RecordWork.svelte')}
+				props={{ app: w.app, task: item.task, person: card ? null : (w.person?.id ?? null) }}
+			/>
 		{/if}
 	{/snippet}
 </WorkCard>
@@ -193,6 +221,22 @@
 	.note {
 		color: var(--color-text-muted);
 		font-size: var(--text-xs);
+	}
+	.note strong {
+		display: block;
+		color: var(--color-text);
+		font-weight: 600;
+	}
+	.apart {
+		color: var(--color-text);
+		font-weight: 600;
+	}
+	.links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 var(--space-6);
+		/* The buttons' height is room enough. */
+		margin-block: calc(-1 * var(--space-2));
 	}
 	.link {
 		justify-self: start;

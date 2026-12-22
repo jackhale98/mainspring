@@ -20,6 +20,7 @@ export const lanesStrings = {
 	legend: {
 		label: 'Legend',
 		bar: 'Booked task',
+		recorded: 'Recorded work',
 		textOnly: 'Text only: edit it in the text',
 		over: 'Over',
 		leave: 'Leave',

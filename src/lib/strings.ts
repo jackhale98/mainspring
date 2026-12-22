@@ -432,6 +432,12 @@ export const toastStrings = {
 	},
 } as const;
 
+/** Recorded progress beside the expected one (phase-5.md 5.3), in every view that shows it. */
+export const progressStrings = {
+	beside: (recorded: number, expected: number) => `${recorded}%, expected ${expected}%`,
+	expected: (percent: number) => `Expected by the status date: ${percent}%`,
+} as const;
+
 const plural = (n: number, one: string, other: string): string => `${n} ${n === 1 ? one : other}`;
 
 /**

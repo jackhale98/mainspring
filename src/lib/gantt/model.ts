@@ -38,6 +38,7 @@ import type {
 import { visibleRows, type OutlineNode, type OutlineReason } from '../state/outline';
 import type { DependencySite, TaskId } from '../tjp/index';
 import type { ZoneOffsets } from '../tjp/values';
+import { expectedBeside } from '../tracking/expected';
 import { finishScenario } from '../schedule/finish';
 import type { FilterView } from './filter';
 import { rowInfoOf, type RowInfo } from './row-links';
@@ -100,6 +101,8 @@ export interface GanttRow {
 	readonly allocated: readonly string[];
 	/** `complete` in percent as the plan sets it; null when unset or before bridge v2. */
 	readonly complete: number | null;
+	/** The expected percent, where `complete` is far enough from it to be marked (tracking/expected.ts). */
+	readonly expected: number | null;
 	/** The allocated resources' names, for the avatars beside the bar and for screen readers. */
 	readonly people: readonly string[];
 	/** Each person's place in the plan's resource list, which picks the avatar colour. */
@@ -274,6 +277,7 @@ export function buildGanttModel(i: ModelInput): GanttModel {
 			scheduled: dated,
 			allocated: s?.allocated ?? [],
 			complete: s?.complete ?? null,
+			expected: expectedBeside(s?.complete ?? null, s?.expectedComplete ?? null),
 			people: (s?.allocated ?? []).map((id) => resourceName.get(id) ?? id),
 			peopleIndex: (s?.allocated ?? []).map((id) => resourceIndex.get(id) ?? 0),
 			critical: id !== null && !!analysis?.critical.has(id),

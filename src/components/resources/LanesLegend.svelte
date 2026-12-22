@@ -15,12 +15,15 @@
 	interface Props {
 		/** The leave types the plan has, in order. */
 		types: readonly EngineLeaveType[];
+		/** The plan records work on some task. */
+		recorded: boolean;
 	}
-	let { types }: Props = $props();
+	let { types, recorded }: Props = $props();
 </script>
 
 <ul class="legend" aria-label={L.legend.label}>
 	<li><i class="sw bar"></i>{L.legend.bar}</li>
+	{#if recorded}<li><i class="sw bar recorded"></i>{L.legend.recorded}</li>{/if}
 	<li><i class="sw text-only"><b>{L.badge}</b></i>{L.legend.textOnly}</li>
 	<li><i class="sw over"></i>{L.legend.over}</li>
 	{#each types as t (t)}
@@ -55,6 +58,9 @@
 	.bar {
 		background: var(--color-gantt-bar-bottom);
 		border: 1px solid var(--color-gantt-bar-outline);
+	}
+	.recorded {
+		border-block-end: 3px solid var(--color-gantt-bar-ink);
 	}
 	.text-only {
 		border: 1px dashed var(--color-text-only);

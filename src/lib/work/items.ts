@@ -61,6 +61,7 @@ export function workItems(r: ScheduleResult, scenario: string): readonly WorkIte
 			start,
 			end,
 			recorded,
+			expected: s?.expectedComplete ?? null,
 			column,
 			late: lateOf(column, start, end, now),
 			people: s?.allocated ?? [],

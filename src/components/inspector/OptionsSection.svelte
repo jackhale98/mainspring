@@ -20,7 +20,8 @@
 		schedulingEdit,
 	} from '../../lib/inspector/edit';
 	import { assignable, type TaskDetails } from '../../lib/inspector/task';
-	import { inspectorStrings as S } from '../../lib/strings';
+	import { inspectorStrings as S, progressStrings } from '../../lib/strings';
+	import { expectedBeside } from '../../lib/tracking/expected';
 	import CommitInput from './CommitInput.svelte';
 	import { getInspector } from './context';
 	import Field from './Field.svelte';
@@ -78,6 +79,7 @@
 	};
 	const priority = $derived(stepper('priority'));
 	const complete = $derived(stepper('complete'));
+	const expected = $derived(expectedBeside(num(d.complete, null), d.engine.expected));
 
 	const responsible = $derived(d.responsible.own[0] ?? '');
 	const inheritedResponsible = $derived(d.responsible.inherited.map(nameOf).join(', '));
@@ -177,6 +179,7 @@
 				label={S.field.complete}
 				state={d.complete}
 				off={d.container ? S.completeContainer : null}
+				hint={expected === null ? null : progressStrings.expected(expected)}
 				onshow={showInText}
 			>
 				{#snippet children({ id, disabled, describedby })}

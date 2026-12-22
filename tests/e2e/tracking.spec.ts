@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Tracking (phase-5.md, release 4; ADR-0023) on the desktop, the Pixel 7 and the iPhone 14: the status date
-// where progress is shown. With DETAIL_SHOTS=<folder> it writes the pictures.
+// where progress is shown, recorded beside expected progress, and recording work. With DETAIL_SHOTS=<folder> it writes the pictures.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import type { ScheduleResult } from '../../src/engine/protocol';
+import { progressStrings as P } from '../../src/lib/strings';
 import { trackingStrings as T } from '../../src/lib/strings-tracking';
 import { workStrings as W } from '../../src/lib/strings-work';
 import { Rig } from './lib/gantt-rig';
 import { READY_TIMEOUT_MS, phone, press, text } from './lib/new-file-rig';
+
+const R = T.record;
 
 async function openWork(page: Page, info: TestInfo): Promise<void> {
 	await page.goto(
@@ -14,6 +18,21 @@ async function openWork(page: Page, info: TestInfo): Promise<void> {
 	);
 	if (phone(info)) await page.locator('#tab-work').tap();
 	await expect(page.getByTestId('work-slot')).toContainText('As of', { timeout: READY_TIMEOUT_MS });
+}
+/** The days Dee works on the survey before the status date, and whether they work on it after. */
+async function booked(page: Page): Promise<{ past: number[]; later: boolean }> {
+	const r = await page.evaluate(() =>
+		(
+			window as unknown as { __mainspringEdits: { result(): ScheduleResult | null } }
+		).__mainspringEdits.result(),
+	);
+	const project = r!.project!;
+	const now = (Date.parse(project.now) - Date.parse(project.start)) / 60_000;
+	const mine = r!.bookings
+		.filter((b) => b.task === 'discover.survey' && b.resource === 'dee')
+		.flatMap((b) => b.intervals);
+	const past = mine.filter(([a]) => a < now).map(([a]) => Math.floor(a / 1440));
+	return { past: [...new Set(past)], later: mine.some(([a]) => a >= now) };
 }
 async function shot(page: Page, info: TestInfo, name: string): Promise<void> {
 	const dir = process.env['DETAIL_SHOTS'];
@@ -51,6 +70,67 @@ test.describe('tracking', () => {
 		const rig = new Rig(page, info);
 		await rig.undoNewest();
 		await rig.undoNewest();
+		await expect.poll(() => text(page)).toBe(before);
+	});
+
+	test('a task off its expected progress shows both numbers, on the board and in its details', async ({
+		page,
+	}, info) => {
+		await openWork(page, info);
+		await press(info, page.getByTestId('work-view').getByRole('button', { name: 'Dee' }));
+		const survey = page.getByTestId('work-view').locator('[data-card="discover.survey"]');
+		// Four days from 2 March: due on the 5th, and 60 % is what the plan records.
+		await expect(survey).toContainText(P.beside(60, 100));
+		await press(info, survey.locator('.head'));
+		await expect(survey).toContainText(P.expected(100));
+		await shot(page, info, 'badge');
+		await axe(page, '[data-testid="work-slot"]');
+		await press(
+			info,
+			phone(info)
+				? page.getByTestId('work-view').getByRole('tab', { name: W.segment.board })
+				: page.getByTestId('work-slot').getByRole('radio', { name: W.segment.board }),
+		);
+		await shot(page, info, 'badge-board');
+	});
+
+	test('two days of work are one booking line, and the rest is planned after the status date', async ({
+		page,
+	}, info) => {
+		await openWork(page, info);
+		const before = await text(page);
+		await press(info, page.getByTestId('work-view').getByRole('button', { name: 'Dee' }));
+		const survey = page.getByTestId('work-view').locator('[data-card="discover.survey"]');
+		await press(info, survey.locator('.head'));
+		await press(info, survey.getByTestId('record-open'));
+		const form = page.getByTestId('record-work');
+		await expect(form).toBeVisible();
+		await form.scrollIntoViewIfNeeded();
+		await shot(page, info, 'record');
+		await axe(page, '[data-testid="record-work"]');
+
+		// Days without working time are refused before anything is written.
+		await form.getByLabel(R.from, { exact: true }).fill('2026-03-07');
+		await form.getByLabel(R.to, { exact: true }).fill('2026-03-08');
+		await press(info, form.getByRole('button', { name: R.record, exact: true }));
+		await expect(form.getByRole('alert')).toHaveText(R.problem['day-off']('Dee'));
+		expect(await text(page)).toBe(before);
+
+		await form.getByLabel(R.from, { exact: true }).fill('2026-03-03');
+		await form.getByLabel(R.to, { exact: true }).fill('2026-03-04');
+		await press(info, form.getByRole('button', { name: R.record, exact: true }));
+		await expect(form.getByRole('list', { name: R.recorded })).toContainText('Mar 3 – Mar 4');
+		const lines = (await text(page)).split('\n');
+		const added = lines.filter((l) => !before.split('\n').includes(l));
+		expect(added.map((l) => l.trim())).toEqual([
+			'booking dee 2026-03-03 - 2026-03-05 { sloppy 2 }',
+		]);
+		await shot(page, info, 'recorded');
+
+		// What the engine made of it: those two days, and nothing else before the status date.
+		await expect.poll(() => booked(page)).toEqual({ past: [1, 2], later: true });
+
+		await press(info, form.getByRole('button', { name: R.remove('Dee', 'Mar 3 – Mar 4') }));
 		await expect.poll(() => text(page)).toBe(before);
 	});
 });

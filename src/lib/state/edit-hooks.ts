@@ -7,6 +7,7 @@
  * reach, such as an action with no gesture yet). `hooks=edits,gantt` also installs the Gantt's
  * geometry hook (components/gantt/test-hook.ts). Without the parameter nothing is installed.
  */
+import type { ScheduleResult } from '../../engine/protocol';
 import type { GanttAction } from '../gantt/intents';
 import { finishScenario } from '../schedule/finish';
 import type { Workspace } from '../workspace/workspace';
@@ -74,6 +75,8 @@ export interface EditHooks {
 	text(path?: string): string | null;
 	/** A task's end in the newest good result (minutes since the project start). */
 	end(task: string): number | null;
+	/** The newest good result, for what a test compares itself. */
+	result(): ScheduleResult | null;
 	/** The newest good result's revision. */
 	revision(): number | null;
 	/** What the app has selected (selection.svelte.ts), or null. */
@@ -123,6 +126,7 @@ export function installEditHooks(
 			const t = r?.tasks.find((x) => x.id === task);
 			return (scenario === null ? null : t?.scenarios[scenario]?.end) ?? null;
 		},
+		result: () => app.run?.lastGood?.result ?? null,
 		revision: () => app.run?.lastGood?.revision ?? null,
 		selection: () => app.selection?.current ?? null,
 		holdIndex: () => gate?.hold(),
