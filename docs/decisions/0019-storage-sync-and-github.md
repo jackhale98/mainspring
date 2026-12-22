@@ -36,8 +36,9 @@ ADR-0002 #13, ADR-0003 #1, ADR-0008 #1 and #3, ADR-0018 (`changesSince`), ADR-00
 2. **GitHub sign-in (18.2).**
    - The default is a "Mainspring" GitHub App, installed per repository. It signs in with the
      device flow. The app shows a code, and the user enters it at github.com/login/device.
-   - The existing worker relays the two sign-in calls and refreshes tokens. The client secret lives
-     only in the worker. The app's client id is public.
+   - A worker relays the sign-in and refresh calls. The app's client id is public. **Amended 2026-12-22
+     (user): the relay holds no client secret.** GitHub does not ask for one to refresh a token that came
+     from the device flow, the only flow used. (Before: the secret lived only in the worker.)
    - "Use a token instead" takes a fine-grained personal token. It needs no worker. Both options
      feed the same token store and transport.
    - A sign-in is kept on this device by default. A session-only option is offered.

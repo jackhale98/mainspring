@@ -152,9 +152,9 @@ is missing or malformed, the build leaves the sign-in button out.
 ADR-0019 #2 says the relay holds the client secret, for renewing tokens. GitHub's page on refreshing
 says `client_secret` is required "unless the user access token was generated using the device flow",
 and the device flow is the only one Mainspring uses. So this relay holds no secret, and there is
-nothing in it to leak. This differs from the ADR, so it waits for the user's word
-(`phase-4-gate.md`, decision 13). If the 8-hour check in step 4 fails, a secret and one line in the
-worker put it back as the ADR has it.
+nothing in it to leak. The user agreed on 2026-12-22, and
+ADR-0019 #2 is amended. If the 8-hour check in step 4 fails, a secret and one line in the
+worker put it back as the ADR first had it.
 
 ## If the site moves to its own domain
 

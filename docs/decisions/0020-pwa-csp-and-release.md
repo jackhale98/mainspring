@@ -80,8 +80,8 @@ ADR-0006 (Pages preview), ADR-0012 (build name and update check), ADR-0016 (CI t
    it on the first visit. Settings shows the result, the usage and the quota.
 
 7. **Goldens and the real-device smoke (18.15, accepted in section 20).**
-   - The user re-records the goldens on Ruby 3.4 before the release. Until then they stay
-     provisional on Ruby 3.3.6.
+   - The goldens are re-recorded on Ruby 3.4 before the release. **Done 2026-12-22**, on Ruby 3.4.1, in a
+     session with the user's approval.
    - The user runs a 15-minute smoke test on the Pages site, on a real device: an iPhone home-screen
      app and Android Chrome. The smoke covers open, edit, commit and offline.
    - The full device pass stays in Phase 6.

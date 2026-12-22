@@ -14,7 +14,7 @@
       "term-ansicolor": "1.11.3",
       "tins": "1.33.0"
     },
-    "ruby": "3.3.6",
+    "ruby": "3.4.1",
     "tjCommit": "3b36c799605621103d7d065c69e3f958a3dd6698",
     "tjVersion": "3.8.4",
     "tzdata": "2026e"

@@ -8,12 +8,12 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
 
 | Item | Now |
 | --- | --- |
-| Last green commit on main | `e347bb2` (2026-12-22; the landing copy, the T10 checklist and its `pages.yml` variables) |
-| Merged on the branch, CI pending | T29 (editor text size), T30 (jump to definition), T32 and T33 (dates, effort, progress, moving and deleting on the Plan tab), spec sections 36 and 37 |
-| Done and on main | T28 (the last-schedule cache, evidence below), T23 (perf and a11y audit specs), polish 23 and 29 to 37, T21 (13.1 and 8.1 audited; gaps filled; 8.1 #8 asserted end to end), polish 20 (the Gantt toolbar fits at every width; the legend follows the selection) and 21 (the edge scroll follows the dragging pointer), T22 (13.2, 16.1 and 16.2 audited against the specs; the one gap, a rate-limited commit, added), T25 help page in the app (`help/where-your-plans-live/`, linked from Settings and the landing FAQ), T20 (two-device fixtures, checked with the real merge), T25 docs part (help page `docs/help/where-your-plans-live.md` fact-checked against the code, README, CHANGELOG, landing copy: the schedule diff replaces save, sync and offline as coming), T17 (Settings, the install hint with the iOS steps, Save to the folder automatically, Reload from Settings), T19 (the CSP as a meta tag on every page and as `dist/_headers`, inline-script hashes, csp-check, the secret scan, the bridge patch that loads the js gem without eval), T1 (ADR-0019, ADR-0020 and amendments), T3 (interfaces), T4 (plans kept in the browser), T5 (folder provider, import, export), T8 (GitHub provider and its fake), T15a (plan chooser, folder controls), T15 GitHub part (sign-in, repository pick, Save to GitHub, Reconnect), T27a and T27b (New file), T7 (sync controller), T11 (service worker, offline, update flow), T14 part two (Commit sheet, queue, needs review, Ctrl/Cmd+S), T12 (wasm code cache; uncompressed on Chromium only), T16 (conflict view), the merge follow-ups (moves, resources at two levels, declarations, the oracle; round 6: no final newline, overlapping pairs, step size), T6 (merge), T13 (the app ships the pinned OpenSSL-free ruby.wasm; no licence exception), T14 part one (sync status control and panel; polish 22), T18 (export of the Gantt as PNG and of tasks as CSV) |
+| Last green commit on main | `ff22460` (2026-12-22; T29, T30, T32, T33) |
+| Merged on the branch, CI pending | T36 (the plan's name across the phone's top), the goldens on Ruby 3.4, spec sections 36 and 37 |
+| Done and on main | T29 (editor text size), T30 (jump to definition), T32 and T33 (dates, effort, progress, moving and deleting on the Plan tab), T28 (the last-schedule cache, evidence below), T23 (perf and a11y audit specs), polish 23 and 29 to 37, T21 (13.1 and 8.1 audited; gaps filled; 8.1 #8 asserted end to end), polish 20 (the Gantt toolbar fits at every width; the legend follows the selection) and 21 (the edge scroll follows the dragging pointer), T22 (13.2, 16.1 and 16.2 audited against the specs; the one gap, a rate-limited commit, added), T25 help page in the app (`help/where-your-plans-live/`, linked from Settings and the landing FAQ), T20 (two-device fixtures, checked with the real merge), T25 docs part (help page `docs/help/where-your-plans-live.md` fact-checked against the code, README, CHANGELOG, landing copy: the schedule diff replaces save, sync and offline as coming), T17 (Settings, the install hint with the iOS steps, Save to the folder automatically, Reload from Settings), T19 (the CSP as a meta tag on every page and as `dist/_headers`, inline-script hashes, csp-check, the secret scan, the bridge patch that loads the js gem without eval), T1 (ADR-0019, ADR-0020 and amendments), T3 (interfaces), T4 (plans kept in the browser), T5 (folder provider, import, export), T8 (GitHub provider and its fake), T15a (plan chooser, folder controls), T15 GitHub part (sign-in, repository pick, Save to GitHub, Reconnect), T27a and T27b (New file), T7 (sync controller), T11 (service worker, offline, update flow), T14 part two (Commit sheet, queue, needs review, Ctrl/Cmd+S), T12 (wasm code cache; uncompressed on Chromium only), T16 (conflict view), the merge follow-ups (moves, resources at two levels, declarations, the oracle; round 6: no final newline, overlapping pairs, step size), T6 (merge), T13 (the app ships the pinned OpenSSL-free ruby.wasm; no licence exception), T14 part one (sync status control and panel; polish 22), T18 (export of the Gantt as PNG and of tasks as CSV) |
 | Also in progress | T13 hardening (attestation, pin checks; reviewed, waiting on the user's check of the attest action's commit) |
 | Not started | T31 (filters on the Plan tab), T34 (shorter details, with a layout of its own on a desktop), T35 (plan health within reach), dragging on the Plan tab: spec sections 36 and 37; T24, only what is left of 13.5 without the staging deploy (18.14); T26 |
-| Waiting on the user | T10 ([checklist](phase-4-t10-github-app.md), about 20 minutes); the goldens on Ruby 3.4 (compared, ready to record: below); the decisions below; the real-device smoke (18.15) |
+| Waiting on the user | T10 ([checklist](phase-4-t10-github-app.md), about 20 minutes); the decisions below; the real-device smoke (18.15) |
 | First-load bytes | Visual-first 345,875 of 360,000; Text-first 454,327 of 470,000; the `schedule-cache` chunk 1,975 of 2,000 (local build, 2026-12-17) |
 | iPhone 14 skips | None outside the allowlist (6 of 6 entries used); the four folder tests skip by capability (no `showDirectoryPicker` in WebKit) |
 | CI wall time | About 20 min; the target stays waived (18.19) |
@@ -24,15 +24,14 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
   progress on the Plan tab, the editor's text size, jump to definition (spec section 36). The kanban view stays
   in Phase 5 with its own ADR.
 
-## Goldens on Ruby 3.4 (compared 2026-12-22)
+## Goldens on Ruby 3.4 (recorded 2026-12-22)
 
 The app's engine is CRuby 3.4.1; the goldens were recorded by native TaskJuggler on Ruby 3.3.6. Ruby 3.4.1 was
 built in the session from the source pinned in `engine/ruby-wasm/inputs.json` (SHA-256 checked), and
 `golden:verify` ran on all 72 plans with the gems of `engine/golden/Gemfile.lock`. **Every plan's schedule and
 messages are identical.** The one difference in each file is the recorded version (`/native/ruby`: 3.3.6 against
-3.4.1), and the sort and time-zone checks pass on 3.4.1. Nothing was written. Recording them changes that line
-in 72 files and the timings file, and no longer needs the user's machine; ADR-0003 #5 and 18.15 name the user as
-the one who records, so it waits for the user's word (decision 14).
+3.4.1), and the sort and time-zone checks pass on 3.4.1. **Recorded on 2026-12-22 with
+the user's approval:** 72 files, where only that line changed, and the timings file.
 
 ## Landing copy (2026-12-22)
 
@@ -102,8 +101,8 @@ Pixel 7 and iPhone 14 with axe in light and dark. Pictures: `phase-4/landing-cop
    requirement on T7): an amendment to 18.9, which today only blocks a merge that does not schedule.
 3. **Two tasks or two resources appended at the same place by both sides** are a conflict with
    "Keep both" (rule 3). Merging them without asking would be a spec change.
-4. **320 px phones.** The plan title has 36 px after the brand mark went. The next step would move the
-   project-settings button into the status card or the Plan tab.
+4. **Settled 2026-12-22 (user): the plan's name on phones** has a row of its own (T36, spec section 37), so it reads
+   whole at 320 px too.
 5. **`ruby/setup-ruby`** runs at its moving `v1` tag in `ruby-wasm.yml`; pin it to a commit the user
    trusts.
 6. **Two ADRs are numbered 0016** (`0016-trial-shared-page.md`, `0016-ui-hardening.md`).
@@ -127,10 +126,8 @@ Pixel 7 and iPhone 14 with axe in light and dark. Pictures: `phase-4/landing-cop
     driver, mergetool and schedule check outside the app. Suggested path when it is taken up: after
     the Phase 4 gate, an internal package (grammar, index, workspace, merge) with a one-file
     `git-merge-tjp` command and an ADR; a repo of its own only once it has an outside user.
-13. **The sign-in relay without a client secret** (T10, 2026-12-22). ADR-0019 #2 has the relay hold the secret for
-    renewing tokens. GitHub's documentation says the secret is not needed for tokens from the device flow, the only
-    flow the app uses. Recommended: no secret, as the checklist has it, and amend ADR-0019 #2.
-14. **Record the goldens on Ruby 3.4 in a session** (above). Recommended: yes; it settles that part of 18.15.
+13. **Settled 2026-12-22 (user): the sign-in relay has no client secret** (ADR-0019 #2, amended).
+14. **Settled 2026-12-22 (user): the goldens are recorded on Ruby 3.4** (above).
 
 ## Open items and watch list
 

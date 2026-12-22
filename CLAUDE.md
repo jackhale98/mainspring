@@ -103,8 +103,8 @@ away because work was split or delegated too early. These rules refine the loop 
   2026-11-23 (`docs/phases/phase-3-gate.md`; spec `docs/phases/phase-3.md`; ADR-0013, ADR-0014,
   ADR-0016). Phase 4 in progress (`docs/phases/phase-4.md`, approved 2026-11-23 with every
   section 18 recommendation except 18.14: staging is the GitHub Pages site for now, section 20). Priority (user, 2026-11-16): the workload work (T7, T9 and what follows) comes
-  first; new polish requests go on the list and wait unless they are bugs. Goldens are
-  provisional (Ruby 3.3.6) until the user re-records them on Ruby 3.4 (ADR-0003 #5, amended).
+  first; new polish requests go on the list and wait unless they are bugs. Goldens were
+  re-recorded on Ruby 3.4.1 on 2026-12-22 with the user's approval (ADR-0003 #5): no longer provisional.
 - UI hardening pass approved (user, 2026-11-18; ADR-0016): runs at the end of Phase 3 before the gate,
   ahead of open workload items; adds T25 (shared UI primitives). Frame-rate and full-speed animation
   checks are a non-blocking timing tier; every e2e spec runs on iPhone 14 except an allowlist.
@@ -114,5 +114,5 @@ away because work was split or delegated too early. These rules refine the loop 
   parallel with Phase 2 (user, 2026-11-13); item 8 (phone layout) waits for T17's bottom sheet.
 - Public preview on GitHub Pages from `main` (ADR-0006). The OpenSSL issue in ADR-0001 is resolved by
   T13 (the pinned OpenSSL-free ruby.wasm, 2026-12-02). What still blocks a real release: the CSP, the
-  goldens re-recorded on Ruby 3.4, the secret scan, and the GitHub App (ADR-0020 #9).
+  secret scan, and the GitHub App (ADR-0020 #9).
 - `poc/` is the frozen proof of concept; see `poc/INVENTORY.md`. Never edit it.
