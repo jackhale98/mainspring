@@ -166,11 +166,13 @@ They are **not** in this spec. They need a home in Phase 6 or their own decision
 - `extend task { reference Issue "Issue" }` in the project header declares an attribute. Its id must start with a capital
   letter, and declaring one twice is an error (`TjpSyntaxRules.rb:1297-1381`, `ProjectFileParser.rb:175-179`).
 - A value is a string with an optional label: `Issue "https://…/issues/12" { label "#12" }`.
-- **Each `extend` statement makes TaskJuggler rebuild its parser tables** (`TjpSyntaxRules.rb:3243-3245`). Our parser
-  cache returns to the plain tables after each run (`engine/bridge/wasm/tj_parser_cache.rb`), so a plan with `extend`
-  pays on every run. The Tutorial, a small plan with one `extend`, spent 550 to 800 ms of a 650 to 950 ms run on
+- **Each `extend` statement makes TaskJuggler rebuild its parser tables** (`TjpSyntaxRules.rb:3243-3245`). Before T9 our
+  parser cache returned to the plain tables after each run (`engine/bridge/wasm/tj_parser_cache.rb`), so a plan with
+  `extend` paid on every run. The Tutorial, a small plan with one `extend`, spent 550 to 800 ms of a 650 to 950 ms run on
   parsing (ADR-0010), and one build took 2.4 to 3.2 s on a cold WebKit worker (`tj_progress.rb`). That is too much for
-  a link, so the bridge first learns to keep the tables of the last `extend` set (T9).
+  a link. T9 (2026-12-22) therefore adds to the kept tables only what the new attributes change, and takes it out again after
+  the run. It replaces the first idea here, to keep the tables of the last `extend` set, which would still have cost a
+  rebuild on the first run after a start and after the first link.
 
 ## 5. Interfaces
 
@@ -437,7 +439,7 @@ Every UI task ships unit tests, an e2e spec and phone screenshots with it.
 | T6 | GitHub adapter, cache; the fake and drift test alongside | `engine-specialist`; `test-writer` | `src/lib/issues/{github,cache}.ts`, `tests/fakes/github/` | T5 |
 | T7 | Issues: list, new, assign, close, and the states without permission or connection | `ui-builder` | `src/components/work/Issue*.svelte`, `strings-issues.ts`, `strings-github.ts` | T4, T6 |
 | T8 | `setCustomAttr`, `addTask` with people and custom values | `grammar-specialist`; `reviewer` with native `tj3` | `src/lib/tjp/edit/custom-attr*.ts`, `task-tree.ts`, `types.ts` | T1 |
-| T9 | Keep parser tables per `extend` set in the bridge; timings before and after | `engine-specialist`; `reviewer` | `engine/bridge/wasm/tj_parser_cache.rb` | None |
+| T9 | Add an `extend` set to the kept parser tables instead of rebuilding them; timings before and after | `engine-specialist`; `reviewer` | `engine/bridge/wasm/tj_parser_cache.rb` | None |
 | T10 | Links: reading, "In plan", Add to plan, a person's login, the link in task details, "Closes #12" | `ui-builder`; `grammar-specialist` for the message | `src/lib/issues/links.ts`, `components/work/AddToPlan.svelte`, `lib/inspector/rows.ts`, `lib/sync/commit-message.ts`, `CommitSheet.svelte` | T7, T8, T9 |
 | T11 | ADR-0023; schema v4 contract, serializer, new golden plans, one recording | `engine-specialist`; `fixture-maker`; **user** approves the recording | `src/engine/protocol.ts`, `engine/bridge/serialize.rb`, `engine/golden/` | Decisions 7 to 9 |
 | T12 | `addBooking`, `removeBooking` | `grammar-specialist`; `reviewer` | `src/lib/tjp/edit/bookings*.ts`, `index/types.ts` | T11 contract |
@@ -503,7 +505,7 @@ At most three tracks. An interface is merged before its consumers start.
 | --- | --- | --- |
 | People expect "Done" to move dates | They lose trust in the plan | The sentence in section 6; recording work is offered beside it |
 | `extend` slows every run | A link makes the plan feel slow | T9 comes before T10, with a measured criterion. If T9 fails, the user decides between the cost and a comment |
-| The table cache leaks one plan's attributes into another | Wrong parse | Key on the whole `extend` set, shuffled goldens, `reviewer` with reproduction |
+| The table cache leaks one plan's attributes into another | Wrong parse | The original tables come back before each parse; compared state by state with TaskJuggler's own rebuild, shuffled goldens, `reviewer` with reproduction |
 | A plain edit after a prefixed one overwrites it | The Actual scenario changes silently | One placement rule in the edit API, both ways, with property tests |
 | People edit the baseline by mistake | The comparison means nothing | The shown scenario is named beside the Gantt and in each undo label |
 | New tasks appear in the baseline too | The comparison is incomplete | Said in Start tracking; TaskJuggler shares tasks among scenarios |

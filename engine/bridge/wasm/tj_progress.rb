@@ -16,9 +16,9 @@
 #   Log silent, so upstream these return at once.
 # - The grammar build (TextParser#updateParserTables, TextParser.rb:175-193):
 #   Rule#generateStates per rule and State#addTransitions per state, about 380
-#   and 1,800 calls. It runs on a worker's first parse and again after a plan
-#   with an `extend` block (wasm/tj_parser_cache.rb), and took 2.4-3.2 s of
-#   the first fedora-res parse with no meter call.
+#   and 1,800 calls. It runs on a worker's first parse; for a plan with an
+#   `extend` block only a few calls follow (wasm/tj_parser_cache.rb). It took
+#   2.4-3.2 s of the first fedora-res parse with no meter call.
 # - Every line read from a source file: StreamHandle#readyNextLine reads with
 #   the stream's `gets` (Scanner.rb:105), so the stream of each
 #   FileStreamHandle gets a `gets` that ticks. The meter fires only every

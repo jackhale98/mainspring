@@ -129,6 +129,11 @@ jobs:
       - run: npx vitest run tests/engine/memory.engine.test.ts
         env:
           ENGINE_MEMORY: '1'
+      # Plans with different custom attributes, one after another in one engine: none reaches the next,
+      # and they cost little more than a plan without (phase-5 T9). Fails without the engine.
+      - run: npx vitest run tests/engine/parser-tables.engine.test.ts
+        env:
+          ENGINE_EXTEND: '1'
       # The last-schedule cache (ADR-0015 #6, A5): for every golden plan, a result written and read
       # back through the cache deep-equals a fresh run, on a new worker and on a warmed one. About 2
       # minutes. Fails without the engine.
