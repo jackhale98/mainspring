@@ -106,6 +106,8 @@
 	}
 
 	const close = () => (app.settingsOpen = false);
+	/** "Show all shortcuts": once this sheet is gone, so that the focus comes back from the list too. */
+	let thenKeys = false;
 </script>
 
 {#snippet section(id: string, heading: string, body: Snippet)}
@@ -123,7 +125,11 @@
 	detent={compact ? detent : undefined}
 	ondetent={(d) => (detent = d)}
 	onclose={close}
-	onleft={() => restore?.()}
+	onleft={() => {
+		restore?.();
+		if (thenKeys) appKeys.listOpen = true;
+		thenKeys = false;
+	}}
 >
 	<div class="settings" data-testid="settings-body">
 		{#if offline}
@@ -161,8 +167,8 @@
 					type="button"
 					data-testid="settings-shortcuts"
 					onclick={() => {
+						thenKeys = true;
 						close();
-						appKeys.listOpen = true;
 					}}>{K.all}</button
 				>
 			{/snippet}

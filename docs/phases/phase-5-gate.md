@@ -119,3 +119,45 @@ form says so, as the views get their choice of scenario in release 5.
 Sizes: the form with the booking edits is a lazy chunk (7,485 bytes). First loads: 354,510 and 467,660 bytes, under their
 limits. The whole app's guard rose from 850,000 to 865,000 (856,211 measured, decision 10) and the People views' from 100,000 to
 104,000 (102,208).
+
+## Release 4d: The desktop layout (ADR-0025)
+
+Step 1 (T26): the bar on the left, the top bar, the panel with a selection, the Gantt's table, the shortcuts.
+
+| Done when | Evidence |
+| --- | --- |
+| 1. At 1440 x 900 the chart has at least 850 px and the plan of five people shows whole | `desktop-layout.spec.ts` measures both (448 px before) |
+| 2. Every control is still there, none with more presses | The list below |
+| 3. Each view has a visible name, no text is cut at 1024, 1280, 1440, 1920, light and dark | `desktop-layout.spec.ts`, `people-shell.spec.ts` "the bar on the left", `gantt-toolbar-fit.spec.ts` |
+| 4. The phone's screens are unchanged | The phone projects of every spec; `screenshots/phase-5/desktop-phone-unchanged-light.png` |
+| 5. The shortcuts reach every view, Health, Settings and the filter, and none fires while typing | `desktop-layout.spec.ts`; `keys.test.ts` |
+
+Where every control of the shell was, and where it is:
+
+| Control | Before | Now |
+| --- | --- | --- |
+| Gantt, Work, Workload, Resources, Calendar | Icons, or a menu when narrow, in each view's row of tools | By name in the bar on the left; Resources is called People |
+| Outline | Button in the top bar | By name in the bar on the left |
+| Plan health and its count | Button in the top bar, tab in the panel | By name in the bar on the left; the tab stays while something is selected |
+| Theme | Icon in the top bar | By name in the bar on the left |
+| Project settings | Icon in the top bar | "Settings" in the bar on the left, the same card beside it |
+| Finish date and its change | Footer | Date in the top bar, the change and the time in its card |
+| State of the schedule | Footer | Shape beside the date; words in its card |
+| Problem counts, which go to the next problem | Footer | Before the date in the top bar, while there are problems |
+| Messages without a place in the text | Footer, then a list | The finish date, then the list in its card |
+| Try again after a failure | Footer | Before the date in the top bar |
+| New version, Reload | Footer | Before the date in the top bar |
+| Engine's version and timings, updates, app settings, Install | Footer's engine button, then its card | The finish date, then the same card |
+| Details panel | Always there, or a rail to open it | Opens with a selection; `D` or its cross closes it, `D` or the next selection opens it |
+| Keyboard shortcuts | The Gantt's "…" menu, the task list's keys only | The same item, `?` and Settings, for the whole app |
+| Text, Split, Visual, undo, redo, the plan's menu, where it is saved | Top bar | The same places |
+
+An independent review found nine faults, most of them reproduced; all are fixed, each with a test where one could be written. The
+ones that mattered: `D` twice opened the details with the focus in the name, so the next `D` was typed into it and renamed the
+task (the focus now stays where it was); a cell of the Workload made the panel open later from the text; `N` added a task
+while a link was being made; and after a failure the top bar showed the old finish date where the footer had said that the
+scheduler failed. The full run in CI found one more: Settings ran past the foot of a low window.
+
+Pictures: `screenshots/phase-5/desktop-*` (the `desktop-mock-*` are the drafts the user agreed to).
+
+Sizes: first loads 355,482 and 468,635 bytes, under their limits; the whole app 860,276 of 865,000.

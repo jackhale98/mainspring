@@ -87,7 +87,6 @@ describe('takesKeys', () => {
 		'<select id="at"></select>',
 		'<div contenteditable="true"><span id="at"></span></div>',
 		'<div role="menu"><button id="at"></button></div>',
-		'<dialog><button id="at"></button></dialog>',
 	])('is true in %s', (html) => expect(takesKeys(el(html))).toBe(true));
 
 	it.each([
@@ -95,6 +94,7 @@ describe('takesKeys', () => {
 		'<input type="radio" id="at">',
 		'<input type="checkbox" id="at">',
 		'<div role="row" id="at"></div>',
+		'<dialog><button id="at"></button></dialog>',
 	])('is false on %s', (html) => expect(takesKeys(el(html))).toBe(false));
 });
 

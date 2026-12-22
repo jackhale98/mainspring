@@ -1009,6 +1009,10 @@ export const strings = {
 		settings: 'Settings',
 		/** `D` with nothing selected. */
 		selectFirst: 'Select a task or a person first.',
+		/** `D`, `N` and `/` in a view that has no such thing. */
+		noDetails: 'This view has no details panel.',
+		noAdd: 'There is nothing to add in this view.',
+		noFilter: 'This view has no filter.',
 		outlineOpen: 'Outline',
 		outlineClose: 'Close outline',
 		/** The draggable divider between the editor and the Gantt in Split mode. */

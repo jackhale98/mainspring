@@ -316,7 +316,10 @@ test.describe('filter by person', () => {
 		// The toolbar names the filter, and the line over the task table (the live region) says which
 		// it is and how many tasks it shows, so a filtered chart is never unlabelled.
 		await expect(button(page)).toHaveAccessibleName(`Filter: ${person.name}`);
-		await expect(button(page)).toHaveAttribute('title', `Filter: ${person.name}`);
+		await expect(button(page)).toHaveAttribute(
+			'title',
+			`Filter: ${person.name}${info.project.name === 'desktop' ? ' (/)' : ''}`,
+		);
 		const note = page.getByTestId('filter-note');
 		await expect(note).toHaveText(
 			`${person.name} \u00b7 ${person.tasks.size === 1 ? '1 task' : `${person.tasks.size} tasks`}`,

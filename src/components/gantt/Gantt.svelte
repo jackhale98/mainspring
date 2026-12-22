@@ -412,11 +412,13 @@
 		hover: (r) => (hoverRow = r),
 	});
 	const interactions = m.interactions;
-	// Assign mode is for the chart on screen: Text or a People view hides it, and the mode ends.
-	$effect(() => {
-		if (!active) m.assignMode.end();
-	});
 	const links = interactions.links;
+	// Both modes are for the chart on screen: Text or a People view hides it, and they end.
+	$effect(() => {
+		if (active) return;
+		m.assignMode.end();
+		untrack(() => links.end());
+	});
 	/**
 	 * What the filter is, said over the task table while it is on ("Dev 1 \u00b7 flag key \u00b7 5 tasks"),
 	 * and the live region that says it again after each change. Before the filter's code arrives the

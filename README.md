@@ -4,7 +4,7 @@ A static, offline-first web app for TaskJuggler plans. The real TaskJuggler 3.8.
 runs in the browser on ruby.wasm, and the plan stays a plain `.tjp` text file under version
 control.
 
-Status: Phase 4 (storage, sync and the installable app) in progress. See `docs/BUILD_PLAN.md`
+Status: Phase 5 (work management) in progress. See `docs/BUILD_PLAN.md`
 and `docs/phases/`.
 
 ## What the app does

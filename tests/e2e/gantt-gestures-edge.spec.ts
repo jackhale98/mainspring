@@ -198,9 +198,12 @@ test.describe('the edges of the gestures', () => {
 		test.skip(isTouch(info), 'the palette is for a mouse');
 		const rig = await Rig.open(page, info);
 		const before = await rig.text();
-		// Scroll the rows up under the sticky header: Research's bar is behind it.
+		// Scroll the rows up under the sticky header (in a window with rows to scroll): Research's bar is
+		// behind it.
+		await page.setViewportSize({ width: 1280, height: 560 });
+		await rig.layoutSettled();
 		await page.evaluate(() => {
-			(document.querySelector('[data-testid="gantt"] .scroller') as HTMLElement).scrollTop = 70;
+			(document.querySelector('[data-testid="gantt"] .scroller') as HTMLElement).scrollTop = 80;
 		});
 		await rig.layoutSettled();
 		const b = await rig.peek('design.research');

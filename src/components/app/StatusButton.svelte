@@ -42,10 +42,10 @@
 	const problems = $derived(s ? s.errors + s.warnings : 0);
 	const available = $derived(updates?.status === 'available');
 	const year = (f: Finish): string => formatFinish(f, 'en', { year: 'numeric' });
-	/** The finish day beside the icon, without the year when it is the plan's day's own. */
+	/** The finish day beside the icon (after a failure its words stand there), without the year when it is the plan's day's own. */
 	const finish = $derived.by(() => {
 		const at = app.run?.finish;
-		if (phone || !s?.finish || !at) return null;
+		if (phone || !s?.finish || s.failure || !at) return null;
 		const now = app.run?.lastGood?.result.project?.now;
 		return formatFinish(at, undefined, {
 			month: 'short',
@@ -197,7 +197,8 @@
 				<p class="muted">{s.counts}</p>
 			{/if}
 			{#if s.unlocated.length > 0}
-				<details class="unlocated" bind:this={unlocated}>
+				<!-- Open where the card has the room: one press from the bar, as in the footer before. -->
+				<details class="unlocated" open={!phone} bind:this={unlocated}>
 					<summary>{strings.status.unlocated(s.unlocated.length)}</summary>
 					<ul>
 						{#each s.unlocated as d, i (i)}

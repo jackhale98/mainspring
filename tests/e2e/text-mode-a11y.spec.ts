@@ -68,17 +68,20 @@ test.describe('axe', () => {
 			await expect(page.locator('.cm-tooltip-autocomplete')).toBeVisible();
 			await axe(page, 'completion popup open');
 			await page.keyboard.press('Escape');
-			// The unlocated-problems popover: a task too long for the frame gives the engine's
+			// The messages without a place, in the status card: a task too long for the frame gives the engine's
 			// `unscheduled_tasks` summary, which has no place (a header-only plan is empty since T5).
 			await page.keyboard.press('ControlOrMeta+a');
 			await page.keyboard.insertText('project p "P" 2026-01-05 +1m\ntask a "A" { length 60d }\n');
-			const more = page
-				.getByRole('group', { name: 'Plan status' })
-				.getByRole('button', { name: /without a place/ });
-			await expect(more).toBeVisible({ timeout: READY_TIMEOUT_MS });
-			await more.click();
-			await expect(page.locator('#unlocated-popover')).toBeVisible();
-			await axe(page, 'diagnostics popover open');
+			await expect(page.getByRole('group', { name: 'Plan status' })).toContainText(
+				/without a place/,
+				{ timeout: READY_TIMEOUT_MS },
+			);
+			await page.getByTestId('status-button').click();
+			// One press shows them: the list is open in the card.
+			await expect(
+				page.getByTestId('engine-info-details').getByRole('listitem').first(),
+			).toBeVisible();
+			await axe(page, 'status card with messages');
 			await page.keyboard.press('Escape');
 		});
 
@@ -143,12 +146,10 @@ test.describe('keyboard only', () => {
 		await page.keyboard.press('ControlOrMeta+Home');
 		await page.keyboard.press('F8');
 		await expect(live(page)).toContainText('Error: This } has no matching {.');
-		// The strip's button jumps to the same problem and announces it after the cursor left.
+		// The top bar's button jumps to the same problem and announces it after the cursor left.
 		await page.keyboard.press('ControlOrMeta+Home');
 		await expect(live(page)).toHaveText('');
-		const counts = page
-			.getByRole('group', { name: 'Plan status' })
-			.getByRole('button', { name: /error/ });
+		const counts = page.getByTestId('problem-counts');
 		await counts.focus();
 		await page.keyboard.press('Enter');
 		await expect(live(page)).toContainText('Error: This } has no matching {.');

@@ -88,7 +88,9 @@
 		if (!el) return;
 		el.style.removeProperty('left');
 		el.style.removeProperty('top');
-		el.style.removeProperty('max-block-size');
+		// Beside the bar it may be as high as the window, so it is measured without the style's own limit.
+		if (placement === 'side') el.style.maxBlockSize = 'none';
+		else el.style.removeProperty('max-block-size');
 		if (placement !== 'center') {
 			const phone = foot && matchMedia('(max-width: 599px)').matches;
 			const anchor = invoker();
@@ -138,6 +140,14 @@
 		const on = (): void => void tick().then(place);
 		addEventListener('resize', on);
 		return () => removeEventListener('resize', on);
+	});
+	// Beside the bar at the left the card stands on its foot, so what it grows by (a chunk that arrives, a
+	// section that opens) has to move it up, or its end would be under the window's.
+	$effect(() => {
+		if (!open || placement !== 'side' || !popover || typeof ResizeObserver === 'undefined') return;
+		const watch = new ResizeObserver(() => place());
+		watch.observe(popover);
+		return () => watch.disconnect();
 	});
 </script>
 

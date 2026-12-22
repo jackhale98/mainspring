@@ -291,7 +291,9 @@
 		if (serial === selections) return;
 		selections = serial;
 		if (kind !== 'desktop' || current === null || originOf(current) === 'text') return;
-		untrack(() => app.inspector.show());
+		// A cell of the Workload and days of the Calendar have details of their own, in the view.
+		const has = current.kind !== 'cell' && current.kind !== 'days';
+		untrack(() => (has ? app.inspector.show() : app.inspector.hide()));
 	});
 	const showEditor = $derived(phone ? app.phoneTab === 'text' : mode !== 'visual');
 	// The details beside the people table talk about people when nothing is selected.
@@ -414,6 +416,9 @@
 	/** The letter shortcuts (ADR-0025 #10): not on a phone, not under a dialog. */
 	const keys = new KeySequence();
 	const lettersOn = (): boolean => !phone && appKeys.on && !document.querySelector(':modal');
+	$effect.pre(() => {
+		appKeys.phone = phone;
+	});
 	/** The letter after `G` is taken before the list that has the focus sees it (keys.ts). */
 	function onkeydowncapture(event: AppKeyEvent & KeyboardEvent): void {
 		const command = lettersOn() ? keys.second(event) : null;
@@ -427,6 +432,15 @@
 		[...document.querySelectorAll<HTMLElement>(`[data-app-key="${key}"]`)].find(
 			(el) => el.getClientRects().length > 0,
 		);
+	/** Focuses what is there in a moment: a tablet's sheet is a chunk (about 2 s of frames at most). */
+	function focusSoon(selector: string, frames = 0): void {
+		void tick().then(() => {
+			const el = document.querySelector<HTMLElement>(selector);
+			if (el) el.focus();
+			else if (frames < 120) requestAnimationFrame(() => focusSoon(selector, frames + 1));
+		});
+	}
+	let details: InspectorHost | undefined = $state();
 	function run(command: AppCommand): void {
 		switch (command) {
 			case 'help':
@@ -437,25 +451,26 @@
 			case 'settings': {
 				// The view's own button: what it opens, where it opens and what it refuses stay the button's.
 				const el = control(command);
-				el?.focus();
-				if (!el?.matches('select')) el?.click();
+				// A task added now would not be the one the link in the making is waiting for.
+				if (command === 'add' && document.querySelector('[data-testid="link-banner"]')) return;
+				if (!el) {
+					app.edits?.say(command === 'add' ? strings.panels.noAdd : strings.panels.noFilter);
+					return;
+				}
+				el.focus();
+				if (!el.matches('select')) el.click();
 				return;
 			}
 			case 'details':
-				if (app.health.open || (app.inspector.sheet && showDetails)) {
-					app.health.hide();
-					app.inspector.hide();
-				} else if (app.selection.current !== null && showDetails) app.inspector.focus();
+				// The focus stays where it is: in a field, the next `D` would be typed into it.
+				if (details?.isOpen()) details.close();
+				else if (!showDetails) app.edits?.say(strings.panels.noDetails);
+				else if (app.selection.current !== null) app.inspector.show();
 				else app.edits?.say(strings.panels.selectFirst);
 				return;
 			case 'health':
 				app.health.show();
-				// The panel is a chunk: the focus goes to its heading's button, which is there at once.
-				void tick().then(() =>
-					document
-						.querySelector<HTMLElement>('[data-testid="inspector"] button, dialog[open] button')
-						?.focus(),
-				);
+				focusSoon('[data-testid="inspector"] button, dialog[open] button');
 				return;
 			default:
 				openView(command);
@@ -724,6 +739,7 @@
 			{/if}
 		</main>
 		<InspectorHost
+			bind:this={details}
 			{app}
 			layout={kind}
 			{dock}

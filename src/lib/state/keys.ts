@@ -47,13 +47,14 @@ export interface AppKeyEvent extends KeyLike {
 	readonly target?: EventTarget | null;
 }
 
-/** Whether a press at `target` is somebody else's: a field, the editor, a menu, a dialog. A radio and
- *  a check box use the arrows and Space only, so a letter on one is the app's. */
+/** Whether a press at `target` is somebody else's: a field, the editor, a menu, a small dialog. A radio and
+ *  a check box use the arrows and Space only, so a letter on one is the app's; and so it is in a sheet that
+ *  is not modal (the details on a tablet). Under a modal one the shell takes no letter at all. */
 export function takesKeys(target: EventTarget | null | undefined): boolean {
 	return (
 		target instanceof Element &&
 		target.closest(
-			'input:not([type="radio"], [type="checkbox"]), textarea, select, dialog, [role="dialog"], [role="menu"], [role="listbox"], [popover], [contenteditable]:not([contenteditable="false"])',
+			'input:not([type="radio"], [type="checkbox"]), textarea, select, [role="dialog"], [role="menu"], [role="listbox"], [popover], [contenteditable]:not([contenteditable="false"])',
 		) !== null
 	);
 }

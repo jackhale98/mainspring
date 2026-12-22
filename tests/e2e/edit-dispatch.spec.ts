@@ -104,16 +104,16 @@ test.describe('a visual edit through the dispatcher', () => {
 		expect(end1).toBeGreaterThan(end0 ?? 0);
 		await expect(status).toContainText('Scheduled');
 
-		// The toast sits above the footer: the status and the reload button stay visible. A phone
-		// has no footer and no toast: the reload is the status button's pip.
+		// The toast sits at the window's foot, clear of the top bar's status and reload buttons. A phone
+		// has no toast: the reload is the status button's pip.
 		if (desktop(info)) {
 			const box = await toast.boundingBox();
 			const reload = page.getByRole('button', { name: /new version of Mainspring is available/ });
 			await expect(reload).toBeVisible({ timeout: 10_000 });
-			for (const covered of [status, reload]) {
+			for (const covered of [page.getByTestId('status-button'), reload]) {
 				const b = await covered.boundingBox();
 				expect(box && b, 'boxes').toBeTruthy();
-				if (box && b) expect(box.y + box.height).toBeLessThanOrEqual(b.y);
+				if (box && b) expect(box.y).toBeGreaterThanOrEqual(b.y + b.height);
 			}
 			const hit = await reload.evaluate((el) => {
 				const r = el.getBoundingClientRect();

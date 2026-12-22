@@ -108,7 +108,7 @@ test.describe('the table divider', () => {
 		expect(Math.abs((await widthOf(page)) - kept)).toBeGreaterThan(20);
 	});
 
-	test('the default shows #, Task, Start, End and Effort at natural widths', async ({
+	test('the default shows #, Task, Start, End and Size at natural widths', async ({
 		page,
 	}, info) => {
 		test.skip(info.project.name !== 'desktop');
@@ -118,7 +118,8 @@ test.describe('the table divider', () => {
 		const cellBox = async (col: string) => rowBox.locator(`[data-col="${col}"]`).boundingBox();
 		for (const col of ['start', 'end', 'effort']) {
 			const b = await cellBox(col);
-			expect(b?.width ?? 0).toBeGreaterThan(90);
+			// Room for "Mar 30, 2027" when the plan leaves the status date's year, less without.
+			expect(b?.width ?? 0).toBeGreaterThan(60);
 			expect((b?.x ?? 0) + (b?.width ?? 0)).toBeLessThanOrEqual(
 				(pane?.x ?? 0) + (pane?.width ?? 0) + 1,
 			);
@@ -367,7 +368,7 @@ test.describe('the table divider', () => {
 		}
 		expect(
 			(await firstRow.locator('[data-col="start"]').boundingBox())?.width ?? 0,
-		).toBeGreaterThan(90);
+		).toBeGreaterThan(60);
 		await page.locator('[tabindex="0"][data-key]').first().focus();
 		const cols = [
 			'number',

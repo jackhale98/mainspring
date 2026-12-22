@@ -139,7 +139,7 @@ test.describe('a drag that begins in an edge band does not scroll toward it', ()
 	test('the Calendar month: a day dragged from the top band', async ({ page }, info) => {
 		// A month that fits the view has nothing to scroll: this view is short (a landscape phone's).
 		const size = page.viewportSize();
-		if (size) await page.setViewportSize({ width: size.width, height: isTouch(info) ? 520 : 360 });
+		if (size) await page.setViewportSize({ width: size.width, height: isTouch(info) ? 520 : 340 });
 		await openCalendar(page, info);
 		const SCROLLER = '[data-testid="cal-scroller"]';
 		await expect

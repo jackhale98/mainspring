@@ -147,7 +147,7 @@ test.describe('the treegrid', () => {
 			]) {
 				expect(await box(c), c).toBeLessThanOrEqual(1);
 			}
-			expect(await text(cell(spec, 'start'))).toBe('Jan 16, 2002');
+			await expect(cell(spec, 'start').locator('.sr-only')).toHaveText('Jan 16, 2002');
 			// And keyboard focus skips what is not drawn.
 			await expect(cell(spec, 'start')).not.toHaveAttribute('tabindex', /.*/);
 		} else {

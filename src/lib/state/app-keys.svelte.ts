@@ -9,6 +9,8 @@ import { browserStorage } from './storage';
 
 class AppKeys {
 	#on = $state(readLetterKeys(browserStorage()));
+	/** A phone has no letters, so no tooltip names one (the shell says so). */
+	phone = $state(false);
 	/** The list of shortcuts is open. */
 	listOpen = $state(false);
 
@@ -21,7 +23,7 @@ class AppKeys {
 	}
 	/** " (G then W)" after a button's name in its tooltip; nothing while the letters are off. */
 	hint(command: AppCommand): string {
-		return this.#on ? ` (${APP_KEYS[command].join(' then ')})` : '';
+		return this.#on && !this.phone ? ` (${APP_KEYS[command].join(' then ')})` : '';
 	}
 }
 

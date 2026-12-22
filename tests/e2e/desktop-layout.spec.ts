@@ -9,6 +9,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { READY_TIMEOUT_MS, isTouch } from './lib/gantt-rig';
 import { animationsDone, appSettled, pictureReady } from './lib/settle';
+import { busyCell, pointOf } from './lib/workload-heat';
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const SHOTS = process.env['DETAIL_SHOTS'];
@@ -118,9 +119,70 @@ test.describe('the desktop layout', () => {
 		await expect(panel(page)).toHaveCount(0);
 		await keys(page, 'd');
 		await expect(panel(page)).toBeVisible();
-		await taskRow(page, 2).locator('[data-col="name"]').click();
+		// The focus stayed on the row, so the same key closes it again and is typed nowhere.
+		await keys(page, 'd');
+		await expect(panel(page)).toHaveCount(0);
+		await keys(page, 'd');
+		// Closed with the focus in the panel, the focus goes back to the row.
+		await panel(page).getByRole('button', { name: 'Hide details' }).focus();
+		await keys(page, 'd');
+		await expect(panel(page)).toHaveCount(0);
+		await expect(taskRow(page, 2)).toBeFocused();
 		await keys(page, 'g', 'l');
 		await expect(view(page, 'Workload')).toBeChecked();
+	});
+
+	test('a cell of the Workload opens no details, then or when the cursor is in the text', async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1600, height: 900 });
+		await open(page, 'sample=gantt-manipulation&mode=split&hooks=edits,gantt,workload');
+		await taskRow(page, 2).locator('[data-col="name"]').click();
+		await expect(panel(page)).toBeVisible();
+		await keys(page, 'g', 'l');
+		await expect(page.getByTestId('heat-cell').first()).toBeAttached({ timeout: READY_TIMEOUT_MS });
+		const busy = await busyCell(page);
+		const at = await pointOf(page, busy.person, busy.col);
+		await page.mouse.click(at.x, at.y);
+		await expect(page.getByTestId('cell-details')).toBeVisible();
+		await keys(page, 'g', 'g');
+		// The person's own file is on screen now.
+		await page.getByRole('tab', { name: 'plan.tjp' }).click();
+		await page
+			.locator('.cm-line')
+			.filter({ hasText: /^\s*task / })
+			.first()
+			.click();
+		await expect(page.locator('[role="treegrid"] [aria-selected="true"]')).toHaveCount(1);
+		await expect(panel(page)).toHaveCount(0);
+	});
+
+	test('N waits while a link is made, and leaving the Gantt ends the link', async ({ page }) => {
+		await open(page);
+		await taskRow(page, 2).focus();
+		await keys(page, 'l');
+		const banner = page.getByTestId('link-banner');
+		await expect(banner).toBeVisible();
+		const rows = await page.locator('[role="treegrid"]').getAttribute('aria-rowcount');
+		await keys(page, 'n');
+		await expect(banner).toBeVisible();
+		await expect(page.locator('[role="treegrid"]')).toHaveAttribute('aria-rowcount', rows ?? '');
+		await keys(page, 'g', 'w', 'g', 'g');
+		await expect(view(page, 'Gantt')).toBeChecked();
+		await expect(banner).toHaveCount(0);
+	});
+
+	test('on a tablet the shortcuts move the focus into Health, and D closes the sheet from inside', async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 768, height: 1024 });
+		await open(page);
+		await taskRow(page, 2).focus();
+		await keys(page, 'g', 'h');
+		const health = page.getByRole('dialog', { name: 'Plan health' });
+		await expect(health.getByRole('button').first()).toBeFocused();
+		await keys(page, 'd');
+		await expect(health).toBeHidden();
 	});
 
 	test('N adds what the view adds', async ({ page }) => {

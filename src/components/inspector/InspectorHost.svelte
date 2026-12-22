@@ -131,13 +131,19 @@
 		if (!desktop && h > 0) void tick().then(() => keepRowClear(key, h));
 	});
 
-	/** Closes the panel, whichever tab shows, and gives the focus back to the row. */
-	function close(): void {
-		const from = health.open && rowKey === null;
+	/** Whether the details, or plan health, are on screen in some form (`D` closes them then). */
+	export function isOpen(): boolean {
+		return open || health.open || (active && inspector.sheet && selected);
+	}
+
+	/** Closes them, whichever tab shows. A focus that was in them goes back to the row, or to Health's button. */
+	export function close(): void {
+		const at = document.activeElement;
+		const inside = at?.closest('[data-testid="inspector"], dialog[open]') != null;
 		health.hide();
 		inspector.hide();
-		if (from) document.querySelector<HTMLElement>('[data-testid="health-button"]')?.focus();
-		else focusRow(rowKey);
+		if (inside && !focusRow(rowKey))
+			document.querySelector<HTMLElement>('[data-testid="health-button"]')?.focus();
 	}
 
 	/** Escape in the panel or the drawer gives the focus back to the row (the sheet does it itself). */

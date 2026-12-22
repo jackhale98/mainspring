@@ -81,10 +81,9 @@ test.describe('text mode', () => {
 		await page.keyboard.insertText('}\n');
 		await expect(page.locator('.cm-lintRange-error').first()).toBeVisible({ timeout: 10_000 });
 		const strip = page.getByRole('group', { name: 'Plan status' });
-		// The counts are a button in the strip; a phone has the top bar's status button, whose name
-		// says them (the strip's own group is hidden there, with no controls).
+		// The counts are a button in the top bar; a phone's status button says them in its name.
 		if (info.project.name === 'desktop') {
-			await expect(strip.getByRole('button', { name: /error/ })).toBeVisible();
+			await expect(page.getByTestId('problem-counts')).toHaveText(/1 error/);
 		} else {
 			await expect(page.getByTestId('status-button')).toHaveAccessibleName(/1 error/);
 		}
@@ -157,20 +156,12 @@ test.describe('text mode', () => {
 		expect(await visibleActiveLine()).toBe(true);
 	});
 
-	test('the strip announces a settled run once, in a hidden live region', async ({
-		page,
-	}, info) => {
+	test('the strip announces a settled run once, in a hidden live region', async ({ page }) => {
 		await openApp(page);
 		const strip = page.getByRole('group', { name: 'Plan status' });
-		await expect(strip).not.toHaveAttribute('role', 'status');
-		if (info.project.name === 'desktop') {
-			// The visible strip holds buttons, so the live region is outside it.
-			await expect(strip.locator('[aria-live]')).toHaveCount(0);
-		} else {
-			// A phone's group is hidden and has no control: the live region is inside it.
-			await expect(strip.locator('[aria-live]')).toHaveCount(1);
-			await expect(strip.locator('button, a, input, [tabindex]')).toHaveCount(0);
-		}
+		// The group is hidden and has no control: the top bar's status button shows the same.
+		await expect(strip.locator('[aria-live]')).toHaveCount(1);
+		await expect(strip.locator('button, a, input, [tabindex]')).toHaveCount(0);
 		const live = page.locator('[role="status"][aria-live="polite"][aria-atomic="true"]');
 		await expect(live).toContainText('Scheduled');
 		await expect(live).toContainText('Finish');
