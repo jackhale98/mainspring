@@ -28,8 +28,9 @@
 # does for Array#each and friends. Each patch keeps the original's results:
 #
 #  - Pattern#generateStates broke out of `downto(0).each` (an Enumerator: C)
-#    once per grammar pattern, about 330 times (8 MB) on every parse of a plan
-#    with an `extend` block, which rebuilds the parser tables.
+#    once per grammar pattern, about 330 times (8 MB) whenever the
+#    parser tables are built (for a plan with an `extend` block that was every
+#    parse; now only what tj_parser_cache.rb cannot add to them).
 #  - PropertyList, Resource, Account and Shift forward unknown methods with
 #    `obj.method(func).call`; Method#call is C, so `tasks.each { return ... }`
 #    on a PropertyList leaked a buffer each time (gantt-200: about 130 per

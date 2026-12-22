@@ -4,10 +4,12 @@
 // engine of their own gives, so no plan's attributes reach another. And such a plan's runs cost
 // about what they cost without `extend` (phase-5.md, release 3, criterion 3: at most 10 % more;
 // the limit here is wider, since CI machines vary: a rebuild of the tables adds 35 % and more).
+// Nor do they reach a golden plan, or leave memory behind: WebAssembly memory never shrinks, and one
+// jump out of a C block per state left 390 KB a run (tj_wasm_jumps.rb).
 // The tables themselves are compared by the developer tool parser-tables-check.rb. Opt-in with
 // ENGINE_EXTEND=1 (CI's engine job); a missing engine then fails instead of skipping.
 import { describe, expect, it } from 'vitest';
-import { bootNodeEngine } from '../../engine/golden/run-wasm.mjs';
+import { bootNodeEngine, compareWithGolden, loadCorpus, planRequest } from '../../engine/golden/run-wasm.mjs';
 
 const ON = process.env['ENGINE_EXTEND'] === '1';
 const NOW = '2026-01-05T09:00:00Z';
@@ -63,6 +65,34 @@ describe.skipIf(!ON)('custom attributes in one engine', () => {
 				expect(run(engine, PLANS[a]!).result, a).toBe(alone.get(a));
 				expect(run(engine, PLANS[b]!).result, `${b} after ${a}`).toBe(alone.get(b));
 			}
+	});
+
+	it('leaves every golden plan as it is', { timeout: 240_000 }, async () => {
+		const engine = await boot();
+		const others = Object.values(PLANS);
+		// The plan of 1,000 tasks takes longer than the rest together.
+		const corpus = loadCorpus().filter((c) => c.plan.id !== 'syn-20-scale-1000');
+		corpus.forEach(({ plan: p, golden }, i) => {
+			run(engine, others[i % others.length]!);
+			const result = engine.schedule(planRequest(p, golden, i + 2));
+			expect(compareWithGolden(golden, { ...result }), p.id).toEqual([]);
+		});
+	});
+
+	it('leaves no memory behind', { timeout: 120_000 }, async () => {
+		const engine = await boot();
+		const memory = (runs: number): number => {
+			let bytes = 0;
+			for (let i = 0; i < runs; i++) {
+				const files = { 'plan.tjp': i % 2 ? PLANS['none']! : PLANS['both']! };
+				const r = engine.schedule({ files, entry: 'plan.tjp', revision: i, options: { now: NOW } });
+				bytes = r.timings.memoryBytes ?? NaN;
+			}
+			return bytes / 2 ** 20;
+		};
+		const mark = memory(40);
+		// The leak was 390 KB for each `extend` block: more than 60 MB here. Without it the heap creeps up by a few.
+		expect(memory(160) - mark).toBeLessThan(20);
 	});
 
 	it('costs little more than without them', { timeout: 60_000 }, async () => {

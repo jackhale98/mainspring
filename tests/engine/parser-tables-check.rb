@@ -86,4 +86,5 @@ puts "runs: #{runs} (#{errors} with errors); tables compared: #{TABLES[:compared
      "rebuilds: #{TABLES[:rebuilds]}; mean #{(TABLES[:seconds] * 1000 / [TABLES[:compared], 1].max).round(1)} ms"
 puts "tables that differ: #{TABLES[:wrong].size} #{TABLES[:wrong].first(3).join(', ')}"
 puts "parses after which the pristine tables were not back: #{leaks}"
-exit 1 if leaks.positive? || TABLES[:wrong].any?
+# None of these plans needs a rebuild: one means that the added patterns did nothing.
+exit 1 if leaks.positive? || TABLES[:wrong].any? || TABLES[:rebuilds].positive?

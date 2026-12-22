@@ -146,11 +146,13 @@ class TaskJuggler
       @__entering[rule.name] ||= @__states0.each_value.select { |s| __tj_entry(s, rule) }
     end
 
-    # A transition of _state_ to a pattern of _rule_ that starts with a literal.
+    # A transition of _state_ to a pattern of _rule_ that starts with a literal. Not
+    # `each_value.find`: its jump out of C leaks memory in ruby.wasm (tj_wasm_jumps.rb).
     def __tj_entry(state, rule)
-      state.transitions.each_value.find do |t|
-        t.state.rule.equal?(rule) && t.state.index == 0 && t.state.pattern[0][0] == :literal
+      state.transitions.each_value do |t|
+        return t if t.state.rule.equal?(rule) && t.state.index == 0 && t.state.pattern[0][0] == :literal
       end
+      nil
     end
 
     # Gives _state_ transitions to _patterns_ if it can enter _rule_; false when
