@@ -6,10 +6,12 @@
 import type { Page, TestInfo } from '@playwright/test';
 import type { FakeGitHub } from '../fakes/github/fake-github';
 import { detailStrings as D } from '../../src/lib/strings-details';
+import { strings } from '../../src/lib/strings';
 import { issueStrings } from '../../src/lib/strings-issues';
 import { expect, test } from './lib/fixtures';
 import { axe, head, openIssues, row, shot, view } from './lib/issues-rig';
 import { phone, press } from './lib/new-file-rig';
+import { openPerson } from './lib/resources-rig';
 import { axeClean, call, DIR, edit, FILES, openCommit, REPO, sheet, TOKEN_A } from './lib/sync-rig';
 import { READY_TIMEOUT_MS } from './lib/text-mode';
 
@@ -110,9 +112,23 @@ test('an issue becomes a task in one edit, once, and leads to it; one Undo takes
 		'https://github.com/octo/plans/issues/1',
 	);
 	await shot(page, info, 'plan-details');
+
+	// Another issue instead, by its number; an edit of its own.
+	const field = details.getByLabel(D.label.issue, { exact: true }).last();
+	await field.fill('the badges');
+	await field.press('Enter');
+	await expect(details).toContainText(D.issueInvalid);
+	await field.fill('2');
+	await field.press('Enter');
+	await expect.poll(() => text(page)).toContain('issues/2" { label "#2" }');
+	await expect(row(page, 2).locator('.linked')).toHaveText(S.linked);
+	await expect(row(page, 1).locator('.linked')).toHaveCount(0);
 	if (phone(info)) await page.keyboard.press('Escape');
 
-	await press(info, page.getByRole('button', { name: /^Undo/ }).first());
+	const undo = page.getByRole('button', { name: /^Undo/ }).first();
+	await press(info, undo);
+	await expect.poll(() => text(page)).toBe(after);
+	await press(info, undo);
 	await expect.poll(() => text(page)).toBe(before);
 	await expect(row(page, 1).locator('.linked')).toHaveCount(0);
 });
@@ -160,6 +176,25 @@ test('it remembers whose login it is, and proposes them next time; a title that 
 	expect(await schedules(page)).toBe(true);
 	github.setOffline(false);
 	await context.setOffline(false);
+
+	// The login is among the person's details, where it can be changed.
+	if (phone(info)) {
+		await page.getByRole('tablist', { name: 'Panels' }).getByRole('tab', { name: 'People' }).tap();
+		await page.getByRole('tab', { name: 'Team' }).tap();
+	} else {
+		await page.getByRole('group', { name: strings.view.label }).getByRole('button').last().click();
+		await page
+			.locator('[data-view-switcher] select')
+			.filter({ visible: true })
+			.selectOption('resources');
+	}
+	const person = await openPerson(page, info, 'dev', 'closed');
+	if (phone(info)) await press(info, person.locator('[data-detail="login"] summary'));
+	const login = person.getByLabel(D.login, { exact: true }).last();
+	await expect(login).toHaveValue('dev-1');
+	await login.fill('@dev-2');
+	await login.press('Enter');
+	await expect.poll(() => text(page)).toContain('GitHub "dev-2"');
 });
 
 test('a finished task offers to close its issue; ticked, the commit says so', async ({
