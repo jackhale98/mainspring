@@ -111,6 +111,8 @@ describe('the families', () => {
 			'addInclude',
 			'moveToFile',
 			'setCustomAttr',
+			'addBooking',
+			'removeBooking',
 			'format',
 		];
 		const known = new Set<string>([...ENFORCED, ...PENDING.map((p) => p.type)]);

@@ -30,6 +30,11 @@ export interface Drawn {
 	 * file); they are part of the case's files from then on.
 	 */
 	readonly files?: Readonly<Record<string, string>>;
+	/**
+	 * Changes a generated plan is given before the case, in document order; its facts are then read
+	 * from the index (oracle.ts).
+	 */
+	readonly prior?: readonly Change[];
 }
 
 /** What a case aims at: ordinary edits, or text-only text that must be refused. */

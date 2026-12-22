@@ -6,6 +6,7 @@
 import type { IntentType } from '../../../src/lib/tjp/edit/types';
 import { allocFamily } from './alloc';
 import { attrFamily } from './attr';
+import { bookingFamily } from './booking';
 import { calendarFamily } from './calendar';
 import { customFamily } from './custom';
 import { depsFamily } from './deps';
@@ -37,6 +38,7 @@ export const FAMILIES: readonly Family[] = [
 	includeFamily,
 	fileMoveFamily,
 	customFamily,
+	bookingFamily,
 ];
 
 /** The 7.1 intents whose edit code has not merged: listed as skipped, not enforced. */

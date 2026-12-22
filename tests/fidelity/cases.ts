@@ -11,8 +11,7 @@ import { buildIndex } from '../../src/lib/tjp/index';
 import { createWorkspace } from '../../src/lib/workspace/workspace';
 import { loadCorpus as loadGoldens, REPO } from '../golden/corpus';
 import { INDEX_OPTIONS, realApply, type Case } from './harness';
-import type { Drawn } from './families/types';
-import type { Aim } from './families/types';
+import type { Aim, Change, Drawn } from './families/types';
 import { ENFORCED, familyOf } from './families';
 import { semOf, type Facts, type Sem } from './gen/facts';
 import { genPlan } from './gen/model';
@@ -44,6 +43,22 @@ function edits(entry: string, files: Record<string, string>, intent: EditIntent)
 	return realApply(snap, buildIndex(snap, undefined, INDEX_OPTIONS), intent).status === 'edit';
 }
 
+/** A generated plan with the changes made before the case, its facts read from the index. */
+function withPrior(
+	entry: string,
+	plan: Readonly<Record<string, string>>,
+	changes: readonly Change[],
+): Pick<Case, 'files' | 'facts' | 'sem'> {
+	const files = { ...plan };
+	for (const c of [...changes].reverse()) {
+		const text = files[c.file] ?? '';
+		files[c.file] = text.slice(0, c.from) + c.insert + text.slice(c.to);
+	}
+	const snap = createWorkspace({ entry, files }).snapshot();
+	const facts = factsFromIndex(snap, buildIndex(snap, undefined, INDEX_OPTIONS));
+	return { files, facts, sem: semOf(facts) };
+}
+
 /**
  * A generated case; plans that offer no target for the type are redrawn with the next attempt. Six
  * cases in seven are drawn until the edit API makes an edit, so that every type gets edits to check; the
@@ -67,15 +82,16 @@ export function generatedCase(seed: number, type: IntentType, aim?: Aim, pin?: n
 		const sem = semOf(facts);
 		const drawn = family.draw(type, facts, sem, rng, aim);
 		if (!drawn) continue;
+		const given = drawn.prior && withPrior(facts.entry, files, drawn.prior);
 		const made: Case = {
 			seed,
 			source: 'generated',
 			name: `plan ${seed}.${attempt}`,
 			type,
 			entry: facts.entry,
-			files: { ...files, ...drawn.files },
-			facts,
-			sem,
+			files: { ...(given?.files ?? files), ...drawn.files },
+			facts: given?.facts ?? facts,
+			sem: given?.sem ?? sem,
 			drawn,
 			family,
 			now: NOW,
