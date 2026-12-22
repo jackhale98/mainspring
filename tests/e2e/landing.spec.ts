@@ -65,18 +65,15 @@ test.describe('landing page', () => {
 		await expect(page.locator('#repo')).toBeAttached();
 	});
 
-	test('does not claim that visual editing is available', async ({ page }) => {
+	test('offers visual editing as available, and tags only the schedule diff in the sections', async ({
+		page,
+	}) => {
 		await page.goto('./');
-		// The hero says plainly that dragging is the next step.
-		await expect(page.locator('.hero')).toContainText('Drag-and-drop editing is coming next.');
-		// Every drag-related point in "No syntax to learn" carries the tag, and so does the diff note.
-		const syntax = page.locator('#syntax');
-		await expect(syntax).toContainText('Visual editing is the next step.');
-		await expect(syntax.locator('.lp-tag')).toHaveCount(3);
+		await expect(page.locator('#syntax .lp-tag')).toHaveCount(0);
 		await expect(page.locator('#repo .lp-tag')).toHaveCount(1);
-		// "What works today" does not list it.
-		const available = await page.locator('#features li.card:not(.ahead)').allInnerTexts();
-		expect(available.join(' ')).not.toMatch(/drag/i);
+		await expect(
+			page.locator('#features li.card:not(.ahead)').filter({ hasText: 'Visual editing' }),
+		).toHaveCount(1);
 	});
 
 	test('marks every planned feature as coming, and nothing available as coming', async ({
@@ -85,10 +82,10 @@ test.describe('landing page', () => {
 		await page.goto('./');
 		const features = page.locator('#features');
 		const planned = features.locator('li.ahead');
-		await expect(planned).toHaveCount(5);
+		await expect(planned).toHaveCount(3);
 		for (const card of await planned.all()) await expect(card).toContainText('Coming');
 		const available = features.locator('li.card:not(.ahead)');
-		await expect(available).toHaveCount(6);
+		await expect(available).toHaveCount(9);
 		for (const card of await available.all()) await expect(card).not.toContainText('Coming');
 	});
 

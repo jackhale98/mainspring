@@ -9,9 +9,9 @@
  * to build a plan with visual tools and get a plain-text file that can be version controlled;
  * TaskJuggler is the proof that the scheduling is serious, not a prerequisite.
  *
- * Honesty rule: a feature is described as available only if it works in the app today. Visual
- * editing (drag, link, assign) is not built yet. Everything planned is in `coming`, taken from
- * docs/BUILD_PLAN.md, and the page marks it with a "Coming" tag.
+ * Honesty rule: a feature is described as available only if it works in the app today. Everything
+ * planned is in `coming`, taken from docs/BUILD_PLAN.md and the user's Phase 5 decisions, and the
+ * page marks it with a "Coming" tag.
  */
 import { more } from './landing-copy-more';
 
@@ -78,7 +78,7 @@ const top = {
 		openApp: 'Open the app',
 		secondary: 'Why plain text',
 		facts: ['No syntax to learn', 'Your files, your repo', 'Real resource leveling', 'Open source'],
-		note: 'Early preview: today you edit the text and see the Gantt. Drag-and-drop editing is coming next.',
+		note: 'Early preview: edit on the Gantt or in the text, and both stay in sync.',
 		mockLabel:
 			'Mainspring in Split view. The plain-text plan is on the left and its Gantt chart on the right, for the same four tasks. The Design task is selected in both, and its effort 5d line is highlighted.',
 	},
@@ -156,23 +156,18 @@ const top = {
 				icon: 'move',
 				title: 'Drag, link and assign',
 				body: 'Resize a bar, draw a dependency, drop a person on a task.',
-				coming: true,
 			},
 			{
 				icon: 'file-text',
 				title: 'Every change is a small text edit',
 				body: 'Only the lines you touched change, so diffs stay clean and undo works.',
-				coming: true,
 			},
 			{
 				icon: 'code',
 				title: 'The text editor is right there',
 				body: 'Completion, inline errors and keyword docs. Edit the text and the chart follows.',
-				coming: false,
 			},
-		] satisfies Array<FeatureCopy & { coming: boolean }>,
-		next: 'Visual editing is the next step.',
-		nextBody: 'Today you edit the text and the Gantt follows. Dragging comes next.',
+		] satisfies FeatureCopy[],
 		mock: {
 			label:
 				'Resizing the Design bar on the Gantt from five days to eight changes one line of plan.tjp, effort 5d to effort 8d.',

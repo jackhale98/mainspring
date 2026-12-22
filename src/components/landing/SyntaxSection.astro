@@ -1,8 +1,6 @@
 ---
 // SPDX-License-Identifier: GPL-2.0-or-later
-// "No syntax to learn": a drag on the Gantt becomes one small text change. Visual editing is not
-// built yet, so everything about dragging carries the "Coming" tag and the page says plainly that
-// today you edit the text and the chart follows.
+// "No syntax to learn": a drag on the Gantt becomes one small text change.
 import { landing } from '../../lib/landing-copy';
 import { demoPlan, planDiff } from '../../lib/landing-sample';
 import Accent from './Accent.astro';
@@ -11,7 +9,6 @@ import GanttChart from './GanttChart.astro';
 import Icon from './Icon.astro';
 
 const s = landing.syntax;
-const tag = landing.features.comingTag;
 ---
 
 <section class="lp-section band" id={s.id} aria-labelledby="syntax-title">
@@ -28,7 +25,6 @@ const tag = landing.features.comingTag;
 			<div class="card chart" aria-hidden="true">
 				<div class="card-head">
 					<span>{s.mock.gantt}</span>
-					<span class="lp-tag">{tag}</span>
 				</div>
 				<GanttChart
 					plan={demoPlan}
@@ -57,17 +53,11 @@ const tag = landing.features.comingTag;
 					<span class="icon">
 						<Icon name={p.icon} />
 					</span>
-					<h3>
-						{p.title}
-						{p.coming && <span class="lp-tag">{tag}</span>}
-					</h3>
+					<h3>{p.title}</h3>
 					<p>{p.body}</p>
 				</li>
 			))}
 		</ul>
-
-		<!-- prettier-ignore -->
-		<p class="next"><strong>{s.next}</strong> {s.nextBody}</p>
 	</div>
 </section>
 
@@ -166,16 +156,6 @@ const tag = landing.features.comingTag;
 		margin: 0.35rem 0 0;
 		color: var(--lp-muted);
 		line-height: 1.55;
-	}
-	.next {
-		margin: var(--space-6) 0 0;
-		padding-inline-start: var(--space-4);
-		border-inline-start: 3px solid var(--lp-brass);
-		color: var(--lp-muted);
-		line-height: 1.6;
-	}
-	.next strong {
-		color: var(--lp-text);
 	}
 
 	@media (min-width: 56rem) {

@@ -20,49 +20,26 @@ function allText(value: unknown, out: string[] = []): string[] {
 }
 
 describe('landing copy: honesty', () => {
-	it('lists the planned features from the build plan, and only those, as coming', () => {
+	it('lists only what the app does not do yet as coming', () => {
 		expect(landing.coming.map((c) => c.title)).toEqual([
-			'Visual editing',
-			'Workload and resources',
-			'Plan health checks',
 			'Schedule diff',
-			'Scenarios and tracking',
+			'Scenarios and baselines',
+			'Progress board',
 		]);
 	});
 
 	it('does not offer a planned feature as available', () => {
-		const available = allText(landing.available).join(' ').toLowerCase();
-		for (const planned of ['drag', 'heatmap', 'health check', 'offline', 'baseline']) {
+		const available = allText([landing.available, landing.syntax, landing.hero, landing.faq])
+			.join(' ')
+			.toLowerCase();
+		for (const planned of ['schedule diff', 'scenario', 'baseline', 'kanban', 'board']) {
 			expect(available, planned).not.toContain(planned);
 		}
 	});
 
-	it('keeps the hero facts to what works today', () => {
-		const facts = landing.hero.facts.join(' ').toLowerCase();
-		expect(facts).not.toContain('offline');
-		expect(facts).not.toContain('install');
-	});
-
-	it('says plainly that visual editing is not built yet', () => {
-		// The hero line the user asked for, word for word.
-		expect(landing.hero.note).toBe(
-			'Early preview: today you edit the text and see the Gantt. Drag-and-drop editing is coming next.',
-		);
-		expect(landing.hero.facts).toEqual([
-			'No syntax to learn',
-			'Your files, your repo',
-			'Real resource leveling',
-			'Open source',
-		]);
-		// Anything about dragging or writing the file for you is tagged as coming.
-		for (const p of landing.syntax.points) {
-			const visual = /resize|draw a|drop a|only the lines you touched/i.test(p.title + p.body);
-			expect(p.coming, p.title).toBe(visual);
-		}
-		expect(landing.syntax.next).toBe('Visual editing is the next step.');
-		expect(landing.syntax.nextBody).toContain('Today you edit the text');
-		expect(landing.faq.items[0]?.a).toContain('Visual editing is coming');
-		expect(landing.coming[0]?.title).toBe('Visual editing');
+	it('does not call what works today coming or unbuilt', () => {
+		const text = allText({ ...landing, coming: [], repo: { ...landing.repo, pr: null } }).join(' ');
+		expect(text).not.toMatch(/is coming|coming next|next step/i);
 	});
 
 	it('marks the schedule diff in the pull-request mock as coming', () => {
