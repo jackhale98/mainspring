@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	COLUMN_ORDER,
 	COLUMN_REM,
+	SHORT_DATE_REM,
 	DEFAULT_COLUMNS,
 	extrasRem,
 	numberColumnRem,
@@ -57,8 +58,8 @@ describe('numberColumnRem', () => {
 
 	it('is the width widthOf and extrasRem use for the # column when given', () => {
 		expect(widthOf('number')).toBe(COLUMN_REM.number);
-		expect(widthOf('number', 3)).toBe(3);
-		expect(extrasRem(['number', 'name'], 3)).toBe(3);
+		expect(widthOf('number', { numberRem: 3 })).toBe(3);
+		expect(extrasRem(['number', 'name'], { numberRem: 3 })).toBe(3);
 		expect(extrasRem(['number', 'name'])).toBe(COLUMN_REM.number);
 	});
 });
@@ -67,5 +68,13 @@ describe('widthOf', () => {
 	it('is a token for the name and rem for the rest', () => {
 		expect(widthOf('name')).toBeNull();
 		expect(widthOf('end')).toBe(COLUMN_REM.end);
+	});
+
+	it('narrows the two dates, and only them, when they are short', () => {
+		const short = { dateRem: SHORT_DATE_REM };
+		expect(widthOf('start', short)).toBe(SHORT_DATE_REM);
+		expect(widthOf('end', short)).toBe(SHORT_DATE_REM);
+		expect(widthOf('effort', short)).toBe(COLUMN_REM.effort);
+		expect(extrasRem(['name', 'start', 'end'], short)).toBe(2 * SHORT_DATE_REM);
 	});
 });

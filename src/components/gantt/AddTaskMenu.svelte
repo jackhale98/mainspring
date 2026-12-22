@@ -10,6 +10,7 @@
 <script lang="ts">
 	import type { AddMode } from '../../lib/gantt/add-task';
 	import { strings } from '../../lib/strings';
+	import { appKeys } from '../../lib/state/app-keys.svelte';
 	import Icon from '../Icon.svelte';
 	import Menu, { type MenuItem } from '../ui/Menu.svelte';
 
@@ -69,7 +70,8 @@
 			aria-label={S.label}
 			aria-disabled={busy ? 'true' : undefined}
 			aria-busy={busy ? 'true' : undefined}
-			title={hasSelection ? S.hintMenu : S.hintEnd}
+			title="{hasSelection ? S.hintMenu : S.hintEnd}{appKeys.hint('add')}"
+			data-app-key="add"
 			data-testid="add-task"
 			onclick={() => {
 				if (busy) return;

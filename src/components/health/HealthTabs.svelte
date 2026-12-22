@@ -23,7 +23,10 @@
 
 	async function choose(health_: boolean, focus: boolean): Promise<void> {
 		if (health_) health.show();
-		else health.hide();
+		else {
+			health.hide();
+			app.inspector.show();
+		}
 		if (!focus) return;
 		await tick();
 		list?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus();

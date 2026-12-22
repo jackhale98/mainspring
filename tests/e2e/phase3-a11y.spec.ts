@@ -48,12 +48,9 @@ async function showView(page: Page, info: TestInfo, view: 'Load' | 'Lanes' | 'Ca
 			.tap();
 		return;
 	}
-	const name = { Load: 'Workload', Lanes: 'Resources', Calendar: 'Calendar', Team: 'Resources' }[
-		view
-	];
+	const name = { Load: 'Workload', Lanes: 'People', Calendar: 'Calendar', Team: 'People' }[view];
 	const radio = page.getByRole('radiogroup', { name: 'Views' }).getByRole('radio', { name });
-	if (await radio.isVisible()) await radio.click();
-	else await page.getByRole('combobox', { name: 'Views' }).selectOption({ label: name });
+	await radio.click();
 }
 
 test('reduced motion: nothing in the People views animates or transitions', async ({

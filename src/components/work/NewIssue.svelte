@@ -102,6 +102,7 @@
 	<button
 		type="button"
 		class="start"
+		data-app-key="add"
 		bind:this={button}
 		aria-disabled={blocked ? 'true' : undefined}
 		aria-describedby={blocked}

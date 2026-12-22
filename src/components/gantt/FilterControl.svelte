@@ -20,6 +20,7 @@
 <script lang="ts">
 	import type { FlagChoice } from '../../lib/gantt/filter';
 	import { strings } from '../../lib/strings';
+	import { appKeys } from '../../lib/state/app-keys.svelte';
 	import Icon from '../Icon.svelte';
 	import LazyMount from '../app/LazyMount.svelte';
 	import type { Person } from './types';
@@ -96,7 +97,8 @@
 		aria-expanded={open}
 		aria-controls={open ? `${uid}-panel` : undefined}
 		aria-label={on ? (failed ? F.failedOn(summary) : F.on(summary)) : F.label}
-		title={on ? (failed ? F.failedOn(summary) : F.on(summary)) : F.title}
+		title="{on ? (failed ? F.failedOn(summary) : F.on(summary)) : F.title}{appKeys.hint('filter')}"
+		data-app-key="filter"
 		data-testid="filter-button"
 		onclick={() => {
 			if (failed) onretry?.();

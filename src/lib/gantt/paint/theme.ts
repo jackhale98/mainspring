@@ -62,7 +62,7 @@ const COLOURS = {
 
 /** Token and fallback of every size (px), opacity or factor. */
 const NUMBERS = {
-	rowHeight: ['--gantt-row-height', 40],
+	rowHeight: ['--gantt-row-height', 36],
 	rowLineWidth: ['--gantt-row-line-width', 0],
 	barHeight: ['--gantt-bar-height', 22],
 	barRadius: ['--gantt-bar-radius', 11],

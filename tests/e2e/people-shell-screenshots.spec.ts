@@ -51,8 +51,7 @@ test.describe('people shell screenshots', () => {
 	/** The radios where they fit the toolbar, the menu button where they do not. */
 	async function chooseView(page: Page, name: string): Promise<void> {
 		const radio = viewRadio(page, name);
-		if (await radio.isVisible()) await radio.click();
-		else await page.getByRole('combobox', { name: 'Views' }).selectOption({ label: name });
+		await radio.click();
 	}
 	const peopleTab = (page: Page) =>
 		page.getByRole('tablist', { name: 'Panels' }).getByRole('tab', { name: 'People' });
@@ -101,7 +100,7 @@ test.describe('people shell screenshots', () => {
 		await page.setViewportSize({ width: 1024, height: 768 });
 		await open(page);
 		await light(page, 't13-view-switcher-gantt-1024-light.png');
-		await chooseView(page, 'Resources');
+		await chooseView(page, 'People');
 		await expect(page.getByTestId('resource-table').first()).toBeVisible({
 			timeout: READY_TIMEOUT_MS,
 		});

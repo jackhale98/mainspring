@@ -54,7 +54,7 @@ test.describe('update check', () => {
 		if (info.project.name === 'desktop' || info.project.name === 'pixel-7') {
 			const shot = info.project.name === 'desktop' ? 'desktop' : 'pixel7';
 			await page.screenshot({ path: path.join(DIR, `update-${shot}-light.png`) });
-			await page.getByTestId(phone ? 'status-button' : 'engine-info').click();
+			await page.getByTestId('status-button').click();
 			await expect(page.getByTestId('engine-info-details')).toContainText('New version');
 			await page.screenshot({ path: path.join(DIR, `update-${shot}-popover-light.png`) });
 			if (!phone) await page.keyboard.press('Escape');

@@ -423,12 +423,11 @@ test.describe('6. the Gantt keeps its colours after the People views', () => {
 				.tap();
 			await page.getByRole('tab', { name, exact: true }).tap();
 		} else {
-			const view = { Load: 'Workload', Lanes: 'Resources', Calendar: 'Calendar' }[name] ?? name;
+			const view = { Load: 'Workload', Lanes: 'People', Calendar: 'Calendar' }[name] ?? name;
 			const radio = page
 				.getByRole('radiogroup', { name: 'Views' })
 				.getByRole('radio', { name: view });
-			if (await radio.isVisible()) await radio.click();
-			else await page.getByRole('combobox', { name: 'Views' }).selectOption({ label: view });
+			await radio.click();
 		}
 		await viewShown(page);
 	};
@@ -439,8 +438,7 @@ test.describe('6. the Gantt keeps its colours after the People views', () => {
 			const radio = page
 				.getByRole('radiogroup', { name: 'Views' })
 				.getByRole('radio', { name: 'Gantt' });
-			if (await radio.isVisible()) await radio.click();
-			else await page.getByRole('combobox', { name: 'Views' }).selectOption({ label: 'Gantt' });
+			await radio.click();
 		}
 		await expect(page.getByTestId('gantt')).toBeVisible();
 		await viewShown(page);

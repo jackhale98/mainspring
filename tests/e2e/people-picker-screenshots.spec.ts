@@ -53,7 +53,6 @@ test.describe('people picker screenshots', () => {
 		test.skip(info.project.name !== 'desktop');
 		await page.setViewportSize({ width: 1920, height: 1000 });
 		const rig = await Rig.open(page, info, 'month', 'visual', 'fedora-res');
-		await page.getByRole('button', { name: 'Hide details' }).click();
 		for (const id of ['docs01', 'qa03', 'server02']) {
 			await rig.openPeople();
 			await rig.personOption(id).click();

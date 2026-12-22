@@ -36,7 +36,7 @@
 -->
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
-	import { COLUMN_ORDER, COLUMN_REM, widthOf, type ColumnId } from '../../lib/gantt/columns';
+	import { COLUMN_ORDER, widthOf, type ColumnId, type ColumnSizes } from '../../lib/gantt/columns';
 	import { describeRow } from '../../lib/gantt/describe';
 	import { gridCells, spokenText, type GridRowInput } from '../../lib/gantt/grid';
 	import { gridMove, type GridFocus, type GridShape } from '../../lib/gantt/grid-nav';
@@ -53,8 +53,10 @@
 		pending?: ReadonlySet<string>;
 		/** The columns drawn, in cell order, the name first. */
 		shown: readonly ColumnId[];
-		/** The # column's width in rem (columns.ts `numberColumnRem`: it grows with the digits). */
-		numberRem?: number;
+		/** What the columns' widths follow: the digits of the # column, and whether the dates are short. */
+		sizes?: ColumnSizes;
+		/** The year the dates leave out (`GridRowInput.year`). */
+		year?: number | null;
 		/** The width of the shown columns together, in px: the rows' width, the pane scrolls over it. */
 		naturalWidth: number;
 		/** The name column's width in px when it is the pane's width (the name alone); else the token's. */
@@ -106,7 +108,8 @@
 		sizing,
 		pending,
 		shown,
-		numberRem: numberWidthRem = COLUMN_REM.number,
+		sizes = {},
+		year = null,
 		naturalWidth,
 		nameWidth,
 		first,
@@ -231,13 +234,14 @@
 		model,
 		analysis,
 		sizing,
+		year,
 		...(pending ? { pending } : {}),
 	});
 	const isShown = (c: ColumnId): boolean => shown.includes(c);
 	/** What the frozen row number takes of the pane's left, which the name column sits beside. */
-	const numberCss = $derived(isShown('number') ? `${numberWidthRem}rem` : '0px');
+	const numberCss = $derived(isShown('number') ? `${widthOf('number', sizes)}rem` : '0px');
 	const nameRem = (c: ColumnId): string | undefined => {
-		const w = widthOf(c, numberWidthRem);
+		const w = widthOf(c, sizes);
 		return w === null ? undefined : `${w}rem`;
 	};
 

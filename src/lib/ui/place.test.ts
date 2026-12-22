@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { describe, expect, it } from 'vitest';
-import { placeBeside, type Box } from './place';
+import { placeAside, placeBeside, type Box } from './place';
 
 const view = { width: 360, height: 640 };
 const box = (left: number, top: number, w = 44, h = 44): Box => ({
@@ -51,5 +51,26 @@ describe('placeBeside', () => {
 		expect(p.maxHeight).toBeLessThan(900);
 		expect(p.top).toBeGreaterThanOrEqual(8);
 		expect(p.top + p.maxHeight).toBeLessThanOrEqual(640 - 8);
+	});
+});
+
+describe('placeAside', () => {
+	const wide = { width: 1280, height: 720 };
+	const button = box(8, 640, 68, 54);
+
+	it('stands to the right of the anchor, the feet in line', () => {
+		const p = placeAside(button, { width: 860, height: 500 }, wide);
+		expect(p.left).toBe(76 + 12);
+		expect(p.top + 500).toBe(694);
+	});
+
+	it('moves up, and scrolls, only as far as the window needs', () => {
+		expect(placeAside(button, { width: 860, height: 700 }, wide).top).toBe(8);
+		const tall = placeAside(button, { width: 860, height: 900 }, wide);
+		expect(tall).toMatchObject({ top: 8, maxHeight: 704 });
+	});
+
+	it('is pulled back from the right edge', () => {
+		expect(placeAside(button, { width: 1220, height: 100 }, wide).left).toBe(1280 - 1220 - 8);
 	});
 });

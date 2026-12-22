@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
 	The toolbar row of a People view on a desktop and a tablet (phase-3.md 9.1): the same band as the
-	Gantt's toolbar (surface, rule, padding), with the view switcher first. T14 to T17 add their own
-	chips after it. It is the container the switcher narrows with (ViewSwitcher.svelte).
+	Gantt's toolbar (surface, rule, padding), with the chips of the view on screen. It is the container
+	they narrow with (src/styles/toolbar.css).
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';

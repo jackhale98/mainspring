@@ -32,17 +32,17 @@
 	--gap-panel: 8px;
 
 	/* Layout */
-	--size-topbar: 3.75rem;
+	--size-topbar: 3.25rem;
 	--size-tabbar: 3.75rem;
 	--size-tap: 2.75rem;
 	--size-row: 2.25rem;
 	--size-outline: 20rem;
 	--size-inspector: 20rem;
-	/* The collapsed details: a column with the toggle. */
-	--size-rail: 3rem;
+	/* The bar on the left of a desktop and a tablet (SideBar.svelte). */
+	--size-sidebar: 4.25rem;
 	/* The phone's floating tab bar and its margins: where a sheet over the chart must end. */
 	--tabbar-clearance: calc(var(--size-tabbar) + 18px + env(safe-area-inset-bottom));
-	--size-gantt-names: 18.75rem;
+	--size-gantt-names: 13.75rem;
 	--size-control: 2.25rem;
 	--size-divider: 0.75rem;
 
@@ -66,7 +66,7 @@
 	--gutter: var(--space-4);
 
 	/* Gantt sizes, weights and opacities, in px unless noted. */
-	--gantt-row-height: 40px;
+	--gantt-row-height: 36px;
 	--gantt-row-line-width: 0px;
 	--gantt-bar-height: 22px;
 	--gantt-bar-radius: 11px;
@@ -182,6 +182,7 @@
 		--size-divider: 1.5rem;
 		/* The editor's text is never under its own 16 px for a finger: iOS zooms the page on focus. */
 		--editor-text-min: 1;
+		--gantt-row-height: 40px;
 		--gantt-min-bar-width: 8px;
 		--gantt-handle-dot: 7px;
 		--gantt-handle-grip: 6px;

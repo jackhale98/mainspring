@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The phone's status button: its name and shape say the combined state, a pip says a new build is
-// out, and the popover holds the controls the footer strip used to (next problem, Try again,
-// Reload) above the engine details.
+// The top bar's status button. On a phone its name and shape say the combined state, a pip says a new
+// build is out, and the popover holds the controls (next problem, Try again, Reload) above the engine
+// details. On a desktop and a tablet it says the finish day, with those controls beside it.
 import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppState } from '../../lib/state/app.svelte';
@@ -33,14 +33,31 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-function setup(status: StatusView | null, update: 'available' | 'current' | 'unknown' = 'current') {
+function setup(
+	status: StatusView | null,
+	update: 'available' | 'current' | 'unknown' = 'current',
+	phone = true,
+) {
 	const goToNextProblem = vi.fn(() => true);
 	const retry = vi.fn();
 	const reloadAsking = vi.fn(async () => true);
 	const history = $state({ canUndo: true, undoLabel: 'Undo: set effort' });
 	const app = $state({
 		status,
-		run: null,
+		run: phone
+			? null
+			: {
+					finish: {
+						minutes: 0,
+						date: '2026-01-09T17:00:00Z',
+						scenario: 'plan',
+						projectStart: '2026-01-01T00:00:00Z',
+						timezone: 'UTC',
+						delta: null,
+						revision: 1,
+					},
+					lastGood: { result: { project: { now: '2026-01-02T00:00:00Z' } } },
+				},
 		engine: 'idle',
 		unkept: false,
 		reloadQuestion: null,
@@ -69,7 +86,8 @@ function setup(status: StatusView | null, update: 'available' | 'current' | 'unk
 			props: {
 				app: app as unknown as AppState,
 				updates: updates as unknown as AppUpdates,
-				theme: theme as unknown as ThemeState,
+				theme: phone ? (theme as unknown as ThemeState) : undefined,
+				phone,
 			},
 		}),
 	);
@@ -275,5 +293,44 @@ describe('the popover on a phone: History and Appearance', () => {
 		dark.checked = true;
 		dark.dispatchEvent(new Event('change', { bubbles: true }));
 		expect(theme.set).toHaveBeenCalledWith('dark');
+	});
+});
+
+describe('on a desktop and a tablet (ADR-0025 #2)', () => {
+	it('says the finish day beside the shape, without the year of the status date', () => {
+		const { button } = setup(view(), 'current', false);
+		expect(button.querySelector('.words')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+			'Finishes Jan 9',
+		);
+		expect(button.getAttribute('aria-label')).toMatch(/^Finishes Jan 9\. Plan status: Scheduled\./);
+	});
+
+	it('says that the day is of the last good schedule', () => {
+		const { button } = setup(view({ kind: 'errors', errors: 1, outdated: true }), 'current', false);
+		expect(button.querySelector('.words')?.textContent).toContain('Last good');
+	});
+
+	it('has the problems, Try again and Reload in the bar, without opening the card', () => {
+		const { target, goToNextProblem, retry } = setup(
+			view({ kind: 'failed', warnings: 2, counts: '2 warnings', failure: 'It stopped.' }),
+			'available',
+			false,
+		);
+		const bar = target.querySelector('.now');
+		bar?.querySelector<HTMLButtonElement>('[data-testid="problem-counts"]')?.click();
+		expect(goToNextProblem).toHaveBeenCalledOnce();
+		expect(bar?.querySelector('[data-testid="update-reload"]')).not.toBeNull();
+		[...(bar?.querySelectorAll('button') ?? [])]
+			.find((b) => b.textContent?.trim() === 'Try again')
+			?.click();
+		expect(retry).toHaveBeenCalledOnce();
+	});
+
+	it('has nothing beside it when all is well, and no phone rows in the card', () => {
+		const { target } = setup(view(), 'current', false);
+		expect(target.querySelector('.now')?.childElementCount).toBe(0);
+		expect(target.querySelector('[data-testid="open-health"]')).toBeNull();
+		expect(target.querySelector('[data-testid="open-history"]')).toBeNull();
+		expect(target.querySelector('[data-testid="appearance"]')).toBeNull();
 	});
 });

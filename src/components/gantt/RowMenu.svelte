@@ -6,11 +6,11 @@
 	same commands as the keys (interactions.svelte.ts), so each is one text patch and one undo step;
 	with no task selected they are there but off. Then the two exports of the chart (phase-4.md 18.20:
 	the picture and the tasks as CSV), which need no selection, and a last item that opens the
-	shortcuts list. The button draws here; the list and its keys are the shared Menu (ui/Menu.svelte).
+	shortcuts list (app/ShortcutsSheet.svelte). The button draws here; the list and its keys are the shared Menu (ui/Menu.svelte).
 -->
 <script lang="ts">
 	import type { ExportEntries, RowAction } from './types';
-	import { SHORTCUTS } from '../../lib/gantt/keys';
+	import { appKeys } from '../../lib/state/app-keys.svelte';
 	import { gestureStrings } from '../../lib/strings';
 	import Icon from '../Icon.svelte';
 	import Menu, { type MenuItem } from '../ui/Menu.svelte';
@@ -24,10 +24,6 @@
 		exports?: ExportEntries | undefined;
 	}
 	let { actions, disabled, onaction, exports }: Props = $props();
-
-	const uid = $props.id();
-	let button: HTMLButtonElement | undefined = $state();
-	let help: HTMLDialogElement | undefined = $state();
 
 	const R = gestureStrings.row;
 	let open = $state(false);
@@ -54,7 +50,7 @@
 	]);
 
 	function choose(id: string): void {
-		if (id === 'shortcuts') help?.showModal();
+		if (id === 'shortcuts') appKeys.listOpen = true;
 		else if (id === 'export-png') exports?.onexport('png');
 		else if (id === 'export-csv') exports?.onexport('csv');
 		else onaction(id);
@@ -64,7 +60,6 @@
 <Menu {items} label={R.menu} onselect={choose} bind:open>
 	{#snippet trigger({ attrs, toggle })}
 		<button
-			bind:this={button}
 			type="button"
 			class="chip"
 			data-narrow="fixed"
@@ -78,27 +73,6 @@
 		</button>
 	{/snippet}
 </Menu>
-
-<!-- The shortcuts list: the same keys as the menu, for anyone who wants them in one place. -->
-<dialog
-	bind:this={help}
-	class="help"
-	data-testid="shortcuts"
-	aria-labelledby="{uid}-help"
-	onclose={() => button?.focus()}
->
-	<h2 id="{uid}-help">{gestureStrings.keys.title}</h2>
-	<p>{gestureStrings.keys.intro}</p>
-	<dl>
-		{#each SHORTCUTS as k (k.id)}
-			<dt>{gestureStrings.keys.label[k.id]}</dt>
-			<dd><kbd>{k.show}</kbd></dd>
-		{/each}
-	</dl>
-	<form method="dialog">
-		<button type="submit">{gestureStrings.keys.close}</button>
-	</form>
-</dialog>
 
 <style>
 	.chip {
@@ -119,53 +93,6 @@
 	}
 	.chip:focus-visible {
 		outline: 3px solid var(--color-gantt-accent);
-		outline-offset: 2px;
-	}
-	.help {
-		inline-size: min(28rem, calc(100vw - 2 * var(--gutter)));
-		padding: var(--space-6);
-		border: 0;
-		border-radius: var(--radius-panel);
-		background: var(--color-surface);
-		color: var(--color-text);
-		box-shadow: var(--shadow-panel);
-	}
-	.help::backdrop {
-		background: rgb(0 0 0 / 0.35);
-	}
-	.help h2 {
-		margin: 0 0 var(--space-2);
-		font-family: var(--font-display);
-		font-size: var(--text-lg);
-		font-weight: 400;
-	}
-	.help p {
-		margin: 0 0 var(--space-3);
-		color: var(--color-text-muted);
-		font-size: var(--text-sm);
-	}
-	.help dl {
-		display: grid;
-		grid-template-columns: 1fr auto;
-		gap: var(--space-2) var(--space-4);
-		margin: 0 0 var(--space-4);
-		font-size: var(--text-sm);
-	}
-	.help dd {
-		margin: 0;
-	}
-	.help form button {
-		min-block-size: var(--size-control);
-		padding-inline: var(--space-4);
-		border: 1px solid var(--color-border-strong);
-		border-radius: var(--radius-md);
-		background: var(--color-surface);
-		color: var(--color-text);
-		font: inherit;
-		cursor: pointer;
-	}
-	.help form button:focus-visible {
-		outline: 3px solid var(--color-focus);
 		outline-offset: 2px;
 	}
 	@media (pointer: coarse) {

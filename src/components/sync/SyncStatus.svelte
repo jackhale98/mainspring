@@ -3,7 +3,7 @@
 	The sync status control in the top bar (phase-4.md 11.1, 12.3; T14): where the open plan lives
 	and whether it is kept, as an icon and a short label, on every layout. The icon's shape and the
 	label tell the states apart, not only the colour (WCAG 1.4.1). The label shows where the bar has
-	room (a container query: 1360 px and up, so the slot never moves); under it, and on a phone, the
+	room (a container query: 1100 px and up); under it, and on a phone, the
 	control is the icon alone, with a dot for a state that wants attention, and the label is in its
 	accessible name and in the panel.
 
@@ -211,7 +211,7 @@
 	.sync[data-tone='error'] .pip {
 		background: var(--color-ruby);
 	}
-	/* The label shows where the bar has room; its slot has one width, so no state moves its neighbours. */
+	/* The label shows where the bar has room. */
 	.label {
 		position: absolute;
 		inline-size: 1px;
@@ -219,12 +219,20 @@
 		overflow: hidden;
 		clip-path: inset(50%);
 	}
-	@container topbar (min-width: 1360px) {
+	/* A desktop and a tablet: words on the bar, not a box (ADR-0025). */
+	@container topbar (min-width: 520px) {
 		.sync {
-			border-radius: var(--radius-pill);
-			inline-size: 12.5rem;
+			border-color: transparent;
+			background: transparent;
+			box-shadow: none;
+		}
+	}
+	@container topbar (min-width: 1100px) {
+		.sync {
+			inline-size: auto;
 			justify-content: flex-start;
-			padding-inline: 12px;
+			padding-inline: 10px;
+			color: var(--color-text-muted);
 		}
 		.label {
 			position: static;

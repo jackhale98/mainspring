@@ -273,7 +273,7 @@ test.describe('desktop keeps its toasts', () => {
 	});
 	test.setTimeout(READY_TIMEOUT_MS * 2);
 
-	test('an edit shows its toast with Undo, and the theme toggle stays in the top bar', async ({
+	test('an edit shows its toast with Undo, and the theme button stays in the bar', async ({
 		page,
 	}) => {
 		await open(page);

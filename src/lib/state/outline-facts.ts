@@ -65,7 +65,7 @@ export function rowFacts(
 		timeZone: 'UTC',
 	});
 	return (id) => {
-		const size = sizingOf(index?.tasks.get(id), chain);
+		const size = sizingOf(index?.tasks.get(id), chain)?.full ?? null;
 		const s = scenario === null ? undefined : tasks.get(id)?.scenarios[scenario];
 		if (!s) return size === null ? NONE : { ...NONE, size };
 		// The end is the instant the work stops: the last day worked is the minute before it.

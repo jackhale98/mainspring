@@ -116,6 +116,11 @@ export function formatMinutes(cal: GanttCalendar, m: Minutes, style: DateStyle =
 	return dayLabel(cal, dayOf(cal, m), style);
 }
 
+/** The calendar year of a minute, in the project's zone. */
+export function yearOf(cal: GanttCalendar, m: Minutes): number {
+	return civilFromDays(dayOf(cal, m)).year;
+}
+
 interface Period {
 	floor(day: number): number;
 	next(day: number): number;

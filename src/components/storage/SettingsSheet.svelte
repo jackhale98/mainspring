@@ -10,6 +10,7 @@
 	- **Offline**, only where a service worker can run: "Ready to work offline", "Getting ready…" or
 	  "Not available offline yet" (`app.pwa`).
 	- **Text editor**: the text size (T29), with a line of the plan's text at that size.
+	- **Keyboard shortcuts**, not on a phone: letters on their own on or off, and the list of all.
 	- **Storage**: whether the browser keeps it, usage over quota, and a line on what is kept where.
 	- **Install**: "Install app" (Chromium) or the Add to Home Screen steps (iOS); nothing once installed.
 	- **Updates**: the version, "Check for updates" and Reload (which stores what autosave holds first).
@@ -31,6 +32,9 @@
 	import { sitePath } from '../../lib/site-path';
 	import { strings } from '../../lib/strings';
 	import { settingsStrings as S } from '../../lib/strings-settings';
+	import { appKeys } from '../../lib/state/app-keys.svelte';
+	import { keysStrings as K } from '../../lib/strings-keys';
+	import LetterKeys from '../app/LetterKeys.svelte';
 	import Sheet from '../Sheet.svelte';
 	import SettingsAccounts from './SettingsAccounts.svelte';
 	import SettingsInstall from './SettingsInstall.svelte';
@@ -149,6 +153,21 @@
 			<p class="hint" id="{uid}-size-hint">{S.editor.hint}</p>
 		{/snippet}
 		{@render section('editor', S.editor.heading, editorBody)}
+
+		{#if layout.kind !== 'phone'}
+			{#snippet keysBody()}
+				<LetterKeys />
+				<button
+					type="button"
+					data-testid="settings-shortcuts"
+					onclick={() => {
+						close();
+						appKeys.listOpen = true;
+					}}>{K.all}</button
+				>
+			{/snippet}
+			{@render section('keys', K.title, keysBody)}
+		{/if}
 
 		{#snippet storageBody()}
 			<dl>

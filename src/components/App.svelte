@@ -15,14 +15,17 @@
 	In Split and Visual the outline is the same drawer on every width. Phones show one panel at a
 	time under a floating pill tab bar (Plan, Gantt, Work, People, Text).
 
-	People (phase-3.md 9.1, T13): on a desktop and a tablet the toolbar of the chart panel (the
-	Gantt's, or a People view's bar) leads with a view switcher (Gantt, Work, Workload, Resources,
-	Calendar), and a phone has the People tab with Load, Lanes, Calendar and Team segments. The
+	A desktop and a tablet have a bar on the left (app/SideBar.svelte; ADR-0025): the views (Gantt,
+	Work, Workload, People, Calendar), and at its foot the outline, Health, the theme and Settings. The
+	letter shortcuts are listened for here (lib/state/keys.ts).
+
+	People (phase-3.md 9.1, T13): three of the bar's views, and on a phone the People tab with Load,
+	Lanes, Calendar and Team segments. The
 	People views are a lazy chunk (people/PeopleSlot.svelte imports PeopleView.svelte when one first
 	shows, and the slot is then kept mounted, as the Gantt is), and the view and segment are
 	remembered per plan (lib/workload/prefs.ts).
 
-	Work (phase-5.md, release 1) is a view of the switcher and a phone tab in the same way
+	Work (phase-5.md, release 1) is a view of the bar and a phone tab in the same way
 	(work/WorkSlot.svelte): My work and the Board, lazy and kept mounted.
 
 	The editor packages are a separate chunk: the editor panel is imported when a mode first shows
@@ -30,16 +33,18 @@
 	the editor's state. The Gantt is mounted when first shown and then kept, so zoom and scroll
 	survive a switch. Nothing here changes the schedule: the editor commits text to the workspace
 	and the runner schedules what it sees; visual edits go through the edit dispatcher
-	(`app.edits`), whose toasts sit above the status strip (above the tab bar on phones, which have
-	no strip: their status is the top bar's button, polish 8).
+	(`app.edits`), whose toasts sit at the window's foot (on phones in the page, under the top bar).
+	The plan's status is the top bar's button on every layout (app/StatusButton.svelte).
 -->
 <script lang="ts">
-	import { onDestroy, untrack, type Component } from 'svelte';
+	import { onDestroy, tick, untrack, type Component } from 'svelte';
 	import { AppState, type PhoneTab } from '../lib/state/app.svelte';
 	import { hookAsked, installHookLazily } from '../lib/state/hook-params';
 	import { LayoutState } from '../lib/state/layout.svelte';
 	import { ModeState } from '../lib/state/mode.svelte';
 	import { PeopleViewState } from '../lib/state/people-view.svelte';
+	import { appKeys } from '../lib/state/app-keys.svelte';
+	import { KeySequence, type AppCommand, type AppKeyEvent } from '../lib/state/keys';
 	import { modeForKey } from '../lib/state/shortcuts';
 	import { ThemeState } from '../lib/state/theme.svelte';
 	import { newOutlineView } from '../lib/state/outline';
@@ -52,12 +57,12 @@
 	import { addTaskFlow, headerAfter } from './gantt/add-task-flow';
 	import Gantt from './gantt/Gantt.svelte';
 	import PeopleSlot from './people/PeopleSlot.svelte';
-	import ViewSwitcher from './people/ViewSwitcher.svelte';
 	import WorkSlot from './work/WorkSlot.svelte';
 	import InspectorHost from './inspector/InspectorHost.svelte';
 	import Sheet from './Sheet.svelte';
 	import StatusStrip from './StatusStrip.svelte';
 	import SplitDivider from './app/SplitDivider.svelte';
+	import SideBar from './app/SideBar.svelte';
 	import TabBar from './app/TabBar.svelte';
 	import Toasts from './app/Toasts.svelte';
 	import TopBar from './app/TopBar.svelte';
@@ -66,6 +71,7 @@
 	import { sitePath } from '../lib/site-path';
 	import { resumeSignIn, takeSignInReturn } from '../lib/state/sign-in-return';
 	import { trackInputModality } from '../lib/ui/input-modality';
+	import { originOf, type View } from '../lib/state/selection.svelte';
 	import type { SourceRange } from '../lib/tjp/index';
 
 	// Back from GitHub's sign-in page: its answer is taken out of the address before anything reads it.
@@ -245,15 +251,15 @@
 		app.compactMessages = phone;
 	});
 	const mode = $derived(effectiveMode(modes.choice, kind));
-	/** The chart panel: the phone's Gantt tab, or the desktop and tablet panel (switcher and view). */
+	/** The chart panel: the phone's Gantt tab, or the desktop and tablet panel with the bar's view. */
 	const showChart = $derived(phone ? app.phoneTab === 'gantt' : mode !== 'text');
 	/** The Gantt itself: the chart panel, unless a desktop or tablet view other than Gantt is chosen. */
 	const showGantt = $derived(showChart && (phone || people.view === 'gantt'));
-	/** A People view is on screen: the phone's People tab, or a view of the switcher. */
+	/** A People view is on screen: the phone's People tab, or a view of the bar. */
 	const showPeople = $derived(
 		phone ? app.phoneTab === 'people' : showChart && !showGantt && people.view !== 'work',
 	);
-	/** Work is on screen: the phone's Work tab, or a view of the switcher. */
+	/** Work is on screen: the phone's Work tab, or a view of the bar. */
 	const showWork = $derived(phone ? app.phoneTab === 'work' : showChart && people.view === 'work');
 	/**
 	 * The details are on screen with the Gantt, and with the people table (the Resources view, the
@@ -268,7 +274,6 @@
 	function openDetails(): void {
 		// The details read what the Gantt draws, so it is made (hidden) if this visit has not yet.
 		ganttSeen = true;
-		app.inspector.collapsed = false;
 		app.inspector.show();
 		askedOn = app.phoneTab;
 	}
@@ -278,6 +283,16 @@
 			(!phone && showWork) ||
 			(showPeople && (phone ? people.segment === 'team' : people.view === 'resources')),
 	);
+	// Something selected in a view opens a desktop's panel again (ADR-0025 #3); the cursor in the text
+	// does not, or typing would move the page about.
+	let selections = untrack(() => app.selection.serial);
+	$effect(() => {
+		const { serial, current } = app.selection;
+		if (serial === selections) return;
+		selections = serial;
+		if (kind !== 'desktop' || current === null || originOf(current) === 'text') return;
+		untrack(() => app.inspector.show());
+	});
 	const showEditor = $derived(phone ? app.phoneTab === 'text' : mode !== 'visual');
 	// The details beside the people table talk about people when nothing is selected.
 	$effect(() => {
@@ -346,7 +361,7 @@
 	/**
 	 * The details dock beside the chart when the chart keeps at least `CHART_MIN` px of width
 	 * with the panel in (Split shares the width with the editor, by the divider's ratio);
-	 * otherwise they are a rail and a drawer over the chart. Measured on `.work`, which docking
+	 * otherwise they are a drawer over it. Measured on `.work`, which docking
 	 * does not change. Before the first measure: docked.
 	 *
 	 * The divider's ratio is a share of `.body`, and docking changes `.body`'s width: with the
@@ -354,7 +369,7 @@
 	 * drag that crosses it would dock and undock the panel every frame (polish item 14). The mode is
 	 * therefore held from the start of a drag and settles once, when it ends.
 	 */
-	const CHART_MIN = 640;
+	const CHART_MIN = 600;
 	const PANEL_SLOT = 328;
 	let workW = $state(0);
 	const chartShare = $derived(split && axis === 'col' ? 1 - ratio : 1);
@@ -371,39 +386,13 @@
 	const splitTracks = $derived(`minmax(0, ${ratio}fr) var(--gap-panel) minmax(0, ${1 - ratio}fr)`);
 
 	/**
-	 * The toasts sit just above the footer (the status strip), so they never cover
-	 * the status or its reload button; on a phone, which has no footer, just above the tab bar.
-	 * That element's distance from the viewport's bottom, measured whenever it or the viewport
-	 * changes size.
-	 */
-	let footer: HTMLElement | undefined = $state();
-	let tabDock: HTMLElement | undefined = $state();
-	let toastBottom = $state<number | null>(null);
-	$effect(() => {
-		const el = phone ? tabDock : footer;
-		if (!el) return;
-		const measure = (): void => {
-			toastBottom = Math.max(0, Math.round(window.innerHeight - el.getBoundingClientRect().top));
-		};
-		const ro = new ResizeObserver(measure);
-		ro.observe(el);
-		ro.observe(document.documentElement);
-		window.addEventListener('resize', measure);
-		measure();
-		return () => {
-			ro.disconnect();
-			window.removeEventListener('resize', measure);
-		};
-	});
-
-	/**
-	 * Where the toasts stand: above the footer, and above an open details sheet, which covers the
-	 * footer. At full height there is no room above the sheet, so they sit over its bottom instead
-	 * (the toasts are above the sheet in z-order), where Undo stays reachable.
+	 * Where the toasts of a desktop and a tablet stand: at the window's foot, and above an open sheet.
+	 * At full height there is no room above the sheet, so they sit over its bottom instead (the toasts
+	 * are above the sheet in z-order), where Undo stays reachable.
 	 */
 	const toastRoom = $derived(
 		Math.max(
-			toastBottom ?? 0,
+			8,
 			app.inspector.sheetHeight > 0 && app.inspector.detent !== 'full'
 				? app.inspector.sheetHeight
 				: 0,
@@ -413,10 +402,69 @@
 	);
 
 	function onkeydown(event: KeyboardEvent): void {
-		const next = phone ? null : modeForKey(event);
-		if (next === null) return;
+		if (phone) return;
+		const next = modeForKey(event);
+		const command = next === null && lettersOn() ? keys.first(event) : null;
+		if (next === null && command === null) return;
 		event.preventDefault();
-		modes.set(next);
+		if (next !== null) modes.set(next);
+		else if (command !== null) run(command);
+	}
+
+	/** The letter shortcuts (ADR-0025 #10): not on a phone, not under a dialog. */
+	const keys = new KeySequence();
+	const lettersOn = (): boolean => !phone && appKeys.on && !document.querySelector(':modal');
+	/** The letter after `G` is taken before the list that has the focus sees it (keys.ts). */
+	function onkeydowncapture(event: AppKeyEvent & KeyboardEvent): void {
+		const command = lettersOn() ? keys.second(event) : null;
+		if (command === null) return;
+		event.preventDefault();
+		event.stopPropagation();
+		run(command);
+	}
+	/** A control that is on screen, by the shortcut it carries (`data-app-key`). */
+	const control = (key: string): HTMLElement | undefined =>
+		[...document.querySelectorAll<HTMLElement>(`[data-app-key="${key}"]`)].find(
+			(el) => el.getClientRects().length > 0,
+		);
+	function run(command: AppCommand): void {
+		switch (command) {
+			case 'help':
+				appKeys.listOpen = true;
+				return;
+			case 'add':
+			case 'filter':
+			case 'settings': {
+				// The view's own button: what it opens, where it opens and what it refuses stay the button's.
+				const el = control(command);
+				el?.focus();
+				if (!el?.matches('select')) el?.click();
+				return;
+			}
+			case 'details':
+				if (app.health.open || (app.inspector.sheet && showDetails)) {
+					app.health.hide();
+					app.inspector.hide();
+				} else if (app.selection.current !== null && showDetails) app.inspector.focus();
+				else app.edits?.say(strings.panels.selectFirst);
+				return;
+			case 'health':
+				app.health.show();
+				// The panel is a chunk: the focus goes to its heading's button, which is there at once.
+				void tick().then(() =>
+					document
+						.querySelector<HTMLElement>('[data-testid="inspector"] button, dialog[open] button')
+						?.focus(),
+				);
+				return;
+			default:
+				openView(command);
+				void tick().then(() =>
+					document
+						.querySelector<HTMLElement>(`[data-view-switcher] [data-choice="${command}"]`)
+						?.focus(),
+				);
+		}
 	}
 
 	/**
@@ -474,6 +522,10 @@
 			}
 			return;
 		}
+		openView(view);
+	}
+	/** A view of the bar: in Text it comes up beside the text. */
+	function openView(view: View): void {
 		if (mode === 'text') modes.set('split');
 		people.setView(view);
 	}
@@ -490,21 +542,20 @@
 	}
 </script>
 
-<!-- The view switcher, one copy in the Gantt's toolbar, one in a People view's bar and one in the Work view's (ids differ). -->
-{#snippet ganttSwitcher()}
-	<ViewSwitcher view={people.view} onchange={(v) => people.setView(v)} scope="gantt" />
-{/snippet}
-{#snippet peopleSwitcher()}
-	<ViewSwitcher view={people.view} onchange={(v) => people.setView(v)} scope="people" />
-{/snippet}
-{#snippet workSwitcher()}
-	<ViewSwitcher view={people.view} onchange={(v) => people.setView(v)} scope="work" />
-{/snippet}
-
-<svelte:window {onkeydown} />
+<svelte:window {onkeydown} {onkeydowncapture} />
 
 <div class="app" data-layout={kind}>
-	<TopBar {app} {theme} layout={kind} {mode} {drawer} {updates} onmode={(m) => modes.set(m)} />
+	{#if !phone}
+		<SideBar
+			{app}
+			{theme}
+			desktop={kind === 'desktop'}
+			view={mode === 'text' ? null : people.view}
+			onview={openView}
+			{drawer}
+		/>
+	{/if}
+	<TopBar {app} {theme} layout={kind} {mode} {updates} onmode={(m) => modes.set(m)} />
 	<div class="notice-slot">
 		<LazyMount
 			when={planNotice || app.settingsOpen || (app.pwa.hintMay && !noticeFailed)}
@@ -607,8 +658,8 @@
 					}}
 				/>
 			{/if}
-			<!-- The chart panel: the Gantt, or on a desktop and a tablet a People view, each with the view
-			     switcher in its toolbar; on a phone the Gantt alone, and People is its own tab (below). -->
+			<!-- The chart panel: the Gantt, or on a desktop and a tablet the bar's other views; on a phone the
+			     Gantt alone, and People is its own tab (below). -->
 			{#if ganttSeen || (!phone && showChart)}
 				<div
 					id="panel-gantt"
@@ -627,20 +678,13 @@
 									ontable={(v) => modes.setTable(v)}
 									ontablecommit={() => modes.saveTable()}
 									ontext={showEditor ? undefined : openText}
-									toolbarLead={phone ? undefined : ganttSwitcher}
 									active={showGantt}
 								/>
 							</div>
 						{/if}
 						{#if !phone && peopleSeen}
 							<div class="view-host" hidden={!showPeople}>
-								<PeopleSlot
-									{app}
-									{people}
-									phone={false}
-									desktop={kind === 'desktop'}
-									lead={peopleSwitcher}
-								/>
+								<PeopleSlot {app} {people} phone={false} desktop={kind === 'desktop'} />
 							</div>
 						{/if}
 						{#if !phone && workSeen}
@@ -649,10 +693,9 @@
 									{app}
 									phone={false}
 									active={showWork}
-									ondetails={kind === 'desktop' && dock && !app.inspector.collapsed
+									ondetails={kind === 'desktop' && dock && app.inspector.sheet
 										? undefined
 										: openDetails}
-									lead={workSwitcher}
 								/>
 							</div>
 						{/if}
@@ -684,22 +727,14 @@
 			{app}
 			layout={kind}
 			{dock}
-			measured={workW > 0}
 			active={showDetails}
 			onshowtext={showInText}
 			onshowcalendar={() => (phone ? people.setSegment('calendar') : people.setView('calendar'))}
 		/>
 	</div>
-	{#if phone}
-		<!-- No footer on a phone: the panels run down to the tab bar. The status is the top bar's
-		     button; this hidden group keeps the runs spoken (StatusStrip). -->
-		<StatusStrip {app} {updates} phone quiet={showGantt} />
-		<div class="tab-dock" bind:this={tabDock}><TabBar {app} onchange={pickTab} /></div>
-	{:else}
-		<div class="footer" bind:this={footer}>
-			<StatusStrip {app} {updates} phone={false} quiet={showGantt} />
-		</div>
-	{/if}
+	<!-- The status is the top bar's button; this hidden group keeps the runs spoken (StatusStrip). -->
+	<StatusStrip {app} quiet={showGantt} />
+	{#if phone}<TabBar {app} onchange={pickTab} />{/if}
 	{#if !phone}<Toasts {app} bottom={toastRoom} />{/if}
 	{#if drawer}
 		<Sheet
@@ -730,6 +765,15 @@
 			}}
 		/>
 	{/if}
+	<LazyMount
+		when={appKeys.listOpen}
+		load={() => import('./app/ShortcutsSheet.svelte')}
+		props={{ phone }}
+		onfail={() => {
+			appKeys.listOpen = false;
+			app.edits?.say(strings.keep.loadFailed, true);
+		}}
+	/>
 	<LazyMount when={app.docsOpen} load={() => import('./DocsSheet.svelte')} props={{ app }} />
 	<LazyMount
 		when={app.newPlanOpen}
@@ -762,16 +806,26 @@
 <style>
 	.app {
 		display: grid;
-		grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+		grid-template-columns: var(--size-sidebar) minmax(0, 1fr);
+		grid-template-rows: auto auto minmax(0, 1fr);
+		column-gap: var(--gap-panel);
 		block-size: 100%;
 		max-block-size: 100dvh;
-		padding-inline: max(var(--gap-panel), env(safe-area-inset-left))
-			max(var(--gap-panel), env(safe-area-inset-right));
+		padding: 0 max(var(--gap-panel), env(safe-area-inset-right))
+			max(var(--gap-panel), env(safe-area-inset-bottom))
+			max(var(--gap-panel), env(safe-area-inset-left));
 		background: var(--color-bg);
 	}
+	.app:not([data-layout='phone']) > :global(*) {
+		grid-column: 2;
+	}
+	.app > :global([data-testid='side-bar']) {
+		grid-area: 1 / 1 / -1;
+	}
 	.app[data-layout='phone'] {
+		grid-template-columns: minmax(0, 1fr);
 		grid-template-rows: auto auto auto minmax(0, 1fr) auto;
-		padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
+		padding: 0 max(10px, env(safe-area-inset-right)) 0 max(10px, env(safe-area-inset-left));
 	}
 	/* The Gantt and its inspector side by side on a desktop; the body is what the Split divider
 	   measures, so the inspector sits outside it. */
@@ -850,16 +904,6 @@
 	/* The notice under the top bar takes no room while it shows nothing. */
 	.notice-slot {
 		min-inline-size: 0;
-	}
-	/* The footer: the status strip on a floating bar, off the phone's panels. */
-	.footer {
-		min-inline-size: 0;
-		margin-block-start: var(--gap-panel);
-		margin-block-end: var(--gap-panel);
-		overflow: hidden;
-		border-radius: 14px;
-		background: var(--color-surface);
-		box-shadow: var(--shadow-chip);
 	}
 	.message {
 		margin: 0;

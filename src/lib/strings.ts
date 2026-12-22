@@ -556,12 +556,8 @@ export const gestureStrings = {
 		exportOffline: 'You are offline. Try the export again when you are online.',
 		exportReload: 'The export could not be loaded. Reload the page and try again.',
 	},
-	/** The shortcuts list (the row menu) and the treegrid's description of its keys. */
+	/** The treegrid's description of its keys, and their names in the shortcuts list. */
 	keys: {
-		title: 'Keyboard shortcuts',
-		close: 'Close',
-		intro:
-			'These work with the focus on a task in the task list. Every one is also in the row menu.',
 		/** Said when the focus enters the task list. */
 		gridHint: (list: string) => `Shortcuts: ${list}. The row menu has them all as buttons.`,
 		label: {
@@ -880,18 +876,18 @@ export const strings = {
 		inText: 'or write them in Text',
 	},
 	/**
-	 * The People shell (phase-3.md 9.1, 18.10; components/people): the view switcher on desktop and
+	 * The People shell (phase-3.md 9.1, 18.10; components/people): the views' names on desktop and
 	 * tablet, the segments of the phone's People tab, the "No people" state with Add person, and the
 	 * placeholders the heatmap, lanes, calendar and team views (T14 to T17) replace.
 	 */
 	people: {
-		/** The view switcher of the desktop and tablet toolbars (a radio group). */
+		/** The views of the bar on the left of a desktop and a tablet (a radio group). */
 		switcher: 'Views',
 		view: {
 			gantt: 'Gantt',
 			work: 'Work',
 			workload: 'Workload',
-			resources: 'Resources',
+			resources: 'People',
 			calendar: 'Calendar',
 		},
 		/** The segmented control of the phone's People tab (a tablist). */
@@ -1008,6 +1004,11 @@ export const strings = {
 		people: 'People',
 		text: 'Text',
 		tabs: 'Panels',
+		/** The bar on the left of a desktop and a tablet (SideBar.svelte). */
+		bar: 'Views and settings',
+		settings: 'Settings',
+		/** `D` with nothing selected. */
+		selectFirst: 'Select a task or a person first.',
 		outlineOpen: 'Outline',
 		outlineClose: 'Close outline',
 		/** The draggable divider between the editor and the Gantt in Split mode. */
@@ -1165,7 +1166,7 @@ export const strings = {
 			name: 'Task',
 			start: 'Start',
 			end: 'End',
-			effort: 'Effort or length',
+			effort: 'Size',
 			people: 'People',
 			float: 'Float (estimate)',
 			critical: 'Critical (estimate)',
@@ -1228,10 +1229,14 @@ export const strings = {
 			outOfDate: 'Out of date',
 		},
 		/** The effort cell when the size is written with a macro or a variable, or does not parse. */
-		sizingMacro: 'From a macro',
-		sizingText: 'See the text',
-		/** The effort or length cell: the value and which attribute it is, e.g. "5d effort". */
+		sizingMacro: { text: 'Macro', full: 'From a macro' },
+		sizingText: { text: 'In text', full: 'See the text' },
+		/** The size in full: the value and which attribute it is, e.g. "5d effort". */
 		sizing: (value: string, attr: string) => `${value} ${attr}`,
+		/** What follows the value in the narrow column: effort is the usual one and says nothing. */
+		sizingShort: { effort: '', length: ' len', duration: ' dur' },
+		/** A date of another year than the status date's: "Jan 4 ’27". */
+		otherYear: (day: string, year: string) => `${day} ’${year}`,
 	},
 	editor: {
 		label: (path: string) => `Editor for ${path}`,
@@ -1293,6 +1298,9 @@ export const strings = {
 		failed: 'Scheduler failed',
 		idle: 'Waiting for the first schedule',
 		finish: 'Finish',
+		/** The top bar's words before the finish day, and before one of an older schedule. */
+		finishes: 'Finishes',
+		lastFinish: 'Last good',
 		noFinish: 'No finish date yet',
 		lastGood: 'last good',
 		later: (amount: string) => `${amount} later`,

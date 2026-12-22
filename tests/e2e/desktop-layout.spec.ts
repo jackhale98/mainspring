@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The desktop's layout (ADR-0025, T26): the labelled bar on the left, one bar on top without a footer,
+// a side panel that is there only while something is selected or Health is open, the Gantt's narrow
+// table, and the keyboard shortcuts with their list. The bar's own names and sizes are in
+// people-shell.spec.ts, the toolbar's fit in gantt-toolbar-fit.spec.ts. DETAIL_SHOTS=<dir> also
+// writes the pictures the gate shows.
+import path from 'node:path';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+import { READY_TIMEOUT_MS, isTouch } from './lib/gantt-rig';
+import { animationsDone, appSettled, pictureReady } from './lib/settle';
+
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+const SHOTS = process.env['DETAIL_SHOTS'];
+
+async function open(page: Page, query = 'sample=ui-people&mode=visual'): Promise<void> {
+	await page.goto(`/app?${query}`);
+	await expect(page.getByRole('group', { name: 'Plan status' })).toContainText('Scheduled', {
+		timeout: READY_TIMEOUT_MS,
+	});
+	await appSettled(page);
+}
+const taskRow = (page: Page, i: number) =>
+	page.locator('[role="treegrid"] [role="row"][data-key]').nth(i);
+const panel = (page: Page) => page.getByTestId('inspector');
+const view = (page: Page, name: string) =>
+	page.getByRole('radiogroup', { name: 'Views' }).getByRole('radio', { name, exact: true });
+/** Presses keys one after the other, as `G` and then a letter. */
+async function keys(page: Page, ...list: string[]): Promise<void> {
+	for (const k of list) await page.keyboard.press(k);
+}
+
+test.describe('the desktop layout', () => {
+	test.setTimeout(READY_TIMEOUT_MS * 2);
+	test.beforeEach(({ browserName: _b }, info) => {
+		test.skip(isTouch(info), 'a desktop');
+	});
+
+	test('at 1440 the chart has at least 850 px and the whole plan shows', async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await open(page);
+		const chart = await page.getByTestId('gantt-overlay').boundingBox();
+		expect(chart?.width ?? 0).toBeGreaterThanOrEqual(850);
+		const rows = page.locator('[role="treegrid"] [role="row"][data-key]');
+		const last = await rows.last().boundingBox();
+		expect(Number(await rows.last().getAttribute('aria-rowindex'))).toBe((await rows.count()) + 1);
+		expect((last?.y ?? 1e4) + (last?.height ?? 0)).toBeLessThanOrEqual(900);
+		// The dates and the sizes are whole.
+		const cut = await page
+			.locator('[role="treegrid"] [data-col="start"], [role="treegrid"] [data-col="effort"]')
+			.evaluateAll((els) =>
+				els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent),
+			);
+		expect(cut).toEqual([]);
+	});
+
+	test('the panel opens with a selection, closes, and opens with the next one', async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await open(page);
+		await expect(panel(page)).toHaveCount(0);
+		const before = await page.getByTestId('gantt').boundingBox();
+		const top = await taskRow(page, 2).boundingBox();
+		await taskRow(page, 2).locator('[data-col="name"]').click();
+		await expect(panel(page)).toBeVisible();
+		// The row that was clicked stays where it was.
+		expect((await taskRow(page, 2).boundingBox())?.y).toBe(top?.y);
+		await panel(page).getByRole('button', { name: 'Hide details' }).click();
+		await expect(panel(page)).toHaveCount(0);
+		expect((await page.getByTestId('gantt').boundingBox())?.width).toBe(before?.width);
+		await expect(taskRow(page, 2)).toHaveAttribute('aria-selected', 'true');
+		await taskRow(page, 3).locator('[data-col="name"]').click();
+		await expect(panel(page)).toBeVisible();
+	});
+
+	test('the cursor in the text selects without opening the panel', async ({ page }) => {
+		await page.setViewportSize({ width: 1600, height: 900 });
+		await open(page, 'sample=gantt-manipulation&mode=split');
+		await page
+			.locator('.cm-line')
+			.filter({ hasText: /^\s*task / })
+			.first()
+			.click();
+		await expect(page.locator('[role="treegrid"] [aria-selected="true"]')).toHaveCount(1);
+		await expect(panel(page)).toHaveCount(0);
+	});
+
+	test('every view, Health, Settings, the filter and the details have a shortcut', async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await open(page);
+		for (const [key, name] of [
+			['w', 'Work'],
+			['l', 'Workload'],
+			['p', 'People'],
+			['c', 'Calendar'],
+			['g', 'Gantt'],
+		] as const) {
+			await keys(page, 'g', key);
+			await expect(view(page, name)).toBeChecked();
+		}
+		await keys(page, 'g', 'h');
+		await expect(panel(page).getByRole('heading', { name: 'Plan health' })).toBeVisible();
+		await keys(page, 'd');
+		await expect(panel(page)).toHaveCount(0);
+		await keys(page, 'g', 's');
+		const settings = page.getByRole('dialog', { name: 'Project settings' });
+		await expect(settings).toBeVisible();
+		await keys(page, 'Escape', '/');
+		await expect(page.getByTestId('filter-panel')).toBeVisible();
+		await keys(page, 'Escape');
+
+		// From the task list, whose own keys stay its own: L there starts a link, G then L goes on.
+		await taskRow(page, 2).locator('[data-col="name"]').click();
+		await keys(page, 'd');
+		await expect(panel(page)).toHaveCount(0);
+		await keys(page, 'd');
+		await expect(panel(page)).toBeVisible();
+		await taskRow(page, 2).locator('[data-col="name"]').click();
+		await keys(page, 'g', 'l');
+		await expect(view(page, 'Workload')).toBeChecked();
+	});
+
+	test('N adds what the view adds', async ({ page }) => {
+		await open(page);
+		await keys(page, 'n');
+		// Nothing is selected: a task at the end, its name ready to be typed.
+		await expect(panel(page).getByLabel('Name', { exact: true })).toBeFocused();
+		await keys(page, 'Escape');
+		await keys(page, 'g', 'p');
+		await expect(page.getByTestId('add-person-row')).toBeVisible({ timeout: READY_TIMEOUT_MS });
+		await keys(page, 'n');
+		await expect(page.locator('[data-testid="resource-table"] input:focus')).toHaveCount(1);
+		await keys(page, 'Escape', 'g', 'c');
+		await expect(page.getByTestId('cal-mode-paint')).toBeVisible({ timeout: READY_TIMEOUT_MS });
+		await keys(page, 'n');
+		await expect(page.getByTestId('cal-mode-paint')).toBeChecked();
+		// A radio takes no letters: the shortcuts go on from it.
+		await keys(page, 'g', 'g');
+		await expect(view(page, 'Gantt')).toBeChecked();
+	});
+
+	test('none fires while typing, and the letters can be turned off', async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await open(page);
+		await taskRow(page, 2).locator('[data-col="name"]').click();
+		const name = panel(page).getByLabel('Name', { exact: true });
+		await name.fill('');
+		await name.pressSequentially('gwn/?d');
+		await expect(name).toHaveValue('gwn/?d');
+		await expect(view(page, 'Gantt')).toBeChecked();
+		await expect(page.getByTestId('shortcuts')).toHaveCount(0);
+		await keys(page, 'Escape');
+
+		await view(page, 'Gantt').focus();
+		await keys(page, '?');
+		const list = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+		await expect(list).toBeVisible();
+		await expect(page.getByTestId('add-task')).toHaveAttribute('title', /\(N\)$/);
+		await list.getByTestId('letter-keys').uncheck();
+		await keys(page, 'Escape');
+		await expect(list).toBeHidden();
+		await keys(page, 'g', 'w');
+		await expect(view(page, 'Gantt')).toBeChecked();
+		await expect(page.getByTestId('add-task')).not.toHaveAttribute('title', /\(N\)$/);
+		await page.reload();
+		await expect(page.getByTestId('add-task')).toBeVisible({ timeout: READY_TIMEOUT_MS });
+		await expect(page.getByTestId('add-task')).not.toHaveAttribute('title', /\(N\)$/);
+	});
+
+	for (const scheme of ['light', 'dark'] as const) {
+		test(`nothing in the bars is cut at any width, and axe finds nothing (${scheme})`, async ({
+			page,
+		}) => {
+			await page.emulateMedia({ colorScheme: scheme });
+			await page.setViewportSize({ width: 1440, height: 900 });
+			await open(page);
+			for (const width of [1920, 1440, 1280, 1024]) {
+				await page.setViewportSize({ width, height: 900 });
+				await pictureReady(page);
+				const cut = await page.locator('header, nav[data-testid="side-bar"]').evaluateAll((bars) =>
+					bars.flatMap((bar) =>
+						[bar, ...bar.querySelectorAll('*')]
+							.filter((e) => e.scrollWidth > e.clientWidth + 1 && e.clientWidth > 1)
+							.filter((e) => getComputedStyle(e).overflowX !== 'visible')
+							.map((e) => `${e.tagName}.${e.className}: ${e.textContent?.trim().slice(0, 30)}`),
+					),
+				);
+				expect(cut, `${width} px`).toEqual([]);
+				if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `desk-${width}-${scheme}.png`) });
+			}
+			await page.setViewportSize({ width: 1440, height: 900 });
+			await taskRow(page, 2).locator('[data-col="name"]').click();
+			await expect(panel(page)).toBeVisible();
+			await keys(page, '?');
+			await expect(page.getByTestId('shortcuts')).toBeVisible();
+			for (const state of ['the shortcuts', 'a task selected', 'the status card']) {
+				if (state === 'a task selected') await keys(page, 'Escape');
+				if (state === 'the status card') await page.getByTestId('status-button').click();
+				await animationsDone(page, 3);
+				const r = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+				const found = r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' '))}`);
+				expect.soft(found, state).toEqual([]);
+				if (SHOTS)
+					await page.screenshot({
+						path: path.join(SHOTS, `desk-${state.replaceAll(' ', '-')}-${scheme}.png`),
+					});
+			}
+		});
+	}
+});
+
+test('a phone has neither the bar nor the letters', async ({ page }, info) => {
+	test.setTimeout(READY_TIMEOUT_MS * 2);
+	test.skip(!isTouch(info), 'a phone');
+	await open(page);
+	await expect(page.getByTestId('side-bar')).toHaveCount(0);
+	await page.locator('body').press('?');
+	await page.locator('body').press('n');
+	await animationsDone(page, 3);
+	await expect(page.getByTestId('shortcuts')).toHaveCount(0);
+	await expect(page.getByRole('menu')).toHaveCount(0);
+});

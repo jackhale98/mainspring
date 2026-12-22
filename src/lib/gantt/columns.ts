@@ -53,7 +53,7 @@ export const COLUMN_REM: Readonly<Record<Exclude<ColumnId, 'name'>, number>> = {
 	number: 2.25,
 	start: 6.5,
 	end: 6.5,
-	effort: 6,
+	effort: 4.5,
 	people: 7,
 	float: 8.25,
 	critical: 6,
@@ -70,6 +70,13 @@ export function numberColumnRem(rows: number): number {
 	const digits = String(Math.max(1, Math.floor(rows))).length;
 	return COLUMN_REM.number + Math.max(0, digits - 3) * 0.5;
 }
+
+/**
+ * The dates' columns when the plan has a status date, whose year they leave out (`GridRowInput.year`,
+ * grid.ts): wide enough for "Nov 16", or for "Nov 16 ’27" when a date is in another year.
+ */
+export const SHORT_DATE_REM = 4.5;
+export const OTHER_YEAR_REM = 5;
 
 /** The widest column but the name, in rem. */
 export const WIDEST_COLUMN_REM = Math.max(...Object.values(COLUMN_REM));
@@ -93,20 +100,25 @@ export function shownColumns(fit: TableFit): readonly ColumnId[] {
 	return fit === 'phone' ? ['name'] : fit === 'narrow' ? FROZEN_COLUMNS : COLUMN_ORDER;
 }
 
-/** The width of the columns but the name, in rem; `numberRem` is the # column's (`numberColumnRem`). */
-export function extrasRem(
-	columns: readonly ColumnId[],
-	numberRem: number = COLUMN_REM.number,
-): number {
+/** What the widths follow: the plan's size (`numberColumnRem`) and how long its dates are. */
+export interface ColumnSizes {
+	readonly numberRem?: number;
+	readonly dateRem?: number;
+}
+
+/** The width of the columns but the name, in rem. */
+export function extrasRem(columns: readonly ColumnId[], sizes: ColumnSizes = {}): number {
 	let rem = 0;
 	for (const id of columns) {
-		const w = widthOf(id, numberRem);
+		const w = widthOf(id, sizes);
 		if (w !== null) rem += w;
 	}
 	return rem;
 }
 
 /** The width of a column in rem, or null for the name (which is a token). */
-export function widthOf(id: ColumnId, numberRem: number = COLUMN_REM.number): number | null {
-	return id === 'name' ? null : id === 'number' ? numberRem : COLUMN_REM[id];
+export function widthOf(id: ColumnId, sizes: ColumnSizes = {}): number | null {
+	if (id === 'name') return null;
+	if (id === 'number') return sizes.numberRem ?? COLUMN_REM.number;
+	return (id === 'start' || id === 'end' ? sizes.dateRem : undefined) ?? COLUMN_REM[id];
 }

@@ -84,10 +84,9 @@ export async function openSettingsFromPanel(page: Page): Promise<void> {
 	await expect(panel(page)).toBeHidden();
 }
 
-/** The app's details (the engine pill, or a phone's status button) and its Settings… */
+/** The app's details (the status button's card) and its Settings… */
 export async function openSettingsFromDetails(page: Page): Promise<void> {
-	const desktop = page.getByTestId('engine-info');
-	await ((await desktop.isVisible()) ? desktop : page.getByTestId('status-button')).click();
+	await page.getByTestId('status-button').click();
 	const details = page.getByTestId('engine-info-details');
 	await expect(details).toBeVisible();
 	await details.getByTestId('app-settings').click();

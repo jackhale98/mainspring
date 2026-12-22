@@ -19,7 +19,7 @@ const COLUMNS = [
 	'Task',
 	'Start',
 	'End',
-	'Effort or length',
+	'Size',
 	'People',
 	'Float (estimate)',
 	'Critical (estimate)',
@@ -51,9 +51,8 @@ const cell = (r: Locator, col: string) => r.locator(`[data-col="${col}"]`);
 const text = async (l: Locator) => ((await l.textContent()) ?? '').replace(/\s+/g, ' ').trim();
 const tabStops = (page: Page) => grid(page).locator('[tabindex="0"]');
 const phone = (info: { project: { name: string } }) => info.project.name !== 'desktop';
-/** What opens the engine details: the strip's button, or on a phone the top bar's status button. */
-const engineButton = (page: Page, info: { project: { name: string } }) =>
-	phone(info) ? page.getByTestId('status-button') : page.getByTestId('engine-info');
+/** What opens the engine details: the top bar's status button. */
+const engineButton = (page: Page) => page.getByTestId('status-button');
 
 test.describe('the treegrid', () => {
 	test.setTimeout(READY_TIMEOUT_MS + 90_000);
@@ -98,9 +97,16 @@ test.describe('the treegrid', () => {
 		// The cells: the engine's dates in the project's zone, the plan's own effort, the
 		// estimates labelled by their column, the status in words.
 		expect(await text(cell(spec, 'name'))).toBe('Specification');
-		expect(await text(cell(spec, 'start'))).toBe('Jan 16, 2002');
-		expect(await text(cell(spec, 'end'))).toBe('Jan 24, 2002');
-		expect(await text(cell(spec, 'effort'))).toBe('20d effort');
+		// Short to the eye (the status date is in 2002 too), whole to a screen reader and on hover.
+		for (const [column, shown, full] of [
+			['start', 'Jan 16', 'Jan 16, 2002'],
+			['end', 'Jan 24', 'Jan 24, 2002'],
+			['effort', '20d', '20d effort'],
+		] as const) {
+			await expect(cell(spec, column).locator('.vis')).toHaveText(shown);
+			await expect(cell(spec, column).locator('.vis')).toHaveAttribute('title', full);
+			await expect(cell(spec, column).locator('.sr-only')).toHaveText(full);
+		}
 		expect(await text(cell(spec, 'status'))).toBe('Scheduled');
 		expect(['Yes', 'No']).toContain(await text(cell(spec, 'critical')));
 		const milestone = row(page, 'Project start');
@@ -279,14 +285,14 @@ test.describe('the treegrid', () => {
 	});
 });
 
-test.describe('the engine in the status strip', () => {
+test.describe('the engine behind the status button', () => {
 	test.setTimeout(READY_TIMEOUT_MS + 60_000);
 
 	test('names the TaskJuggler version and the last run, with every stage in a popover', async ({
 		page,
 	}, info) => {
 		await open(page);
-		const button = engineButton(page, info);
+		const button = engineButton(page);
 		await expect(button).toBeVisible();
 		if (phone(info)) {
 			// A phone has the status button in the top bar: a 44 px target that says the state.
@@ -299,19 +305,24 @@ test.describe('the engine in the status strip', () => {
 			expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
 		} else {
 			await expect(button).toHaveAccessibleName(
-				/^Engine details: TaskJuggler 3\.8\.4 · Last run [\d.]+ m?s$/,
+				/^Finishes .+\. Plan status: Scheduled.*\. Engine and scheduler details$/,
 			);
-			await expect(button).toContainText('TaskJuggler 3.8.4');
-			await expect(button).toContainText('Last run');
 		}
 		await button.click();
 		const details = page.getByTestId('engine-info-details');
 		await expect(details).toBeVisible();
-		// Centred in the window, not pinned to a corner.
+		// In the middle of a phone's window; under its button on a desktop.
 		const box = await details.boundingBox();
 		const view = page.viewportSize();
-		expect((box?.x ?? 0) + (box?.width ?? 0) / 2).toBeCloseTo((view?.width ?? 0) / 2, -1);
-		expect((box?.y ?? 0) + (box?.height ?? 0) / 2).toBeCloseTo((view?.height ?? 0) / 2, -1);
+		const at = await button.boundingBox();
+		if (!box || !view || !at) throw new Error('no boxes');
+		if (phone(info)) {
+			expect(box.x + box.width / 2).toBeCloseTo(view.width / 2, -1);
+			expect(box.y + box.height / 2).toBeCloseTo(view.height / 2, -1);
+		} else {
+			expect(box.x + box.width).toBeCloseTo(at.x + at.width, -1);
+			expect(box.y).toBeGreaterThanOrEqual(at.y + at.height);
+		}
 		for (const label of [
 			'Scheduler total',
 			'Loading the files',
@@ -364,7 +375,7 @@ for (const scheme of ['light', 'dark'] as const) {
 				treeitems: g.querySelectorAll('[role="treeitem"]').length,
 			}));
 			expect(names).toEqual({ rowgroups: 1, treeitems: 0 });
-			await engineButton(page, info).click();
+			await engineButton(page).click();
 			await expect(page.getByTestId('engine-info-details')).toBeVisible();
 			await check(page, `engine popover on ${info.project.name}`);
 		});
@@ -387,7 +398,7 @@ for (const scheme of ['light', 'dark'] as const) {
 					path: path.join(DIR, `treegrid-desktop-cell-focus-${scheme}.png`),
 				});
 			}
-			await engineButton(page, info).click();
+			await engineButton(page).click();
 			await expect(page.getByTestId('engine-info-details')).toBeVisible();
 			await animationsDone(page, 3);
 			await page.screenshot({ path: path.join(DIR, `engine-info-${device}-${scheme}.png`) });

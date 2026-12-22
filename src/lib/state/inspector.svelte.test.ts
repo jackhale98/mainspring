@@ -8,9 +8,8 @@ describe('InspectorState', () => {
 		s.show();
 		expect(s.sheet).toBe(true);
 		expect(s.focusNonce).toBe(0);
-		s.collapsed = true;
 		s.focus();
-		expect(s).toMatchObject({ sheet: true, collapsed: false, focusNonce: 1, explicit: true });
+		expect(s).toMatchObject({ sheet: true, focusNonce: 1, explicit: true });
 	});
 
 	describe('tap', () => {
@@ -71,11 +70,9 @@ describe('InspectorState', () => {
 
 	it('askPick opens the details without moving the focus, holds the request, and reset drops it', () => {
 		const s = new InspectorState();
-		s.collapsed = true;
 		s.askPick('a', 'successor', 3);
 		expect(s).toMatchObject({
 			sheet: true,
-			collapsed: false,
 			explicit: true,
 			focusNonce: 0,
 			pick: { task: 'a', role: 'successor', serial: 3 },

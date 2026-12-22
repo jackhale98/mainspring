@@ -79,7 +79,7 @@ for (const scheme of ['light', 'dark'] as const) {
 		fs.mkdirSync(DIR, { recursive: true });
 		const device = deviceName(info);
 		await openResources(page, info, { scheme });
-		await page.locator('header').getByRole('button', { name: 'Project settings' }).click();
+		await page.getByRole('button', { name: 'Project settings' }).click();
 		const sheet = page.getByRole('dialog', { name: 'Project' });
 		await expect(sheet).toBeVisible();
 		await openSettings(sheet, 'hours', 'week');

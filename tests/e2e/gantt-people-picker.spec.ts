@@ -302,7 +302,6 @@ test.describe('the people picker', () => {
 				const plan = PLANS[sample];
 				await page.setViewportSize({ width, height });
 				const rig = await Rig.open(page, info, 'week', 'visual', sample);
-				await page.getByRole('button', { name: 'Hide details' }).click();
 				await expect(page.getByTestId('inspector')).toBeHidden();
 				// Four people used: the newest three are chips, newest first.
 				for (const id of plan.ids) {
@@ -508,7 +507,6 @@ test.describe('the people picker', () => {
 		// switch can end the mode.
 		await page.setViewportSize({ width: 1920, height: 1000 });
 		const rig = await Rig.open(page, info, 'week', 'visual', 'ui-basic');
-		await page.getByRole('button', { name: 'Hide details' }).click();
 		await rig.openPeople();
 		await rig.personOption('ana').click();
 		await expect(page.getByTestId('assign-mode')).toContainText('Assigning Ana');

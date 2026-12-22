@@ -417,8 +417,7 @@
 		id={PROJECT_POPOVER}
 		title={P.title}
 		dialog
-		placement="anchor"
-		align="end"
+		placement="side"
 		width="54rem"
 		testid="project-settings"
 		bind:open={app.inspector.projectOpen}

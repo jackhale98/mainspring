@@ -9,18 +9,16 @@
 	import { ChipDrag } from '../gantt/chip-drag.svelte';
 	import GanttToolbar from '../gantt/GanttToolbar.svelte';
 	import CalendarBar from '../calendar/CalendarBar.svelte';
-	import ViewSwitcher from '../people/ViewSwitcher.svelte';
 	import WorkloadBar from '../workload/WorkloadBar.svelte';
 	import { chipOf } from '../../lib/gantt/analysis';
 	import type { ZoomLevel } from '../../lib/gantt/scale';
 	import { ZOOM_PRESETS } from '../../lib/gantt/scale';
-	import type { View } from '../../lib/state/selection.svelte';
 	import type { BucketKind } from '../../lib/workload/types';
 
 	interface Props {
 		/** The toolbars' host width in px; null follows the viewport. */
 		width: number | null;
-		/** Not a phone: the Gantt's people picker and the view switcher, which a phone does not have. */
+		/** Not a phone: the Gantt's people picker, which a phone does not have. */
 		picker: boolean;
 	}
 	let { width, picker }: Props = $props();
@@ -37,7 +35,6 @@
 	});
 
 	let level = $state<ZoomLevel>('week');
-	let view = $state<View>('gantt');
 	let zoom = $state<BucketKind>('week');
 	let mode = $state<'select' | 'paint' | 'erase'>('select');
 	let type = $state<'holiday' | 'annual' | 'special' | 'sick' | 'unpaid' | 'unemployed'>('holiday');
@@ -93,11 +90,7 @@
 			disabled: false,
 			onaction: () => undefined,
 		}}
-	>
-		{#snippet lead()}
-			{#if picker}<ViewSwitcher {view} scope="dev" onchange={(v) => (view = v)} />{/if}
-		{/snippet}
-	</GanttToolbar>
+	/>
 </div>
 
 <div class="host workload" data-testid="toolbar-workload" {style}>

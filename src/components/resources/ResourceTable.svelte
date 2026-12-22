@@ -32,6 +32,7 @@
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { gestureStrings, strings } from '../../lib/strings';
 	import { resourceStrings as R } from '../../lib/strings-resources';
+	import { appKeys } from '../../lib/state/app-keys.svelte';
 	import Icon from '../Icon.svelte';
 	import RowDropMarks from '../gantt/RowDropMarks.svelte';
 	import { RowDrag } from '../gantt/row-drag.svelte';
@@ -258,6 +259,8 @@
 			type="button"
 			class="add"
 			data-testid="add-person-row"
+			data-app-key="add"
+			title={appKeys.on ? `${R.table.addPerson}${appKeys.hint('add')}` : undefined}
 			onclick={() => t.startAdd('person')}
 		>
 			<Icon name="plus" size={16} stroke={2.2} />{R.table.addPerson}

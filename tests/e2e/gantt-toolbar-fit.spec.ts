@@ -174,9 +174,9 @@ test.describe('the Gantt toolbar is not cut off (polish 20)', () => {
 		await page.setViewportSize({ width: 1440, height: 860 });
 		await open(page);
 		await selectTask(page, info);
-		// The panel folds to its rail; the task stays selected and its line still shows.
+		// The panel goes; the task stays selected and its line still shows.
 		await page.getByRole('button', { name: 'Hide details' }).click();
-		await expect(page.getByRole('button', { name: 'Show details' })).toBeVisible();
+		await expect(page.getByTestId('inspector')).toHaveCount(0);
 		await expectFits(page, '1440 px, task selected, details closed');
 		await shoot(page, 'desktop', true);
 		for (const w of [1920, 1280]) {

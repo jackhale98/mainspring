@@ -183,10 +183,7 @@ test('it remembers whose login it is, and proposes them next time; a title that 
 		await page.getByRole('tab', { name: 'Team' }).tap();
 	} else {
 		await page.getByRole('group', { name: strings.view.label }).getByRole('button').last().click();
-		await page
-			.locator('[data-view-switcher] select')
-			.filter({ visible: true })
-			.selectOption('resources');
+		await page.locator('[data-choice="resources"]').click();
 	}
 	const person = await openPerson(page, info, 'dev', 'closed');
 	if (phone(info)) await press(info, person.locator('[data-detail="login"] summary'));

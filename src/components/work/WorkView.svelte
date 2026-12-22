@@ -155,6 +155,7 @@
 				<span class="sr-only">{S.person}</span>
 				<Select
 					variant="inline"
+					data-app-key="filter"
 					value={w.person?.id ?? ''}
 					options={[
 						...(w.person ? [] : [{ value: '', label: S.choosePerson, disabled: true }]),

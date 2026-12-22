@@ -1,9 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
 	Where the People views sit, and the door to their lazy chunk (phase-3.md 8.3, 9.1, 18.10). It is
-	small on purpose: it holds only what must be on screen before the chunk is there (the view
-	switcher's bar on a desktop and a tablet, the segmented control on a phone) and the loading and
-	failure states. The views themselves, PeopleView.svelte (and what T14 to T17 import into it), are
+	small on purpose: it holds only what must be on screen before the chunk is there (the segmented
+	control on a phone), the bar of a desktop and a tablet, and the loading and failure states. The views themselves, PeopleView.svelte (and what T14 to T17 import into it), are
 	imported when this first mounts, so a Gantt-first load never fetches them.
 
 	The owner mounts it when a People view first shows and then keeps it (hidden while another view
@@ -16,7 +15,7 @@
 	reload discards it.
 
 	The content is the person's choice (`people`, remembered per plan). It is a tabpanel only on the
-	phone, where the segments are tabs; the switcher of a toolbar is a radio group (SegmentTabs).
+	phone, where the segments are tabs; the views of a desktop's bar are a radio group (SideBar).
 -->
 <script lang="ts" module>
 	import type { Component, Snippet } from 'svelte';
@@ -55,14 +54,12 @@
 	interface Props {
 		app: AppState;
 		people: PeopleViewState;
-		/** The phone's People tab: it has the segments; elsewhere a toolbar's switcher chooses the view. */
+		/** The phone's People tab: it has the segments; elsewhere the bar on the left chooses the view. */
 		phone: boolean;
 		/** The desktop layout (1024 px and wider): a view that docks a panel beside it (the Calendar's details). */
 		desktop?: boolean;
-		/** The view switcher, for the bar of a desktop and a tablet. */
-		lead?: Snippet | undefined;
 	}
-	let { app, people, phone, desktop = false, lead }: Props = $props();
+	let { app, people, phone, desktop = false }: Props = $props();
 
 	const S = strings.people;
 	const ICON: Record<PeopleSegment, IconName> = {
@@ -78,7 +75,7 @@
 	);
 
 	let Chunk = $state.raw<View | null>(loaded);
-	/** The toolbar chips of the view on screen (T14: the heatmap's), after the view switcher. */
+	/** The toolbar chips of the view on screen (T14: the heatmap's). */
 	let barExtra = $state.raw<Snippet | null>(null);
 
 	function showTeam(): void {
@@ -133,11 +130,8 @@
 				variant="block"
 			/>
 		</div>
-	{:else if lead}
-		<ViewBar>
-			{@render lead()}
-			{#if barExtra}{@render barExtra()}{/if}
-		</ViewBar>
+	{:else if barExtra}
+		<ViewBar>{@render barExtra()}</ViewBar>
 	{/if}
 	<div
 		id={phone ? 'segment-panel' : undefined}

@@ -65,26 +65,12 @@ const selection = (page: Page) =>
 		).__mainspringEdits.selection(),
 	);
 
-/** The switcher's radio on a desktop or a tablet (the copy that is on screen), or the phone's tabs. */
+/** A view's button in the bar on the left. */
 const viewRadio = (page: Page, name: string) =>
-	page.getByRole('radiogroup', { name: 'Views' }).getByRole('radio', { name });
-const viewMenu = (page: Page) => page.getByRole('combobox', { name: 'Views' });
-/**
- * Chooses a view with the switcher that is on screen: the radios where they fit the toolbar, the
- * menu button where they do not (ViewSwitcher.svelte has the tiers; a desktop at 1280 with the
- * details docked has the menu).
- */
-async function chooseView(page: Page, name: string): Promise<void> {
-	const radio = viewRadio(page, name);
-	if (await radio.isVisible()) await radio.click();
-	else await viewMenu(page).selectOption({ label: name });
-}
-/** Expects the view the switcher on screen shows as chosen. */
-async function expectView(page: Page, name: string): Promise<void> {
-	if (await viewMenu(page).isVisible()) {
-		await expect(viewMenu(page)).toHaveValue(name.toLowerCase());
-	} else await expect(viewRadio(page, name)).toBeChecked();
-}
+	page.getByRole('radiogroup', { name: 'Views' }).getByRole('radio', { name, exact: true });
+/** Chooses a view in the bar on the left (SideBar.svelte), on a desktop and a tablet. */
+const chooseView = (page: Page, name: string) => viewRadio(page, name).click();
+const expectView = (page: Page, name: string) => expect(viewRadio(page, name)).toBeChecked();
 const segmentTab = (page: Page, name: string) =>
 	page.getByRole('tablist', { name: 'People views' }).getByRole('tab', { name });
 const peopleTab = (page: Page) =>
@@ -141,17 +127,13 @@ test.describe('the view switcher (desktop and tablet)', () => {
 	test('shows Gantt first, and switches views by click and by key, the focus following the view', async ({
 		page,
 	}) => {
-		// Wide enough for the radios beside the Gantt's chips (the tiers of ViewSwitcher.svelte).
-		await page.setViewportSize({ width: 1500, height: 800 });
 		await open(page);
 		const radios = page.getByRole('radiogroup', { name: 'Views' }).getByRole('radio');
-		await expect(radios).toHaveText(['Gantt', 'Work', 'Workload', 'Resources', 'Calendar']);
+		await expect(radios).toHaveText(['Gantt', 'Work', 'Workload', 'People', 'Calendar']);
 		await expect(viewRadio(page, 'Gantt')).toBeChecked();
 		await expect(page.getByTestId('gantt')).toBeVisible();
 		await expect(page.getByTestId('people-slot')).toHaveCount(0);
 
-		// The Gantt's toolbar copy is pressed; the Gantt hides with it, and the focus follows the
-		// choice to the copy in the People view's bar.
 		await viewRadio(page, 'Workload').click();
 		await expect(viewRadio(page, 'Workload')).toBeChecked();
 		const host = page.getByTestId('people-host');
@@ -162,7 +144,7 @@ test.describe('the view switcher (desktop and tablet)', () => {
 
 		// Arrow keys move and choose; the focus follows. Roving tabindex: one tab stop.
 		await page.keyboard.press('ArrowRight');
-		await expect(viewRadio(page, 'Resources')).toBeFocused();
+		await expect(viewRadio(page, 'People')).toBeFocused();
 		await expect(host).toHaveAttribute('data-content', 'resources');
 		await page.keyboard.press('End');
 		await expect(viewRadio(page, 'Calendar')).toBeFocused();
@@ -185,7 +167,7 @@ test.describe('the view switcher (desktop and tablet)', () => {
 		page,
 	}) => {
 		await open(page);
-		await chooseView(page, 'Resources');
+		await chooseView(page, 'People');
 		await expect(page.getByTestId('people-host')).toHaveAttribute('data-content', 'resources', {
 			timeout: READY_TIMEOUT_MS,
 		});
@@ -205,59 +187,43 @@ test.describe('the view switcher (desktop and tablet)', () => {
 	});
 
 	for (const [name, width, height] of [
-		['1500', 1500, 900],
+		['1920', 1920, 1080],
+		['1440', 1440, 900],
 		['1280', 1280, 720],
-		['1024', 1024, 768],
+		['1024', 1024, 640],
 		['820 (tablet)', 820, 1000],
 	] as const) {
-		test(`the switcher fits the Gantt's toolbar row at ${name}: one row, nothing clipped`, async ({
+		test(`the bar on the left at ${name}: every view and panel by name, nothing clipped`, async ({
 			page,
 		}) => {
 			await page.setViewportSize({ width, height });
 			await open(page);
-			const chips = page.getByRole('group', { name: 'Gantt controls' });
-			// The radios, or the menu button where they do not fit (ViewSwitcher.svelte).
-			const radios = page.getByRole('radiogroup', { name: 'Views' });
-			const group = (await radios.isVisible()) ? radios : viewMenu(page);
-			const add = page.getByTestId('add-task');
-			const [c, g, a] = await Promise.all([
-				chips.boundingBox(),
-				group.boundingBox(),
-				add.boundingBox(),
+			const bar = page.getByRole('navigation', { name: 'Views and settings' });
+			const items = bar.locator('button').filter({ visible: true });
+			await expect(items).toHaveText([
+				/^Gantt$/,
+				/^Work$/,
+				/^Workload$/,
+				/^People$/,
+				/^Calendar$/,
+				/^Outline$/,
+				/^Health\s*\d*$/,
+				/^Theme$/,
+				/^Settings$/,
 			]);
-			if (!c || !g || !a) throw new Error('no boxes');
-			// One row: the switcher and the Add task button share a line.
-			expect(Math.abs(g.y + g.height / 2 - (a.y + a.height / 2))).toBeLessThan(6);
-			// Nothing is cut off: every chip lies inside the chart panel, and the row does not scroll.
-			const panel = await page.getByTestId('gantt').boundingBox();
-			if (!panel) throw new Error('no panel');
-			expect(c.x + c.width).toBeLessThanOrEqual(panel.x + panel.width + 0.5);
-			const overflow = await page
-				.getByTestId('gantt')
-				.evaluate(
-					(el) =>
-						(el.querySelector('.bar') as HTMLElement).scrollWidth -
-						(el.querySelector('.bar') as HTMLElement).clientWidth,
-				);
+			const cut = await bar.evaluate((el) =>
+				[...el.querySelectorAll('button, button *')]
+					.filter((x) => x.scrollWidth > x.clientWidth + 1 && x.clientWidth > 0)
+					.map((x) => x.textContent),
+			);
+			expect(cut).toEqual([]);
+			expect(await bar.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(0);
+			// The Gantt's own row beside it: nothing scrolls or is cut off either.
+			const overflow = await page.getByTestId('gantt').evaluate((el) => {
+				const row = el.querySelector('.bar') as HTMLElement;
+				return row.scrollWidth - row.clientWidth;
+			});
 			expect(overflow).toBeLessThanOrEqual(0);
-			// Whichever shows, it names every view.
-			if (await radios.isVisible()) {
-				await expect(radios.getByRole('radio')).toHaveText([
-					'Gantt',
-					'Work',
-					'Workload',
-					'Resources',
-					'Calendar',
-				]);
-			} else {
-				await expect(viewMenu(page).locator('option')).toHaveText([
-					'Gantt',
-					'Work',
-					'Workload',
-					'Resources',
-					'Calendar',
-				]);
-			}
 		});
 	}
 
@@ -281,32 +247,7 @@ test.describe('the view switcher (desktop and tablet)', () => {
 			expect(over).toBeLessThanOrEqual(0);
 		});
 
-	test('with the details docked at 1280 the Gantt toolbar has the menu button; a People view has the radios', async ({
-		page,
-	}) => {
-		// The Gantt's toolbar is about 940 px wide here: the chips keep their labels and the legend, so
-		// four icons do not fit beside them (ViewSwitcher.svelte has the tiers). The Calendar has no
-		// details dock and no chips, so its bar is wide enough for the icons (the Resources view docks
-		// the person details since T17, so its bar is the Gantt's width again).
-		await open(page);
-		const menu = viewMenu(page);
-		await expect(menu).toBeVisible();
-		await expect(menu).toHaveValue('gantt');
-		await expect(page.getByRole('radiogroup', { name: 'Views' })).toBeHidden();
-		await menu.selectOption('calendar');
-		await expect(page.getByTestId('people-host')).toHaveAttribute('data-content', 'calendar', {
-			timeout: READY_TIMEOUT_MS,
-		});
-		await expect(viewRadio(page, 'Calendar')).toBeChecked();
-		await expect(viewRadio(page, 'Calendar')).toBeFocused();
-		// Back to the Gantt by the radios: the Gantt's menu takes the focus.
-		await viewRadio(page, 'Gantt').click();
-		await expect(page.getByTestId('gantt')).toBeVisible();
-		await expect(viewMenu(page)).toBeFocused();
-		await expect(viewMenu(page)).toHaveValue('gantt');
-	});
-
-	test('Split keeps the editor beside a People view, and Text has no switcher', async ({
+	test('Split keeps the editor beside a People view, and a view chosen in Text opens beside it', async ({
 		page,
 	}) => {
 		await page.goto(`/app?sample=${PLAN}&mode=split&view=calendar`);
@@ -318,13 +259,15 @@ test.describe('the view switcher (desktop and tablet)', () => {
 		await expect(page.locator('#panel-text .cm-editor')).toBeVisible({
 			timeout: READY_TIMEOUT_MS,
 		});
-		await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Text' }).click();
+		const modes = page.getByRole('group', { name: 'View' });
+		await modes.getByRole('button', { name: 'Text' }).click();
 		await expect(page.getByTestId('people-slot')).toBeHidden();
+		await expect(page.getByRole('radio', { name: 'Calendar' })).not.toBeChecked();
+		await chooseView(page, 'Calendar');
+		await expect(page.getByTestId('calendar')).toBeVisible();
 	});
 
-	test('a tablet width has the switcher too, with 44 px targets on a finger', async ({
-		browser,
-	}) => {
+	test('a tablet width has the bar too, with 44 px targets on a finger', async ({ browser }) => {
 		const context = await browser.newContext({
 			viewport: { width: 820, height: 1000 },
 			hasTouch: true,
@@ -332,9 +275,7 @@ test.describe('the view switcher (desktop and tablet)', () => {
 		const page = await context.newPage();
 		await open(page);
 		await expect(page.getByRole('tablist', { name: 'Panels' })).toHaveCount(0);
-		// A tablet's toolbar is under 1050 px: the switcher is the menu button there.
-		await expect(viewMenu(page)).toBeVisible();
-		await viewMenu(page).selectOption({ label: 'Resources' });
+		await viewRadio(page, 'People').tap();
 		await expect(page.getByTestId('people-host')).toHaveAttribute('data-content', 'resources', {
 			timeout: READY_TIMEOUT_MS,
 		});
@@ -349,13 +290,13 @@ test.describe('the view switcher (desktop and tablet)', () => {
 		page,
 	}) => {
 		await open(page);
-		await chooseView(page, 'Resources');
+		await chooseView(page, 'People');
 		await expect(page.getByTestId('people-host')).toHaveAttribute('data-content', 'resources', {
 			timeout: READY_TIMEOUT_MS,
 		});
 		await page.reload();
 		await ready(page);
-		await expectView(page, 'Resources');
+		await expectView(page, 'People');
 		await expect(page.getByTestId('people-host')).toHaveAttribute('data-content', 'resources', {
 			timeout: READY_TIMEOUT_MS,
 		});
@@ -370,7 +311,7 @@ test.describe('the view switcher (desktop and tablet)', () => {
 		await newPlan(page, false);
 		await expectView(page, 'Gantt');
 		await expect(page.getByTestId('gantt')).toBeVisible();
-		await chooseView(page, 'Resources');
+		await chooseView(page, 'People');
 		await expect(page.getByTestId('no-people')).toBeVisible({ timeout: READY_TIMEOUT_MS });
 		await newPlan(page, false);
 		await expectView(page, 'Gantt');
@@ -387,7 +328,7 @@ test.describe('the view switcher (desktop and tablet)', () => {
 		await expect(none).toBeVisible({ timeout: READY_TIMEOUT_MS });
 		await expect(none).toContainText('No people yet');
 		// Resources shows it too; the calendar needs no people (holidays are global).
-		await chooseView(page, 'Resources');
+		await chooseView(page, 'People');
 		await expect(none).toBeVisible();
 		await chooseView(page, 'Calendar');
 		await expect(page.getByTestId('calendar')).toBeVisible();
@@ -439,7 +380,6 @@ test.describe('the view switcher (desktop and tablet)', () => {
 		await expect(alert).toBeVisible({ timeout: READY_TIMEOUT_MS });
 		await expect(alert).toContainText('This view could not be loaded.');
 		// The switcher is still there to go back, and a person can try again once the network is back.
-		await expect(page.getByTestId('view-bar')).toBeVisible();
 		await expectView(page, 'Workload');
 		await hold.unroute();
 		await alert.getByRole('button', { name: 'Try again' }).click();
@@ -472,7 +412,7 @@ test.describe('the view switcher (desktop and tablet)', () => {
 			await axe(page, `menu button (${scheme})`);
 			await page.setViewportSize({ width: 1280, height: 720 });
 			await newPlan(page, false);
-			await chooseView(page, 'Resources');
+			await chooseView(page, 'People');
 			await expect(page.getByTestId('no-people')).toBeVisible({ timeout: READY_TIMEOUT_MS });
 			await axe(page, `No people (${scheme})`);
 		});

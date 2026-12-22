@@ -136,6 +136,7 @@
 			onchange={pickScope}
 			aria-label={C.scope}
 			data-testid="cal-scope"
+			data-app-key="filter"
 		>
 			<option value="">{L.everyone}</option>
 			{#each people as p (p.id)}
@@ -167,6 +168,7 @@
 					aria-label={m.label}
 					onchange={() => onmode(m.id)}
 					data-testid="cal-mode-{m.id}"
+					data-app-key={m.id === 'paint' ? 'add' : undefined}
 				/>
 				<span class="ico-stand"><Icon paths={m.icon} size={18} /></span>
 				<span class="lbl">{m.label}</span>

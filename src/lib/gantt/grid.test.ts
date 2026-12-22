@@ -3,7 +3,15 @@ import { describe, expect, it } from 'vitest';
 import { buildIndex } from '../tjp/index';
 import { inline } from '../tjp/index/testing';
 import { project } from '../schedule/testing';
-import { gridCells, scenarioChain, sizingOf, spokenText, type GridRowInput } from './grid';
+import { COLUMN_REM, OTHER_YEAR_REM, SHORT_DATE_REM } from './columns';
+import {
+	gridCells,
+	scenarioChain,
+	sizingOf,
+	spokenText,
+	tableYear,
+	type GridRowInput,
+} from './grid';
 import type { RowLinkRef } from './row-links';
 import { D, modelOf, row } from './testing';
 
@@ -25,10 +33,10 @@ describe('sizingOf', () => {
 	const of = (id: string) => sizingOf(index.tasks.get(id));
 
 	it('reads effort, length and duration as written, with the attribute named', () => {
-		expect(of('a')).toBe('2d effort');
-		expect(of('b')).toBe('3d length');
-		expect(of('c')).toBe('1w duration');
-		expect(of('e')).toBe('4h effort');
+		expect(of('a')).toEqual({ text: '2d', full: '2d effort' });
+		expect(of('b')).toEqual({ text: '3d len', full: '3d length' });
+		expect(of('c')).toEqual({ text: '1w dur', full: '1w duration' });
+		expect(of('e')).toEqual({ text: '4h', full: '4h effort' });
 	});
 
 	it('is null for a task with none, and for no task', () => {
@@ -71,25 +79,25 @@ task none "None"
 	});
 
 	it('takes the last of effort, length and duration, as TaskJuggler does', () => {
-		expect(of('last', plan)).toBe('3d length');
+		expect(of('last', plan)).toEqual({ text: '3d len', full: '3d length' });
 	});
 
 	it("does not show another scenario's size while the plan is shown", () => {
 		expect(of('only', plan)).toBeNull();
-		expect(of('only', delayed)).toBe('4d effort');
+		expect(of('only', delayed)).toEqual({ text: '4d', full: '4d effort' });
 	});
 
 	it('lets a statement for the plan override an earlier unscoped one', () => {
-		expect(of('over', plan)).toBe('7d effort');
+		expect(of('over', plan)).toEqual({ text: '7d', full: '7d effort' });
 	});
 
 	it('lets the shown scenario beat its parent, whatever the order', () => {
-		expect(of('spec', plan)).toBe('2d effort');
-		expect(of('spec', delayed)).toBe('4d effort');
+		expect(of('spec', plan)).toEqual({ text: '2d', full: '2d effort' });
+		expect(of('spec', delayed)).toEqual({ text: '4d', full: '4d effort' });
 	});
 
 	it('says a macro wrote the size, rather than showing nothing', () => {
-		expect(of('mac', plan)).toBe('From a macro');
+		expect(of('mac', plan)).toEqual({ text: 'Macro', full: 'From a macro' });
 		expect(of('none', plan)).toBeNull();
 	});
 });
@@ -115,7 +123,7 @@ describe('gridCells', () => {
 	const input: GridRowInput = {
 		model,
 		analysis,
-		sizing: (id) => (id === 't0' ? '5d effort' : null),
+		sizing: (id) => (id === 't0' ? { text: '5d', full: '5d effort' } : null),
 	};
 	const texts = (i: number, over: Partial<GridRowInput> = {}) =>
 		gridCells(model.rows[i]!, { ...input, ...over }).map((c) => c.text);
@@ -136,6 +144,27 @@ describe('gridCells', () => {
 		]);
 	});
 
+	it('leaves the status date’s year out, shortens another, and says the whole date', () => {
+		const at = (year: number, column: string) =>
+			gridCells(model.rows[0]!, { ...input, year }).find((c) => c.column === column);
+		expect(at(2026, 'start')).toEqual({
+			column: 'start',
+			text: 'Jan 5',
+			blank: false,
+			label: 'Jan 5, 2026',
+			hint: 'Jan 5, 2026',
+		});
+		expect(at(2025, 'end')).toMatchObject({ text: 'Jan 7 ’26', label: 'Jan 7, 2026' });
+		expect(gridCells(model.rows[2]!, { ...input, year: 2026 })[2]).toMatchObject({ blank: true });
+	});
+
+	it('gives the date columns the room the plan’s dates need', () => {
+		const status = (statusMin: number | null) => tableYear({ ...model, statusMin });
+		expect(status(null)).toEqual({ year: null, dateRem: COLUMN_REM.start });
+		expect(status(0)).toEqual({ year: 2026, dateRem: SHORT_DATE_REM });
+		expect(status(-30 * D)).toEqual({ year: 2025, dateRem: OTHER_YEAR_REM });
+	});
+
 	it('writes a task with its first and last working day, its size and its people', () => {
 		// Ends at the start of Thursday: the last day worked is Wednesday.
 		expect(texts(0)).toEqual([
@@ -143,7 +172,7 @@ describe('gridCells', () => {
 			'Code',
 			'Jan 5, 2026',
 			'Jan 7, 2026',
-			'5d effort',
+			'5d',
 			'Ana, Ben',
 			'0',
 			'Yes',

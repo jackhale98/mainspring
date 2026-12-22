@@ -191,10 +191,9 @@ export async function timings(page: Page): Promise<Timings> {
 	return page.evaluate(() => (window as unknown as { __timings: Timings }).__timings);
 }
 
-/** Opens the popover that lists this app's build (desktop: the engine pill; phones: the status). */
+/** Opens the popover that lists this app's build (the status button's card). */
 export async function openAppDetails(page: Page): Promise<void> {
-	const desktop = page.getByTestId('engine-info');
-	await ((await desktop.isVisible()) ? desktop : page.getByTestId('status-button')).click();
+	await page.getByTestId('status-button').click();
 	await expect(page.getByTestId('engine-info-details')).toBeVisible();
 }
 

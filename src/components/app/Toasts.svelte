@@ -7,9 +7,8 @@
 	(ADR-0008); it then does exactly what Mod-Z does. "No longer schedules", failures and refusals
 	stay until dismissed; they offer Show, which puts the cursor on the place in the text.
 
-	Desktop and tablet: the bottom-right corner, just above the footer (the status strip and its
-	reload button stay visible): `bottom` is the footer's distance from the viewport's bottom,
-	measured by App.svelte; the CSS offsets are the fallback before that.
+	Desktop and tablet: the bottom-right corner; `bottom` is what an open sheet takes of the window's
+	foot (App.svelte).
 
 	Phone (`phone`): no toast covers the chart. A successful edit says nothing on screen, because the
 	status button already shows the reschedule; its text still goes into the live region, in a
@@ -29,10 +28,10 @@
 	interface Props {
 		app: AppState;
 		phone?: boolean;
-		/** Pixels from the viewport's bottom to the footer's top; null before it is measured (not used on a phone). */
-		bottom?: number | null;
+		/** How high over the window's foot they stand, in px (not used on a phone). */
+		bottom?: number;
 	}
-	let { app, phone = false, bottom = null }: Props = $props();
+	let { app, phone = false, bottom = 0 }: Props = $props();
 
 	const edits = $derived(app.edits);
 	const list = $derived(edits?.toasts ?? []);
@@ -88,9 +87,7 @@
 	<section
 		class="toasts"
 		aria-label={S.region}
-		style:inset-block-end={bottom === null
-			? undefined
-			: `min(${bottom + 8}px, calc(100dvh - var(--toast-room)))`}
+		style:inset-block-end="min({bottom + 8}px, calc(100dvh - var(--toast-room)))"
 	>
 		<div role="status" aria-live="polite" aria-relevant="additions text" class="stack">
 			{#each list as t (t.id)}
@@ -139,7 +136,6 @@
 	.toasts {
 		position: fixed;
 		inset-inline-end: max(calc(var(--gap-panel) * 2), env(safe-area-inset-right));
-		inset-block-end: calc(var(--space-8) + 30px + env(safe-area-inset-bottom));
 		z-index: 30;
 		/* However high the bottom is asked for, a toast stays fully on screen. */
 		--toast-room: 9rem;

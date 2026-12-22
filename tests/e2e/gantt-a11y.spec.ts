@@ -77,7 +77,7 @@ test.describe('axe', () => {
 				.click();
 
 			// The project sheet.
-			await page.locator('header').getByRole('button', { name: 'Project settings' }).click();
+			await page.getByRole('button', { name: 'Project settings' }).click();
 			await expect(page.getByRole('dialog', { name: 'Project' })).toBeVisible();
 			await axe(page, `project sheet (${scheme})`);
 			await page.keyboard.press('Escape');
@@ -180,9 +180,7 @@ test.describe('axe', () => {
 			await page.emulateMedia({ colorScheme: scheme });
 			await page.goto('/app?sample=gantt-manipulation&mode=visual');
 			await ready(page);
-			const button = isTouch(info)
-				? page.getByTestId('status-button')
-				: page.getByTestId('engine-info');
+			const button = page.getByTestId('status-button');
 			await button.click();
 			await expect(page.getByTestId('engine-info-details')).toBeVisible();
 			await axe(page, `${isTouch(info) ? 'status popover' : 'engine details'} (${scheme})`);
@@ -200,10 +198,8 @@ test.describe('axe', () => {
 			await page.setViewportSize({ width: 1280, height: 800 });
 			await page.goto('/app?sample=gantt-manipulation&mode=split&hooks=edits,gantt');
 			await ready(page);
-			const toggle = page.getByRole('button', { name: 'Show details' });
-			// Split at this width has no room to dock the panel: a rail, and the drawer from its toggle.
-			await expect(toggle).toBeVisible();
-			await toggle.click();
+			// Split at this width has no room to dock the panel: a selection opens it as a drawer.
+			await page.locator('[role="row"][data-key="task:design.research"] [data-col="name"]').click();
 			await expect(page.getByRole('complementary', { name: 'Details' })).toBeVisible();
 			await axe(page, `desktop details drawer (${scheme})`);
 		}
@@ -297,7 +293,8 @@ test.describe('keyboard (10.2)', () => {
 		await rig.row('task:design.research').focus();
 		await page.keyboard.press('Enter');
 		await expect(page.getByRole('complementary', { name: 'Details' })).toBeVisible();
-		expect((await focused(page)).region).toBe('details');
+		// The panel was not there: it opens with the selection, and takes the focus once it is.
+		await expect.poll(async () => (await focused(page)).region).toBe('details');
 		await page.keyboard.press('Escape');
 		await expect(rig.row('task:design.research')).toBeFocused();
 	});
@@ -386,7 +383,7 @@ test.describe('target sizes on a coarse pointer', () => {
 			.getByRole('dialog', { name: 'Source of Research' })
 			.getByRole('button', { name: 'Close' })
 			.click();
-		await page.locator('header').getByRole('button', { name: 'Project settings' }).click();
+		await page.getByRole('button', { name: 'Project settings' }).click();
 		await probe('the project sheet');
 		await page.keyboard.press('Escape');
 		await expect(page.getByRole('dialog', { name: 'Project' })).toBeHidden();
@@ -463,7 +460,7 @@ test.describe('reduced motion', () => {
 		await page.getByTestId('row-menu').click();
 		expect.soft(await moving(), 'row menu').toEqual([]);
 		await page.keyboard.press('Escape');
-		await page.locator('header').getByRole('button', { name: 'Project settings' }).click();
+		await page.getByRole('button', { name: 'Project settings' }).click();
 		const project = page.getByRole('dialog', { name: 'Project' });
 		await expect(project).toBeVisible();
 		await panelSettled(project);

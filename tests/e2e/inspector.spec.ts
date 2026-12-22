@@ -225,7 +225,7 @@ test.describe('the inspector', () => {
 	}, info) => {
 		await open(page);
 		const original = (await text(page)) ?? '';
-		await page.locator('header').getByRole('button', { name: 'Project settings' }).click();
+		await page.getByRole('button', { name: 'Project settings' }).click();
 		const sheet = page.getByRole('dialog', { name: 'Project' });
 		await expect(sheet).toBeVisible();
 		await expect(sheet).toBeInViewport({ ratio: 1 });
@@ -260,7 +260,7 @@ test.describe('the inspector', () => {
 			await expect(sheet).toBeHidden();
 		};
 		const openProject = async () => {
-			await page.locator('header').getByRole('button', { name: 'Project settings' }).click();
+			await page.getByRole('button', { name: 'Project settings' }).click();
 			await openSettings(sheet, 'move');
 		};
 		const stored = () => page.evaluate(() => localStorage.getItem('mainspring.gantt.move'));
@@ -454,7 +454,7 @@ test.describe('the details on a phone and in a narrow Split', () => {
 		await expect(undo).toBeEnabled();
 	});
 
-	test('a narrow Split has a rail, and a click opens a drawer over the chart (M5)', async ({
+	test('a narrow Split has no panel until a click opens it as a drawer over the chart (M5)', async ({
 		page,
 	}, info) => {
 		test.skip(phone(info), 'a desktop');
@@ -462,8 +462,6 @@ test.describe('the details on a phone and in a narrow Split', () => {
 		await open(page, 'split');
 		const editor = page.locator('#panel-text');
 		const gantt = page.locator('#panel-gantt');
-		const rail = page.getByRole('button', { name: 'Show details' });
-		await expect(rail).toBeVisible();
 		await expect(page.getByRole('complementary', { name: 'Details' })).toHaveCount(0);
 		const editorBefore = await editor.boundingBox();
 		const ganttBefore = await gantt.boundingBox();
@@ -491,14 +489,14 @@ test.describe('the details on a phone and in a narrow Split', () => {
 		await expect.poll(() => text(page)).toContain('effort 4d');
 		await settled(page);
 		await undoToast(page);
-		// Escape closes it and returns to the row; the rail's toggle opens and closes it too.
+		// Escape closes it and returns to the row; D opens it again, and its own button closes it.
 		await drawer.getByLabel('Name', { exact: true }).focus();
 		await page.keyboard.press('Escape');
 		await expect(drawer).toBeHidden();
 		await expect(row(page, 'Research')).toBeFocused();
-		await page.getByRole('button', { name: 'Show details' }).click();
+		await page.keyboard.press('d');
 		await expect(drawer).toBeVisible();
-		await page.getByRole('button', { name: 'Hide details' }).last().click();
+		await page.getByRole('button', { name: 'Hide details' }).click();
 		await expect(drawer).toBeHidden();
 		if (process.env['SCREENSHOTS']) {
 			await row(page, 'Research').click();
@@ -535,7 +533,7 @@ test.describe('the inspector is accessible', () => {
 				.getByRole('dialog', { name: 'Source of Research' })
 				.getByRole('button', { name: 'Close' })
 				.click();
-			await page.locator('header').getByRole('button', { name: 'Project settings' }).click();
+			await page.getByRole('button', { name: 'Project settings' }).click();
 			await expect(page.getByRole('dialog', { name: 'Project' })).toBeVisible();
 			await scan('project');
 		});
@@ -572,7 +570,7 @@ test.describe('inspector screenshots', () => {
 			await shot('source-sheet');
 			await source.getByRole('button', { name: 'Close' }).click();
 			await expect(source).toBeHidden();
-			await page.locator('header').getByRole('button', { name: 'Project settings' }).click();
+			await page.getByRole('button', { name: 'Project settings' }).click();
 			await expect(page.getByRole('dialog', { name: /Project/ })).toBeVisible();
 			await animationsDone(page, 3);
 			await shot('project-sheet');

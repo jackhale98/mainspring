@@ -18,8 +18,7 @@
 // case of A2 and A4.
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { isTouch } from './lib/gantt-rig';
+import { expect, test, type Page } from '@playwright/test';
 import { modKey } from './lib/keys';
 import {
 	hasFolderApi,
@@ -359,11 +358,10 @@ test.describe('A8: deleting a plan removes its entry', () => {
 });
 
 test.describe('A9: the engine details', () => {
-	const detailsButton = (page: Page, info: TestInfo) =>
-		isTouch(info) ? page.getByTestId('status-button') : page.getByTestId('engine-info');
+	const detailsButton = (page: Page) => page.getByTestId('status-button');
 
-	async function details(page: Page, info: TestInfo) {
-		await detailsButton(page, info).click();
+	async function details(page: Page) {
+		await detailsButton(page).click();
 		const d = page.getByTestId('engine-info-details');
 		await expect(d).toBeVisible();
 		return d;
@@ -371,14 +369,14 @@ test.describe('A9: the engine details', () => {
 
 	test('a cached result says so and lists no timings; they return after the first edit', async ({
 		page,
-	}, info) => {
+	}) => {
 		await countSchedules(page);
 		await openStored(page, FIXED);
 		await storedEntry(page);
 		await reopen(page);
 		expect(await schedules(page)).toBe(0);
 
-		let d = await details(page, info);
+		let d = await details(page);
 		// The reuse line stands in place of the timings, under the same heading (ADR-0015 #10).
 		await expect(d.getByTestId('engine-reused')).toHaveText(REUSED);
 		await expect(d.getByText('Scheduler total')).toHaveCount(0);
@@ -391,7 +389,7 @@ test.describe('A9: the engine details', () => {
 		await expect(d).toBeHidden();
 
 		await firstEdit(page);
-		d = await details(page, info);
+		d = await details(page);
 		await expect(d.getByRole('heading', { name: 'Last run', exact: true })).toBeVisible();
 		await expect(d.getByText('Scheduler total')).toBeVisible();
 		await expect(d).not.toContainText(REUSED);

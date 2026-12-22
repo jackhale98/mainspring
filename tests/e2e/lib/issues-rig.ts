@@ -44,12 +44,7 @@ export async function openWork(page: Page, info: TestInfo): Promise<void> {
 	if (phone(info)) await page.locator('#tab-work').tap();
 	else {
 		await page.getByRole('group', { name: strings.view.label }).getByRole('button').last().click();
-		// The view switcher is a row of choices, or a select where the toolbar is narrow.
-		const row = page.locator('[data-choice="work"]').filter({ visible: true });
-		const select = page.locator('[data-view-switcher] select').filter({ visible: true });
-		await expect(row.or(select)).toBeVisible();
-		if (await row.isVisible()) await row.click();
-		else await select.selectOption('work');
+		await page.locator('[data-choice="work"]').click();
 	}
 	await expect(page.getByTestId('work-view')).toBeVisible({ timeout: READY_TIMEOUT_MS });
 }

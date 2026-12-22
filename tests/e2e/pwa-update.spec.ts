@@ -79,8 +79,8 @@ function offered(page: Page, phone: boolean) {
 }
 
 /** "Check for updates" in the popover that lists this app's build; leaves the popover open. */
-async function checkForUpdates(page: Page, phone: boolean): Promise<void> {
-	await page.getByTestId(phone ? 'status-button' : 'engine-info').click();
+async function checkForUpdates(page: Page): Promise<void> {
+	await page.getByTestId('status-button').click();
 	await page
 		.getByTestId('engine-info-details')
 		.getByRole('button', { name: strings.update.check })
@@ -153,7 +153,7 @@ test('a second build’s worker waits; Reload activates it, asking first only wh
 		site.override('sw.js', sw.replaceAll(own, NEXT));
 		site.override('version.json', JSON.stringify({ id: NEXT, builtAt: '2099-12-31T23:59:00Z' }));
 		// "Check for updates": the version check finds the newer build and asks for its worker.
-		await page.getByTestId(phone ? 'status-button' : 'engine-info').click();
+		await page.getByTestId('status-button').click();
 		await page
 			.getByTestId('engine-info-details')
 			.getByRole('button', { name: strings.update.check })
@@ -258,7 +258,7 @@ test('offline, Reload with a newer build announced and no worker waiting keeps t
 	// The deploy is announced but its worker never arrives: a CDN still serves the old sw.js, or the
 	// new worker's install failed.
 	site.override('version.json', JSON.stringify({ id: NEXT, builtAt: '2099-12-31T23:59:00Z' }));
-	await checkForUpdates(page, phone);
+	await checkForUpdates(page);
 	if (!phone) await page.keyboard.press('Escape');
 	const reload = await newVersionReload(page, phone);
 	await expect(reload).toBeVisible();
@@ -297,7 +297,7 @@ test('a tab of the old build keeps its own files when another tab updates (revie
 
 	site.override('sw.js', nextServiceWorker(site.base + rel));
 	site.override('version.json', JSON.stringify({ id: NEXT, builtAt: '2099-12-31T23:59:00Z' }));
-	await checkForUpdates(page, phone);
+	await checkForUpdates(page);
 	await expect.poll(() => waitingState(page), { timeout: READY_TIMEOUT_MS }).toBe('installed');
 	if (!phone) await page.keyboard.press('Escape');
 	const loaded = page.waitForEvent('load');
@@ -333,7 +333,7 @@ test('a tab opened while a new worker waits leaves the new build whole: after Re
 	await readyOffline(page);
 	site.override('sw.js', nextServiceWorker());
 	site.override('version.json', JSON.stringify({ id: NEXT, builtAt: '2099-12-31T23:59:00Z' }));
-	await checkForUpdates(page, phone);
+	await checkForUpdates(page);
 	await expect.poll(() => waitingState(page), { timeout: READY_TIMEOUT_MS }).toBe('installed');
 	if (!phone) await page.keyboard.press('Escape');
 	expect(await cacheNames(page)).toContain(appCacheName(NEXT, site.base));
@@ -406,7 +406,7 @@ test('ruby.wasm in the other form is put in again in this browser’s form by th
 	);
 	site.override('sw.js', nextServiceWorker());
 	site.override('version.json', JSON.stringify({ id: NEXT, builtAt: '2099-12-31T23:59:00Z' }));
-	await checkForUpdates(page, phone);
+	await checkForUpdates(page);
 	await expect.poll(() => waitingState(page), { timeout: READY_TIMEOUT_MS }).toBe('installed');
 	// The waiting worker's install put it in again, checked, in this browser's form.
 	expect(await engineCacheEntry(page, site.base, interp.url)).toEqual(

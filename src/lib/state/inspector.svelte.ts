@@ -6,9 +6,9 @@
  *
  * - `view` is what the Gantt shows (its model, the result and the driving analysis as one pair),
  *   published by Gantt.svelte so that the inspector reads exactly what is drawn.
- * - On a desktop the details are a side panel that is always there while the Gantt is
- *   (`collapsed` hides it). On a tablet or a phone they are a bottom sheet: `sheet` is whether it
- *   is open, `detent` its height (half, or dragged to full). `show()` is a tap on a task;
+ * - `sheet` is whether the details are open: on a desktop a side panel that shows while something is
+ *   selected (ADR-0025 #3), on a tablet or a phone a bottom sheet, with `detent` its height (half, or
+ *   dragged to full). `show()` is a tap on a task;
  *   `focus()` is Enter on a row, which also moves the keyboard focus in (`focusNonce`).
  * - `link` is the selected link (its two tasks). It is the link half of the app's `Selection`
  *   (selection.svelte.ts): a selected task and a selected link exclude each other, so selecting a
@@ -46,7 +46,6 @@ export class InspectorState {
 	view = $state.raw<GanttView | null>(null);
 	sheet = $state(false);
 	detent = $state<Detent>('half');
-	collapsed = $state(false);
 	projectOpen = $state(false);
 	/** The project settings' dropdown is mounted (a desktop): their button toggles it itself. */
 	projectReady = $state(false);
@@ -111,7 +110,6 @@ export class InspectorState {
 	/** Enter on a row: open the details and move the keyboard focus into them. */
 	focus(): void {
 		this.sheet = true;
-		this.collapsed = false;
 		this.explicit = true;
 		this.focusNonce++;
 	}
@@ -123,7 +121,6 @@ export class InspectorState {
 	 */
 	askPick(task: TaskId, role: PickRole, serial: number): void {
 		this.sheet = true;
-		this.collapsed = false;
 		this.explicit = true;
 		this.pick = { task, role, serial };
 	}
@@ -131,7 +128,6 @@ export class InspectorState {
 	/** Opens the details and asks them to show `task`'s "Why here?" (see `why`). */
 	askWhy(task: TaskId, serial: number): void {
 		this.sheet = true;
-		this.collapsed = false;
 		this.explicit = true;
 		this.why = { task, serial };
 	}

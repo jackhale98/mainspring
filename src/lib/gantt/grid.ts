@@ -14,10 +14,10 @@ import { printDuration } from '../tjp/values';
 import type { TaskSymbol } from '../tjp/index';
 import { strings } from '../strings';
 import { floatAmount } from './describe';
-import type { ColumnId } from './columns';
+import { COLUMN_REM, OTHER_YEAR_REM, SHORT_DATE_REM, type ColumnId } from './columns';
 import type { GanttAnalysis, GanttModel, GanttRow } from './model';
 import type { RowLinkRef } from './row-links';
-import { formatMinutes } from './ticks';
+import { formatMinutes, yearOf } from './ticks';
 
 const G = strings.grid;
 
@@ -33,12 +33,24 @@ export interface GridCell {
 	readonly hint?: string;
 }
 
+/** A task's size: what the narrow column shows ("5d"), and the same in full ("5d effort"). */
+export interface SizingText {
+	readonly text: string;
+	readonly full: string;
+}
+
 export interface GridRowInput {
 	readonly model: GanttModel;
 	/** The driving-path estimates of the shown result, or null before they are computed. */
 	readonly analysis: Pick<GanttAnalysis, 'critical' | 'floatMin'> | null;
 	/** The task's own `effort`, `length` or `duration`, by task id; see `sizingOf`. */
-	readonly sizing: (id: string) => string | null;
+	readonly sizing: (id: string) => SizingText | null;
+	/**
+	 * The status date's year: a date in it is written without the year (ADR-0025 #8), another one with
+	 * two digits of it; a screen reader hears, and hovering shows, the whole date. None: every date is
+	 * written whole.
+	 */
+	readonly year?: number | null;
 	/** Outline keys of rows with an edit waiting for its result. */
 	readonly pending?: ReadonlySet<string>;
 }
@@ -95,13 +107,15 @@ export function sizingSite(
 export function sizingOf(
 	sym: TaskSymbol | undefined,
 	chain: readonly string[] = [],
-): string | null {
+): SizingText | null {
 	const a = sizingSite(sym, chain);
 	if (a === null) return null;
 	if (a.textOnly) return G.sizingMacro;
 	const v = a.parsed;
 	const text = v?.kind === 'duration' ? printDuration(v.value) : null;
-	return text?.ok ? G.sizing(text.value, a.keyword) : G.sizingText;
+	if (!text?.ok) return G.sizingText;
+	const short = G.sizingShort[a.keyword as 'effort' | 'length' | 'duration'] ?? '';
+	return { text: `${text.value}${short}`, full: G.sizing(text.value, a.keyword) };
 }
 
 /** One end of a link as the eye reads it: its row number, the kind if unusual, the gap: "3SS +2d". */
@@ -165,10 +179,19 @@ export function gridCells(row: GanttRow, i: GridRowInput): readonly GridCell[] {
 	const cal = i.model.calendar;
 	const dated = row.scheduled && row.start !== null && row.end !== null && cal !== null;
 	// The end is the instant the work stops: the last day worked is the minute before it.
-	const start = dated ? formatMinutes(cal, row.start as number, 'medium') : null;
-	const end = dated
-		? formatMinutes(cal, Math.max(row.start as number, (row.end as number) - 1), 'medium')
-		: null;
+	const day = (column: 'start' | 'end', at: number): GridCell => {
+		if (!dated) return cell(column, null);
+		const label = formatMinutes(cal, at, 'medium');
+		if (i.year === null || i.year === undefined) return cell(column, label);
+		const year = yearOf(cal, at);
+		const short = formatMinutes(cal, at, 'month-day');
+		const text = year === i.year ? short : G.otherYear(short, String(year % 100).padStart(2, '0'));
+		return { column, text, blank: false, label, hint: label };
+	};
+	const size = (s: SizingText | null): GridCell =>
+		s === null
+			? cell('effort', null)
+			: { column: 'effort', text: s.text, blank: false, label: s.full, hint: s.full };
 	const a = i.analysis;
 	const id = row.id;
 	let float: string | null = null;
@@ -182,9 +205,9 @@ export function gridCells(row: GanttRow, i: GridRowInput): readonly GridCell[] {
 	return [
 		cell('number', info ? String(info.number) : null),
 		{ column: 'name', text: row.name, blank: false },
-		cell('start', start),
-		cell('end', end),
-		cell('effort', id === null ? null : i.sizing(id)),
+		day('start', row.start as number),
+		day('end', Math.max(row.start as number, (row.end as number) - 1)),
+		size(id === null ? null : i.sizing(id)),
 		cell('people', row.people.length > 0 ? row.people.join(', ') : null),
 		cell('float', float),
 		cell('critical', critical),
@@ -197,4 +220,25 @@ export function gridCells(row: GanttRow, i: GridRowInput): readonly GridCell[] {
 /** What a screen reader hears for a cell: its label if it has one, its words, or "none" for a blank one. */
 export function spokenText(c: GridCell): string {
 	return c.label ?? (c.blank ? G.emptyWords : c.text);
+}
+
+/**
+ * The year the table's dates leave out (`GridRowInput.year`; null without a status date), and what the
+ * two date columns need for the dates of this plan, in rem.
+ */
+export function tableYear(model: Pick<GanttModel, 'calendar' | 'rows' | 'statusMin'>): {
+	readonly year: number | null;
+	readonly dateRem: number;
+} {
+	const cal = model.calendar;
+	if (cal === null || model.statusMin === null) return { year: null, dateRem: COLUMN_REM.start };
+	const year = yearOf(cal, model.statusMin);
+	let first = Infinity;
+	let last = -Infinity;
+	for (const r of model.rows) {
+		if (r.start !== null) first = Math.min(first, r.start);
+		if (r.end !== null) last = Math.max(last, r.end - 1);
+	}
+	const own = first > last || (yearOf(cal, first) === year && yearOf(cal, last) === year);
+	return { year, dateRem: own ? SHORT_DATE_REM : OTHER_YEAR_REM };
 }

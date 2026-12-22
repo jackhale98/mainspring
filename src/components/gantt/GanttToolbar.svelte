@@ -26,7 +26,7 @@
 	date, so an empty highlight is never unexplained.
 -->
 <script lang="ts">
-	import type { ComponentProps, Snippet } from 'svelte';
+	import type { ComponentProps } from 'svelte';
 	import { ZOOM_ORDER, ZOOM_PRESETS, nearestLevel, type ZoomLevel } from '../../lib/gantt/scale';
 	import type { RowLine } from '../../lib/gantt/describe';
 	import type { LineState } from '../../lib/gantt/model';
@@ -77,8 +77,6 @@
 		 * the chart, which reserves that much room at the bottom of the scroller.
 		 */
 		onpill?: (height: number) => void;
-		/** The row's leading group: the view switcher on a desktop and a tablet (phase-3.md 9.1). */
-		lead?: Snippet | undefined;
 	}
 	let {
 		pxPerDay,
@@ -97,7 +95,6 @@
 		rowActions,
 		exports,
 		onpill,
-		lead,
 	}: Props = $props();
 
 	const L = strings.gantt.lines;
@@ -120,7 +117,6 @@
 
 <div class="bar" class:assigning={people?.assigning != null} class:lined={!empty(line)}>
 	<div class="chips" role="group" aria-label={strings.gantt.toolbar} data-toolbar="gantt">
-		{#if lead}{@render lead()}{/if}
 		{#if add}<AddTaskMenu {...add} />{/if}
 		<label class="chip select" data-narrow="shrink">
 			<span class="sr-only">{strings.gantt.zoom}</span>
@@ -226,11 +222,14 @@
 		align-items: center;
 		gap: var(--space-3);
 		min-inline-size: 0;
+		/* One height with and without the legend: opening the details must not move the rows. */
+		min-block-size: 49px;
+		box-sizing: border-box;
 		padding: 7px 14px;
 		border-block-end: 1px solid var(--color-gantt-border);
 		background: var(--color-gantt-surface);
 	}
-	/* Centred: the row is as tall as its tallest control (the 40 px view switcher), and a chip in a
+	/* Centred: the row is as tall as its tallest control, and a chip in a
 	   wrapper (a menu, the people picker, the filter) must sit on the same line as a bare one. */
 	.chips {
 		flex: none;

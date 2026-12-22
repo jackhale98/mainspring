@@ -6,7 +6,7 @@
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { COLUMN_ORDER } from '../../lib/gantt/columns';
-import { gridCells } from '../../lib/gantt/grid';
+import { gridCells, type SizingText } from '../../lib/gantt/grid';
 import { resolveLinks } from '../../lib/gantt/links';
 import { buildGanttModel, type GanttModel } from '../../lib/gantt/model';
 import { at, plan } from '../../lib/schedule/testing';
@@ -171,9 +171,9 @@ describe('the treegrid mirrors the model', () => {
 	});
 
 	it('says in every cell what gridCells says, blank cells as "none" to a screen reader', () => {
-		const sizing = (id: string): string | null => {
+		const sizing = (id: string): SizingText | null => {
 			const sym = index.tasks.get(id);
-			return sym ? (id === 'app.ui' ? '2d effort' : null) : null;
+			return sym ? (id === 'app.ui' ? { text: '2d', full: '2d effort' } : null) : null;
 		};
 		const { rows, model } = setup({ sizing });
 		const input = { model, analysis: null, sizing };
@@ -197,10 +197,11 @@ describe('the treegrid mirrors the model', () => {
 					// Nothing on the cell itself is read a second time (no title description).
 					expect(c.hasAttribute('title')).toBe(false);
 				}
-				expect(c.getAttribute('title')).toBe(w.hint ?? null);
 			});
 		});
-		expect(rows()[1]?.querySelector('[data-col="effort"]')?.textContent?.trim()).toBe('2d effort');
+		expect(rows()[1]?.querySelector('[data-col="effort"]')?.textContent?.trim()).toBe(
+			'2d effort 2d',
+		);
 	});
 
 	it('draws the link cells: row numbers for the eye, names and ids for the rest', () => {

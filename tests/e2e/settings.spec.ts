@@ -153,8 +153,7 @@ test.describe('Install (9.2)', () => {
 	}) => {
 		await openApp(page, SAMPLE);
 		const open = async () => {
-			const desktop = page.getByTestId('engine-info');
-			await ((await desktop.isVisible()) ? desktop : page.getByTestId('status-button')).click();
+			await page.getByTestId('status-button').click();
 			await expect(page.getByTestId('engine-info-details')).toBeVisible();
 		};
 		await open();

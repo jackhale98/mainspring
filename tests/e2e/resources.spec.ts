@@ -419,7 +419,7 @@ test('the project sheet: working hours, the working day, the week start, time fo
 }, info) => {
 	await openResources(page, info);
 	const before = await text(page);
-	await page.locator('header').getByRole('button', { name: 'Project settings' }).click();
+	await page.getByRole('button', { name: 'Project settings' }).click();
 	const sheet = page.getByRole('dialog', { name: 'Project' });
 	await expect(sheet).toBeVisible();
 	await openSettings(sheet, 'hours', 'daily', 'week', 'timeformat', 'currency');
@@ -580,14 +580,15 @@ test('the person details chunk that cannot be fetched says so, with the same two
 	await expect(page.getByTestId('resource-row').first()).toBeVisible({ timeout: 60_000 });
 });
 
-test('the details beside the table talk about people when nobody is selected', async ({
+test('with nobody selected the view says what selecting does, and no panel takes room', async ({
 	page,
 }, info) => {
-	test.skip(isTouch(info), 'the right panel (desktop)');
+	test.skip(isTouch(info), 'a desktop');
 	await openResources(page, info);
-	const panel = page.getByTestId('inspector');
-	await expect(panel.getByRole('heading', { name: 'Person details' })).toBeVisible();
-	await expect(panel).toContainText('Select a person to see and change their details.');
+	await expect(page.getByTestId('inspector')).toHaveCount(0);
+	await expect(page.getByTestId('people-slot')).toContainText(
+		'Select a person to see and change their details.',
+	);
 });
 
 test('a delete says what went with the person, and the group select is indented with a visible mark', async ({

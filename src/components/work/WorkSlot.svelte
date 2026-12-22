@@ -21,20 +21,16 @@
 		active: boolean;
 		/** Opens the details of the selected task. */
 		ondetails: (() => void) | undefined;
-		lead?: Snippet | undefined;
 	}
-	let { app, phone, active, ondetails, lead }: Props = $props();
+	let { app, phone, active, ondetails }: Props = $props();
 	const view = new LazyModule(() => import('./WorkView.svelte'));
 	view.load();
 	let bar = $state.raw<Snippet | null>(null);
 </script>
 
 <div class="work" data-testid="work-slot">
-	{#if lead}
-		<ViewBar>
-			{@render lead()}
-			{#if bar}{@render bar()}{/if}
-		</ViewBar>
+	{#if bar}
+		<ViewBar>{@render bar()}</ViewBar>
 	{/if}
 	<div class="area">
 		{#if view.module}

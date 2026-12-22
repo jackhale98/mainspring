@@ -203,6 +203,7 @@
 		<span class="sr-only">{S.who}</span>
 		<Select
 			variant="inline"
+			data-app-key="filter"
 			value={who}
 			options={[
 				{ value: 'all', label: S.everyone },

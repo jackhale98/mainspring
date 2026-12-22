@@ -23,7 +23,7 @@
 -->
 <script lang="ts">
 	import { tick, type Snippet } from 'svelte';
-	import { placeBeside } from '../../lib/ui/place';
+	import { placeAside, placeBeside } from '../../lib/ui/place';
 
 	interface Props {
 		id: string;
@@ -39,7 +39,8 @@
 		/** The card's accessible name when it has no heading (it is then a group). */
 		label?: string | undefined;
 		testid?: string | undefined;
-		placement?: 'center' | 'anchor';
+		/** `side`: to the right of a button in the bar on the left (place.ts `placeAside`). */
+		placement?: 'center' | 'anchor' | 'side';
 		/** Anchored: which edge of the button the card lines up with. */
 		align?: 'start' | 'end';
 		/** Anchored: on a phone (under 600 px) the card is a panel at the foot of the screen. */
@@ -88,16 +89,17 @@
 		el.style.removeProperty('left');
 		el.style.removeProperty('top');
 		el.style.removeProperty('max-block-size');
-		if (placement === 'anchor') {
+		if (placement !== 'center') {
 			const phone = foot && matchMedia('(max-width: 599px)').matches;
 			const anchor = invoker();
 			if (!phone && anchor) {
-				const at = placeBeside(
-					anchor.getBoundingClientRect(),
-					{ width: el.offsetWidth, height: el.offsetHeight },
-					{ width: innerWidth, height: innerHeight },
-					{ align },
-				);
+				const by = anchor.getBoundingClientRect();
+				const size = { width: el.offsetWidth, height: el.offsetHeight };
+				const view = { width: innerWidth, height: innerHeight };
+				const at =
+					placement === 'side'
+						? placeAside(by, size, view)
+						: placeBeside(by, size, view, { align });
 				el.style.left = `${at.left}px`;
 				el.style.top = `${at.top}px`;
 				el.style.maxBlockSize = `${Math.max(120, at.maxHeight)}px`;
@@ -132,7 +134,7 @@
 	});
 	// A resize moves the button: place it again.
 	$effect(() => {
-		if (!open || placement !== 'anchor') return;
+		if (!open || placement === 'center') return;
 		const on = (): void => void tick().then(place);
 		addEventListener('resize', on);
 		return () => removeEventListener('resize', on);
@@ -144,7 +146,7 @@
 	class="popover"
 	popover="auto"
 	data-testid={testid}
-	data-placement={placement}
+	data-placement={placement === 'center' ? placement : 'anchor'}
 	data-foot={foot ? '' : undefined}
 	data-placed={placed ? '' : undefined}
 	role={label !== undefined ? 'group' : dialog && title ? 'dialog' : undefined}

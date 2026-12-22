@@ -14,7 +14,7 @@ import { READY_TIMEOUT_MS, openPlan, phone, show, text } from './lib/new-file-ri
 async function settings(page: Page, info: TestInfo): Promise<Locator> {
 	await openPlan(page, 'ui-multifile');
 	await show(page, info, 'gantt');
-	await page.locator('header').getByRole('button', { name: P.title }).click();
+	await page.getByRole('button', { name: P.title }).click();
 	const box = page.getByRole('dialog', { name: P.title });
 	await expect(box.getByLabel(P.name, { exact: true })).toBeVisible();
 	await box.evaluate((d) =>
@@ -50,12 +50,12 @@ test.describe('the project settings', () => {
 			expect(await box.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
 			await axe(page);
 			// The button closes it again, and a press outside does too.
-			const button = page.locator('header').getByRole('button', { name: P.title });
+			const button = page.getByRole('button', { name: P.title });
 			await button.click();
 			await expect(box).toBeHidden();
 			await button.click();
 			await expect(box).toBeVisible();
-			await page.mouse.click(10, 500);
+			await page.mouse.click(1000, 20);
 			await expect(box).toBeHidden();
 			return;
 		}

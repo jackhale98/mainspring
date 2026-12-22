@@ -54,3 +54,24 @@ export function placeBeside(
 	const top = up ? anchor.top - gap - height : anchor.bottom + gap;
 	return { left, top, maxHeight: room };
 }
+
+/**
+ * To the right of an anchor in a bar at the left of the window (the app's own, ADR-0025), so that the
+ * bar stays in sight: the feet line up, and the panel moves up only as far as the viewport needs.
+ */
+export function placeAside(
+	anchor: Box,
+	size: { width: number; height: number },
+	view: { width: number; height: number },
+	{ gap = 12, margin = 8 }: Omit<PlaceOptions, 'align'> = {},
+): Placed {
+	const widest = Math.max(margin, view.width - size.width - margin);
+	const maxHeight = Math.max(0, view.height - 2 * margin);
+	const height = Math.min(size.height, maxHeight);
+	const lowest = view.height - margin - height;
+	return {
+		left: Math.min(anchor.right + gap, widest),
+		top: Math.max(margin, Math.min(anchor.bottom - height, lowest)),
+		maxHeight,
+	};
+}

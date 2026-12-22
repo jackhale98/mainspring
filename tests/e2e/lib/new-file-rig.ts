@@ -122,10 +122,8 @@ export async function show(
 		.getByRole('button', { name: what === 'text' ? 'Text' : 'Visual', exact: true })
 		.click();
 	if (what === 'text') return;
-	const name = what === 'gantt' ? 'Gantt' : 'Resources';
-	const radio = viewRadio(page, name);
-	if (await radio.isVisible()) await radio.click();
-	else await page.getByRole('combobox', { name: 'Views' }).selectOption({ label: name });
+	const name = what === 'gantt' ? 'Gantt' : 'People';
+	await viewRadio(page, name).click();
 }
 
 /**

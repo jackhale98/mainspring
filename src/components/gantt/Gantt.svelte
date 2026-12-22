@@ -53,7 +53,7 @@
 -->
 <script lang="ts">
 	import { showsRing } from '../../lib/ui/input-modality';
-	import { flushSync, onMount, tick, untrack, type Snippet } from 'svelte';
+	import { flushSync, onMount, tick, untrack } from 'svelte';
 	import { createTimeZoneHost } from '../../engine/timezone';
 	import { finishScenario } from '../../lib/schedule/finish';
 	import { RescheduleAnnouncer } from '../../lib/gantt/announce';
@@ -64,7 +64,7 @@
 		shownColumns,
 		type TableFit,
 	} from '../../lib/gantt/columns';
-	import { scenarioChain, sizingOf } from '../../lib/gantt/grid';
+	import { scenarioChain, sizingOf, tableYear } from '../../lib/gantt/grid';
 	import { NO_LINE, describeRowParts } from '../../lib/gantt/describe';
 	import { resolveLinks } from '../../lib/gantt/links';
 	import {
@@ -133,8 +133,6 @@
 		ontablecommit?: () => void;
 		/** Brings the editor on screen, for the empty state's "write them in Text"; none in Split. */
 		ontext?: (() => void) | undefined;
-		/** The leading group of the toolbar's row: the view switcher (people/ViewSwitcher.svelte). */
-		toolbarLead?: Snippet | undefined;
 		/** Whether the Gantt is the view on screen: a hidden one (Text, a People view) ends assign mode. */
 		active?: boolean;
 	}
@@ -145,7 +143,6 @@
 		ontable,
 		ontablecommit,
 		ontext,
-		toolbarLead,
 		active = true,
 	}: Props = $props();
 
@@ -264,6 +261,9 @@
 
 	/** The # column's width: room for the digits of the last row's number (every task counts). */
 	const numberRem = $derived(numberColumnRem(model.rowInfo.size));
+	/** The dates in the table leave the status date's year out, and their columns are as wide as they need. */
+	const table = $derived(tableYear(model));
+	const sizes = $derived({ numberRem, dateRem: table.dateRem });
 	/** The shown scenario and its parents: which of a task's `effort` statements applies. */
 	const chain = $derived(scenarioChain(model.project, model.scenario));
 	const tableSpace = $derived({
@@ -274,11 +274,7 @@
 	/** What the divider can reach: the pane is never narrower than its least (table.ts). */
 	const limits = $derived(tableLimits(tableSpace));
 	const defaultRatio = $derived(
-		defaultTableRatio(
-			scrollerW,
-			nameColW + extrasRem(DEFAULT_COLUMNS, numberRem) * remPx,
-			dividerW,
-		),
+		defaultTableRatio(scrollerW, nameColW + extrasRem(DEFAULT_COLUMNS, sizes) * remPx, dividerW),
 	);
 	const ratio = $derived(clampTableRatio(tableRatio ?? defaultRatio, limits));
 	/** The table pane's width, and where the chart starts (past the divider). */
@@ -293,9 +289,7 @@
 	);
 	const nameAlone = $derived(fit !== 'full');
 	const columnsShown = $derived(shownColumns(fit));
-	const naturalW = $derived(
-		nameAlone ? tableW : nameColW + extrasRem(columnsShown, numberRem) * remPx,
-	);
+	const naturalW = $derived(nameAlone ? tableW : nameColW + extrasRem(columnsShown, sizes) * remPx);
 
 	// The divider is dragged at the pointer's rate: one update per frame is all that is drawn.
 	let tableNext: number | null = null;
@@ -738,7 +732,6 @@
 			onexport: exportAs,
 			prefetch: () => void exportLib().catch(() => undefined),
 		}}
-		lead={toolbarLead}
 		onpill={(h) => (pillH = h)}
 	/>
 	<!-- Link mode (R3): what to do, and the way out for a pointer that has no Escape. It floats
@@ -816,7 +809,8 @@
 						analysis={critical.shown.analysis}
 						sizing={(id) => sizingOf(app.index?.tasks.get(id), chain)}
 						shown={columnsShown}
-						{numberRem}
+						{sizes}
+						year={table.year}
 						naturalWidth={naturalW}
 						nameWidth={fit === 'narrow' ? tableW - numberPx : undefined}
 						first={firstRow}

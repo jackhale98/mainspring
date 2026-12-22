@@ -24,7 +24,7 @@ const ERRORS = `${WARNINGS}}\n`;
 const UNPLACED = 'project p "P" 2026-01-05 +1m\ntask a "A" { length 60d }\n';
 
 const editor = (page: Page) => page.getByRole('textbox', { name: /^Editor for / });
-const status = (page: Page) => page.getByRole('button', { name: /^Plan status:/ });
+const status = (page: Page) => page.getByTestId('status-button');
 const group = (page: Page) => page.getByRole('group', { name: 'Plan status' });
 const details = (page: Page) => page.getByTestId('engine-info-details');
 
@@ -319,18 +319,18 @@ test.describe('the phone status button', () => {
 	}
 });
 
-test.describe('desktop and tablet keep the strip', () => {
+test.describe('a desktop has the status in the top bar (ADR-0025 #2)', () => {
 	test.setTimeout(READY_TIMEOUT_MS + 60_000);
 
-	test('the footer, its line and the engine button are still there', async ({ page }, info) => {
+	test('the finish day opens the card, and there is no footer', async ({ page }, info) => {
 		test.skip(info.project.name !== 'desktop');
 		await open(page);
 		// Where the plan is kept: a sample, which its first change copies into this browser (T4); the
 		// sync control in the top bar says so (T14).
 		await expect(page.getByTestId('sync-status')).toHaveAttribute('data-kind', 'sample');
-		await expect(group(page).getByTestId('engine-info')).toBeVisible();
-		await expect(page.getByTestId('status-button')).toHaveCount(0);
-		await page.getByTestId('engine-info').click();
+		await expect(status(page)).toContainText('Finishes');
+		await expect(page.getByRole('contentinfo')).toHaveCount(0);
+		await status(page).click();
 		await expect(details(page).getByText('Scheduler total', { exact: true })).toBeVisible();
 	});
 
@@ -341,7 +341,7 @@ test.describe('desktop and tablet keep the strip', () => {
 			await page.setViewportSize({ width: 1440, height: 860 });
 			await open(page);
 			await shot(page, `desktop-gantt-${scheme}`);
-			await page.getByTestId('engine-info').click();
+			await status(page).click();
 			await expect(details(page)).toBeVisible();
 			await shot(page, `desktop-engine-${scheme}`);
 		});

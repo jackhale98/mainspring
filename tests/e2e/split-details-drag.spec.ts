@@ -28,7 +28,14 @@ async function open(page: Page): Promise<void> {
 	await expect(page.getByRole('group', { name: 'Plan status' })).toContainText('Scheduled', {
 		timeout: READY_TIMEOUT_MS,
 	});
-	await expect(page.locator('[role="row"][data-key]').first()).toBeVisible();
+	// The panel is there while something is selected (ADR-0025 #3).
+	await page
+		.locator('[role="treegrid"] [role="row"][data-key]')
+		.filter({ hasText: 'Research' })
+		.locator('[data-col="name"]')
+		.first()
+		.click();
+	await expect(details(page)).toBeVisible();
 	await appSettled(page);
 }
 
@@ -199,7 +206,7 @@ test.describe('the details while the Split divider moves', () => {
 		page,
 	}, info) => {
 		test.skip(info.project.name !== 'desktop');
-		// Here the chart has under 640 px beside the panel: a rail, and the drawer only when asked for.
+		// Nothing is selected, so there is no panel; and the chart has no room for one beside it.
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await page.goto('/app?sample=gantt-manipulation&mode=split');
 		await expect(page.getByTestId('engine-status')).toHaveText('Engine: Ready', {
@@ -208,7 +215,6 @@ test.describe('the details while the Split divider moves', () => {
 		await expect(page.locator('[role="row"][data-key]').first()).toBeVisible();
 		await appSettled(page);
 		await ganttSettled(page);
-		await expect(page.getByRole('button', { name: 'Show details' })).toBeVisible();
 		await expect(page.locator('aside[data-testid="inspector"]')).toHaveCount(0);
 
 		await page.getByRole('button', { name: 'Text', exact: true }).click();
@@ -218,19 +224,12 @@ test.describe('the details while the Split divider moves', () => {
 		// A positive sync point for the "no drawer" check: the layout holds still, then some frames.
 		await ganttSettled(page);
 		await drawn(page, 8);
-		await expect(page.getByRole('button', { name: 'Show details' })).toBeVisible();
 		await expect(page.locator('aside[data-testid="inspector"]')).toHaveCount(0);
 	});
 
-	test('a collapsed panel stays collapsed across the threshold', async ({ page }, info) => {
+	test('a closed panel stays closed across the threshold', async ({ page }, info) => {
 		test.skip(info.project.name !== 'desktop');
 		await open(page);
-		// Select a task first: a click sets the drawer's own flag, which must not matter once collapsed.
-		await page
-			.locator('[role="treegrid"] [role="row"][data-key]')
-			.filter({ hasText: 'Research' })
-			.first()
-			.click();
 		await page.getByRole('button', { name: 'Hide details' }).click();
 		await expect(page.locator('aside[data-testid="inspector"]')).toHaveCount(0);
 		for (const dx of [360, -360]) {
@@ -240,7 +239,6 @@ test.describe('the details while the Split divider moves', () => {
 				`closed on every frame (${dx})`,
 			).toBe(true);
 		}
-		await expect(page.getByRole('button', { name: 'Show details' })).toBeVisible();
 	});
 
 	test('a key during a drag keeps the mode held, and a lost pointer capture ends the drag', async ({

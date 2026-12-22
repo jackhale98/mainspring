@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { REPO } from '../golden/corpus';
-import { deviceName, isTouch } from './lib/gantt-rig';
+import { deviceName } from './lib/gantt-rig';
 import { openFilesVia, openWithHooks } from './lib/folder-rig';
 import { pictureReady } from './lib/settle';
 import { READY_TIMEOUT_MS, strip } from './lib/text-mode';
@@ -54,9 +54,7 @@ for (const scheme of ['light', 'dark'] as const) {
 
 		await page.goto('/app?mode=visual');
 		await ready(page);
-		const button = isTouch(info)
-			? page.getByTestId('status-button')
-			: page.getByTestId('engine-info');
+		const button = page.getByTestId('status-button');
 		await button.click();
 		await expect(page.getByTestId('engine-info-details')).toContainText('Reused the last schedule');
 		await pictureReady(page);

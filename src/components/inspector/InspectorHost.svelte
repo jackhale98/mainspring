@@ -1,11 +1,12 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
-	Where the details live (phase-2.md 9.2, 9.3; polish item 8). On a desktop they are a side panel,
-	320 px, collapsible, docked next to the Gantt in Split and Visual while the chart keeps room
-	(`dock`, decided by App from the width the chart would have). When it would not (a Split that
-	is narrow, or a divider dragged far), the panel is a 44 px rail with the Details toggle, and a
-	click on a task opens the details as a non-modal drawer over the chart's right edge, taking
-	no width from the editor; Escape or the toggle closes it. On a tablet or a phone they are a
+	Where the details live (phase-2.md 9.2, 9.3; polish item 8; ADR-0025 #3). On a desktop they are a
+	side panel, 320 px, that is there only while it has something to say: it opens when something is
+	selected in a view, or with Plan health, and its close button (or `D`) gives the space back to the
+	view until the next selection. It docks beside the view while that keeps room (`dock`, decided by
+	App from the width the view would have). When it would not (a Split that is narrow, or a divider
+	dragged far), the panel is a non-modal drawer over the view's right edge, taking no width from the
+	editor; Escape closes that one. On a tablet or a phone the details are a
 	bottom sheet over the Gantt at half height, which can be dragged to full height; on a phone it
 	ends above the tab bar and carries a small status chip, since it hides the status strip. The
 	sheet is not modal: the chart behind stays usable, and the selected row is scrolled above it
@@ -22,6 +23,7 @@
 	import { InspectorActions } from '../../lib/inspector/actions';
 	import { focusRow, keepRowClear } from '../../lib/inspector/focus';
 	import type { AppState } from '../../lib/state/app.svelte';
+	import { appKeys } from '../../lib/state/app-keys.svelte';
 	import type { LayoutKind } from '../../lib/state/layout.svelte';
 	import { inspectorStrings as S, strings } from '../../lib/strings';
 	import type { ResourceId, SourceRange } from '../../lib/tjp/index';
@@ -37,18 +39,16 @@
 	interface Props {
 		app: AppState;
 		layout: LayoutKind;
-		/** Whether a desktop has the room to dock the panel (otherwise a rail and a drawer). */
+		/** Whether a desktop has the room to dock the panel (otherwise it is a drawer). */
 		dock: boolean;
-		/** The room for the panel has been measured (before that, `dock` is only a guess). */
-		measured?: boolean;
-		/** The Gantt is on screen (not the Text mode, not the phone's Text tab). */
+		/** A view that has details is on screen (not the Text mode, not the phone's Text tab). */
 		active: boolean;
 		/** Shows a range in the text: the shell switches the mode, then reveals it. */
 		onshowtext: (at: SourceRange) => void;
 		/** Opens the Calendar with a person (their details' "Add leave"): the shell's. */
 		onshowcalendar?: (resource: ResourceId) => void;
 	}
-	let { app, layout, dock, measured = true, active, onshowtext, onshowcalendar }: Props = $props();
+	let { app, layout, dock, active, onshowtext, onshowcalendar }: Props = $props();
 
 	// The app is one object for the life of the shell; the closures read it live.
 	// svelte-ignore state_referenced_locally
@@ -71,29 +71,18 @@
 
 	const desktop = $derived(layout === 'desktop');
 	const health = $derived(app.health);
-	// Plan health is the panel's second tab (phase-3.md 9.2). A request to show it (the Health button,
-	// a tab) opens a collapsed panel, or the drawer where the chart has no room to dock one; a close
-	// the person made is not undone by anything else, so only a new request counts.
-	let seenHealth = untrack(() => app.health.serial);
-	$effect(() => {
-		const n = app.health.serial;
-		if (n === seenHealth) return;
-		seenHealth = n;
-		untrack(() => {
-			if (!desktop || !active) return;
-			if (dock) inspector.collapsed = false;
-			else inspector.sheet = true;
-		});
-	});
-	/** Docked: the panel takes its 320 px. Otherwise a rail, and a drawer when asked for. */
-	const docked = $derived(desktop && dock && !app.inspector.collapsed);
-	/** The drawer over the chart: asked for by a click or Enter, while there is no room to dock. */
-	const drawer = $derived(desktop && !dock && app.inspector.sheet);
 	const inspector = $derived(app.inspector);
 	/** A person is selected (and no link): the details are theirs, and a row of the people table has the focus. */
 	const person = $derived(
 		!inspector.link && app.selection.current?.kind === 'resource' ? app.selection.current.id : null,
 	);
+	const selected = $derived(
+		inspector.link !== null || app.selectedTask !== null || person !== null,
+	);
+	/** A desktop's panel: the details of what is selected, or plan health (its other tab). */
+	const details = $derived(active && inspector.sheet && selected);
+	const open = $derived(desktop && (details || health.open));
+	const drawer = $derived(open && !dock);
 	const title = $derived(
 		inspector.link
 			? S.linkTitle
@@ -101,6 +90,7 @@
 				? S.personTitle
 				: S.taskTitle,
 	);
+	const hide = $derived(health.open ? strings.health.close : S.hidePanel);
 	/** The row the focus goes back to: the task's, a link's successor's, or the person's. */
 	const rowKey = $derived(app.selectedRow ?? (person === null ? null : `resource:${person}`));
 	let body: HTMLElement | undefined = $state();
@@ -141,38 +131,21 @@
 		if (!desktop && h > 0) void tick().then(() => keepRowClear(key, h));
 	});
 
-	// The panel never closes because of a resize: when the room for docking goes while the panel was
-	// docked on screen, an open panel becomes the open drawer and a collapsed one stays a closed
-	// rail (`sheet` may be stale from a click while docked), once. Only a change seen on screen
-	// counts: before the first measure `dock` is a guess, and a Gantt that was not on screen (the
-	// Text mode) had no panel to lose, so neither opens a drawer unasked. Going back to docked is
-	// the other way: the docked panel shows unless it was collapsed.
-	let couldDock = false;
-	$effect(() => {
-		const could = measured && active && desktop && dock;
-		const lost = measured && active && desktop && !dock;
-		untrack(() => {
-			if (couldDock && lost) inspector.sheet = !inspector.collapsed;
-		});
-		couldDock = could;
-	});
+	/** Closes the panel, whichever tab shows, and gives the focus back to the row. */
+	function close(): void {
+		const from = health.open && rowKey === null;
+		health.hide();
+		inspector.hide();
+		if (from) document.querySelector<HTMLElement>('[data-testid="health-button"]')?.focus();
+		else focusRow(rowKey);
+	}
 
 	/** Escape in the panel or the drawer gives the focus back to the row (the sheet does it itself). */
 	function onkeydown(e: KeyboardEvent): void {
 		if (e.key !== 'Escape' || e.defaultPrevented) return;
 		e.preventDefault();
-		if (drawer) {
-			health.hide();
-			inspector.hide();
-		}
-		focusRow(rowKey);
-	}
-
-	/** The rail's toggle: dock the panel again, or open and close the drawer. */
-	function toggleRail(): void {
-		if (dock) inspector.collapsed = false;
-		else if (inspector.sheet) inspector.hide();
-		else inspector.show();
+		if (drawer) close();
+		else focusRow(rowKey);
 	}
 </script>
 
@@ -188,91 +161,41 @@
 {#snippet panel()}
 	<header>
 		<h2>{health.open ? strings.health.title : title}</h2>
-		<button
-			type="button"
-			class="toggle"
-			aria-expanded="true"
-			title={S.hidePanel}
-			onclick={() => {
-				// What hides the panel hides the Health tab in it: the Health button opens it again in one press.
-				health.hide();
-				if (dock) inspector.collapsed = true;
-				else inspector.hide();
-			}}
-		>
+		<button type="button" class="toggle" title="{hide}{appKeys.hint('details')}" onclick={close}>
 			<Icon name="close" size={16} />
-			<span class="sr-only">{S.hidePanel}</span>
+			<span class="sr-only">{hide}</span>
 		</button>
 	</header>
-	<HealthTabs {app} panel="inspector-panel" />
+	{#if active && selected}<HealthTabs {app} panel="inspector-panel" />{/if}
 	<div
 		class="scroll"
 		id="inspector-panel"
-		role="tabpanel"
-		aria-labelledby="inspector-panel-tab-{health.open ? 'health' : 'details'}"
+		role={active && selected ? 'tabpanel' : undefined}
+		aria-labelledby={active && selected
+			? `inspector-panel-tab-${health.open ? 'health' : 'details'}`
+			: undefined}
 	>
-		<div class="pane" hidden={health.open}>
-			{@render content()}
-		</div>
+		{#if active && selected}
+			<div class="pane" hidden={health.open}>
+				{@render content()}
+			</div>
+		{/if}
 		{#if health.open}<HealthHost {app} />{/if}
 	</div>
 {/snippet}
 
-{#if desktop && active}
-	{#if docked}
-		<!-- Escape in the panel returns the focus to the row; the aside is not itself interactive. -->
-		<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-		<aside
-			class="panel"
-			aria-label={health.open ? strings.health.title : S.panel}
-			data-testid="inspector"
-			{onkeydown}
-		>
-			{@render panel()}
-		</aside>
-	{:else}
-		<div class="rail">
-			<button
-				type="button"
-				class="toggle"
-				aria-expanded={drawer}
-				title={drawer ? S.hidePanel : S.showPanel}
-				onclick={toggleRail}
-			>
-				<Icon name="panel" size={17} />
-				<span class="sr-only">{drawer ? S.hidePanel : S.showPanel}</span>
-			</button>
-		</div>
-		{#if drawer}
-			<!-- Escape in the drawer closes it; the aside is not itself interactive. -->
-			<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-			<aside
-				class="panel drawer"
-				aria-label={health.open ? strings.health.title : S.panel}
-				data-testid="inspector"
-				data-drawer
-				{onkeydown}
-			>
-				{@render panel()}
-			</aside>
-		{/if}
-	{/if}
-{:else if desktop && health.open}
-	<!-- A view without details (the heatmap, the calendar): the health panel alone, over the chart's edge. -->
-	<aside class="panel health-only" aria-label={strings.health.title} data-testid="health-drawer">
-		<header>
-			<h2>{strings.health.title}</h2>
-			<button
-				type="button"
-				class="toggle"
-				title={strings.health.close}
-				onclick={() => health.hide()}
-			>
-				<Icon name="close" size={16} />
-				<span class="sr-only">{strings.health.close}</span>
-			</button>
-		</header>
-		<div class="scroll"><HealthHost {app} /></div>
+{#if open}
+	<!-- Escape in the panel returns the focus to the row; the aside is not itself interactive. -->
+	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+	<aside
+		class="panel"
+		class:drawer
+		aria-label={health.open ? strings.health.title : S.panel}
+		data-testid="inspector"
+		data-drawer={drawer ? '' : undefined}
+		{onkeydown}
+	>
+		{@render panel()}
 	</aside>
 {:else if !desktop}
 	<!-- On a phone the half height gives the top bar's second row (2.125rem) back to the chart, so that two
@@ -324,15 +247,8 @@
 		background: var(--color-surface);
 		box-shadow: var(--shadow-panel);
 	}
-	/* Over the chart's right edge, beside the rail: the editor keeps its width. */
+	/* Over the view's right edge: the editor keeps its width. */
 	.panel.drawer {
-		position: absolute;
-		inset-block: 0;
-		inset-inline-end: calc(var(--size-rail) + var(--gap-panel));
-		z-index: 10;
-		box-shadow: var(--shadow-dock);
-	}
-	.panel.health-only {
 		position: absolute;
 		inset-block: 0;
 		inset-inline-end: 0;
@@ -341,18 +257,6 @@
 	}
 	.pane[hidden] {
 		display: none;
-	}
-	.rail {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		flex: none;
-		inline-size: var(--size-rail);
-		padding: var(--space-2) 0;
-		border-radius: var(--radius-panel);
-		background: var(--color-surface);
-		box-shadow: var(--shadow-panel);
-		align-self: start;
 	}
 	header {
 		display: flex;

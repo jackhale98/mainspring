@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
-	The plan chip (ADR-0009; phase-4.md 11.1; T15): the open plan's name on a pill with a file icon and
-	a chevron, a real button that opens the plan chooser. The chooser (PlanChooser.svelte) is a lazy
+	The plan chip (ADR-0009; phase-4.md 11.1; T15; ADR-0025): the open plan's name in the display serif
+	with a chevron, at the head of the top bar, a real button that opens the plan chooser. The chooser (PlanChooser.svelte) is a lazy
 	chunk, as the Sync panel is: a popover beside the chip on a desktop, a full-height
 	bottom sheet on a tablet and a phone (`sheet`; user, 2026-11-30). Until the chunk is loaded the button has no popover to toggle,
 	so the first press asks for it; once it is there, the declarative `popovertarget` toggles it (a
@@ -50,7 +50,6 @@
 	popovertarget={sheet ? undefined : popoverId}
 	onclick={press}
 >
-	{#if !title}<Icon name="file" size={15} />{/if}
 	<span class="name" aria-hidden="true">{app.planLabel}</span>
 	{#if title}
 		<span class="switch"><Icon name="chevronDown" size={16} /></span>
@@ -74,15 +73,15 @@
 		max-inline-size: 100%;
 		min-block-size: var(--size-control);
 		padding-block: 0;
-		padding-inline: 12px;
-		border: 1px solid var(--color-border-strong);
-		border-radius: var(--radius-pill);
-		background: var(--color-surface);
-		box-shadow: var(--shadow-chip);
+		padding-inline: 10px;
+		border: 0;
+		border-radius: var(--radius-md);
+		background: transparent;
 		color: var(--color-text);
 		font: inherit;
-		font-size: var(--text-sm);
-		font-weight: 500;
+		font-family: var(--font-display);
+		font-size: 22px;
+		line-height: 1.2;
 		text-align: start;
 		cursor: pointer;
 	}
@@ -109,9 +108,7 @@
 		display: flex;
 		inline-size: 100%;
 		padding: 8px 0 0;
-		border: 0;
-		background: transparent;
-		box-shadow: none;
+		font-family: inherit;
 	}
 	.chip.title .name {
 		display: -webkit-box;

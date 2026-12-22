@@ -113,7 +113,7 @@ test.describe('phase 3 pictures (T21)', () => {
 			await sheet.getByRole('button', { name: 'Create' }).click();
 			await expect(page.getByTestId('empty-state')).toBeVisible({ timeout: READY_TIMEOUT_MS });
 			await shoot(page, TABLET, 'empty-state');
-			await page.getByRole('combobox', { name: 'Views' }).selectOption({ label: 'Workload' });
+			await page.getByRole('radio', { name: 'Workload' }).tap();
 			await expect(page.getByText('No people yet')).toBeVisible({ timeout: READY_TIMEOUT_MS });
 			await shoot(page, TABLET, 'no-people');
 		});

@@ -263,6 +263,9 @@ test.describe('the keyboard path', () => {
 				timeout: READY_TIMEOUT_MS,
 			},
 		);
+		// The tabs are there with something selected, which Details is about (ADR-0025 #3).
+		await page.locator('[role="treegrid"] [data-col="name"] .label').first().click();
+		await expect(page.getByRole('complementary', { name: 'Details' })).toBeVisible();
 		const button = page.getByTestId('health-button');
 		await button.focus();
 		await page.keyboard.press('Enter');
