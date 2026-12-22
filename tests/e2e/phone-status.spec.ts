@@ -66,6 +66,32 @@ test.describe('the phone status button', () => {
 		test.skip(info.project.name === 'desktop', 'phone layouts only');
 	});
 
+	test('the finish day fills the top bar’s second row, whole', async ({ page }, info) => {
+		await open(page);
+		const finish = page.getByTestId('topbar-finish');
+		await expect(finish).toBeVisible();
+		await expect(finish).toHaveText(/^\s*Finish\s*Apr 18, 2002\s*$/);
+		const day = finish.locator('time');
+		const fits = await day.evaluate((el) => {
+			const bar = el.closest('p')?.getBoundingClientRect().right ?? 0;
+			return el.getBoundingClientRect().right <= bar + 0.5;
+		});
+		expect(fits, 'the day is not cut').toBe(true);
+		if (process.env['SCREENSHOTS'] === '1') {
+			await animationsDone(page, 3);
+			for (const colorScheme of ['light', 'dark'] as const) {
+				await page.emulateMedia({ colorScheme });
+				await animationsDone(page, 3);
+				await page.screenshot({
+					path: path.join(
+						'docs/phases/screenshots/phase-4',
+						`t36-plan-name-${info.project.name}-${colorScheme}.png`,
+					),
+				});
+			}
+		}
+	});
+
 	test('the footer is gone, and the hidden group has no focusable control', async ({ page }) => {
 		await open(page);
 		// No footer on a phone: where the plan is kept is the top bar's sync control (phase-4.md 11.1, T14).

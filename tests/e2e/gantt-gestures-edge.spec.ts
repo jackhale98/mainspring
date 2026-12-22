@@ -278,13 +278,13 @@ test.describe('the edges of the gestures', () => {
 		await panelSettled(sheet);
 		// Most of the chart is in reach: more rows than the half sheet leaves. The peek is the grabber
 		// and the header (a fixed height), so the rows it leaves depend on the phone's height: the
-		// Pixel 7 (839 px high) shows 10 of them, the iPhone 14 (664 px) 6, once the top bar, the link
+		// Pixel 7 (839 px high) shows 9 of them, the iPhone 14 (664 px) 5, once the two-row top bar, the link
 		// banner, the chart's header and the tab bar have taken their share.
 		const peek = await rowsInReach();
 		expect(peek.sheetHeight).toBeGreaterThan(0);
 		expect(peek.sheetHeight).toBeLessThanOrEqual(120);
 		expect(peek.rows).toBeGreaterThanOrEqual(half.rows + 4);
-		expect(peek.rows).toBeGreaterThanOrEqual(peek.viewport >= 800 ? 8 : 6);
+		expect(peek.rows).toBeGreaterThanOrEqual(peek.viewport >= 800 ? 8 : 5);
 		if (process.env['SCREENSHOTS'] === '1') {
 			await page.screenshot({
 				path: path.join(SHOTS, `gesture-link-peek-${deviceName(info)}-light.png`),

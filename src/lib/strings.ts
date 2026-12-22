@@ -828,8 +828,6 @@ export const strings = {
 		history: 'Undo and redo',
 		undo: 'Undo',
 		redo: 'Redo',
-		/** The phone's line under the plan's name, e.g. "Finish Wed, Jan 6, 2027". */
-		finish: (date: string) => `Finish ${date}`,
 	},
 	/** What an empty plan shows where its tasks would be (components/app/EmptyState.svelte). */
 	empty: {

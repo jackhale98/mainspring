@@ -282,6 +282,10 @@
 	@media (pointer: coarse) {
 		[role='listbox'] {
 			max-block-size: max(14rem, calc(100dvh - 19rem));
+			/* A phone's top bar has two rows, and the full sheet stops below it. */
+			@media (max-width: 599px) {
+				max-block-size: max(14rem, calc(100dvh - 14.75rem - var(--size-topbar)));
+			}
 		}
 	}
 	[role='option'] {

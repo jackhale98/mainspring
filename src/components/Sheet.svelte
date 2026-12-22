@@ -566,6 +566,13 @@
 		block-size: var(--sheet-held, calc(var(--room, 100dvh) / 2));
 		max-block-size: none;
 	}
+	/* A phone's top bar has two rows: the sheet gives the second row back, so that two rows of the
+	   chart can still be reached above it on a small phone. */
+	@media (max-width: 599px) {
+		.sheet[data-detent='half'] {
+			block-size: var(--sheet-held, calc(var(--room, 100dvh) / 2 - 2.125rem));
+		}
+	}
 	/* A peek: the grabber and the header, while the Gantt makes a link or lifts a row. */
 	.sheet[data-detent='peek'] {
 		block-size: var(--sheet-held, calc(var(--size-tap) + 4rem));

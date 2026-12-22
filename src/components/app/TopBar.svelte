@@ -24,6 +24,7 @@
 	import type { ThemeState } from '../../lib/state/theme.svelte';
 	import type { ViewMode } from '../../lib/state/view-mode';
 	import type { AppUpdates } from '../../lib/state/updates.svelte';
+	import { formatFinish } from '../../lib/schedule/finish';
 	import { strings } from '../../lib/strings';
 	import HealthButton from '../health/HealthButton.svelte';
 	import Icon from '../Icon.svelte';
@@ -51,14 +52,26 @@
 	let { app, theme, layout, mode, drawer, onmode, updates }: Props = $props();
 
 	const phone = $derived(layout === 'phone');
-	const finish = $derived(app.status?.finish ? strings.topBar.finish(app.status.finish) : '');
+	/** The finish day; the time of day is in the status card. Null before the first good schedule. */
+	const finish = $derived(
+		app.status?.finish && app.run?.finish
+			? formatFinish(app.run.finish, undefined, { dateStyle: 'medium' })
+			: null,
+	);
 </script>
 
 <header class="topbar" data-layout={layout}>
 	{#if phone}
 		<h1 class="sr-only">{strings.appName}</h1>
 		<div class="title"><PlanChip {app} title sheet /></div>
-		<p class="finish">{finish}</p>
+		<p class="finish" class:outdated={app.status?.outdated} data-testid="topbar-finish">
+			{#if finish !== null}
+				<span class="key">{strings.status.finish}</span>
+				<time datetime={app.run?.finish?.date}>{finish}</time>
+			{:else}
+				<span class="key">{app.status?.label ?? strings.status.engineStarting}</span>
+			{/if}
+		</p>
 		<SyncStatus {app} sheet />
 		<button
 			type="button"
@@ -130,7 +143,7 @@
 		flex-wrap: wrap;
 		align-content: center;
 		gap: 2px 6px;
-		padding: env(safe-area-inset-top) 18px 4px;
+		padding: env(safe-area-inset-top) 10px 4px;
 	}
 	.brand {
 		display: flex;
@@ -165,18 +178,27 @@
 		flex: 1 0 100%;
 		min-inline-size: 0;
 	}
+	/* Fills the row beside the controls: the label over the day, or what the scheduler is doing. */
 	.finish {
-		display: -webkit-box;
+		display: flex;
 		flex: 1 1 0;
+		flex-direction: column;
 		min-inline-size: 0;
 		margin: 0;
-		overflow: hidden;
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
+		font-size: 13px;
+		font-weight: 600;
+		line-height: 1.25;
+		white-space: nowrap;
+	}
+	.finish .key {
 		color: var(--color-text-muted);
 		font-size: var(--text-label);
-		line-height: 1.3;
+		font-weight: 400;
+		white-space: normal;
+	}
+	.finish.outdated time {
+		color: var(--color-text-muted);
+		font-style: italic;
 	}
 	.outline-button,
 	.project-button {
@@ -198,10 +220,20 @@
 	.project-button:hover {
 		background: var(--color-row-hover);
 	}
-	/* The narrowest phones have no room for the date; the status card says it. */
-	@container topbar (max-width: 339px) {
+	@media (max-width: 374px) {
 		.finish {
-			visibility: hidden;
+			font-size: var(--text-label);
+			letter-spacing: -0.01em;
+		}
+	}
+	/* The narrowest phones have no room for the date: the controls spread over the row, and the
+	   status card says it. */
+	@media (max-width: 349px) {
+		.topbar[data-layout='phone'] {
+			justify-content: space-between;
+		}
+		.finish {
+			display: none;
 		}
 	}
 	@container topbar (max-width: 899px) {

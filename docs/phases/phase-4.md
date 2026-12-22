@@ -1279,7 +1279,7 @@ Shown to the user as a mock-up to try. The user approved the direction (2026-12-
 | --- | --- | --- |
 | T33 | Move, indent, outdent and delete on the Plan tab | The Gantt's row actions (`reorder` and `delete` through the edit dispatcher), one undo step each; buttons under the selected task, which stay under the finger while it moves (the list scrolls). Built with T32: the same rows. Dragging follows |
 | T34 | Shorter task details | What matters first, one line each, edited in place; other settings show when set, or from "Add a setting"; a desktop can keep all of them open. No setting is removed |
-| T36 | The plan's name on a phone (user, 2026-12-22) | Across the top in the text face, up to two lines, with a small button to switch plans; the finish date and the controls are in a second row. The header is 94 px high (it was 60) |
+| T36 | The plan's name on a phone (user, 2026-12-22) | Across the top in the text face, up to two lines, with a small button to switch plans; the finish day and the controls are in a second row, never an empty space: before there is a finish it says what the scheduler is doing. The header is 94 px high (it was 60), and the half-height details sheet gives those 34 px back to the chart |
 | T35 | Plan health within reach | A count on the phone's top bar that opens it in one tap; a mark on the affected rows; a task's own findings in its details; one line per finding |
 
 Task management goes to Phase 5 with the board (polish 28): a "My work" list for one person (late, now, next) that
