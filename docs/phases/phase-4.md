@@ -1251,3 +1251,30 @@ needs an ADR. The kanban view (polish 28) stays in Phase 5 with its own ADR.
 
 Each ships with unit tests, an e2e spec on desktop, Pixel 7 and iPhone 14, axe, and phone screenshots. The
 first-load caps hold; what is only used on demand loads on demand.
+
+## 37. Requests of 2026-12-22, second part (waiting for the user's design choice)
+
+The user asked for four things: rearrange and delete tasks from the Plan tab; an audit of the task details and of
+the way to plan health ("hard to get to, very long with a lot of detail"), improved without removing features;
+and a discussion of using Mainspring for task management. Audit, on the TaskJuggler tutorial plan ("Database
+coupling"), in the app:
+
+| Finding | Pixel 7 | Desktop 1440 × 900 |
+| --- | --- | --- |
+| Length of the task details | 2,365 px in a 283 px window (8.4 sheets) | 2,287 px in a 690 px panel (3.3) |
+| Controls in the details | 36 | 36 |
+| Distance to "Complete (%)" | 1,262 px | not measured |
+| Plan health | Two taps, through the status card; the status button shows no count | One click; the button has a number and no name |
+| Plan tab | Names only; no move, delete or way to the details | Not on a desktop |
+
+Proposal, shown to the user as a mock-up to try. **Nothing below is built until the user has chosen.**
+
+| # | Task | Notes |
+| --- | --- | --- |
+| T33 | Move, indent, outdent and delete on the Plan tab | The Gantt's row actions (`reorder` and `delete` through the edit dispatcher), one undo step each; buttons on the selected row, and dragging. Built with T32: the same rows |
+| T34 | Shorter task details | What matters first, one line each, edited in place; other settings show when set, or from "Add a setting"; a desktop can keep all of them open. No setting is removed |
+| T35 | Plan health within reach | A count on the phone's top bar that opens it in one tap; a mark on the affected rows; a task's own findings in its details; one line per finding |
+
+Task management goes to Phase 5 with the board (polish 28) and an ADR. The recommendation is a "My work" list for one
+person (late, now, next) that reads the schedule and writes only `complete`. TaskJuggler's `complete` has no
+effect on the scheduler, and a task without a size is a milestone, so a general to-do list does not fit.
