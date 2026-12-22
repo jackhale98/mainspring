@@ -51,6 +51,10 @@
 
 	const SEGMENTS = $derived(w.segments.map((id) => ({ id, label: S.segment[id] })));
 
+	$effect(() => {
+		if (active) void w.findMe();
+	});
+
 	const issues = new LazyModule(() => import('./IssuesView.svelte'));
 	const github = $derived(w.segment === 'issues' ? w.github : null);
 	$effect(() => {
@@ -210,7 +214,15 @@
 			{#if issues.module}
 				{@const Issues = issues.module.default}
 				{#key `${github.account} ${github.owner}/${github.repo}`}
-					<Issues {app} location={github} plan={w.plan} {phone} {active} setBar={partBar} />
+					<Issues
+						{app}
+						location={github}
+						plan={w.plan}
+						{phone}
+						{active}
+						{ondetails}
+						setBar={partBar}
+					/>
 				{/key}
 			{:else if issues.failed}
 				<ViewFailed lazy={issues} reload={() => app.reloadPage()} testid="issues-failed" />

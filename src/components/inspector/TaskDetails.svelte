@@ -13,10 +13,12 @@
 	import type { LinkFact } from '../../lib/inspector/links';
 	import type { TaskDetails } from '../../lib/inspector/task';
 	import { inspectorStrings as S, strings } from '../../lib/strings';
+	import { detailStrings as D } from '../../lib/strings-details';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { tick, untrack } from 'svelte';
 	import { formatMinutes } from '../../lib/gantt/ticks';
 	import { taskRows, type RowKey } from '../../lib/inspector/rows';
+	import { issueOf } from '../../lib/issues/links';
 	import LazyMount from '../app/LazyMount.svelte';
 	import CommitInput from './CommitInput.svelte';
 	import { getInspector } from './context';
@@ -25,6 +27,7 @@
 	import DetailRow from './DetailRow.svelte';
 	import Field from './Field.svelte';
 	import FlagsField from './FlagsField.svelte';
+	import IssueField from './IssueField.svelte';
 	import OptionsSection from './OptionsSection.svelte';
 	import PeopleSection from './PeopleSection.svelte';
 	import ScheduleBlock from './ScheduleBlock.svelte';
@@ -58,6 +61,12 @@
 		return (await actions.action({ type: 'rename', task, name: text })).status === 'applied';
 	};
 
+	/** The issue it is linked to; undefined for a plan that has nothing to do with issues. */
+	const issue = $derived.by(() => {
+		const link = app.index ? issueOf(app.index, d.id) : null;
+		return link?.number ?? (app.planLocation?.kind === 'github' ? null : undefined);
+	});
+
 	// --- The short rows (a sheet).
 	const dates = $derived.by(() => {
 		const { start, end } = d.engine;
@@ -76,6 +85,7 @@
 			followedBy: followedBy.map((l) => l.succName),
 			dates,
 			nameOf: (id) => app.index?.resources.get(id)?.name ?? id,
+			...(issue === undefined ? {} : { issue }),
 		}),
 	);
 	/** The rows that are open. A task with nobody's effort to book opens its size: it has a notice. */
@@ -143,6 +153,8 @@
 		<DatesSection {d} only={key} />
 	{:else if key === 'flags'}
 		<FlagsField {d} />
+	{:else if key === 'issue'}
+		<IssueField {d} />
 	{:else}
 		<OptionsSection {d} only={key} />
 	{/if}
@@ -223,6 +235,9 @@
 				<h3 id="{d.id}-links">{S.section.links}</h3>
 				<DependencyList task={d.id} {waitsFor} {followedBy} />
 			</section>
+			{#if issue !== undefined}
+				<section aria-label={D.label.issue}><IssueField {d} /></section>
+			{/if}
 		{/if}
 	{/if}
 

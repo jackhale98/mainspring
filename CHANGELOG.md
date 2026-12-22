@@ -34,6 +34,9 @@ All notable changes to Mainspring are recorded here. The format follows
 - Issues: for a plan in a GitHub repository, Work also shows the repository's issues, as a list or as a board. Add,
   assign, start and close an issue there. "In progress" is a label in the repository. The last list is kept for when you
   are offline.
+- Add to plan: an issue becomes a task with a size, a person and a place, linked to the issue. The issue then says
+  "In plan" and leads to its task, and a commit that finishes the task can close the issue. A person's GitHub name can be
+  kept in the plan, so that their issues go to them.
 - Fixed: on an iPhone, cards of the board could stay empty and not take a press. A big plan's board also opens faster.
 - Fixed: on a smaller desktop window the Workload view's Day, Week, Month and % buttons lost their words.
 - Project settings are a dropdown on a desktop, with everything in view, and short rows on a phone. Its dates use the date

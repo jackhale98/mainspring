@@ -16,6 +16,7 @@ import type { PendingWrite } from '../storage/store-types';
 import { storageError, type WorkspacePath } from '../storage/types';
 import { syncStrings } from '../strings-sync';
 import type { ScheduleCheck } from '../workspace/run-types';
+import { closable, type Closable } from './closes';
 import { commitMessage, messageText, summarize } from './commit-message';
 import type { SyncCore } from './core';
 import {
@@ -45,6 +46,8 @@ export interface Prepared {
 	readonly merge: boolean;
 	/** The write is the merge commit (a chain waits under it). */
 	readonly mergeCommit: boolean;
+	/** The issues it could close (closes.ts). */
+	readonly closable: readonly Closable[];
 }
 
 export class SaveFlow {
@@ -149,7 +152,21 @@ export class SaveFlow {
 			? commitMessage(before, summary, changed)
 			: { subject: M.edit(changed), body: '' };
 		const message = mergeCommit ? { subject: M.merge, body: messageText(generated) } : generated;
-		return { check, files, changed, summary, message, merge: c.merging(), mergeCommit };
+		const at = c.d.location;
+		const index = check.record ? c.indexOf(check) : null;
+		return {
+			check,
+			files,
+			changed,
+			summary,
+			message,
+			merge: c.merging(),
+			mergeCommit,
+			closable:
+				index && at.kind === 'github'
+					? closable(before, summary, index, `${at.owner}/${at.repo}`)
+					: [],
+		};
 	}
 
 	async #saveGitHub(o: SaveOptions): Promise<SyncOutcome> {

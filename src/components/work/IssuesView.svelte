@@ -50,6 +50,7 @@
 	import { onDestroy, untrack } from 'svelte';
 	import { createIssueStore } from '../../lib/issues/cache';
 	import { createGitHubIssues } from '../../lib/issues/github';
+	import { tasksByIssue } from '../../lib/issues/links';
 	import type { IssueStatus } from '../../lib/issues/types';
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { Online } from '../../lib/state/online.svelte';
@@ -79,10 +80,12 @@
 		plan: string;
 		phone: boolean;
 		active: boolean;
+		/** Opens the selected task's details; undefined while they are on screen beside the view. */
+		ondetails: (() => void) | undefined;
 		/** The part's controls, in the view's bar. */
 		setBar: (bar: PartBar, on: boolean) => void;
 	}
-	let { app, location, plan, phone, active, setBar }: Props = $props();
+	let { app, location, plan, phone, active, ondetails, setBar }: Props = $props();
 	const uid = $props.id();
 	const storage = browserStorage();
 	// WorkView makes another view for another repository.
@@ -159,6 +162,10 @@
 		return s.problem ? 'problem' : 'loading';
 	});
 	const who = $derived('login' in s.who ? `@${s.who.login}` : s.who.kind);
+	/** The plan's tasks that are linked to an issue of this repository. */
+	const tasks = $derived(
+		app.index ? tasksByIssue(app.index, `${location.owner}/${location.repo}`) : null,
+	);
 	const empty = $derived(s.issues.length === 0);
 
 	let root: HTMLDivElement | undefined = $state();
@@ -307,7 +314,17 @@
 				{/if}
 			{/snippet}
 			{#snippet row(issue, handle)}
-				<IssueRow {s} {issue} {day} {blocked} {...handle} />
+				<IssueRow
+					{app}
+					{s}
+					{issue}
+					{plan}
+					tasks={tasks?.get(issue.ref.number) ?? []}
+					{ondetails}
+					{day}
+					{blocked}
+					{...handle}
+				/>
 			{/snippet}
 			{#snippet last(group)}
 				{#if group === 'done'}

@@ -14,6 +14,7 @@ import { resourceOrder } from '../../lib/gantt/resource-order';
 import { memoZones } from '../../lib/gantt/zones';
 import { readField } from '../../lib/inspector/field';
 import { assignable } from '../../lib/inspector/task';
+import { peopleByLogin } from '../../lib/issues/links';
 import { finishScenario } from '../../lib/schedule/finish';
 import type { AppState } from '../../lib/state/app.svelte';
 import { browserStorage } from '../../lib/state/storage';
@@ -151,10 +152,30 @@ export class WorkState {
 	personOf(id: string): WorkPerson {
 		return this.#byId.get(id) ?? { id, name: id, index: 0 };
 	}
-	/** Whose work it is: the one chosen, or the only one there is. */
+	/** The login of the account the plan is opened with; asked for only where the plan has logins. */
+	#login = $state<{ readonly account: string; readonly login: string } | null>(null);
+	readonly #logins = $derived.by(() => (this.#app.index ? peopleByLogin(this.#app.index) : null));
+	readonly #signedIn = $derived.by((): WorkPerson | null => {
+		if (!this.#login || this.#login.account !== this.github?.account) return null;
+		const id = this.#logins?.get(this.#login.login.toLowerCase());
+		return id === undefined ? null : (this.#byId.get(id) ?? null);
+	});
+	/** Reads that login, when there is someone it could be. */
+	async findMe(): Promise<void> {
+		const account = this.github?.account;
+		if (account === undefined || !this.#logins?.size || this.#login?.account === account) return;
+		try {
+			const { githubClient } = await import('../../lib/storage/github/github-shared');
+			const c = await githubClient().store.get(account);
+			if (c) this.#login = { account, login: c.login };
+		} catch {
+			// Nobody is proposed.
+		}
+	}
+	/** Whose work it is: the one chosen, else the one signed in, or the only one there is. */
 	readonly person = $derived.by((): WorkPerson | null => {
 		const chosen = this.#chosen === null ? null : (this.#byId.get(this.#chosen) ?? null);
-		return chosen ?? (this.people.length === 1 ? (this.people[0] ?? null) : null);
+		return chosen ?? this.#signedIn ?? (this.people.length === 1 ? (this.people[0] ?? null) : null);
 	});
 	setPerson(id: string): void {
 		this.#chosen = id;

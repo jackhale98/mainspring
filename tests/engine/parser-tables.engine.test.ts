@@ -39,6 +39,12 @@ const PLANS: Record<string, string> = {
 };
 const FAILS = new Set(['undeclared', 'wrongForm', 'wrongOwner', 'twice']);
 
+interface Golden {
+	entry: string;
+	files: string[];
+	options: { now: string | null };
+	result: unknown;
+}
 type Engine = Awaited<ReturnType<typeof bootNodeEngine>>;
 const boot = (): Promise<Engine> => bootNodeEngine({ log: () => {} });
 
@@ -71,7 +77,8 @@ describe.skipIf(!ON)('custom attributes in one engine', () => {
 		const engine = await boot();
 		const others = Object.values(PLANS);
 		// The plan of 1,000 tasks takes longer than the rest together.
-		const corpus = loadCorpus().filter((c) => c.plan.id !== 'syn-20-scale-1000');
+		const all = loadCorpus() as Array<{ plan: { id: string; root: string }; golden: Golden }>;
+		const corpus = all.filter((c) => c.plan.id !== 'syn-20-scale-1000');
 		corpus.forEach(({ plan: p, golden }, i) => {
 			run(engine, others[i % others.length]!);
 			const result = engine.schedule(planRequest(p, golden, i + 2));

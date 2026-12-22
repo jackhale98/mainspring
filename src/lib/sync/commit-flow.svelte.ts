@@ -18,6 +18,7 @@ import type { StorageError } from '../storage/types';
 import type { TjpDiagnostic } from '../tjp/diagnostics-types';
 import type { Workspace } from '../workspace/workspace';
 import { commitStrings as C } from '../strings-commit';
+import { closes, withClosing } from './closes';
 import { messageText } from './commit-message';
 import { modeOf, nextOf, type CloseResult, type CommitMode } from './commit-view';
 import type { CommitDraft, MergeReview, SyncController } from './types';
@@ -157,6 +158,15 @@ export class CommitFlow {
 		this.edited = true;
 	}
 
+	/** Whether the commit closes issue `n`: what the message says, also when the person typed it. */
+	closes(n: number): boolean {
+		return closes(this.message, n);
+	}
+	/** The box of an issue: a line of the message, so that it is seen and can be changed there. */
+	close(n: number, on: boolean): void {
+		this.message = withClosing(this.message, n, on);
+	}
+
 	#version(): number | null {
 		return this.#app.workspace?.snapshot().version ?? null;
 	}
@@ -186,7 +196,10 @@ export class CommitFlow {
 		if (d === null) return;
 		this.draft = d;
 		if (!this.edited) {
-			this.message = d.files.length === 0 && !d.merge ? '' : messageText(d.message);
+			// The boxes ticked for the draft before this one stay ticked.
+			const ticked = d.closable.filter((c) => closes(this.message, c.number));
+			const text = d.files.length === 0 && !d.merge ? '' : messageText(d.message);
+			this.message = ticked.reduce((m, c) => withClosing(m, c.number, true), text);
 		}
 		// More typing during the check: once more, for the text now.
 		if (this.#version() !== null && this.#version() !== d.version) await this.#load(true);

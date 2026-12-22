@@ -13,7 +13,7 @@ import type { PersonDetails } from './person';
 import { hoursText } from './rows';
 
 export const PERSON_MAIN = ['group', 'efficiency', 'hours', 'leaves', 'booked'] as const;
-export const PERSON_OTHER = ['rate', 'email', 'managers'] as const;
+export const PERSON_OTHER = ['rate', 'email', 'managers', 'login'] as const;
 export type PersonRow = (typeof PERSON_MAIN)[number] | (typeof PERSON_OTHER)[number];
 
 export interface PersonRowInput {
@@ -24,6 +24,8 @@ export interface PersonRowInput {
 	readonly leaves: number;
 	/** A person's name by id. */
 	readonly nameOf: (id: string) => string;
+	/** Their name on GitHub; null without one, undefined where it has no place. */
+	readonly login?: string | null;
 }
 
 type Value = Pick<RowFact, 'value' | 'unset'>;
@@ -68,6 +70,8 @@ function valueOf(key: PersonRow, x: PersonRowInput): Value {
 			return field(d.email, D.notSet);
 		case 'managers':
 			return managers(x);
+		case 'login':
+			return x.login ? said(x.login) : none(D.notSet);
 	}
 }
 
@@ -78,6 +82,7 @@ const LABEL: Record<PersonRow, string> = {
 	rate: R.details.field.rate,
 	email: R.details.field.email,
 	managers: R.details.field.managers,
+	login: D.login,
 };
 
 export function personRows(x: PersonRowInput): {
@@ -89,5 +94,8 @@ export function personRows(x: PersonRowInput): {
 		label: LABEL[key],
 		...valueOf(key, x),
 	});
-	return { main: PERSON_MAIN.map(row), other: PERSON_OTHER.map(row) };
+	return {
+		main: PERSON_MAIN.map(row),
+		other: PERSON_OTHER.filter((k) => k !== 'login' || x.login !== undefined).map(row),
+	};
 }

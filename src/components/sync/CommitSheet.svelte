@@ -154,6 +154,21 @@
 					disabled={flow.draft === null || mode.kind === 'nothing'}></textarea>
 				<p class="hint" id={ids.hint}>{C.messageHint}</p>
 			</div>
+			{#if flow.draft && flow.draft.closable.length > 0}
+				<div class="closes" data-testid="commit-closes">
+					{#each flow.draft.closable as c (c.number)}
+						<label
+							><input
+								type="checkbox"
+								checked={flow.closes(c.number)}
+								aria-describedby="{uid}-closes"
+								onchange={(e) => flow.close(c.number, e.currentTarget.checked)}
+							/>{C.closes(c.number, c.task)}</label
+						>
+					{/each}
+					<p class="hint" id="{uid}-closes">{C.closesHint}</p>
+				</div>
+			{/if}
 			{#if flow.draft}
 				<div class="files" data-testid="commit-files">
 					<div class="files-head">
@@ -231,6 +246,31 @@
 		margin: 0;
 		font-size: var(--text-sm);
 		font-weight: 700;
+	}
+	.closes label {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		min-block-size: var(--size-control);
+		font-weight: 400;
+		overflow-wrap: anywhere;
+		cursor: pointer;
+	}
+	.closes input {
+		flex: none;
+		inline-size: 1.125rem;
+		block-size: 1.125rem;
+		margin: 0;
+		accent-color: var(--color-accent);
+	}
+	.closes input:focus-visible {
+		outline: 3px solid var(--color-focus);
+		outline-offset: 2px;
+	}
+	@media (pointer: coarse) {
+		.closes label {
+			min-block-size: var(--size-tap);
+		}
 	}
 	textarea {
 		inline-size: 100%;

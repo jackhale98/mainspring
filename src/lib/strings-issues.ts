@@ -50,6 +50,37 @@ export const issueStrings = {
 	save: 'Save',
 	cancel: 'Cancel',
 	onGitHub: 'Open on GitHub',
+	/** An issue and the plan (release 3). */
+	plan: {
+		add: 'Add to plan',
+		/** The mark on a card, and the heading of its tasks. */
+		linked: 'In plan',
+		/** The form. */
+		size: 'Size',
+		unit: 'Unit of the size',
+		units: { h: 'hours', d: 'days', w: 'weeks' },
+		sizeHint: 'Write a number above 0, such as 1.5.',
+		where: 'Where',
+		top: 'Top level',
+		person: 'Person',
+		nobody: 'Nobody yet',
+		/** What the size means while nobody is chosen. */
+		nobodyHint: 'With nobody on it, the size is the working time it takes.',
+		from: 'Not before',
+		fromHint: 'Without a date it is planned in the first free time since the project started.',
+		name: 'Name in the plan',
+		nameHint: 'The plan’s text cannot hold “${” or “$(” in a name.',
+		remember: (login: string, person: string) => `Remember that ${login} on GitHub is ${person}`,
+		save: 'Add',
+		added: (task: string) => `Added ${task} to the plan`,
+		remembered: (person: string, login: string) => `${person} is ${login} on GitHub`,
+		/** The link to a task: its name, and how far it is. */
+		open: (task: string) => `Open ${task}`,
+		done: (n: number) => `${n}%`,
+		/** The two disagree: said, and neither is changed. */
+		closed: (n: number, percent: number) => `Issue #${n} is closed; the task is at ${percent}%.`,
+		stillOpen: (n: number) => `The task is done; issue #${n} is still open.`,
+	},
 	/** Said beside the controls that cannot work now. */
 	needsConnection: 'Changes need a connection to GitHub.',
 	offline: (when: string | null) =>

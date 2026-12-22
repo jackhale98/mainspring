@@ -291,12 +291,15 @@ declared as another type, Add to plan is refused with a sentence.
 
 **Issue to task:** title becomes the name, and the id follows as for any new task. The person is asked for a size, a
 place and people. Without a size TaskJuggler would make it a milestone or refuse it, so the size is required. The body,
-labels and dates are not copied. Afterwards the plan owns dates and progress, and the issue owns discussion and
+labels and dates are not copied. In a project under way the form also has "Not before", set to the status date, since
+TaskJuggler would otherwise book the task in the first free time since the project started; it is left out where the group
+already says when its tasks can start. With nobody chosen the size is a `length`, because an effort without people is an error. Afterwards the plan owns dates and progress, and the issue owns discussion and
 assignment. When they disagree ("Issue #12 is closed; the task is at 60 %") the app says so and changes neither.
 
 **People.** A resource gets a login only when someone picks one:
 `extend resource { text GitHub "GitHub" }`, then `GitHub "ana-dev"` on the person (decision 6). An assignee with a match is
-proposed as the task's person. The signed-in login preselects "My work".
+proposed as the task's person. The signed-in login preselects "My work". The form offers to remember the match with a box
+that is off; the person's details have the login as a field, and a task's details have its issue.
 
 ### 5.3 Engine result, schema v4 (ADR-0023)
 
@@ -401,7 +404,7 @@ export function compareScenarios(r: ScheduleResult, a: string, b: string): reado
 | Board | Three columns of cards, one at a time with the edge of the next, swiped (user, 2026-12-22: it must look like a kanban board). Buttons: Start, Done, Not started, and a progress stepper | Three columns side by side; drag a card, or use its keys and menu |
 | Task details | "Open details" in the opened row opens the existing sheet | The existing side panel beside the board: fields open, label beside value |
 | New issue | The title in the list, in place, as adding a task on the Plan tab; assign and text after it | The same, with the fields in the side panel |
-| Add to plan | A sheet with Size, Where and People, one row each | The side panel |
+| Add to plan | A form in place under the issue (user: things open where the finger is): Size, Person, Where, Not before | The same, under the row or in the card |
 | Compare | A list: name and the shift in days; a tap opens both dates | The list in the side panel, ghosts in the chart |
 
 - Space between outlined things, no groups of pills, 44 px targets, fields at 16 px or more (polish 18).

@@ -35,11 +35,13 @@
 	} from '../../lib/resources/person-edit';
 	import type { PersonDetails } from '../../lib/resources/person';
 	import { personRows, type PersonRow } from '../../lib/resources/person-rows';
+	import { asLogin, LOGIN, logins } from '../../lib/issues/links';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { groupChoices, planGroupSelect } from '../../lib/resources/regroup';
 	import { readBeforeOf, sameFileBefore } from '../../lib/resources/sites';
 	import { hoursText, treeOf } from '../../lib/resources/rows';
 	import { gestureStrings, inspectorStrings as S } from '../../lib/strings';
+	import { detailStrings as D } from '../../lib/strings-details';
 	import { resourceStrings as R } from '../../lib/strings-resources';
 	import CommitInput from './CommitInput.svelte';
 	import { getInspector } from './context';
@@ -156,6 +158,34 @@
 		return e === null ? false : ok(actions.edit(e));
 	};
 
+	// --- Their name on GitHub (phase-5.md, release 3): a custom attribute of the plan's own.
+	const login = $derived.by(() => {
+		const own = index ? logins(index).get(d.id) : undefined;
+		return own ?? (app.planLocation?.kind === 'github' ? null : undefined);
+	});
+	let loginProblem = $state(false);
+	const setLogin = async (typed: string): Promise<boolean> => {
+		const to = asLogin(typed);
+		loginProblem = to === null && typed.trim() !== '';
+		if (loginProblem) return false;
+		return ok(
+			actions.edit({
+				intent: {
+					type: 'setCustomAttr',
+					kind: 'resource',
+					id: d.id,
+					attr: LOGIN.id,
+					value: to === null ? null : { type: 'text', text: to },
+					declare: LOGIN,
+				},
+				label: {
+					text: to === null ? D.loginCleared(d.name) : D.loginSet(d.name, to),
+					approx: false,
+				},
+			}),
+		);
+	};
+
 	const week = $derived(
 		index
 			? weekOf(
@@ -181,6 +211,7 @@
 				.filter((l) => l.scope.kind === 'resource' && l.scope.resource === d.id)
 				.reduce((n, l) => n + l.items.length, 0),
 			nameOf: (id) => index?.resources.get(id)?.name ?? id,
+			...(login === undefined ? {} : { login }),
 		}),
 	);
 	const open = new SvelteSet<PersonRow>();
@@ -272,6 +303,18 @@
 				/>
 			{/snippet}
 		</Field>
+	{:else if key === 'login'}
+		<Field label={D.login} hint={loginProblem ? D.loginInvalid : D.loginHint}>
+			{#snippet children({ id, disabled, describedby })}
+				<CommitInput
+					{id}
+					value={login ?? ''}
+					disabled={disabled || locked}
+					{describedby}
+					oncommit={setLogin}
+				/>
+			{/snippet}
+		</Field>
 	{:else if key === 'managers'}
 		<ManagersField {d} />
 	{:else if key === 'hours'}
@@ -324,6 +367,7 @@
 		{#each ['group', 'efficiency', 'rate', 'email'] as const as key (key)}
 			{@render editor(key)}
 		{/each}
+		{#if login !== undefined}{@render editor('login')}{/if}
 		<section aria-labelledby="{uid}-managers">
 			<h3 id="{uid}-managers">{F.managers}</h3>
 			{@render editor('managers')}

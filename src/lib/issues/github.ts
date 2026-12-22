@@ -34,6 +34,7 @@ import {
 	type IssueRef,
 	type IssueStatus,
 } from './types';
+import { issueUrl, parseIssueUrl, sameRepo } from './url';
 
 const WEB = 'https://github.com/';
 const PER_PAGE = 100;
@@ -52,7 +53,7 @@ const peopleOf = (list: readonly { readonly login: string }[] | null | undefined
 	(list ?? []).flatMap((p) => (typeof p?.login === 'string' ? { login: p.login } : []));
 
 const pathOf = (repo: string): string => repo.split('/').map(encodeURIComponent).join('/');
-const link = (ref: IssueRef): string => `${WEB}${pathOf(ref.repo)}/issues/${ref.number}`;
+const link = (ref: IssueRef): string => issueUrl(ref.repo, ref.number);
 
 /** An entry of a list that is an issue: a pull request is not, nor what has no number or title. */
 const isIssue = (i: GitHubIssue | null): i is GitHubIssue =>
@@ -68,7 +69,7 @@ export function createGitHubIssues(api: GitHubApi, loc: GitHubLocation): IssueHo
 	const params = { owner: loc.owner, repo: loc.repo };
 	const repo = `${loc.owner}/${loc.repo}`;
 	const read = (signal?: AbortSignal) => ({ who, fresh: true, ...(signal ? { signal } : {}) });
-	const isOurs = (name: string): boolean => name.toLowerCase() === repo.toLowerCase();
+	const isOurs = (name: string): boolean => sameRepo(name, repo);
 
 	const issueOf = (i: GitHubIssue): Issue => {
 		const ref: IssueRef = { host: 'github', repo, number: i.number };
@@ -217,13 +218,8 @@ export function createGitHubIssues(api: GitHubApi, loc: GitHubLocation): IssueHo
 		closedLink: () => `${WEB}${pathOf(repo)}/issues?q=is%3Aissue+is%3Aclosed`,
 
 		parse(url) {
-			// The text itself, not `new URL`, which would mend a port, a user name or a backslash.
-			const m =
-				/^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/([1-9]\d{0,8})\/?(?:[?#].*)?$/.exec(
-					url,
-				);
-			if (!m?.[1] || !isOurs(m[1])) return null;
-			return { host: 'github', repo, number: Number(m[2]) };
+			const at = parseIssueUrl(url);
+			return at && isOurs(at.repo) ? { host: 'github', repo, number: at.number } : null;
 		},
 
 		closing: (ref) => (isOurs(ref.repo) ? `Closes #${ref.number}` : null),

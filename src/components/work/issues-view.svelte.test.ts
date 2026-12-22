@@ -7,6 +7,8 @@ import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { issuesRig, REPO, type IssuesRig } from '../../lib/issues/testing/issues-rig';
 import type { AppState } from '../../lib/state/app.svelte';
+import type { SymbolIndex } from '../../lib/tjp/index';
+import { setup } from '../../lib/tjp/edit/testing';
 import type { GitHubLocation } from '../../lib/storage/types';
 import { issueStrings as S } from '../../lib/strings-issues';
 import WorkView from './WorkView.svelte';
@@ -30,7 +32,7 @@ const key = (k: string): void => {
 	flushSync();
 };
 
-async function open(layout: 'list' | 'board'): Promise<void> {
+async function open(layout: 'list' | 'board', index: SymbolIndex | null = null): Promise<void> {
 	localStorage.setItem('mainspring.work.issues.p1', layout);
 	const app = {
 		get planLocation() {
@@ -43,7 +45,7 @@ async function open(layout: 'list' | 'board'): Promise<void> {
 			return serial;
 		},
 		run: null,
-		index: null,
+		index,
 		emptyPlan: false,
 		readOnly: false,
 		ganttFilter: '',
@@ -54,7 +56,8 @@ async function open(layout: 'list' | 'board'): Promise<void> {
 		target: document.body,
 		props: { app, phone: true, active: true, ondetails: undefined, setBar: () => undefined },
 	});
-	await vi.waitFor(() => expect(head(1)).not.toBeNull());
+	// The view is a lazy chunk: the first one is compiled here.
+	await vi.waitFor(() => expect(head(1)).not.toBeNull(), { timeout: 10_000 });
 }
 
 beforeEach(async () => {
@@ -101,6 +104,26 @@ describe('Issues in the Work view', () => {
 		key('Enter');
 		expect(document.querySelectorAll('.row.open')).toHaveLength(1);
 		expect(selectTask).not.toHaveBeenCalled();
+	});
+
+	it('says when an issue and its task disagree, and offers an issue to the plan once', async () => {
+		const link = (n: number): string => `Issue "https://github.com/${REPO}/issues/${n}"`;
+		const { index } =
+			setup(`project p "P" 2026-01-05 +6m { extend task { reference Issue "Issue" } }
+task a "A" { duration 1d ${link(4)} complete 60 }
+task b "B" { duration 1d ${link(2)} complete 100 }
+`);
+		expect(r.gh.addIssue(REPO, { title: 'd', closed: true })).toBe(4);
+		await open('board', index);
+		const press = (n: number): string => {
+			head(n)!.click();
+			flushSync();
+			return find(`[data-card="${n}"] .plan`)?.textContent ?? '';
+		};
+		expect(press(4)).toContain(S.plan.closed(4, 60));
+		expect(press(2)).toContain(S.plan.stillOpen(2));
+		expect(find('[data-card="2"] .plan .add')).toBeNull();
+		expect(press(3)).toContain(S.plan.add);
 	});
 
 	it('keeps its controls when a plan of another repository opens', async () => {

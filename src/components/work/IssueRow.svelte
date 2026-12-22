@@ -7,11 +7,14 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import type { Issue } from '../../lib/issues/types';
+	import type { AppState } from '../../lib/state/app.svelte';
 	import { issueStrings as S } from '../../lib/strings-issues';
+	import type { TaskId } from '../../lib/tjp/index';
 	import Icon from '../Icon.svelte';
 	import Select from '../ui/Select.svelte';
 	import Avatar from './Avatar.svelte';
 	import IssueField from './IssueField.svelte';
+	import IssuePlan from './IssuePlan.svelte';
 	import type { IssuesState } from './issues-state.svelte';
 	import MoveButtons from './MoveButtons.svelte';
 	import type { CardHandle } from './types';
@@ -19,13 +22,18 @@
 	import type { WorkPerson } from './work-state.svelte';
 
 	interface Props extends CardHandle {
+		app: AppState;
 		s: IssuesState;
 		issue: Issue;
+		/** The plan's preference key, and its tasks that are linked to the issue. */
+		plan: string;
+		tasks: readonly TaskId[];
+		ondetails: (() => void) | undefined;
 		day: (iso: string) => string;
 		/** The id of the text that says why nothing can be changed now. */
 		blocked: string | undefined;
 	}
-	let { s, issue, day, blocked, ...handle }: Props = $props();
+	let { app, s, issue, plan, tasks, ondetails, day, blocked, ...handle }: Props = $props();
 	const uid = $props.id();
 	const id = $derived(s.idOf(issue));
 	const logins = $derived(issue.assignees.map((p) => p.login));
@@ -63,6 +71,7 @@
 >
 	{#snippet meta()}
 		<span>{S.number(issue.ref.number)}</span>
+		{#if tasks.length > 0}<span class="linked">{S.plan.linked}</span>{/if}
 		{#if logins.length > 0}
 			<span class="who">
 				{#each logins.slice(0, 3) as l (l)}<Avatar person={personOf(l)} />{/each}
@@ -75,6 +84,7 @@
 		<p class="facts">{S.updated(day(issue.updatedAt))}</p>
 		{#if issue.body.trim() !== ''}<p class="text">{issue.body.trim()}</p>{/if}
 		<MoveButtons column={issue.status} {blocked} onmove={(to) => void s.move(issue, to)} />
+		<IssuePlan {app} {issue} {plan} {tasks} {ondetails} />
 		<div class="people">
 			<h3 id="{uid}-who">{S.assigned}</h3>
 			{#if logins.length > 0}
@@ -161,6 +171,10 @@
 		overflow-wrap: anywhere;
 		white-space: pre-wrap;
 	}
+	.linked {
+		color: var(--color-accent);
+		font-weight: 600;
+	}
 	.who {
 		display: inline-flex;
 		align-items: center;
@@ -206,7 +220,7 @@
 	.links {
 		display: flex;
 		flex-wrap: wrap;
-		column-gap: var(--space-5);
+		column-gap: var(--space-4);
 	}
 	.links :is(button, a) {
 		display: inline-flex;

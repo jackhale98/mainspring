@@ -32,6 +32,7 @@ const draft = (over: Partial<CommitDraft> = {}): CommitDraft => ({
 	ok: true,
 	errors: [],
 	merge: false,
+	closable: [],
 	...over,
 });
 const review = (over: Partial<MergeReview> = {}): MergeReview => ({

@@ -138,6 +138,7 @@ import type { Minutes, ScheduleResult } from '../../engine/protocol';
 import type { TjpDiagnostic } from '../tjp/diagnostics-types';
 import type { ResourceId, SymbolIndex, TaskId } from '../tjp/index';
 import type { WorkspaceSnapshot } from '../workspace/workspace';
+import type { Closable } from './closes';
 import type { Resolution, WorkspaceMerge } from '../tjp/merge/types';
 import type { PendingWrite, StoredConflict, SyncBase } from '../storage/store-types';
 import type { Access, Location, StorageError, WorkspacePath } from '../storage/types';
@@ -294,6 +295,8 @@ export interface CommitDraft {
 	 * commits (18.10).
 	 */
 	readonly merge: boolean;
+	/** The issues it could close, each offered with a box that is off (closes.ts). */
+	readonly closable: readonly Closable[];
 }
 
 /** A conflict waiting for the user, as the conflict view shows it (8.3). */

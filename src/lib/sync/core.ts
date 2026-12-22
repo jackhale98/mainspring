@@ -488,6 +488,7 @@ export class SyncCore {
 			ok: c.ok,
 			errors: c.errors,
 			merge: p.merge,
+			closable: p.closable,
 		};
 	}
 

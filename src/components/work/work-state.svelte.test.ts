@@ -21,7 +21,12 @@ afterEach(() => {
 	h.dispose();
 });
 
-async function setup() {
+const box = vi.hoisted(() => ({ login: 'octo' }));
+vi.mock('../../lib/storage/github/github-shared', () => ({
+	githubClient: () => ({ store: { get: () => Promise.resolve({ login: box.login }) } }),
+}));
+
+async function setup(planLocation?: object) {
 	({ h } = await manipulationHarness());
 	let run = $state.raw<RunnerState | null>(null);
 	off = h.runner.subscribe((s) => (run = s));
@@ -30,6 +35,7 @@ async function setup() {
 		edits: h.edits,
 		inspector: { view: null },
 		readOnly: false,
+		planLocation,
 		selectTask,
 		get run() {
 			return run;
@@ -56,6 +62,30 @@ describe('the Work state', () => {
 		expect([item().column, item().recorded]).toEqual(['done', 100]);
 		await w.move(item(), 'doing');
 		expect([w.open, selected()]).toEqual([TASK, `task:${TASK}`]);
+	});
+
+	it('shows the work of the person signed in, once the plan knows their login', async () => {
+		const { w } = await setup({ kind: 'github', account: 'a1', owner: 'o', repo: 'r' });
+		await w.findMe();
+		expect(w.person).toBeNull();
+		const [, second] = w.people;
+		await h.edits.dispatch(
+			{
+				type: 'setCustomAttr',
+				kind: 'resource',
+				id: second!.id,
+				attr: 'GitHub',
+				value: { type: 'text', text: 'Octo' },
+				declare: { id: 'GitHub', name: 'GitHub', type: 'text' },
+			},
+			{ label: { text: 'x', approx: false } },
+		);
+		await h.shown();
+		await w.findMe();
+		expect(w.person?.id).toBe(second!.id);
+		// A choice made by hand wins.
+		w.setPerson(w.people[0]!.id);
+		expect(w.person?.id).toBe(w.people[0]!.id);
 	});
 
 	it('takes an undone move back while the plan does not schedule', async () => {

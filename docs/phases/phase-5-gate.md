@@ -6,7 +6,8 @@ One gate at the end of the phase; each release goes live by itself. Each release
 | --- | --- |
 | 1. Board and My work | Live since 2026-12-22 (`5379d35`; the columns and dragging on a phone `76ef802`, CI green: 42 passed, 1 skipped); evidence below |
 | 2. Issues | Live since 2026-12-22 (`f248835`, CI green: 42 passed, 1 skipped); evidence below. Using it live needs the user's GitHub sign-in setup, or a token with the Issues permission |
-| 3 to 6 | Not started |
+| 3. Add to plan | Built; evidence below |
+| 4 to 6 | Not started |
 
 ## Release 1: Board and My work (ADR-0022)
 
@@ -59,3 +60,24 @@ went from about 215 ms blocked to between 0 and 54 ms once warm (the first one 1
 Issues and tasks share the card, the columns and the drag (`WorkCard`, `WorkGroups`, `CardDrag`). Pictures:
 `screenshots/phase-5/issues-*`. Sizes: Issues is a lazy chunk with its own limit, and the whole app's guard rose from 820,000 to
 835,000 bytes (decision 10).
+
+## Release 3: Add to plan
+
+| Done when | Evidence |
+| --- | --- |
+| 1. One edit and one Undo, native `tj3` accepts the text, no new errors | `issue-plan.spec.ts` compares the text before and after Undo, and the plan schedules; `custom-attr.engine.test.ts`; native 3.8.4 on 11 header forms |
+| 2. An issue in the plan shows "In plan" and opens its task; it cannot be added twice | `issue-plan.spec.ts` "an issue becomes a task"; `issues-view.svelte.test.ts` |
+| 3. A run of a plan with a link costs at most 10 % more | 100 tasks: 0.8 to 3 % more, against 37 to 52 % before (T9); `parser-tables.engine.test.ts` keeps it |
+
+`issue-plan.spec.ts` runs on the desktop, Pixel 7 and iPhone 14, with axe on every state and once without a connection.
+
+Differences from the spec: the form opens in place under the issue, not in a sheet; "Not before" starts a task no earlier than
+the status date in a project under way; a task already in the plan can be linked to an issue in its details.
+
+**The parser tables (T9).** An `extend` block no longer makes TaskJuggler build its tables again. An independent review ran 290
+plans against unpatched TaskJuggler and found no difference in the tables, results or messages. It found one fault, now fixed:
+every run of a plan with an `extend` block left 390 KB of memory behind. A test now measures that, and another runs every
+golden plan between plans with custom attributes.
+
+Pictures: `screenshots/phase-5/plan-*`. Sizes: the form is in the lazy Issues chunk (15,420 bytes); the whole app's guard rose
+from 835,000 to 850,000 bytes (841,342 measured). First loads: 352,599 and 465,751 bytes, under their limits.

@@ -9,6 +9,7 @@ export const detailStrings = {
 		complete: 'Progress',
 		waitsFor: 'Dependencies',
 		followedBy: 'Successors',
+		issue: 'Issue',
 	},
 	percent: (n: string) => `${n} %`,
 	notSet: 'Not set',
@@ -23,6 +24,19 @@ export const detailStrings = {
 	/** The time beside a date, and the cross that removes the date. */
 	time: (field: string) => `${field}: time of day (optional)`,
 	clearDate: (field: string) => `Remove the date: ${field}`,
+	/** The issue a task is linked to (phase-5.md, release 3). */
+	issue: (n: number) => `#${n}`,
+	issueHint: 'The number of an issue of this repository, or its address on GitHub.',
+	issueInvalid: 'That is not the number or the address of an issue.',
+	issueOpen: (n: number) => `Open #${n} on GitHub`,
+	issueLinked: (task: string, n: number) => `Issue of ${task}: #${n}`,
+	issueRemoved: (task: string) => `Issue of ${task} removed`,
+	/** A person's name on GitHub. */
+	login: 'GitHub',
+	loginHint: 'Their name on GitHub, so that an issue assigned to them can go to them in the plan.',
+	loginInvalid: 'A GitHub name has only letters, digits and “-”.',
+	loginSet: (person: string, login: string) => `${person} is ${login} on GitHub`,
+	loginCleared: (person: string) => `GitHub name of ${person} cleared`,
 	/** A person's rows (T41). */
 	asProject: 'As the project',
 	asGroup: (group: string) => `As ${group}`,

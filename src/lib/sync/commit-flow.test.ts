@@ -48,6 +48,7 @@ function rig(
 			ok: o.ok ?? true,
 			errors: o.ok === false ? [diag()] : [],
 			merge: false,
+			closable: [],
 		}),
 	);
 	const sync = {
@@ -142,6 +143,7 @@ describe('the draft', () => {
 				ok: true,
 				errors: [],
 				merge: false,
+				closable: [],
 			};
 			if (first) {
 				first = false;
@@ -334,6 +336,7 @@ describe('what the sheet cannot do', () => {
 				ok: false,
 				errors: [],
 				merge: false,
+				closable: [],
 			}),
 		);
 		const f = new CommitFlow(r.app);

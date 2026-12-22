@@ -36,7 +36,7 @@ const f = fixtureFrom(
 
 function rows(
 	id: string,
-	more: { waitsFor?: string[]; dates?: { start: string; end: string } } = {},
+	more: { waitsFor?: string[]; dates?: { start: string; end: string }; issue?: number | null } = {},
 ) {
 	const d = taskDetails({ index: f.index, result: f.result, analysis: null, ws: f.snap }, id);
 	if (!d) throw new Error(id);
@@ -46,6 +46,7 @@ function rows(
 		followedBy: [],
 		dates: more.dates ?? null,
 		nameOf: (x) => f.index.resources.get(x)?.name ?? x,
+		...(more.issue === undefined ? {} : { issue: more.issue }),
 	});
 	const all = [...r.main, ...r.other];
 	return {
@@ -57,11 +58,16 @@ function rows(
 
 describe('taskRows', () => {
 	it('has every setting once, the main ones first, each with a label and a value', () => {
-		const { all } = rows('z');
+		const { all } = rows('z', { issue: null });
 		expect(all.map((r) => r.key)).toEqual([...MAIN_ROWS, ...OTHER_ROWS]);
 		for (const r of all)
 			expect([r.key, r.label !== '', r.value !== '']).toEqual([r.key, true, true]);
 		expect(all.every((r) => r.unset)).toBe(true);
+	});
+
+	it('has the issue only where issues have a place', () => {
+		expect(rows('z').value('issue')).toBeUndefined();
+		expect(rows('z', { issue: 12 }).value('issue')).toBe('#12');
 	});
 
 	it('says what the plan sets, also from a parent', () => {

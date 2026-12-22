@@ -34,7 +34,9 @@ const week = (isOwn: boolean, on: string[]) =>
 
 describe('personRows', () => {
 	it('has a row or an offer for every setting, each with a label', () => {
-		const r = personRows({ d: person(), week: null, leaves: 0, nameOf: String });
+		const x = { d: person(), week: null, leaves: 0, nameOf: String };
+		const r = personRows({ ...x, login: null });
+		expect(personRows(x).other.map((o) => o.key)).not.toContain('login');
 		expect(r.main.map((x) => x.key)).toEqual([...PERSON_MAIN]);
 		expect(r.other.map((x) => x.key)).toEqual([...PERSON_OTHER]);
 		for (const x of [...r.main, ...r.other]) expect(x.label).toMatch(/^[A-Z]/);

@@ -19,6 +19,9 @@ export const commitStrings = {
 		files.length === 1
 			? `${files[0] ?? ''} was deleted on GitHub. This commit adds it again.`
 			: `${files.join(', ')} were deleted on GitHub. This commit adds them again.`,
+	/** An issue linked from a task that this commit takes to 100 % (sync/closes.ts). */
+	closes: (n: number, task: string) => `Close issue #${n}: ${task}`,
+	closesHint: 'GitHub closes it once the commit is on the repository’s default branch.',
 	/** The line under the message: what the plan's check found. */
 	check: {
 		checking: 'Checking that the plan schedules…',

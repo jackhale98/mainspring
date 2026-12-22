@@ -24,6 +24,7 @@ export const OTHER_ROWS = [
 	'responsible',
 	'flags',
 	'note',
+	'issue',
 ] as const;
 
 export type MainRow = (typeof MAIN_ROWS)[number];
@@ -47,6 +48,8 @@ export interface RowInput {
 	readonly dates: { readonly start: string; readonly end: string } | null;
 	/** A person's name by id. */
 	readonly nameOf: (id: string) => string;
+	/** The number of the linked issue; null without one, undefined where issues have no place. */
+	readonly issue?: number | null;
 }
 
 type Value = Pick<RowFact, 'value' | 'unset'>;
@@ -123,6 +126,8 @@ function valueOf(key: RowKey, i: RowInput): Value {
 			return d.flags.textOnly
 				? said(D.text)
 				: names([...d.flags.own, ...d.flags.inherited], D.nothing);
+		case 'issue':
+			return i.issue ? said(D.issue(i.issue)) : none(D.notSet);
 		default:
 			return field(d[key], (t) => t.replace(/\s+/g, ' ').trim());
 	}
@@ -140,5 +145,5 @@ const fact = (key: RowKey, i: RowInput): RowFact => ({
 /** Every row in its order; those of `OTHER_ROWS` that are `unset` are what "Add a setting" offers. */
 export const taskRows = (i: RowInput): { main: RowFact[]; other: RowFact[] } => ({
 	main: MAIN_ROWS.map((k) => fact(k, i)),
-	other: OTHER_ROWS.map((k) => fact(k, i)),
+	other: OTHER_ROWS.filter((k) => k !== 'issue' || i.issue !== undefined).map((k) => fact(k, i)),
 });
