@@ -206,6 +206,51 @@ test.describe('adding links from the details', () => {
 		await expect(waits).toHaveCount(0);
 	});
 
+	test('a row says when the other task runs, and opens to the gap, the link and Remove', async ({
+		page,
+	}, info) => {
+		await open(page);
+		const original = (await text(page)) ?? '';
+		const panel = await select(page, info, 'Sketch');
+		const item = panel.locator('.deps li').filter({ hasText: 'design.research' });
+		await expect(item).toContainText('Mar 2 – 4');
+		await expect(item.locator('.gap')).toHaveText('2d gap');
+		await expect(item.getByRole('button', { name: 'Remove the link to Research' })).toHaveCount(0);
+		const shots = process.env['DETAIL_SHOTS'];
+		const shot = async (n: string) => {
+			if (!shots) return;
+			await item.scrollIntoViewIfNeeded();
+			await page.screenshot({ path: `${shots}/links-${n}-${info.project.name}.png` });
+		};
+		await shot('closed');
+		const more = item.getByRole('button', { name: 'Options of the link with Research' });
+		await more.click();
+		await expect(more).toHaveAttribute('aria-expanded', 'true');
+		await shot('open');
+		const axe = await new AxeBuilder({ page }).include('.deps').withTags(TAGS).analyze();
+		expect(axe.violations).toEqual([]);
+		const gap = item.getByLabel('Gap after Research');
+		await expect(gap).toHaveValue('2d');
+		await gap.fill('');
+		await gap.press('Enter');
+		await expect
+			.poll(() => text(page))
+			.toBe(original.replace('depends !research { gaplength 2d }', 'depends !research'));
+		await settled(page);
+		await expect(item.locator('.gap')).toHaveCount(0);
+		await item.getByRole('button', { name: 'Remove the link to Research' }).click();
+		await expect.poll(() => text(page)).not.toContain('depends !research');
+		// From the other side the same link has the same options.
+		await undo(page);
+		await settled(page);
+		await item.getByRole('button', { name: /^Research/ }).click();
+		await expect(panel.getByLabel('Name', { exact: true })).toHaveValue('Research');
+		await openSettings(panel, 'followedBy');
+		const back = panel.locator('.deps li').filter({ hasText: 'design.sketch' });
+		await back.getByRole('button', { name: 'Options of the link with Sketch' }).click();
+		await expect(back.getByRole('button', { name: 'Remove the link to Sketch' })).toBeVisible();
+	});
+
 	test('adds a successor by search: the patch is written on the other task', async ({
 		page,
 	}, info) => {

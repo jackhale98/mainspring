@@ -1,11 +1,12 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
-	A task's links (phase-2.md 9.3 "Dependencies"): "Waits for" lists what the task depends on, each
-	with a gap field (`setDependsGap`), Remove (R4, `unlink`) and a way into the link's own details;
-	"Followed by" lists the tasks that wait for it. The links are the schedule's (the engine says
+	A task's links (phase-2.md 9.3 "Dependencies"; phase-4.md 46): "Waits for" lists what the task depends
+	on, "Followed by" the tasks that wait for it. A row is the other task: its name, which opens it, when
+	it runs, its id, and the gap when the link has one. The arrow at its end opens what can be done with
+	the link: the gap (`setDependsGap`), its own details and Remove (R4, `unlink`). The links are the schedule's (the engine says
 	which exist and their gaps) joined with the text's sites (which say where they are written and
 	whether the editor can change them). A link written with a macro is shown and left to the text.
-	Each heading has an Add button that opens the dependency picker (polish item 11).
+	Each list ends with a button that adds one with the dependency picker (polish item 11).
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -15,6 +16,7 @@
 	import type { Detent } from '../../lib/inspector/detent';
 	import { gapEdit } from '../../lib/inspector/edit';
 	import type { LinkFact } from '../../lib/inspector/links';
+	import { rowFacts } from '../../lib/state/outline-facts';
 	import { inspectorStrings as S } from '../../lib/strings';
 	import type { TaskId } from '../../lib/tjp/index';
 	import Icon from '../Icon.svelte';
@@ -84,6 +86,11 @@
 		});
 	});
 
+	/** The link whose options show, `pred>succ`. */
+	let shown = $state<string | null>(null);
+	/** When the other task runs, as the Plan tab says it. */
+	const factsOf = $derived(rowFacts(app.run?.lastGood?.result ?? null, app.index));
+
 	const ok = async (p: Promise<{ status: string }>): Promise<boolean> =>
 		(await p).status === 'applied';
 	const remove = (l: LinkFact) => ok(actions.action({ type: 'unlink', link: l.ref }));
@@ -92,73 +99,93 @@
 	const textAt = (l: LinkFact) => l.ref.sites.find((s) => s.textOnly)?.statement ?? null;
 </script>
 
-{#snippet row(l: LinkFact, other: string, otherId: string, gap: boolean, n: number)}
-	<li class="row">
-		<div class="head">
-			<button type="button" class="name" onclick={() => openTask(otherId)}>{other}</button>
-			<!-- The TaskJuggler id, as the table's Predecessors and Successors cells show on hover. -->
-			<code class="id">{otherId}</code>
-			{#if l.state === 'pending'}<span class="tag">{S.dependency.pending}</span>{/if}
-		</div>
-		{#if !l.editable}
-			{@const at = textAt(l)}
-			<p class="note">{S.dependency.engineOnly}</p>
-			{#if at}
-				<button type="button" class="link" onclick={() => showInText(at)}>
-					{S.showInText}
-				</button>
-			{/if}
-		{/if}
-		<div class="tools">
-			{#if gap}
-				<div class="gap">
-					<CommitInput
-						id="{uid}-gap-{n}"
-						value={l.gap?.text ?? ''}
-						label={S.dependency.gapFor(other)}
-						placeholder={S.dependency.gapPlaceholder}
-						disabled={!l.editable}
-						mono
-						oncommit={setGap(l)}
-					/>
-				</div>
-			{/if}
-			<button type="button" class="tool" onclick={() => openLink(l.pred, l.succ)}>
-				{S.dependency.details}
-				<span class="sr-only">: {S.dependency.open(other)}</span>
+{#snippet row(l: LinkFact, other: string, otherId: string)}
+	{@const key = `${l.pred}>${l.succ}`}
+	{@const dates = factsOf(otherId).dates}
+	<li class="row" class:shown={shown === key}>
+		<div class="line">
+			<button type="button" class="task" onclick={() => openTask(otherId)}>
+				<span class="name">{other}</span>
+				<!-- The TaskJuggler id, as the table's Predecessors and Successors cells show on hover. -->
+				<span class="sub"
+					>{#if dates}<span class="dates">{dates}</span>{/if}<code class="id">{otherId}</code></span
+				>
 			</button>
-			{#if gap}
+			{#if l.state === 'pending'}<span class="tag">{S.dependency.pending}</span>
+			{:else if l.gap}<span class="tag gap">{S.dependency.gapTag(l.gap.text)}</span>{/if}
+			<button
+				type="button"
+				class="more"
+				aria-expanded={shown === key}
+				aria-label={S.dependency.options(other)}
+				onclick={() => (shown = shown === key ? null : key)}
+			>
+				<Icon name="chevronDown" size={16} />
+			</button>
+		</div>
+		{#if shown === key}
+			<div class="tools">
+				{#if l.editable}
+					<label class="field">
+						<span aria-hidden="true">{S.field.gap}</span>
+						<CommitInput
+							id="{uid}-gap"
+							value={l.gap?.text ?? ''}
+							label={S.dependency.gapFor(l.predName)}
+							placeholder={S.dependency.gapPlaceholder}
+							mono
+							oncommit={setGap(l)}
+						/>
+					</label>
+				{:else}
+					{@const at = textAt(l)}
+					<p class="note">{S.dependency.engineOnly}</p>
+					{#if at}
+						<button type="button" class="tool" onclick={() => showInText(at)}>{S.showInText}</button
+						>
+					{/if}
+				{/if}
 				<button
 					type="button"
 					class="tool"
-					disabled={!l.editable}
-					aria-label={S.dependency.remove(other)}
-					onclick={() => void remove(l)}
+					aria-label={S.dependency.open(other)}
+					onclick={() => openLink(l.pred, l.succ)}>{S.dependency.details}</button
 				>
-					{S.dependency.removeLink}
-				</button>
-			{/if}
-		</div>
+				{#if l.editable}
+					<button
+						type="button"
+						class="tool remove"
+						aria-label={S.dependency.remove(other)}
+						onclick={() => void remove(l)}>{S.dependency.removeLink}</button
+					>
+				{/if}
+			</div>
+		{/if}
 	</li>
 {/snippet}
 
-{#snippet head(role: PickRole, title: string, label: string)}
-	<div class="head-row">
-		<h4>{title}</h4>
-		<button
-			type="button"
-			class="add"
-			data-depends-add={role}
-			aria-label={label}
-			aria-expanded={open === role}
-			aria-controls={open === role ? `${uid}-${role}` : undefined}
-			bind:this={buttons[role]}
-			onclick={() => toggle(role)}
-		>
-			<Icon name="plus" size={14} stroke={2.2} />
-			{S.dependency.add}
-		</button>
-	</div>
+{#snippet side(role: PickRole, title: string, label: string, links: readonly LinkFact[])}
+	{@const before = role === 'predecessor'}
+	<h4>{title}</h4>
+	{#if links.length > 0}
+		<ul>
+			{#each links as l (`${l.pred}>${l.succ}`)}
+				{@render row(l, before ? l.predName : l.succName, before ? l.pred : l.succ)}
+			{/each}
+		</ul>
+	{/if}
+	<button
+		type="button"
+		class="add"
+		data-depends-add={role}
+		aria-expanded={open === role}
+		aria-controls={open === role ? `${uid}-${role}` : undefined}
+		bind:this={buttons[role]}
+		onclick={() => toggle(role)}
+	>
+		<Icon name="plus" size={16} stroke={2.2} />
+		{label}
+	</button>
 	<LazyMount
 		when={open !== null}
 		load={() => import('./DependsPicker.svelte')}
@@ -185,29 +212,10 @@
 
 <div class="deps" bind:this={deps}>
 	{#if only !== 'successor'}
-		{@render head('predecessor', S.section.waitsFor, S.dependency.addWaitsFor)}
-		{#if waitsFor.length === 0}
-			<p class="none">{S.dependency.none}</p>
-		{:else}
-			<ul>
-				{#each waitsFor as l, n (`${l.pred}>${l.succ}`)}
-					{@render row(l, l.predName, l.pred, true, n)}
-				{/each}
-			</ul>
-		{/if}
+		{@render side('predecessor', S.section.waitsFor, S.dependency.addWaitsFor, waitsFor)}
 	{/if}
-
 	{#if only !== 'predecessor'}
-		{@render head('successor', S.section.followedBy, S.dependency.addFollowedBy)}
-		{#if followedBy.length === 0}
-			<p class="none">{S.dependency.none}</p>
-		{:else}
-			<ul>
-				{#each followedBy as l, n (`${l.pred}>${l.succ}`)}
-					{@render row(l, l.succName, l.succ, false, n)}
-				{/each}
-			</ul>
-		{/if}
+		{@render side('successor', S.section.followedBy, S.dependency.addFollowedBy, followedBy)}
 	{/if}
 	{#if failed}<p class="none" role="status">{S.dependency.pickerFailed}</p>{/if}
 </div>
@@ -216,7 +224,6 @@
 	.deps {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-2);
 	}
 	h4 {
 		margin: 0;
@@ -224,6 +231,10 @@
 		font-size: var(--text-label);
 		font-weight: 600;
 		letter-spacing: 0.02em;
+	}
+	/* The second side, under the first one's Add button. */
+	h4:not(:first-child) {
+		margin-block-start: var(--space-3);
 	}
 	/* The row names the side; the heading stays for a screen reader. */
 	:global([data-row]) h4 {
@@ -233,73 +244,58 @@
 		overflow: hidden;
 		clip-path: inset(50%);
 	}
-	.head-row {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-2);
-	}
-	.add {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-1);
-		min-block-size: var(--size-control);
-		padding-inline: var(--space-3);
-		border: 1px solid var(--color-border-strong);
-		border-radius: var(--radius-pill);
-		background: var(--color-surface);
-		color: var(--color-text);
-		font: inherit;
-		font-size: var(--text-sm);
-		cursor: pointer;
-	}
-	.add:hover {
-		background: var(--color-row-hover);
-	}
-	.add[aria-expanded='true'] {
-		border-color: var(--color-accent);
-		box-shadow: inset 0 0 0 1px var(--color-accent);
-	}
 	ul {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
 		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
+	/* A plain list with a line between its rows: no box in the box of the details. */
 	.row {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
-		padding: var(--space-2) var(--space-3);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
-		background: var(--color-surface-sunken);
+		border-block-end: 1px solid var(--color-border);
 	}
-	.head {
+	.line {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
+	}
+	.task {
+		display: grid;
+		flex: 1;
+		gap: 2px;
 		min-inline-size: 0;
+		padding: var(--space-2) 0;
+		border: 0;
+		border-radius: var(--radius-sm);
+		background: none;
+		color: var(--color-text);
+		font: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+	.task:hover .name {
+		color: var(--color-accent);
+		text-decoration: underline;
+		text-underline-offset: 3px;
 	}
 	.name {
-		min-block-size: 24px;
-		padding: 0;
-		border: 0;
-		background: transparent;
-		color: var(--color-accent);
-		font: inherit;
+		font-size: var(--text-sm);
 		font-weight: 600;
-		text-align: start;
-		text-decoration: underline;
-		cursor: pointer;
+		line-height: 1.3;
 		overflow-wrap: anywhere;
 	}
-	.id {
+	.sub {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 var(--space-2);
+		align-items: baseline;
 		color: var(--color-text-muted);
-		font-family: var(--font-mono, monospace);
 		font-size: var(--text-xs);
+	}
+	.dates {
+		white-space: nowrap;
+	}
+	.id {
+		font-family: var(--font-mono, monospace);
 		overflow-wrap: anywhere;
 	}
 	.tag,
@@ -309,62 +305,107 @@
 		color: var(--color-text-muted);
 		font-size: var(--text-xs);
 	}
+	.tag {
+		flex: none;
+	}
+	.gap {
+		padding: 2px var(--space-2);
+		border-radius: var(--radius-sm);
+		background: var(--color-surface-sunken);
+		color: var(--color-text);
+	}
+	.more {
+		display: grid;
+		flex: none;
+		place-items: center;
+		inline-size: var(--size-control);
+		min-block-size: var(--size-control);
+		margin-inline-end: calc(-1 * var(--space-2));
+		padding: 0;
+		border: 0;
+		border-radius: var(--radius-sm);
+		background: none;
+		color: var(--color-text-muted);
+		cursor: pointer;
+	}
+	@media (hover: hover) {
+		.more:hover {
+			background: var(--color-row-hover);
+		}
+	}
+	.more[aria-expanded='true'] :global(svg) {
+		rotate: 180deg;
+	}
 	.tools {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--space-2);
+		gap: var(--space-2) var(--space-3);
+		padding-block: var(--space-1) var(--space-3);
 	}
-	.gap {
-		flex: 1 1 6rem;
-		min-inline-size: 5rem;
+	.field {
+		display: flex;
+		flex: 1 0 100%;
+		align-items: center;
+		gap: var(--space-3);
+		color: var(--color-text-muted);
+		font-size: var(--text-sm);
 	}
 	.tool {
+		flex: 1 1 auto;
 		min-block-size: var(--size-control);
 		padding-inline: var(--space-3);
 		border: 1px solid var(--color-border-strong);
-		border-radius: var(--radius-pill);
+		border-radius: var(--radius-md);
 		background: var(--color-surface);
 		color: var(--color-text);
 		font: inherit;
 		font-size: var(--text-sm);
 		cursor: pointer;
 	}
-	.tool:disabled {
-		color: var(--color-text-muted);
-		cursor: default;
+	.tool:hover {
+		background: var(--color-row-hover);
 	}
-	.name:focus-visible,
+	.remove {
+		color: var(--color-ruby-ink);
+	}
+	.add {
+		display: flex;
+		align-items: center;
+		align-self: flex-start;
+		gap: var(--space-2);
+		min-block-size: var(--size-control);
+		padding: var(--space-1) 0;
+		border: 0;
+		border-radius: var(--radius-sm);
+		background: none;
+		color: var(--color-accent);
+		font: inherit;
+		font-size: var(--text-sm);
+		font-weight: 600;
+		text-align: start;
+		cursor: pointer;
+	}
+	.add:hover {
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+	.task:focus-visible,
+	.more:focus-visible,
 	.add:focus-visible,
-	.tool:focus-visible,
-	.link:focus-visible {
+	.tool:focus-visible {
 		outline: 2px solid var(--color-focus);
 		outline-offset: 1px;
 	}
-	.link {
-		align-self: flex-start;
-		min-block-size: 24px;
-		padding: 0 2px;
-		border: 0;
-		background: transparent;
-		color: var(--color-accent);
-		font: inherit;
-		font-size: var(--text-xs);
-		text-decoration: underline;
-		cursor: pointer;
-	}
-	.sr-only {
-		position: absolute;
-		inline-size: 1px;
-		block-size: 1px;
-		overflow: hidden;
-		clip: rect(0 0 0 0);
-		white-space: nowrap;
-	}
 	@media (pointer: coarse) {
-		.name,
-		.link {
+		.task,
+		.more,
+		.add,
+		.tool {
 			min-block-size: var(--size-tap);
+		}
+		.more {
+			inline-size: var(--size-tap);
 		}
 	}
 </style>

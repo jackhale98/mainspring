@@ -701,11 +701,13 @@ export const inspectorStrings = {
 		title: 'Task without a size',
 	},
 	dependency: {
-		none: 'Nothing.',
 		remove: (name: string) => `Remove the link to ${name}`,
-		open: (name: string) => `Open the link with ${name}`,
-		details: 'Details',
+		open: (name: string) => `Link details: ${name}`,
+		details: 'Link details',
+		options: (name: string) => `Options of the link with ${name}`,
 		gapFor: (name: string) => `Gap after ${name}`,
+		/** Beside the task's name in the list. */
+		gapTag: (gap: string) => `${gap} gap`,
 		gapPlaceholder: 'None',
 		gapHint: 'Such as 2d. Leave empty for no gap.',
 		gapBoth: 'The plan gives this link two gaps. Saving one here replaces both.',
@@ -724,7 +726,6 @@ export const inspectorStrings = {
 		missing: 'This link is no longer in the plan.',
 		openTask: (name: string) => `Open ${name}`,
 		/** The Add buttons of "Waits for" and "Followed by" (the picker's own copy is strings-depends.ts). */
-		add: 'Add',
 		addWaitsFor: 'Add a task this one waits for',
 		addFollowedBy: 'Add a task that follows this one',
 		pickerFailed: 'The task list could not be loaded. Try again.',

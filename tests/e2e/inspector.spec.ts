@@ -181,6 +181,7 @@ test.describe('the inspector', () => {
 		// A gap on a link, in the task's own list: Sketch waits for the renamed task.
 		const sketch = await select(page, info, 'Sketch');
 		await openSettings(sketch, 'waitsFor');
+		await sketch.getByRole('button', { name: 'Options of the link with Study' }).click();
 		const gap = sketch.getByLabel('Gap after Study');
 		await expect(gap).toHaveValue('2d');
 		await gap.fill('3d');
@@ -194,7 +195,7 @@ test.describe('the inspector', () => {
 
 		// The link's own details: the same link, another way in.
 		await sketch
-			.getByRole('button', { name: /^Details\s*:\s*Open the link/ })
+			.getByRole('button', { name: /^Link details:/ })
 			.first()
 			.click();
 		const link = details(page, info);
