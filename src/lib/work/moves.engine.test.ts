@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Moving a card records progress and nothing else (phase-5.md, release 1, done when 2 and 3): every
 // move of every task of a plan that tracks progress, and of a plan with a milestone, is one `complete` statement in the text,
-// and TaskJuggler (the wasm engine, in Node) gives the same schedule as before but for that value.
+// and TaskJuggler (the wasm engine, in Node) gives the same schedule as before but for that value and
+// what TaskJuggler derives from it: every gauge, and a group's expected progress (schema v4), which
+// averages its children's recorded values. A task's own expected progress comes from the dates alone.
 // Needs the built engine (npm run build:engine); skipped without it, except with TJP_EDIT_ENGINE=1.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,17 +28,23 @@ function tracked(): ReturnType<typeof fixtureFrom> {
 	return fixtureFrom(files, ws.entry, goldenResult(TRACKED));
 }
 
-/** The schedule without the one value a move may change. */
-const dates = (r: ScheduleResult): unknown => ({
-	bookings: r.bookings,
-	messages: r.messages.map((m) => m.id),
-	tasks: r.tasks.map((t) => ({
-		id: t.id,
-		scenarios: Object.fromEntries(
-			Object.entries(t.scenarios).map(([k, s]) => [k, { ...s, complete: null }]),
-		),
-	})),
-});
+/** The schedule without the one value a move may change and what follows from it. */
+const dates = (r: ScheduleResult): unknown => {
+	const groups = new Set(r.tasks.map((t) => t.parent));
+	return {
+		bookings: r.bookings,
+		messages: r.messages.map((m) => m.id),
+		tasks: r.tasks.map((t) => ({
+			id: t.id,
+			scenarios: Object.fromEntries(
+				Object.entries(t.scenarios).map(([k, s]) => {
+					const expectedComplete = groups.has(t.id) ? null : s.expectedComplete;
+					return [k, { ...s, complete: null, gauge: null, expectedComplete }];
+				}),
+			),
+		})),
+	};
+};
 
 /** Lines of a file that are not a `complete` statement. */
 const others = (text: string): string[] =>
