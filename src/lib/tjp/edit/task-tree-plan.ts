@@ -136,7 +136,8 @@ function planAdd(ctx: EditContext, intent: IntentOf<'addTask'>): IntentPlan {
 		const i = op.insert.indexOf(header);
 		return i < 0 ? op : { ...op, select: { from: i, to: i + header.length } };
 	});
-	const ops = [...placed, ...added.header];
+	// The header first: a task at the end of a plan that is only a header goes in at the same place.
+	const ops = [...added.header, ...placed];
 	const children = [...siblings.map((s) => s.id)];
 	children.splice(intent.index, 0, full);
 	const edited = afterEdit(ctx, ops, same);

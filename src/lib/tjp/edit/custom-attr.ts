@@ -189,6 +189,13 @@ export function planSetCustomAttr(ctx: EditContext, intent: IntentOf<'setCustomA
 	if (isRefused(declared)) return declared;
 	const hidden = checkBodyMacros(ctx.ws, ctx.index, sym, [attr]);
 	if (hidden) return hidden;
+	// `purge Issue` empties what the text above it says.
+	const purge = sym.attrs.filter((a) => a.keyword === 'purge');
+	if (purge.length > 0)
+		return refused(
+			'unsupported-form',
+			purge.map((a) => a.statement),
+		);
 	const own = ownSites(ctx.index, sym.attrs, attr);
 	if (value === null) {
 		const of = kind === 'task' ? { kind, sym: sym as TaskSymbol } : { kind, sym };

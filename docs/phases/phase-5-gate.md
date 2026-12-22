@@ -79,6 +79,11 @@ mattered: a task named after an issue such as "Fix #12 on phones" put words into
 (what the app writes about a name now has a zero-width space there); a group's own people were on the task without the form
 saying so; an open form kept a group that had been deleted, and was lost when the issue moved.
 
+An independent review of the edits, with native TaskJuggler on about 500 random plans, 672 strings and 160 report values, found no
+wrong value and every Undo exact. It found two faults to fix first, both fixed with tests: an `Issue` field declared in a library
+file that the header includes through a macro was declared twice, and the first linked task was refused in a plan that is only a
+header. Left for later: malformed rich text in a note or a custom field (before T18), and a label that a macro adds.
+
 **The parser tables (T9).** An `extend` block no longer makes TaskJuggler build its tables again. An independent review ran 290
 plans against unpatched TaskJuggler and found no difference in the tables, results or messages. It found one fault, now fixed:
 every run of a plan with an `extend` block left 390 KB of memory behind. A test now measures that, and another runs every

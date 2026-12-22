@@ -313,7 +313,9 @@ test('T41: a person’s details are short rows in a sheet and open fields in the
 	await expect(d.locator('[data-detail="group"] summary')).toContainText('Developers');
 	for (const key of PERSON_MAIN) await expect(d.locator(`[data-detail="${key}"]`)).toBeAttached();
 	await d.getByRole('button', { name: detailStrings.add }).tap();
-	for (const key of PERSON_OTHER)
+	// The GitHub name is for a plan on GitHub (issue-plan.spec.ts).
+	await expect(d.locator('[data-offer="login"]')).toHaveCount(0);
+	for (const key of PERSON_OTHER.filter((k) => k !== 'login'))
 		await expect(d.locator(`[data-detail="${key}"], [data-offer="${key}"]`), key).toHaveCount(1);
 });
 

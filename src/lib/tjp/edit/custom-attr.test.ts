@@ -203,3 +203,24 @@ it('is one edit across files, and one undo', () => {
 	for (const [p, f] of ws.snapshot().files)
 		expect(f.text.toString()).toBe(files[p as keyof typeof files]);
 });
+
+describe('what TaskJuggler would read otherwise', () => {
+	const run = (body: string, text = 'x'): string => {
+		const s = setup(
+			`project p "P" 2026-01-05 +6m { extend task { richtext R "R" } }\ntask a "A" { ${body} }\n`,
+		);
+		const r = applyIntent(s.snap, s.index, {
+			type: 'setCustomAttr',
+			kind: 'task',
+			id: 'a',
+			attr: 'R',
+			value: { type: 'richtext', text },
+		});
+		return r.status === 'edit' ? 'edit' : r.reason;
+	};
+	it('is refused: a value taken off with purge, a query in a rich text', () => {
+		expect(run('R "u"')).toBe('edit');
+		expect(run('R "u"\npurge R')).toBe('unsupported-form');
+		expect(run('', 'a <-query-> b')).toBe('unsafe-text');
+	});
+});

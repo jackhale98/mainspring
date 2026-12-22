@@ -31,6 +31,8 @@ async function shot(page: Page, info: TestInfo, name: string): Promise<void> {
 }
 /** A sheet's head is a `header` in a modal dialog, over the page's own. */
 const SHEET = ['landmark-no-duplicate-banner'];
+/** A plan that is not on GitHub has no issue to link (issue-plan.spec.ts has one). */
+const OTHERS = OTHER_ROWS.filter((k) => k !== 'issue');
 const plan = (page: Page): Promise<string> => text(page, 'tasks/delivery.tji');
 
 test.describe('the task details', () => {
@@ -49,12 +51,13 @@ test.describe('the task details', () => {
 		for (const key of MAIN_ROWS)
 			await expect(panel.locator(`[data-detail="${key}"]`)).toBeAttached();
 		await panel.getByRole('button', { name: D.add }).click();
-		for (const key of OTHER_ROWS)
+		await expect(panel.locator('[data-offer="issue"]')).toHaveCount(0);
+		for (const key of OTHERS)
 			await expect(panel.locator(`[data-detail="${key}"], [data-offer="${key}"]`), key).toHaveCount(
 				1,
 			);
 		await panel.getByRole('button', { name: D.addLess }).click();
-		await openSettings(panel, ...MAIN_ROWS, ...OTHER_ROWS);
+		await openSettings(panel, ...MAIN_ROWS, ...OTHERS);
 		await shot(page, info, 'open');
 		const axe = await new AxeBuilder({ page })
 			.include('dialog[open]')

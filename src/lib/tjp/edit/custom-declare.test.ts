@@ -100,6 +100,32 @@ describe('declareCustom', () => {
 		);
 	});
 
+	it('refuses where the declaration may stand behind a macro', () => {
+		const lib = { 'lib/f.tji': `${LINE}\n` };
+		const plan = (h: string, m: string): Record<string, string> => ({
+			...lib,
+			'plan.tjp': `${m}\n${HEAD} {\n  ${h}\n}\ntask a "A"\n`,
+		});
+		expect(linked(plan('include "${dir}/f.tji"', 'macro dir [lib]'))).toBe('text-only');
+		expect(linked(plan('${hh}', 'macro hh [ include "lib/f.tji" ]'))).toBe('macro-in-body');
+		expect(linked(plan('extend task { ${ref} Issue "I" }', 'macro ref [reference]'))).toBe(
+			'macro-in-body',
+		);
+		expect(linked(plan('${e} task { reference Issue "I" }', 'macro e [extend]'))).toBe(
+			'macro-in-body',
+		);
+		// Outside the header it cannot.
+		expect(
+			linked({
+				'plan.tjp': `macro d [lib]\n${HEAD}\ntask a "A"\ninclude "\${d}/t.tji"\n`,
+				'lib/t.tji': 'task b "B"\n',
+			}),
+		).toMatchObject({ 'plan.tjp': expect.stringContaining(LINE) as string });
+		expect(
+			linked(plan('extend task { reference Issue "I" ${o} }', 'macro o [{ scenariospecific }]')),
+		).toBe('declared-otherwise');
+	});
+
 	it('refuses a header a macro writes, and a plan without one', () => {
 		expect(header('project p "P" ${x} +6m', 'macro x [2026-01-05]\n')).toBe('text-only');
 		expect(linked('task a "A"\n')).toBe('unknown-target');

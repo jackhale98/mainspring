@@ -10,7 +10,8 @@
  *   that can be edited, in the header or in a file included there. Without one, a new statement goes
  *   after the header's last `extend`, else at its end (a header without a body gets one).
  * - TaskJuggler refuses an attribute declared twice, so a macro call that may declare one of them (in
- *   the header, an `extend` or a file included in the header) is `macro-in-body`, and an `extend`
+ *   the header, an `extend` or a file included in the header) is `macro-in-body`, an include in the
+ *   header whose name is a macro is `text-only`, and an `extend`
  *   whose kind or attribute id is a macro is `text-only`. A header written with macros is `text-only`.
  */
 import type { SyntaxNode } from '@lezer/common';
@@ -53,6 +54,9 @@ export function customDeclared(
 		);
 	return all.length > 0;
 }
+
+/** What a macro that declares an attribute has in it, when the id is not (`${ref} Issue "Issue"`). */
+const DECLARING = ['extend', 'include', 'date', 'number', 'reference', 'richtext', 'text'];
 
 interface Extend {
 	readonly file: TjpFile;
@@ -125,8 +129,18 @@ export function declareCustom(
 	}
 	const header = readHeader(ctx, p.decl.block);
 	if (isRefused(header)) return header;
-	const ids = decls.map((d) => d.id);
-	const hidden = checkBodyMacros(ctx.ws, ctx.index, { bodyMacroCalls: header.calls }, ids);
+	// An include in the header whose file is not known may declare them.
+	const unread = ctx.ws.includes.edges.filter(
+		(e) => e.top === 'project' && (e.problem === 'macro-path' || e.problem === 'no-name'),
+	);
+	if (unread.length > 0)
+		return refused(
+			'text-only',
+			unread.map((e) => e.site),
+			{ textOnly: 'macro-call' },
+		);
+	const words = [...DECLARING, ...decls.map((d) => d.id)];
+	const hidden = checkBodyMacros(ctx.ws, ctx.index, { bodyMacroCalls: header.calls }, words);
 	if (hidden) return hidden;
 	for (const { file, stmt, kind: of } of [...header.extend].reverse()) {
 		if (of !== kind) continue;

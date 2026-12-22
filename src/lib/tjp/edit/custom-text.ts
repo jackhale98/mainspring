@@ -8,7 +8,8 @@
  * - A reference's URL must not be empty or hold a blank (`invalid-value`), and neither it nor the
  *   label may hold `<-` (`unsafe-text`): TaskJuggler builds the rich text `[url label]` from them for
  *   its reports, where the first breaks the link and the second stops the whole run (checked with
- *   tj3 3.8.4). An empty label is no label.
+ *   tj3 3.8.4). An empty label is no label. A rich text may not hold `<-` either: a query or a block
+ *   there does not load.
  * - Numbers and dates are TaskJuggler text, printed in its canonical form; a date must be on the
  *   timing resolution where it is written (rule_date), but may lie outside the project.
  */
@@ -37,7 +38,7 @@ export function checkCustomValue(
 	for (const s of [text, label ?? '']) {
 		const unsafe = checkSafeText(s, at);
 		if (unsafe) return unsafe;
-		if (link && s.includes('<-')) return refused('unsafe-text', at);
+		if (value.type !== 'text' && s.includes('<-')) return refused('unsafe-text', at);
 	}
 	if (link && !/^\S+$/.test(text)) return refused('invalid-value', at);
 	return { kind: 'string', text, label };

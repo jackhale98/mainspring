@@ -41,6 +41,14 @@ export interface AddedLines {
 function inherited(ctx: EditContext, bare: readonly EditOp[], task: string): Set<string | null> {
 	const { snap, index } = afterEdit(ctx, bare, (id) => id);
 	const up = taskState(snap, index, task, topScenario(index)).inherited;
+	// `purge allocate` in a group takes them away again, which the state does not know.
+	for (
+		let t = index.tasks.get(task);
+		t;
+		t = t.parent === null ? undefined : index.tasks.get(t.parent)
+	) {
+		if (t.attrs.some((a) => a.keyword === 'purge')) return new Set();
+	}
 	return new Set(up?.allocs ?? []);
 }
 

@@ -212,6 +212,11 @@ export function extendFact(ctx: ScanCtx, stmt: SyntaxNode): ExtendFact {
 			const id = parts.args[0];
 			if (!id || (id.name !== 'Identifier' && id.name !== 'AttributeName')) continue;
 			const opts = new Set<string>();
+			// Options a macro writes are not known: the edits then leave the attribute alone.
+			const last = parts.body ? statementsIn(parts.body) : [];
+			const unknown = [...parts.args.slice(2), ...last].some(
+				(n) => MACRO_TOKENS.has(n.name) || n.name === 'MacroCallStatement',
+			);
 			if (parts.body) {
 				for (const o of statementsIn(parts.body)) {
 					const k = keywordOf(ctx, o);
@@ -225,7 +230,7 @@ export function extendFact(ctx: ScanCtx, stmt: SyntaxNode): ExtendFact {
 				name: stringArg(ctx, parts.args[1]),
 				statement: ctx.range(s),
 				inherit: opts.has('inherit'),
-				scenarioSpecific: opts.has('scenariospecific'),
+				scenarioSpecific: unknown || opts.has('scenariospecific'),
 			});
 		}
 	}

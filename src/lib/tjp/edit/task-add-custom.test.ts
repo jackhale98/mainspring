@@ -42,6 +42,26 @@ ${PEOPLE}task login "Fix the login page" {
 		);
 	});
 
+	it('goes under a header that is the whole file, also without a last line end', () => {
+		const nobody = add({ people: [], attrs: [['length', '2d']] });
+		for (const [end, open] of [
+			['', '{'],
+			[' # c', '{ # c'],
+		] as const) {
+			const out = run(HEAD.trimEnd() + end, nobody);
+			expect(out).toContain(`+6m ${open}\n  extend task { reference Issue "Issue" }\n}\n`);
+			expect(out.indexOf('task login')).toBeGreaterThan(out.indexOf('}\n'));
+		}
+	});
+
+	it('writes a person again whom the group took off with purge', () => {
+		const group =
+			'task g "G" {\n  allocate ana\n  purge allocate\n  task z "Z" { duration 1d }\n}\n';
+		expect(run(HEAD + PEOPLE + group, add({ parent: 'g', index: 1 }))).toContain(
+			'effort 2d\n    allocate ana\n',
+		);
+	});
+
 	it('selects the header of the task', () => {
 		const s = setup(HEAD + PEOPLE);
 		const r = applyIntent(s.snap, s.index, add());
