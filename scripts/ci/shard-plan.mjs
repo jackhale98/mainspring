@@ -3,7 +3,7 @@
 // Playwright's own `--shard` cuts the sorted test list into equal counts, which are very unequal
 // in time (one Pixel 7 runner took 22 minutes while its sibling took 9). This picks whole files:
 // longest first, each onto the shard with the least time so far, from the committed durations in
-// tests/e2e/durations.json (seconds of worker time per file and project, measured locally with
+// tests/e2e/durations.json (seconds of worker time per file and project, from CI runs with
 // two workers; `node scripts/ci/shard-plan.mjs measure <project> <reports...>` rewrites one
 // project from Playwright JSON reports). A file with no time is estimated from another project
 // that has it, scaled by the median ratio of the two projects over the files both have, else it
