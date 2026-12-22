@@ -21,7 +21,8 @@
  * `reading-order`.
  *
  * Phase 5 (phase-5.md 5.4) adds `setCustomAttr`, `addTask`'s `people` and `custom`, `EditOp.opaque`,
- * and the refusals `undeclared-attribute` and `declared-otherwise`.
+ * and the refusals `undeclared-attribute` and `declared-otherwise`; and `addBooking`, `removeBooking`
+ * with the refusals from `inherits-bookings` on (bookings-checks.ts).
  */
 import type { ChangeSet } from '@codemirror/state';
 import type { WorkspaceEdit, WorkspaceSnapshot } from '../../workspace/workspace';
@@ -208,6 +209,24 @@ export type EditIntent =
 			value: CustomValue | null;
 			declare?: CustomDecl;
 	  }
+	/**
+	 * Records work: `resource` worked on `task` from `start` to `end` (exclusive), in their working
+	 * hours. `start` is a date, `end` a date or `+2d` (days of the calendar). `scenario`: null for the
+	 * top one; the plan's tracking scenario is `bookingScenario` (bookings-checks.ts).
+	 */
+	| {
+			type: 'addBooking';
+			task: TaskId;
+			resource: ResourceId;
+			start: string;
+			end: string;
+			scenario: string | null;
+	  }
+	/**
+	 * `booking`: the range of a booking's statement or of one of its intervals (`BookingSite`), read
+	 * in workspace version `basedOn` (ADR-0018).
+	 */
+	| { type: 'removeBooking'; task: TaskId; booking: SourceRange; basedOn: number }
 	/** Produced by formatFile only. */
 	| { type: 'format'; file: WorkspacePath };
 
@@ -242,7 +261,30 @@ export type RefusalReason =
 	 * logical target (a touched range, another declaration under the id, a changed child list).
 	 * Unlike `stale`, planning again does not help.
 	 */
-	| 'target-changed';
+	| 'target-changed'
+	/** A scenario below the tracking scenario takes its bookings from there. */
+	| 'inherits-bookings'
+	/** The person is a group. */
+	| 'booking-group'
+	/** The task has subtasks. */
+	| 'booking-container'
+	| 'booking-milestone'
+	/** The task is planned backwards from its end. */
+	| 'booking-alap'
+	/** The task has an `effortdone` or `effortleft`. */
+	| 'booking-effort-set'
+	/** With a booking, nothing says when the task ends. */
+	| 'booking-no-end'
+	/** The person has a booking in that time already, on this task or another. */
+	| 'booking-overlap'
+	/** It ends after the plan's `now`. */
+	| 'booking-future'
+	/** All of it before the task's own `start`. */
+	| 'booking-before-start'
+	/** Outside the project's dates. */
+	| 'booking-outside'
+	/** Not on the plan's timing resolution. */
+	| 'booking-resolution';
 export type NoopReason = 'already-set' | 'already-linked' | 'not-present';
 
 export interface TjpEdit extends WorkspaceEdit {

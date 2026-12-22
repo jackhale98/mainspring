@@ -28,8 +28,8 @@
  *   `not-possible` is `refused` with reason `planner`, the planner's own `message` (its view's
  *   sentence, e.g. a gone anchor) and its `at`; a planner that throws is `refused` as `unprepared`
  *   (an error in the app, with that reason's copy).
- * - **Never coalesced:** a `dispatchPlan` call and an intent with a `LeaveRef` (`updateLeave`,
- *   `removeLeave`). Their `coalesceKey` is ignored and each call is its own undo step: a ref and a
+ * - **Never coalesced:** a `dispatchPlan` call and an intent that names a range (`updateLeave`,
+ *   `removeLeave`, `removeBooking`). Their `coalesceKey` is ignored and each call is its own undo step: a ref and a
  *   planner's `mapRange` map to the text now, not to a gesture's base, so after a gesture's edit
  *   is taken out every later call would be refused.
  * - **Targets carry their version** (ADR-0018): `basedOn` is the index version the view read its
@@ -128,7 +128,7 @@ import {
 	renamedBy,
 	type Prepared,
 } from './edits-plan';
-import { Kept } from './edits-rebase';
+import { Kept, rangeTarget } from './edits-rebase';
 import { errorIdsOf, rangeNow, type Located } from './edits-settle';
 import type {
 	ActionDispatchOptions,
@@ -341,10 +341,9 @@ export class EditDispatcher {
 	#enqueue(job: Job): Promise<DispatchOutcome> {
 		if (this.#disposed) return Promise.resolve(CANCELLED);
 		if (job.preview) this.#ledger.bar(job.preview, 'preview', job.seq);
-		const i = job.kind === 'intent' ? job.intent.type : null;
-		// Never coalesced (the contract): a planner's call, and an intent with a `LeaveRef`.
+		// Never coalesced (the contract): a planner's call, and an intent that names a range.
 		const key =
-			job.kind === 'plan' || i === 'updateLeave' || i === 'removeLeave'
+			job.kind === 'plan' || (job.kind === 'intent' && rangeTarget(job.intent))
 				? undefined
 				: job.o.coalesceKey;
 		if (key === undefined) return this.#serial(job);

@@ -194,6 +194,21 @@ export const refusalStrings = {
 		'TaskJuggler reads a plan from top to bottom, and a setting in between would then apply differently.',
 	'target-changed':
 		'That part of the plan changed before this edit was made. Nothing was changed; check it and try again.',
+	'inherits-bookings':
+		'This scenario takes its recorded work from the scenario it is based on. Record it there.',
+	'booking-group': 'Work is recorded for a person, not for a group.',
+	'booking-container': 'This task has subtasks. Record the work on one of them.',
+	'booking-milestone': 'A milestone has no work to record.',
+	'booking-alap':
+		'This task is planned backwards from its end, and TaskJuggler records no work on such a task.',
+	'booking-effort-set':
+		'This task already says how much effort is done or left. Remove that first, then record the work.',
+	'booking-no-end': 'Give the task an effort or an end first, then record the work.',
+	'booking-overlap': 'Work is already recorded for this person at that time.',
+	'booking-future': 'Work can only be recorded up to the status date.',
+	'booking-before-start': 'That is before the start date of the task. Move the start first.',
+	'booking-outside': 'Those days are outside the project.',
+	'booking-resolution': 'Those times do not fit the time steps of the plan.',
 } as const satisfies Record<RefusalReason, string>;
 
 /** Why the scheduler stopped, by `EngineError.kind`. */
@@ -309,6 +324,8 @@ export const historyStrings = {
 		declareFlag: 'declare flag',
 		addInclude: 'include file',
 		moveToFile: 'move to file',
+		addBooking: 'record work',
+		removeBooking: 'remove recorded work',
 		format: 'format',
 	} satisfies Record<Exclude<IntentType, AttrIntent>, string>,
 } as const;

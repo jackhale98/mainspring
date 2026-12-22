@@ -31,7 +31,7 @@ import type { EditIntent, EditOptions, SourceRange, TjpEdit } from '../tjp/edit/
 import type { SymbolIndex, TaskId, TextOnlyReason } from '../tjp/index';
 import type { HistoryIntent } from '../workspace/history-steps';
 import type { ChangeOrigin, WorkspaceSnapshot } from '../workspace/workspace';
-import { rebase, rebaser, type Kept } from './edits-rebase';
+import { rangeTarget, rebase, rebaser, type Kept } from './edits-rebase';
 import type { Located } from './edits-settle';
 import type {
 	ActionSource,
@@ -128,8 +128,7 @@ export function prepare(d: Deps, kept: Kept, job: Job, on?: Base, later = false)
 	if (job.kind !== 'plan') {
 		const now = rebase(intent, rb);
 		if (!now) {
-			const ref =
-				intent.type === 'updateLeave' || intent.type === 'removeLeave' ? intent.leave : null;
+			const ref = rangeTarget(intent);
 			const outcome = refused('target-changed', [], refusalMessage('target-changed'));
 			// "Show in text" goes to where the old range is now.
 			return { status: 'done', outcome, ...(ref && { at: { ...ref.item, version: ref.basedOn } }) };
@@ -270,6 +269,8 @@ export const ID_CHANGES = {
 	addInclude: 1,
 	moveToFile: 0,
 	setCustomAttr: 0,
+	addBooking: 0,
+	removeBooking: 0,
 	format: 0,
 } as const satisfies Record<HistoryIntent['type'], 0 | 1>;
 

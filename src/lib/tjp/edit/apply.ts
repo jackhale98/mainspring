@@ -39,6 +39,7 @@ import { formatFile as formatChanges, type FormatOptions } from '../format';
 import type { SymbolIndex } from '../index';
 import { syntaxIssues } from '../tree';
 import { ALLOCATION_HANDLERS } from './allocation';
+import { BOOKING_HANDLERS } from './bookings';
 import { WORKING_HOURS_HANDLERS } from './calendar';
 import { LEAVE_HANDLERS } from './calendar-leaves';
 import { CUSTOM_ATTR_HANDLERS } from './custom-attr';
@@ -105,6 +106,7 @@ export const HANDLERS: IntentHandlers = {
 	...INCLUDE_HANDLERS,
 	...FILE_MOVE_HANDLERS,
 	...CUSTOM_ATTR_HANDLERS,
+	...BOOKING_HANDLERS,
 };
 
 let seq = 0;

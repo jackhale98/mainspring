@@ -129,6 +129,53 @@ describe('ranges: the untouched-span rule', () => {
 	});
 });
 
+describe('a booking named by its range', () => {
+	const PLAN = [
+		'project p "P" 2026-01-05 +2m',
+		'resource ann "Ann"',
+		'task a "A" {',
+		'  effort 5d',
+		'  allocate ann',
+		'  booking ann 2026-01-05, 2026-01-07 { sloppy 2 }',
+		'}',
+		'',
+	].join('\n');
+	const remove = (w: World, needle: string): IntentOf<'removeBooking'> => ({
+		type: 'removeBooking',
+		task: 'a',
+		booking: at(w, needle),
+		basedOn: w.version(),
+	});
+
+	it('is followed past edits elsewhere, and removed there', () => {
+		const w = world(PLAN);
+		const v0 = w.version();
+		const i = remove(w, '2026-01-07');
+		w.type(0, 0, '# note\n');
+		const now = rebase(i, w.base(v0));
+		expect(now).toEqual(remove(w, '2026-01-07'));
+		if (now) w.apply(now);
+		expect(w.text()).toBe('# note\n' + PLAN.replace(', 2026-01-07', ''));
+	});
+
+	it('is followed past work added to its line, and refused when its task is gone', () => {
+		const w = world(PLAN);
+		const v0 = w.version();
+		const [first, second] = [remove(w, '2026-01-05'), remove(w, '2026-01-07')];
+		const days = { start: '2026-01-06', end: '2026-01-07', scenario: null };
+		w.apply({ type: 'addBooking', task: 'a', resource: 'ann', ...days });
+		expect(w.text()).toContain('booking ann 2026-01-05 - 2026-01-07, 2026-01-07 {');
+		expect(rebase(first, w.base(v0))).toEqual({ ...first, basedOn: w.version() });
+		expect(rebase(second, w.base(v0))).toEqual({
+			...second,
+			booking: at(w, '2026-01-07', 1),
+			basedOn: w.version(),
+		});
+		w.apply({ type: 'deleteTask', task: 'a' });
+		expect(rebase(second, w.base(v0))).toBeNull();
+	});
+});
+
 describe('subject ids', () => {
 	it('refuses the rename chain: a to c, then b to a', () => {
 		const w = world(TASKS);
@@ -273,6 +320,16 @@ describe('subject ids', () => {
 		expect(
 			subjectsOf({ type: 'addTask', parent: null, index: 0, name: 'N', people: ['r'] }),
 		).toEqual([[], ['r']]);
+		const days = { start: '2026-01-05', end: '2026-01-07', scenario: null };
+		expect(subjectsOf({ type: 'addBooking', task: 't', resource: 'r', ...days })).toEqual([
+			['t'],
+			['r'],
+		]);
+		const booking = { file: 'plan.tjp', from: 0, to: 1 };
+		expect(subjectsOf({ type: 'removeBooking', task: 't', booking, basedOn: 0 })).toEqual([
+			['t'],
+			[],
+		]);
 		const custom = { type: 'setCustomAttr', attr: 'Issue', value: null } as const;
 		expect(subjectsOf({ ...custom, kind: 'task', id: 't' })).toEqual([['t'], []]);
 		expect(subjectsOf({ ...custom, kind: 'resource', id: 'r' })).toEqual([[], ['r']]);
@@ -400,7 +457,7 @@ describe('what can change ids', () => {
 		]);
 		const types = Object.keys(ID_CHANGES);
 		// Every EditIntent type and `text` (the table's type checks that none is missing).
-		expect(types).toHaveLength(34);
+		expect(types).toHaveLength(36);
 		for (const type of types) {
 			const plain = type === 'moveTask' || type === 'renameTask' ? false : ids.has(type);
 			const i = type === 'moveTask' ? { type, task: 'g.x', parent: 'g' } : { type };

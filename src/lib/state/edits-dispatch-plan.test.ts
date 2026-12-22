@@ -264,4 +264,23 @@ describe('a leave ref is never coalesced', () => {
 		applied(o);
 		expect(h.text()).toContain('leaves sick 2026-01-12');
 	});
+
+	it('nor is a booking to remove; one that changed says where it was', async () => {
+		h.dispose();
+		const line = 'booking r 2026-01-05 { sloppy 2 }';
+		const text = `project p "P" 2026-01-05 +1m\nresource r "R"\ntask t "T" {\n  effort 5d\n  allocate r\n  ${line}\n}\n`;
+		h = harness({ entry: 'plan.tjp', files: { 'plan.tjp': text } });
+		await h.finish();
+		const from = text.indexOf(line);
+		const booking = { file: 'plan.tjp', from, to: from + line.length };
+		const basedOn = h.runner.state.indexVersion;
+		const remove = { type: 'removeBooking', task: 't', booking, basedOn } as const;
+		const [first, second] = [
+			h.edits.dispatch(remove, { label, coalesceKey: 'b' }),
+			h.edits.dispatch(remove, { label, coalesceKey: 'b' }),
+		];
+		applied(await first);
+		expect(h.text()).toBe(text.replace(`  ${line}\n`, ''));
+		expect(await second).toMatchObject({ status: 'refused', reason: 'target-changed' });
+	});
 });
