@@ -43,6 +43,12 @@ async function shot(page: Page, info: TestInfo, name: string): Promise<void> {
 	if (dir) await page.screenshot({ path: `${dir}/work-${name}-${info.project.name}.png` });
 }
 async function axe(page: Page): Promise<void> {
+	// A colour on its way to another one (the tab just pressed) is not what axe should measure.
+	await page
+		.getByTestId('work-slot')
+		.evaluate((el) =>
+			Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => null))),
+		);
 	const r = await new AxeBuilder({ page }).include('[data-testid="work-slot"]').analyze();
 	expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' ')}`)).toEqual([]);
 }
