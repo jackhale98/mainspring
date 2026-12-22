@@ -101,8 +101,9 @@ export const CHUNK_CAPS = [
 	},
 	// The board and My work (phase-5.md release 1): fetched when Work first shows (8,102 bytes on 2026-12-22;
 	// 8,723 with the review's fixes and the columns on a phone; 10,191 with
-	// dragging a card, by mouse and by finger; 12,034 with the Issues part's way in and the cards it shares).
-	{ name: 'work', pattern: /^WorkView\./, cap: 12_600, lazy: true },
+	// dragging a card, by mouse and by finger; 12,034 with the Issues part's way in and the cards it shares;
+	// 13,273 with the status date's card, release 4).
+	{ name: 'work', pattern: /^WorkView\./, cap: 13_700, lazy: true },
 	// GitHub issues (phase-5.md release 2): fetched when Issues first shows (11,771 bytes on 2026-12-22;
 	// 16,561 with the form that makes an issue a task, release 3).
 	{ name: 'issues', pattern: /^IssuesView\./, cap: 17_200, lazy: true },
