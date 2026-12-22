@@ -1445,3 +1445,20 @@ the Commit sheet; Reconnect asks for access once after the sign-in. CI signs in 
 columns and Plan health say the same (the user, 2026-12-22). Both are plain lists. A row is the other task: its name, which opens it, when it runs, its id, and
 its gap when the link has one. The arrow at the end opens the options: the gap, "Link details" and Remove. A link has
 the same options from both of its ends (before, only from the task that waits). Each list ends with its Add button.
+
+## 47. Project settings, in two layouts (user, 2026-12-22)
+
+The project settings had what the task's and the person's details had before T34 and T41: one long form, dates typed as text, two headings
+for the working hours. They now follow the same rules.
+
+- **Desktop:** a dropdown under the button, not a window over the page. The plan's fields are on the left with their names
+  beside them, the working week on the right, and what moving a task writes under both.
+- **Tablet and phone:** the sheet has the name, then one row each for Dates, Status date, Working hours, Working day and Moving a
+  task. Time zone, first day of the week, time format and currency are rows when the plan sets them, and under "Add a
+  setting" otherwise (`lib/inspector/project-rows.ts`). The editors are the same in both, so no setting is missing.
+- **Dates:** Start, End and Status date use the browser's date picker. The end can be a length (`+17w`): a link under it
+  changes which. A date given in place of a length is now written as a date; before, the edit turned it back into a length.
+  For that, `setProjectHeader` takes an `end` written with its dash (`- 2026-06-30`).
+- A plan without hours of its own says that it uses TaskJuggler's standard week. It said "Same as the project", which it is.
+
+Tests: `project-settings.spec.ts`, `project-rows.test.ts`. Pictures: `phase-4/project-settings-*`.

@@ -23,9 +23,19 @@
 		value: string;
 		oncommit: (text: string) => Promise<boolean>;
 		disabled?: boolean;
+		/** The plan needs this date (the project's frame): there is no cross, and the time is beside it. */
+		required?: boolean;
 		describedby?: string | undefined;
 	}
-	let { id, name, value, oncommit, disabled = false, describedby }: Props = $props();
+	let {
+		id,
+		name,
+		value,
+		oncommit,
+		disabled = false,
+		required = false,
+		describedby,
+	}: Props = $props();
 
 	/** How long after the picker's last day it is written. */
 	const PICKED_MS = 600;
@@ -48,6 +58,10 @@
 		clearTimeout(timer);
 		typed = false;
 		if (!draft) return;
+		if (required && draft.date === '') {
+			draft = null;
+			return;
+		}
 		const text = writtenDate(draft);
 		const same = plan !== null && text === writtenDate(plan);
 		if (same || !(await oncommit(text))) draft = null;
@@ -99,7 +113,7 @@
 {#if plan === null}
 	<CommitInput {id} {value} {disabled} {describedby} mono {oncommit} />
 {:else}
-	<div class="when">
+	<div class="when" data-required={required ? '' : undefined}>
 		<input
 			{id}
 			bind:this={dateEl}
@@ -113,14 +127,16 @@
 			onclick={pick}
 		/>
 		{#if shown.date !== '' && !disabled}
-			<button
-				type="button"
-				aria-label={D.clearDate(name)}
-				title={D.clearDate(name)}
-				onclick={clear}
-			>
-				<Icon name="close" size={16} />
-			</button>
+			{#if !required}
+				<button
+					type="button"
+					aria-label={D.clearDate(name)}
+					title={D.clearDate(name)}
+					onclick={clear}
+				>
+					<Icon name="close" size={16} />
+				</button>
+			{/if}
 			<input
 				class="time"
 				type="time"
@@ -191,6 +207,14 @@
 		:global([data-beside]) button {
 			inline-size: 2rem;
 		}
+	}
+	.when[data-required],
+	:global([data-beside]) .when[data-required] {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 0.7fr);
+	}
+	/* No date yet: no cross and no time beside it. */
+	.when > input:only-child {
+		grid-column: 1 / -1;
 	}
 	input:disabled {
 		background: var(--color-surface-sunken);

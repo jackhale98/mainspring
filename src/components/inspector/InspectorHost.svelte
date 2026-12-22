@@ -12,8 +12,9 @@
 	(WCAG 2.4.11). A tap on a task opens the details without taking the focus; Enter on a row
 	opens them and moves the focus into the first field, and Escape returns it to the row.
 
-	The project sheet and the show-source sheet are modal bottom sheets, opened from the top bar,
-	the details and the toasts. Nothing here changes the plan: the fields go through the edit
+	The project settings are a dropdown under their button on a desktop, and a modal bottom sheet on a
+	tablet or a phone; the show-source sheet is a modal bottom sheet. They open from the top bar, the
+	details and the toasts. Nothing here changes the plan: the fields go through the edit
 	dispatcher (lib/inspector/actions.ts).
 -->
 <script lang="ts">
@@ -299,7 +300,7 @@
 <LazyMount
 	when={app.inspector.projectOpen}
 	load={() => import('./ProjectSheet.svelte')}
-	props={{}}
+	props={{ sheet: !desktop }}
 />
 <LazyMount
 	when={app.inspector.source !== null}

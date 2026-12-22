@@ -179,3 +179,9 @@ renew tokens that came from it.
   be replaced without signing anyone out.
 - **The device flow stays** as "Sign in with a code instead", and is used where the relay has no secret. It goes once
   the web flow has worked on a phone's home-screen app.
+
+## Amendment of 2026-12-22: OneDrive and Dropbox after Phase 5's third release
+
+Decision 1 put OneDrive and Dropbox between Phase 4 and Phase 5. The user agreed to do the first three releases of Phase 5
+(board, issues, adding an issue to the plan) first, and OneDrive and Dropbox after them as a short phase of their own
+(Phase 5 spec, decision 1).

@@ -39,12 +39,17 @@ export interface GanttView {
 	readonly current: boolean;
 }
 
+/** The project settings' dropdown, for its button's `popovertarget`. */
+export const PROJECT_POPOVER = 'project-settings';
+
 export class InspectorState {
 	view = $state.raw<GanttView | null>(null);
 	sheet = $state(false);
 	detent = $state<Detent>('half');
 	collapsed = $state(false);
 	projectOpen = $state(false);
+	/** The project settings' dropdown is mounted (a desktop): their button toggles it itself. */
+	projectReady = $state(false);
 	/** The task whose source the show-source sheet shows. */
 	source = $state<TaskId | null>(null);
 	/** The task or person whose "Move to file…" dialog is open. */

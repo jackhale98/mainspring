@@ -177,7 +177,10 @@ export function projectEdit(field: ProjectField, text: string): Edit | null {
 		case 'start':
 			return { intent: { type: 'setProjectHeader', start: to }, label: label(P.start(to)) };
 		case 'end':
-			return { intent: { type: 'setProjectHeader', end: to }, label: label(P.end(to)) };
+			return {
+				intent: { type: 'setProjectHeader', end: to },
+				label: label(P.end(to.replace(/^-\s*/, ''))),
+			};
 		case 'now':
 			return to === ''
 				? { intent: { type: 'removeProjectAttr', attr: 'now' }, label: label(P.noNow) }

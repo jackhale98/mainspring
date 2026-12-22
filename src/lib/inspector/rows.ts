@@ -61,7 +61,7 @@ const names = (list: readonly string[], empty: string): Value =>
 	list.length === 0 ? none(empty) : said(list.join(', '));
 
 /** A written date for reading, "Mar 25, 2026, 09:00"; what is not a plain date stays as written. */
-function dateText(written: string): string {
+export function dateText(written: string): string {
 	const p = dateParts(written);
 	if (!p || p.date === '') return written;
 	const day = new Intl.DateTimeFormat(undefined, {

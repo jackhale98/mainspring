@@ -58,7 +58,8 @@ export const projectFamily: Family = {
 				};
 			if (!f.frameDates || !f.frame || rng.chance(0.4))
 				return { intent: { type, name: rng.pick(NAMES) } };
-			const end = day(f.frame.end + 86400 * rng.int(0, 30));
+			// With its dash a date also replaces a length (types.ts).
+			const end = (rng.chance(0.3) ? '- ' : '') + day(f.frame.end + 86400 * rng.int(0, 30));
 			const start = day(f.frame.start - 86400 * rng.int(0, 10));
 			const dates = rng.chance(0.5) ? { start, end } : { end };
 			return { intent: { type, ...(rng.chance(0.5) ? { name: rng.pick(NAMES) } : {}), ...dates } };
@@ -110,7 +111,7 @@ export const projectFamily: Family = {
 			if (p.frame && (intent.start !== undefined || intent.end !== undefined)) {
 				p.frame = [
 					intent.start !== undefined ? epoch(intent.start) : p.frame[0],
-					intent.end !== undefined ? epoch(intent.end) : p.frame[1],
+					intent.end !== undefined ? epoch(intent.end.replace(/^- /, '')) : p.frame[1],
 				];
 			}
 		} else if (intent.type === 'setProjectAttr') {

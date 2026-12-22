@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
- * The task or person details' settings, wherever they are (phase-4.md 39, T34): a desktop's side panel has
+ * The settings of the task or person details, or of the project, wherever they are (phase-4.md 39, T34): a desktop's side panel has
  * every field open, and the sheet of a phone or a tablet has short rows that open to the same fields.
  */
 import { expect, type Locator } from '@playwright/test';
 import type { RowKey } from '../../../src/lib/inspector/rows';
+import type { ProjectRow } from '../../../src/lib/inspector/project-rows';
 import type { PersonRow } from '../../../src/lib/resources/person-rows';
 import { detailStrings } from '../../../src/lib/strings-details';
 
@@ -14,10 +15,12 @@ import { detailStrings } from '../../../src/lib/strings-details';
  */
 export async function openSettings(
 	panel: Locator,
-	...keys: (RowKey | PersonRow | 'health')[]
+	...keys: (RowKey | PersonRow | ProjectRow | 'health')[]
 ): Promise<void> {
 	// The details are a chunk of their own: wait for either layout. Only the sheet has rows.
-	await expect(panel.locator('[data-detail], h3').first()).toBeVisible({ timeout: 30_000 });
+	await expect(panel.locator('[data-detail], h3, [data-beside]').first()).toBeVisible({
+		timeout: 30_000,
+	});
 	if ((await panel.locator('[data-detail]').count()) === 0) return;
 	for (const key of keys) {
 		const row = panel.locator(`[data-detail="${key}"]`);

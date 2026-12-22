@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The project settings (phase-4.md 47) on the desktop, the Pixel 7 and the iPhone 14: a dropdown with
+// every field open, or a sheet of short rows with every setting offered; the project's dates with the
+// browser's picker, and its end as a date or as a length. With DETAIL_SHOTS=<folder> it writes the
+// pictures.
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { PROJECT_MAIN, PROJECT_OTHER } from '../../src/lib/inspector/project-rows';
+import { projectSheetStrings as P } from '../../src/lib/strings-project-sheet';
+import { detailStrings as D } from '../../src/lib/strings-details';
+import { openSettings } from './lib/details-rig';
+import { READY_TIMEOUT_MS, openPlan, phone, show, text } from './lib/new-file-rig';
+
+async function settings(page: Page, info: TestInfo): Promise<Locator> {
+	await openPlan(page, 'ui-multifile');
+	await show(page, info, 'gantt');
+	await page.locator('header').getByRole('button', { name: P.title }).click();
+	const box = page.getByRole('dialog', { name: P.title });
+	await expect(box.getByLabel(P.name, { exact: true })).toBeVisible();
+	await box.evaluate((d) =>
+		Promise.all(d.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => null))),
+	);
+	return box;
+}
+async function shot(page: Page, info: TestInfo, name: string): Promise<void> {
+	const dir = process.env['DETAIL_SHOTS'];
+	if (dir) await page.screenshot({ path: `${dir}/project-${name}-${info.project.name}.png` });
+}
+async function axe(page: Page): Promise<void> {
+	const r = await new AxeBuilder({ page })
+		.include('[role="dialog"]:popover-open, dialog[open]')
+		.disableRules(['landmark-no-duplicate-banner'])
+		.analyze();
+	expect(r.violations.map((v) => v.id)).toEqual([]);
+}
+
+test.describe('the project settings', () => {
+	test.setTimeout(READY_TIMEOUT_MS * 2);
+
+	test('has every setting, short in a sheet and open in the dropdown', async ({ page }, info) => {
+		const box = await settings(page, info);
+		await shot(page, info, 'settings');
+		if (!phone(info)) {
+			await expect(box.locator('[data-detail]')).toHaveCount(0);
+			for (const name of [P.start, P.end, P.now, P.timezone, 'Time format', 'Currency'])
+				await expect(box.getByLabel(name, { exact: true })).toBeVisible();
+			await expect(box.getByTestId('working-hours')).toBeVisible();
+			await expect(box.getByRole('radio')).toHaveCount(3);
+			// The whole of it is on screen, and nothing scrolls sideways.
+			expect(await box.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+			await axe(page);
+			// The button closes it again, and a press outside does too.
+			const button = page.locator('header').getByRole('button', { name: P.title });
+			await button.click();
+			await expect(box).toBeHidden();
+			await button.click();
+			await expect(box).toBeVisible();
+			await page.mouse.click(10, 500);
+			await expect(box).toBeHidden();
+			return;
+		}
+		for (const key of PROJECT_MAIN)
+			await expect(box.locator(`[data-detail="${key}"]`)).toBeAttached();
+		await box.getByRole('button', { name: D.add }).click();
+		for (const key of PROJECT_OTHER)
+			await expect(box.locator(`[data-detail="${key}"], [data-offer="${key}"]`), key).toHaveCount(
+				1,
+			);
+		await box.getByRole('button', { name: D.addLess }).click();
+		await openSettings(box, 'dates', 'move');
+		await shot(page, info, 'open');
+		await openSettings(box, ...PROJECT_MAIN, ...PROJECT_OTHER);
+		await axe(page);
+		expect(await box.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+	});
+
+	test('the dates have the browser’s picker, and the end can be a length', async ({
+		page,
+	}, info) => {
+		const box = await settings(page, info);
+		await openSettings(box, 'dates');
+		const start = box.getByLabel(P.start, { exact: true });
+		const end = box.getByLabel(P.end, { exact: true });
+		await expect(start).toHaveAttribute('type', 'date');
+		// The project needs both dates: there is no cross on them.
+		await expect(box.getByRole('button', { name: D.clearDate(P.start) })).toHaveCount(0);
+		const day = await start.inputValue();
+		if ((await end.getAttribute('type')) !== 'date')
+			await box.getByRole('button', { name: P.useDate }).click();
+		await end.fill('2027-06-30');
+		await end.press('Enter');
+		await expect.poll(() => text(page, 'plan.tjp')).toContain(`${day} - 2027-06-30`);
+		await box.getByRole('button', { name: P.useLength }).click();
+		await end.fill('+40w');
+		await end.press('Enter');
+		await expect.poll(() => text(page, 'plan.tjp')).toContain(`${day} +40w`);
+		await expect(end).toHaveValue('+40w');
+		// And back: a date typed in place of a length is written as a date.
+		await box.getByRole('button', { name: P.useDate }).click();
+		await end.fill('2027-01-29');
+		await end.press('Enter');
+		await expect.poll(() => text(page, 'plan.tjp')).toContain(`${day} - 2027-01-29`);
+		await expect(end).toHaveAttribute('type', 'date');
+		// The time zone, on a plan that has none: a setting to add on a phone.
+		await openSettings(box, 'timezone');
+		await box.getByLabel(P.timezone, { exact: true }).fill('America/New_York');
+		await box.getByLabel(P.timezone, { exact: true }).press('Enter');
+		await expect.poll(() => text(page, 'plan.tjp')).toContain('timezone "America/New_York"');
+	});
+});

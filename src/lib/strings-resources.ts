@@ -149,6 +149,8 @@ export const hoursStrings = {
 	hint: 'Times such as 9:00 and 17:30. A change is written for that weekday.',
 	fromGroup: (parent: string) => `Same as ${parent} until changed here.`,
 	fromProject: 'Same as the project until changed here.',
+	/** The project's own hours, while the plan writes none. */
+	standard: 'TaskJuggler’s standard week until changed here.',
 	invalid: {
 		time: 'Enter a time such as 9:00.',
 		order: 'Each range must end after it starts, and ranges must not overlap.',
@@ -159,16 +161,14 @@ export const hoursStrings = {
 /** The rest of the project sheet's frame (phase-2.md 19.9). */
 export const projectFrameStrings = {
 	/** The rest of the frame (phase-3.md 9.6): hours, the week and how dates and money read. */
-	hoursTitle: 'Working hours',
-	hoursLead: 'The hours the plan works each weekday. People start from these.',
 	dailyHours: 'Hours in a working day',
-	dailyHoursHint: 'What a day of effort means. TaskJuggler uses 8 when this is empty.',
+	dailyHoursHint: 'What a day of effort means. Empty: 8.',
 	weekStart: 'Weeks start on Monday',
-	weekStartHint: 'Off: weeks start on Sunday. The load columns follow it.',
+	weekStartHint: 'Off: weeks start on Sunday.',
 	timeformat: 'Time format',
-	timeformatHint: 'How reports write dates, such as %Y-%m-%d.',
+	timeformatHint: 'How reports write dates.',
 	currency: 'Currency',
-	currencyHint: 'The code reports show costs in, such as EUR.',
+	currencyHint: 'What reports show costs in.',
 } as const;
 
 /** The labels (toasts and undo entries) of the project sheet's frame edits. */

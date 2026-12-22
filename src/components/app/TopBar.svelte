@@ -24,6 +24,7 @@
 	import type { ThemeState } from '../../lib/state/theme.svelte';
 	import type { ViewMode } from '../../lib/state/view-mode';
 	import type { AppUpdates } from '../../lib/state/updates.svelte';
+	import { PROJECT_POPOVER } from '../../lib/state/inspector.svelte';
 	import { formatFinish } from '../../lib/schedule/finish';
 	import { strings } from '../../lib/strings';
 	import HealthButton from '../health/HealthButton.svelte';
@@ -52,6 +53,10 @@
 	let { app, theme, layout, mode, drawer, onmode, updates }: Props = $props();
 
 	const phone = $derived(layout === 'phone');
+	/** On a desktop the dropdown is toggled by the button's `popovertarget` once it is loaded (as SyncStatus). */
+	function openProject(): void {
+		if (layout !== 'desktop' || !app.inspector.projectReady) app.inspector.projectOpen = true;
+	}
 	/** The finish day; the time of day is in the status card. Null before the first good schedule. */
 	const finish = $derived(
 		app.status?.finish && app.run?.finish
@@ -117,8 +122,10 @@
 			type="button"
 			class="project-button"
 			aria-haspopup="dialog"
+			aria-expanded={app.inspector.projectOpen}
+			popovertarget={layout === 'desktop' ? PROJECT_POPOVER : undefined}
 			title={strings.inspector.openProject}
-			onclick={() => (app.inspector.projectOpen = true)}
+			onclick={openProject}
 		>
 			<Icon name="sliders" size={17} />
 			<span class="sr-only">{strings.inspector.projectSettings}</span>

@@ -27,6 +27,8 @@ All notable changes to Mainspring are recorded here. The format follows
 - New file in the file switcher adds a `.tji` file to the plan and includes it in the plan.
 - Files that no `include` line reads are marked "Not included". Nothing is deleted.
 - Copy the Gantt as an image, and export the tasks as CSV.
+- Project settings are a dropdown on a desktop, with everything in view, and short rows on a phone. Its dates use the date
+  picker, and the end can be a date or a length.
 - Task details are short on a phone: one row for each setting, opened by a tap, and "Add a setting" for the rest. On a
   desktop every field is open, with its name beside it. A person's details work the same way.
 - On a phone, the Plan tab adds tasks in the list: type a name, then the next one. The first person of a plan is also

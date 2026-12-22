@@ -44,6 +44,7 @@ import type { AttrSite, ProjectSymbol, SourceRange } from '../index';
 import { statementsIn } from '../tree';
 import {
 	checkValue,
+	printDate,
 	printDuration,
 	parseDate,
 	parseDuration,
@@ -321,9 +322,16 @@ function planInterval(
 			const same = next.end && cur.value.end?.kind === 'duration' && written === `+${text.value}`;
 			if (!same) ops.push(replaceSpan(file, endSpan, `+${text.value}`));
 		} else {
-			const e = parseDate(t);
+			// `- 2026-06-30`, as the header writes it, asks for a date also where the end is a length.
+			const asDate = t.startsWith('-');
+			const e = parseDate(asDate ? t.slice(1).trim() : t);
 			if (!e.ok) return refused('invalid-value', at);
-			if (next.end.kind === 'date') {
+			if (asDate && next.end.kind === 'duration') {
+				const text = printDate(e.value);
+				if (!text.ok) return refused('invalid-value', at);
+				next = { ...next, end: { kind: 'date', date: e.value } };
+				ops.push(replaceSpan(file, endSpan, `- ${text.value}`));
+			} else if (next.end.kind === 'date') {
 				next = { ...next, end: { kind: 'date', date: e.value } };
 				const lead = /^-\s*/.exec(written)?.[0].length ?? 0;
 				const span = { from: endSpan.from + lead, to: endSpan.to };

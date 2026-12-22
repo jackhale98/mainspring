@@ -80,10 +80,8 @@ test.describe('axe', () => {
 			await page.locator('header').getByRole('button', { name: 'Project settings' }).click();
 			await expect(page.getByRole('dialog', { name: 'Project' })).toBeVisible();
 			await axe(page, `project sheet (${scheme})`);
-			await page
-				.getByRole('dialog', { name: 'Project' })
-				.getByRole('button', { name: 'Close' })
-				.click();
+			await page.keyboard.press('Escape');
+			await expect(page.getByRole('dialog', { name: 'Project' })).toBeHidden();
 
 			// The row menu, and the shortcuts dialog from it.
 			if (touch) {
@@ -390,10 +388,8 @@ test.describe('target sizes on a coarse pointer', () => {
 			.click();
 		await page.locator('header').getByRole('button', { name: 'Project settings' }).click();
 		await probe('the project sheet');
-		await page
-			.getByRole('dialog', { name: 'Project' })
-			.getByRole('button', { name: 'Close' })
-			.click();
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('dialog', { name: 'Project' })).toBeHidden();
 		const sheet = page.getByRole('dialog', { name: /Task details/ });
 		if (await sheet.isVisible())
 			await sheet.getByRole('button', { name: 'Close', exact: true }).click();
@@ -473,10 +469,8 @@ test.describe('reduced motion', () => {
 		await panelSettled(project);
 		expect.soft(await moving(), 'project sheet').toEqual([]);
 		// The Today button scrolls at once, not by a smooth scroll.
-		await page
-			.getByRole('dialog', { name: 'Project' })
-			.getByRole('button', { name: 'Close' })
-			.click();
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('dialog', { name: 'Project' })).toBeHidden();
 		const smooth = await page.evaluate(() => {
 			const s = document.querySelector('[data-testid="gantt"] .scroller') as HTMLElement;
 			return getComputedStyle(s).scrollBehavior;

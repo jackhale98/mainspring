@@ -134,6 +134,7 @@ export type EditIntent =
 	| { type: 'renameResource'; resource: ResourceId; name: string }
 	| { type: 'setResourceAttr'; resource: ResourceId; attr: ResourceAttr; value: AttrValue }
 	| { type: 'removeResourceAttr'; resource: ResourceId; attr: ResourceAttr }
+	/** `end`: a date or `+17w`. A date keeps a length a length, unless it is written `- 2026-06-30`. */
 	| { type: 'setProjectHeader'; name?: string; start?: string; end?: string }
 	| { type: 'setProjectAttr'; attr: ProjectAttr; value: AttrValue }
 	| { type: 'removeProjectAttr'; attr: ProjectAttr }

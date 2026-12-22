@@ -97,7 +97,11 @@
 		>
 	{:else}
 		<p class="note" id="{uid}-note">
-			{#if !reading.own}{from === null ? H.fromProject : H.fromGroup(from)}{:else}{H.hint}{/if}
+			{#if !reading.own}{scope.kind === 'project'
+					? H.standard
+					: from === null
+						? H.fromProject
+						: H.fromGroup(from)}{:else}{H.hint}{/if}
 		</p>
 		{#each reading.days as d (d.day)}
 			<div class="day" data-day={d.day}>
@@ -178,6 +182,14 @@
 		font-size: var(--text-sm);
 		font-weight: 600;
 	}
+	/* In a row of the short details the row shows the name (DetailRow.svelte). */
+	:global([data-row]) legend {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
 	.note {
 		margin: 0;
 		color: var(--color-text-muted);
@@ -208,6 +220,7 @@
 		inline-size: 1.1rem;
 		block-size: 1.1rem;
 		margin: 0;
+		accent-color: var(--color-accent);
 	}
 	.off input:focus-visible {
 		outline: 2px solid var(--color-focus);
@@ -263,6 +276,20 @@
 		font-size: var(--text-sm);
 		text-decoration: underline;
 		cursor: pointer;
+	}
+	/* The project's dropdown (a desktop): the week and the fields beside it fit on one screen. */
+	@media (pointer: fine) {
+		:global([data-week]) .hours {
+			gap: 0;
+		}
+		:global([data-week]) .note {
+			margin-block-end: var(--space-2);
+		}
+		:global([data-week]) .day {
+			--size-control: 2rem;
+			min-block-size: 2.5rem;
+			padding-block: 0;
+		}
 	}
 	.sr-only {
 		position: absolute;

@@ -55,6 +55,20 @@ describe('setProjectHeader', () => {
 		);
 	});
 
+	it('turns a duration end into a date when the date is written with its dash', () => {
+		const t = 'project p "P" 2026-01-05 +2m\nresource r "R"\n';
+		expect(run(t, { type: 'setProjectHeader', end: '- 2026-01-15' }).text).toContain(
+			'project p "P" 2026-01-05 - 2026-01-15\n',
+		);
+		expect(status(run(t, { type: 'setProjectHeader', end: '- 2026-01-01' }).r)).toBe(
+			'refused:invalid-value',
+		);
+		// Where the end is a date already, the dash says nothing new.
+		expect(run(plan(''), { type: 'setProjectHeader', end: '- 2026-04-30' }).text).toContain(
+			'2026-02-02 - 2026-04-30 {',
+		);
+	});
+
 	it('refuses an end before the start, unsafe names and a frame that loses dates', () => {
 		const t = plan('');
 		expect(status(run(t, { type: 'setProjectHeader', end: '2026-01-01' }).r)).toBe(

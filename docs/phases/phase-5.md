@@ -1,13 +1,13 @@
 # Phase 5: Tasks, tracking, scenarios and depth (v1)
 
-Status: **draft for the user's approval**, 2026-12-22. Nothing here is built.
+Status: **decisions agreed by the user on 2026-12-22** (section 15, every recommendation). Nothing here is built.
 Sources: `docs/BUILD_PLAN.md` ("Phase 5" and the v1 column of "Product scope"), `docs/phases/phase-4.md` sections 36, 37
 and 44, `docs/phases/phase-4-gate.md`, polish 28, ADR-0008, 0010, 0014, 0015, 0019 and 0021. TaskJuggler facts were
 read in `engine/tj` at `3b36c79`; file and line are given where a rule rests on one. They were **read, not run**,
 unless this document says otherwise (section 14).
 
 Work starts only after the Phase 4 gate is approved (CLAUDE.md). That gate still waits for T26 and the user's
-real-device smoke. ADR-0019 #1 also puts OneDrive and Dropbox before this phase: see decision 1.
+real-device smoke. OneDrive and Dropbox come after release 3 (decision 1; ADR-0019 #1, amended).
 
 ## 1. Goal
 
@@ -588,7 +588,9 @@ Sources for GitHub: [issues](https://docs.github.com/en/rest/issues/issues),
 [assignees](https://docs.github.com/en/rest/issues/assignees),
 [app permissions](https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps).
 
-## 15. Open decisions for the user
+## 15. Decisions (user, 2026-12-22)
+
+The user agreed with every recommendation below.
 
 1. **OneDrive and Dropbox: before this phase, as ADR-0019 says, or later?** Recommended: after release 3, as their own
    short phase. You asked for task management first, and it does not depend on them.

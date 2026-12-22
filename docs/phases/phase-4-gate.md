@@ -15,7 +15,7 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
 | Also in progress | T13 hardening (attestation, pin checks; reviewed, waiting on the user's check of the attest action's commit) |
 | T26, gate evidence | Written below; the user's smoke and approval are open |
 | Waiting on the user | the decisions below; the real-device smoke (18.15) |
-| First-load bytes | Visual-first 346,834 of 360,000; Text-first 459,976 of 470,000 (local build, 2026-12-22) |
+| First-load bytes | Visual-first 347,678 of 360,000; Text-first 460,818 of 470,000 (local build, 2026-12-22) |
 | iPhone 14 skips | None outside the allowlist (6 of 6 entries used); the four folder tests skip by capability (no `showDirectoryPicker` in WebKit) |
 | CI wall time | About 20 min; the target stays waived (18.19) |
 
@@ -73,7 +73,7 @@ second browser. The smoke on a real iPhone should look at it. Pictures: `phase-4
   `files-fallback`, `github-provider`, `sync-commit` and `sync-conflict` specs, green on all three projects (folders skip by
   capability on iPhone). OneDrive and Dropbox come later (18.1).
 - Service worker, install prompt, offline queue: `offline`, `pwa-update`, `settings` and `sync-queue` specs.
-- Asked for during the phase, all with specs: sections 36 to 46.
+- Asked for during the phase, all with specs: sections 36 to 47.
 
 ### T42, branches and past versions (section 44)
 
@@ -86,9 +86,9 @@ second browser. The smoke on a real iPhone should look at it. Pictures: `phase-4
 
 | What | Bytes | Limit |
 | --- | --- | --- |
-| Visual-first load | 346,834 | 360,000 |
-| Text-first load | 459,976 | 470,000 |
-| The whole app's JS | 801,965 | 810,000 (raised from 800,000 for T42) |
+| Visual-first load | 347,678 | 360,000 |
+| Text-first load | 460,818 | 470,000 |
+| The whole app's JS | 804,952 | 810,000 (raised from 800,000 for T42) |
 
 ### CI time
 

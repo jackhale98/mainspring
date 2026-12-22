@@ -237,9 +237,11 @@ test.describe('the inspector', () => {
 			.poll(() => text(page))
 			.toBe(original.replace('"Gantt manipulation"', '"Renamed plan"'));
 		await settled(page);
-		const status = sheet.getByLabel('Status date');
-		await expect(status).toHaveValue('2026-03-09-09:00');
-		await status.fill('2026-03-10-09:00');
+		await openSettings(sheet, 'now', 'move');
+		const status = sheet.getByLabel('Status date', { exact: true });
+		await expect(status).toHaveValue('2026-03-09');
+		await expect(sheet.getByLabel('Status date: time of day (optional)')).toHaveValue('09:00');
+		await status.fill('2026-03-10');
 		await status.press('Enter');
 		await expect
 			.poll(() => text(page))
@@ -252,6 +254,15 @@ test.describe('the inspector', () => {
 
 		// The move preference: once per browser. Nothing stored asks; the choice is remembered, and
 		// clearing it makes the next move ask again.
+		// A dropdown on a desktop, a sheet with a Close button elsewhere: Escape closes either.
+		const closeSettings = async () => {
+			await page.keyboard.press('Escape');
+			await expect(sheet).toBeHidden();
+		};
+		const openProject = async () => {
+			await page.locator('header').getByRole('button', { name: 'Project settings' }).click();
+			await openSettings(sheet, 'move');
+		};
 		const stored = () => page.evaluate(() => localStorage.getItem('mainspring.gantt.move'));
 		expect(await stored()).toBeNull();
 		const ask = sheet.getByRole('radio', { name: 'Ask me next time' });
@@ -260,14 +271,14 @@ test.describe('the inspector', () => {
 		await startChoice.check();
 		expect(await stored()).toBe('start');
 		// Closed and opened again, the sheet shows the stored answer.
-		await sheet.getByRole('button', { name: 'Close' }).click();
-		await page.locator('header').getByRole('button', { name: 'Project settings' }).click();
+		await closeSettings();
+		await openProject();
 		await expect(startChoice).toBeChecked();
 		// A move now writes the gap with no question...
 		const moved = await action(page, { type: 'move', task: 'design.sketch', days: 1 });
 		expect(moved.status).toBe('applied');
 		expect((await text(page)) ?? '').toMatch(/task sketch "Sketch" \{\n\s+start \d{4}-\d\d-\d\d\n/);
-		await sheet.getByRole('button', { name: 'Close' }).click();
+		await closeSettings();
 		await undoToast(page);
 		await expect
 			.poll(() => text(page))
@@ -276,10 +287,10 @@ test.describe('the inspector', () => {
 					.replace('"Gantt manipulation"', '"Renamed plan"')
 					.replace('now 2026-03-09-09:00', 'now 2026-03-10-09:00'),
 			);
-		await page.locator('header').getByRole('button', { name: 'Project settings' }).click();
+		await openProject();
 		await ask.check();
 		expect(await stored()).toBe('');
-		await sheet.getByRole('button', { name: 'Close' }).click();
+		await closeSettings();
 		// ...and after clearing it asks again.
 		const again = await action(page, { type: 'move', task: 'design.sketch', days: 1 });
 		expect(again.status).toBe('ask-move-preference');

@@ -16,6 +16,7 @@
 // - the keyboard path (Enter opens the details with the focus in them), axe in light and dark, and
 //   the phone's path with 44 px targets.
 // Over 400 lines on purpose: one spec file for one view, each test a user path.
+import { openSettings } from './lib/details-rig';
 import { pictureReady } from './lib/settle';
 import { PERSON_MAIN, PERSON_OTHER } from '../../src/lib/resources/person-rows';
 import { detailStrings } from '../../src/lib/strings-details';
@@ -419,8 +420,9 @@ test('the project sheet: working hours, the working day, the week start, time fo
 	await page.locator('header').getByRole('button', { name: 'Project settings' }).click();
 	const sheet = page.getByRole('dialog', { name: 'Project' });
 	await expect(sheet).toBeVisible();
+	await openSettings(sheet, 'hours', 'daily', 'week', 'timeformat', 'currency');
 	const hours = sheet.getByTestId('working-hours');
-	await expect(hours).toContainText('Same as the project until changed here');
+	await expect(hours).toContainText('standard week until changed here');
 	await hours.getByLabel('Saturday: day off').uncheck();
 	await expect.poll(() => text(page)).toContain('  workinghours sat 9:00 - 17:00\n');
 	await caughtUp(page);
