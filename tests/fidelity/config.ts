@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Run size and seeds of the fidelity suite. FIDELITY_RUNS (generated cases, default 200),
-// FIDELITY_CORPUS_RUNS (corpus cases, default 50, or a tenth of the runs above 200), FIDELITY_SEED and
+// FIDELITY_CORPUS_RUNS (corpus cases, default 50, or a tenth of the runs above that), FIDELITY_SEED and
 // FIDELITY_SHARD ("i/n": this shard runs every n-th case of the same sequence, for the nightly job).
 import fc from 'fast-check';
 import type { IntentType } from '../../src/lib/tjp/edit/types';
@@ -11,14 +11,16 @@ const num = (name: string, dflt: number): number => {
 	return v === undefined || v === '' ? dflt : Number(v);
 };
 
-const runs = num('FIDELITY_RUNS', 200);
+/** Seven cases of each intent type: the coverage check wants five edits of each. */
+const DEFAULT_RUNS = 240;
+const runs = num('FIDELITY_RUNS', DEFAULT_RUNS);
 const shard = (process.env['FIDELITY_SHARD'] ?? '0/1').split('/').map(Number) as [number, number];
 
 export const CONFIG = {
 	runs,
 	/** Extra generated cases aimed at text-only text; they are refused, so they cost no engine time. */
-	textOnlyRuns: num('FIDELITY_TEXTONLY_RUNS', runs <= 200 ? 40 : Math.round(runs / 10)),
-	corpusRuns: num('FIDELITY_CORPUS_RUNS', runs <= 200 ? 50 : Math.round(runs / 10)),
+	textOnlyRuns: num('FIDELITY_TEXTONLY_RUNS', runs <= DEFAULT_RUNS ? 40 : Math.round(runs / 10)),
+	corpusRuns: num('FIDELITY_CORPUS_RUNS', runs <= DEFAULT_RUNS ? 50 : Math.round(runs / 10)),
 	seed: num('FIDELITY_SEED', 20261112),
 	shard: { index: shard[0] ?? 0, count: shard[1] ?? 1 },
 	/** FIDELITY_CORPUS=nightly adds Tutorial and Fedora (corpus.json); the default set is the per-push list. */

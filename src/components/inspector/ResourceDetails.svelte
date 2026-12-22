@@ -304,6 +304,15 @@
 		<button type="button" class="button" onclick={() => showInText(d.sym.decl.header)}>
 			{S.showInText}
 		</button>
+		{#if !app.readOnly && d.declaration === null}
+			<button
+				type="button"
+				class="button"
+				onclick={() => (app.inspector.moving = { kind: 'resource', id: d.id })}
+			>
+				{S.moveToFile}
+			</button>
+		{/if}
 		<button type="button" class="button danger" data-testid="person-delete" onclick={remove}>
 			{d.isGroup ? R.details.delGroup : R.details.del}
 		</button>

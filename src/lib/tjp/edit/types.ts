@@ -17,11 +17,20 @@
  * Phase 3 (phase-3.md 6.5) adds `clearLeave` and `gapToTask`. Polish item 15 adds `renameTask`'s
  * optional `id`. Phase 4 (phase-4.md 21, "New file") adds `addInclude`, and `addResource` takes
  * `members` (`NewMember`) so one edit adds a group with its first member (user, 2026-12-17).
+ * `moveToFile` (user, 2026-12-22) moves a declaration to another file, and adds the refusal
+ * `reading-order`.
  */
 import type { ChangeSet } from '@codemirror/state';
 import type { WorkspaceEdit, WorkspaceSnapshot } from '../../workspace/workspace';
 import type { WorkspacePath } from '../../workspace/paths';
-import type { ResourceId, SourceRange, SymbolIndex, TaskId, TextOnlyReason } from '../index';
+import type {
+	PropertyKind,
+	ResourceId,
+	SourceRange,
+	SymbolIndex,
+	TaskId,
+	TextOnlyReason,
+} from '../index';
 import type { Span } from '../text-only';
 import type { Weekday } from '../values';
 
@@ -159,6 +168,12 @@ export type EditIntent =
 	 * workspace is `unknown-target`.
 	 */
 	| { type: 'addInclude'; file: WorkspacePath; kind: IncludeKind; adding?: boolean }
+	/**
+	 * Moves a task's or a person's declaration, with everything in it, into another file of the
+	 * plan; its id and parent stay (file-move.ts). `file` is a workspace `.tji` or the entry. A file
+	 * nothing includes yet must be blank: the edit writes its `include` line too.
+	 */
+	| { type: 'moveToFile'; kind: PropertyKind; id: string; file: WorkspacePath }
 	/** Produced by formatFile only. */
 	| { type: 'format'; file: WorkspacePath };
 
@@ -182,6 +197,8 @@ export type RefusalReason =
 	| 'unsupported-form'
 	| 'stale'
 	| 'shared-declaration'
+	/** The text would be read at another moment, and a statement in between would apply differently. */
+	| 'reading-order'
 	/**
 	 * ADR-0018: the target was read in an older version and the text now no longer holds the same
 	 * logical target (a touched range, another declaration under the id, a changed child list).

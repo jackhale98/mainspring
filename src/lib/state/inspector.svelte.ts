@@ -23,7 +23,7 @@
 import type { ScheduleResult } from '../../engine/protocol';
 import type { GanttModel } from '../gantt/model';
 import type { DrivingAnalysis } from '../schedule/critical';
-import type { TaskId } from '../tjp/index';
+import type { PropertyKind, TaskId } from '../tjp/index';
 import type { Detent } from '../inspector/detent';
 import type { PickRole } from '../inspector/depends-picker';
 import { SelectionState, type LinkSelection } from './selection.svelte';
@@ -47,6 +47,8 @@ export class InspectorState {
 	projectOpen = $state(false);
 	/** The task whose source the show-source sheet shows. */
 	source = $state<TaskId | null>(null);
+	/** The task or person whose "Move to file…" dialog is open. */
+	moving = $state.raw<{ readonly kind: PropertyKind; readonly id: string } | null>(null);
 	focusNonce = $state(0);
 	#before: Detent | null = null;
 	/** Asks the size field to take the focus ("Set effort"). */
@@ -178,6 +180,7 @@ export class InspectorState {
 		this.clearLink();
 		this.projectOpen = false;
 		this.source = null;
+		this.moving = null;
 		this.pick = null;
 		this.why = null;
 	}

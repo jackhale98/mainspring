@@ -188,6 +188,8 @@ export const refusalStrings = {
 	stale: 'The plan changed in the meantime. Try again.',
 	'shared-declaration':
 		'This part of a file is used in more than one place, so it is edited as text.',
+	'reading-order':
+		'TaskJuggler reads a plan from top to bottom, and a setting in between would then apply differently.',
 	'target-changed':
 		'That part of the plan changed before this edit was made. Nothing was changed; check it and try again.',
 } as const satisfies Record<RefusalReason, string>;
@@ -303,6 +305,7 @@ export const historyStrings = {
 		gapToTask: 'convert gap to task',
 		declareFlag: 'declare flag',
 		addInclude: 'include file',
+		moveToFile: 'move to file',
 		format: 'format',
 	} satisfies Record<Exclude<IntentType, AttrIntent>, string>,
 } as const;
@@ -575,6 +578,7 @@ export const inspectorStrings = {
 	/** Why a field cannot be edited here, with the way to the text. */
 	showInText: 'Show in text',
 	showSource: 'Show source',
+	moveToFile: 'Move to file…',
 	inherited: (from: string) => `Inherited from ${from}. A value here replaces it.`,
 	inheritedList: (from: string) => `from ${from}`,
 	textOnly: {

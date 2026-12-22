@@ -109,6 +109,7 @@ describe('the families', () => {
 			'gapToTask',
 			'declareFlag',
 			'addInclude',
+			'moveToFile',
 			'format',
 		];
 		const known = new Set<string>([...ENFORCED, ...PENDING.map((p) => p.type)]);

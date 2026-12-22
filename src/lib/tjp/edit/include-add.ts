@@ -54,6 +54,7 @@
  */
 import type { SyntaxNode } from '@lezer/common';
 import { hiddenIncludes, type IncludeEdge } from '../../workspace/includes';
+import type { WorkspaceSnapshot } from '../../workspace/workspace';
 import {
 	includeName,
 	isWorkspacePath,
@@ -76,13 +77,16 @@ import {
 import { checkSafeText, errorInside } from './refuse';
 import { keywordLedSafeCall } from './refuse-macro';
 import {
+	isRefused,
 	noop,
 	refused,
 	type EditContext,
 	type EditOp,
 	type IntentOf,
 	type IntentPlan,
+	type Refused,
 	type SourceRange,
+	type WorkspacePath,
 } from './types';
 
 const range = (file: string, n: { from: number; to: number }): SourceRange => ({
@@ -138,6 +142,35 @@ function anchorOf(
 	return anchor;
 }
 
+/**
+ * `text-only` when the graph may miss an include (module comment): a file it calls not included may
+ * be read already.
+ */
+export function checkHiddenIncludes(ws: WorkspaceSnapshot): Refused | null {
+	const hidden = hiddenIncludes(ws).filter((h) => h.reason !== 'no-name');
+	if (hidden.length === 0) return null;
+	return refused(
+		'text-only',
+		hidden.map((h) => h.at),
+		{ textOnly: hidden[0]?.reason === 'macro-body' ? 'macro-body' : 'macro-call' },
+	);
+}
+
+/** `include "<name>"` as `from` writes it for `file`, or `unsafe-text` (module comment). */
+export function includeStatement(
+	ws: WorkspaceSnapshot,
+	from: WorkspacePath,
+	file: WorkspacePath,
+): string | Refused {
+	const name = includeName(from, file);
+	const back = resolveIncludePath(from, name, pathLookup([...ws.files.keys(), file]));
+	if (!back.ok || back.path !== file) throw new Error(`include name ${name} does not resolve`);
+	const unsafe = checkSafeText(name);
+	if (unsafe) return unsafe;
+	const quoted = printString(name, { style: 'double' });
+	return quoted.ok ? `include ${quoted.value}` : refused('unsafe-text');
+}
+
 export function planAddInclude(ctx: EditContext, intent: IntentOf<'addInclude'>): IntentPlan {
 	const entry = ctx.ws.entry;
 	const file = ctx.ws.files.get(entry);
@@ -156,23 +189,10 @@ export function planAddInclude(ctx: EditContext, intent: IntentOf<'addInclude'>)
 		return r.ok && r.path === intent.file;
 	};
 	if (ctx.ws.includes.edges.some(names)) return noop('already-set');
-	const hidden = hiddenIncludes(ctx.ws).filter((h) => h.reason !== 'no-name');
-	if (hidden.length > 0) {
-		const textOnly = hidden[0]?.reason === 'macro-body' ? 'macro-body' : 'macro-call';
-		return refused(
-			'text-only',
-			hidden.map((h) => h.at),
-			{ textOnly },
-		);
-	}
-	const name = includeName(entry, intent.file);
-	const back = resolveIncludePath(entry, name, lookup);
-	if (!back.ok || back.path !== intent.file)
-		throw new Error(`include name ${name} does not resolve`);
-	const unsafe = checkSafeText(name);
-	if (unsafe) return unsafe;
-	const quoted = printString(name, { style: 'double' });
-	if (!quoted.ok) return refused('unsafe-text');
+	const hidden = checkHiddenIncludes(ctx.ws);
+	if (hidden) return hidden;
+	const stmt = includeStatement(ctx.ws, entry, intent.file);
+	if (isRefused(stmt)) return stmt;
 
 	const stmts = statementsIn(file.tree.topNode);
 	const header = stmts.findIndex((s) => s.name === 'ProjectStatement');
@@ -193,7 +213,6 @@ export function planAddInclude(ctx: EditContext, intent: IntentOf<'addInclude'>)
 	}
 
 	const text = fileText(file);
-	const stmt = `include ${quoted.value}`;
 	const select = { from: 'include '.length + 1, to: stmt.length - 1 };
 	const point = (pos: number, before: string, after: string): EditOp[] => [
 		{

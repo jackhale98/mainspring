@@ -303,6 +303,11 @@
 	load={() => import('./SourceSheet.svelte')}
 	props={{}}
 />
+<LazyMount
+	when={app.inspector.moving !== null}
+	load={() => import('./MoveFileSheet.svelte')}
+	props={{}}
+/>
 
 <style>
 	.panel {

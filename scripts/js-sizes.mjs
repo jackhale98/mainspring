@@ -168,6 +168,9 @@ export const CHUNK_CAPS = [
 	// name and include checks (state/new-file.ts) and the copy (strings-newfile.ts); fetched by the first
 	// press of the + and by no first load (3,008 bytes on 2026-11-30).
 	{ name: 'new-file', pattern: /^NewFileDialog\./, cap: 3_400, lazy: true },
+	// "Move to file…" in a task's and a person's details (phase-4.md 38): the sheet, its check and its
+	// copy; fetched by the first press of the button and by no first load (3,275 bytes on 2026-12-22).
+	{ name: 'move-file', pattern: /^MoveFileSheet\./, cap: 3_700, lazy: true },
 	// "Which plan?" and the question about bytes that are not UTF-8 (T15): fetched when one is asked
 	// (976 bytes on 2026-11-30).
 	{ name: 'files-questions', pattern: /^FilesQuestions\./, cap: 1_300, lazy: true },

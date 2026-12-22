@@ -1281,9 +1281,32 @@ Shown to the user as a mock-up to try. The user approved the direction (2026-12-
 | T34 | Shorter task details | What matters first, one line each, edited in place; other settings show when set, or from "Add a setting"; a desktop can keep all of them open. No setting is removed |
 | T36 | The plan's name on a phone (user, 2026-12-22) | Across the top in the text face, up to two lines, with a small button to switch plans; the finish day and the controls are in a second row, never an empty space: before there is a finish it says what the scheduler is doing. The header is 94 px high (it was 60), and the half-height details sheet gives those 34 px back to the chart |
 | T35 | Plan health within reach | A count on the phone's top bar that opens it in one tap; a mark on the affected rows; a task's own findings in its details; one line per finding |
+| T37 | \"Move to file…\" for tasks and people (user, 2026-12-22) | Section 38 |
 
 Task management goes to Phase 5 with the board (polish 28): a "My work" list for one person (late, now, next) that
 reads the schedule and writes only `complete`, and small tasks from the git host's issues, the user's idea,
 proposed in [ADR-0021](../decisions/0021-small-tasks-from-the-git-host.md) (**not approved yet**). TaskJuggler's
 `complete` has no effect on the scheduler, and a task without a size is a milestone, so small tasks do not
 belong in the plan's text until they are planned.
+
+## 38. "Move to file…" (user, 2026-12-22): T37
+
+The user asked to move tasks and people between the files of a plan. A new intent, `moveToFile { kind, id, file }`,
+moves a declaration with everything in it and its comments. Its id, its parent and every reference stay as they
+are, so nothing else in the plan's text changes, but for these:
+
+- **The place.** At the top level: after the last declaration of its kind in the file. Inside another task or group:
+  in a block of the parent in that file, else in a new `supplement task <parent> { … }` (`supplement resource`), as
+  TaskJuggler splits a task over files. A `supplement` that is left empty goes, unless it has a comment.
+- **A new file** starts blank and is included by the same edit, in the block's own place, so the plan is read in the
+  same order as before.
+- **The reading order.** TaskJuggler reads a plan once, from top to bottom. A move that would change what the
+  declaration gets is refused with a new reason, `reading-order`: a setting that applies to what is read after it
+  (`leaves`, `limits`, `rate`, `projectid`), an attribute the parent passes on, or a new definition of a macro the
+  block calls. A move that would put a use before its declaration is `unfixable-reference`. Both were checked with
+  native TaskJuggler, about 110 small plans, and with the engine on every golden plan but the 1,000-task one.
+- **Dates can shift** when tasks are read in another order and compete for a person. The dialog says so first.
+
+The dialog (`MoveFileSheet.svelte`, a lazy chunk) opens from the details of a task and of a person. It lists the
+plan's files and "New file…", and says what the move does, or why it cannot be done, before Move can be pressed.
+One undo step; after an Undo of a move to a new file, that file stays, empty and "Not included".

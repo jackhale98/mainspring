@@ -221,6 +221,8 @@ export function subjectsOf(i: EditIntent): Subjects {
 		case 'setResourceAttr':
 		case 'removeResourceAttr':
 			return [[], [i.resource]];
+		case 'moveToFile':
+			return i.kind === 'task' ? [[i.id], []] : [[], [i.id]];
 		case 'setWorkingHours':
 		case 'addLeave':
 		case 'clearLeave':

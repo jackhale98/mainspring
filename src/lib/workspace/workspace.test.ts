@@ -179,6 +179,24 @@ describe('apply', () => {
 		}
 	});
 
+	it('leaves a cursor where a selected text is replaced, not a range that ends before it starts', () => {
+		const ws = createWorkspace({ entry: 'plan.tjp', files: { 'plan.tjp': 'one two three' } });
+		ws.commit(
+			'plan.tjp',
+			ws.state('plan.tjp').update({ selection: { anchor: 5, head: 6 } }),
+			'typing',
+		);
+		const edit: WorkspaceEdit = {
+			id: 'e',
+			intent: { type: 'x' },
+			base: { 'plan.tjp': ws.snapshot().files.get('plan.tjp')!.version },
+			changes: { 'plan.tjp': changeSetOf({ from: 4, to: 7, insert: '2' }, 13) },
+		};
+		expect(ws.apply(edit)).toBe('applied');
+		const { main } = ws.state('plan.tjp').selection;
+		expect([main.from, main.to]).toEqual([4, 4]);
+	});
+
 	it('is stale when a base version moved, and changes nothing', () => {
 		const ws = seed();
 		const e = edit(ws, 'x.tji', '1d', '4d');

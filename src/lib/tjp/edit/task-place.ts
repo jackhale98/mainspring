@@ -92,7 +92,7 @@ function anchorOf(ctx: EditContext, s: TaskSymbol): { file: TjpFile; block: Span
 	return file ? { file, block: s.decl.block } : refused('unknown-target', at);
 }
 
-function baseIndent(file: TjpFile, owner: Span | null): string {
+export function baseIndent(file: TjpFile, owner: Span | null): string {
 	if (!owner) return '';
 	const node = statementNode(file, owner);
 	if (!node) return '';

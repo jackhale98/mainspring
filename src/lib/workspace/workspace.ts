@@ -294,8 +294,9 @@ class MemoryWorkspace implements Workspace {
 		for (const path of paths) {
 			const cs = edit.changes[path];
 			if (!cs || cs.empty) continue;
-			const sel = opts.selection?.[path];
-			const tr = this.state(path).update({
+			const state = this.state(path);
+			const sel = opts.selection?.[path] ?? uprightSelection(state.selection.map(cs));
+			const tr = state.update({
 				changes: cs,
 				...(sel ? { selection: clampSelection(sel, cs.newLength) } : {}),
 				annotations: [tjpEditId.of(edit.id), ...(opts.annotations ?? [])],
@@ -436,6 +437,19 @@ class MemoryWorkspace implements Workspace {
 			],
 		});
 	}
+}
+
+/**
+ * A selection carried through an edit, when it needs repair: CodeMirror maps a selected range whose
+ * text is replaced to one that ends before it starts, which no decoration can draw. It becomes a
+ * cursor. Null when every range is sound, so that the state maps its own.
+ */
+function uprightSelection(sel: EditorSelection): EditorSelection | null {
+	if (sel.ranges.every((r) => r.from <= r.to)) return null;
+	return EditorSelection.create(
+		sel.ranges.map((r) => (r.from <= r.to ? r : EditorSelection.cursor(r.to))),
+		sel.mainIndex,
+	);
 }
 
 /** A selection with every position clamped to [0, length]. */

@@ -58,6 +58,7 @@ import {
 	type EditOp,
 	type IntentOf,
 	type IntentPlan,
+	type Refused,
 	type TaskId,
 } from './types';
 
@@ -70,7 +71,7 @@ function taskOf(ctx: EditContext, id: TaskId): TaskSymbol | null {
 const same = (id: TaskId): TaskId => id;
 
 /** The end of the comments after `pos` on its line (a `} # done` stays with its block), else `pos`. */
-function commentsAfter(file: TjpFile, pos: number): number {
+export function commentsAfter(file: TjpFile, pos: number): number {
 	const text = fileText(file);
 	const end = trailingEnd(file, pos);
 	if (end === null) return pos;
@@ -79,7 +80,7 @@ function commentsAfter(file: TjpFile, pos: number): number {
 	return e;
 }
 
-const blockStart = (s: TaskSymbol): number =>
+export const blockStart = (s: Pick<TaskSymbol, 'decl'>): number =>
 	Math.min(s.decl.leadingComments?.from ?? s.decl.block.from, s.decl.block.from);
 
 // --- addTask ---------------------------------------------------------------------------------
@@ -197,7 +198,7 @@ function planDelete(ctx: EditContext, intent: IntentOf<'deleteTask'>): IntentPla
 }
 
 /** `unsupported-form` when two ops of one file overlap (the layout cannot express the edit). */
-function overlap(ops: readonly EditOp[]): IntentPlan | null {
+export function overlap(ops: readonly EditOp[]): Refused | null {
 	const sorted = [...ops].sort((a, b) =>
 		a.file < b.file ? -1 : a.file > b.file ? 1 : a.from - b.from,
 	);

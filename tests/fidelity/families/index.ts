@@ -8,6 +8,7 @@ import { allocFamily } from './alloc';
 import { attrFamily } from './attr';
 import { calendarFamily } from './calendar';
 import { depsFamily } from './deps';
+import { fileMoveFamily } from './file-move';
 import { flagsFamily } from './flags';
 import { formatFamily } from './format';
 import { gapTaskFamily } from './gap-task';
@@ -33,6 +34,7 @@ export const FAMILIES: readonly Family[] = [
 	leaveClearFamily,
 	gapTaskFamily,
 	includeFamily,
+	fileMoveFamily,
 ];
 
 /** The 7.1 intents whose edit code has not merged: listed as skipped, not enforced. */

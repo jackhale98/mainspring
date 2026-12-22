@@ -107,6 +107,15 @@
 		<button type="button" class="button" onclick={() => showInText(d.sym.decl.header)}>
 			{S.showInText}
 		</button>
+		{#if !app.readOnly && d.declaration === null}
+			<button
+				type="button"
+				class="button"
+				onclick={() => (app.inspector.moving = { kind: 'task', id: d.id })}
+			>
+				{S.moveToFile}
+			</button>
+		{/if}
 	</div>
 </div>
 

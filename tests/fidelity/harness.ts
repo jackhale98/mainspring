@@ -13,6 +13,7 @@ import {
 	type WorkspaceSnapshot,
 } from '../../src/lib/workspace/workspace';
 import { canonSem, semOf, type Facts, type Rg, type Sem } from './gen/facts';
+import { sameOrder } from './families/file-move';
 import type { Change, Drawn, Family } from './families/types';
 import { factsFromIndex, goldenHints } from './oracle';
 import type { ScheduleResult } from '../../src/engine/protocol';
@@ -81,6 +82,13 @@ function withoutAutoIds(s: Sem): Sem {
 		tasks: s.tasks.filter((t) => !auto(t.id)),
 		deps: s.deps.filter((d) => !/(^|\.|<-)_Task_\d+/.test(d)),
 	};
+}
+
+/** The same semantics with the tasks and people in the order of their ids. */
+function byId(s: Sem): Sem {
+	const sort = <T extends { id: string }>(xs: readonly T[]): T[] =>
+		[...xs].sort((a, b) => (a.id < b.id ? -1 : 1));
+	return { ...s, tasks: sort(s.tasks), resources: sort(s.resources) };
 }
 
 export function changesOf(edit: TjpEdit): Change[] {
@@ -247,8 +255,13 @@ function runChecks(c: Case, apply: ApplyFn, load: typeof loadWorkspace): Outcome
 	);
 	// Automatic ids (`_Task_12`) count declarations, so the engine renumbers them when a task is added,
 	// deleted or moved (15.24): no text names them, so after such an edit only literal ids are compared.
-	const structural = ['addTask', 'deleteTask', 'moveTask'].includes(c.drawn.intent.type);
-	const literal = (s: Sem): Sem => (c.result && structural ? withoutAutoIds(s) : s);
+	const { intent } = c.drawn;
+	const structural = ['addTask', 'deleteTask', 'moveTask', 'moveToFile'].includes(intent.type);
+	const ordered = intent.type !== 'moveToFile' || sameOrder(intent, c.facts);
+	const literal = (s: Sem): Sem => {
+		const kept = c.result && structural ? withoutAutoIds(s) : s;
+		return ordered ? kept : byId(kept);
+	};
 	const sem1 = literal(semOf(factsFromIndex(snap1, index1)));
 	const expected = literal(c.family.expect(c.sem, c.facts, c.drawn.intent));
 	if (JSON.stringify(canonSem(sem1)) !== JSON.stringify(canonSem(expected))) {
