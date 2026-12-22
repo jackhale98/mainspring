@@ -9,8 +9,8 @@ import type { PickRole, Unavailable } from './inspector/depends-picker';
 export const dependsPickerStrings = {
 	/** The search box, by what the chosen task will be to this one. */
 	searchLabel: {
-		predecessor: 'Find a task this one waits for',
-		successor: 'Find a task that follows this one',
+		predecessor: 'Find a dependency',
+		successor: 'Find a successor',
 	} satisfies Record<PickRole, string>,
 	searchPlaceholder: 'Search by name or id',
 	listLabel: 'Tasks',

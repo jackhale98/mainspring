@@ -239,9 +239,9 @@ task app "App" {
 		expect(cell(2, 'predecessors').querySelector('.vis')?.getAttribute('aria-hidden')).toBe('true');
 		expect(cell(2, 'predecessors').hasAttribute('aria-label')).toBe(false);
 		expect(cell(2, 'predecessors').hasAttribute('title')).toBe(false);
-		expect(heard(2, 'predecessors')).toBe('Predecessors: UI');
+		expect(heard(2, 'predecessors')).toBe('Dependencies: UI');
 		expect(cell(2, 'predecessors').querySelector('.vis')?.getAttribute('title')).toBe(
-			'Waits for: app.ui',
+			'Dependencies: app.ui',
 		);
 		expect(heard(1, 'successors')).toBe('Successors: API');
 		expect(cell(1, 'predecessors').getAttribute('aria-label')).toBe('none');

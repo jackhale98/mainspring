@@ -150,8 +150,8 @@ test.describe('1. the task details sheet slides to full height and away', () => 
 		await page.emulateMedia({ colorScheme: 'dark' });
 		const panel = await openDetails(page);
 		await openSettings(panel, 'waitsFor');
-		await page.getByRole('button', { name: 'Add a task this one waits for' }).click();
-		const search = page.getByRole('combobox', { name: 'Find a task this one waits for' });
+		await page.getByRole('button', { name: 'Add a dependency' }).click();
+		const search = page.getByRole('combobox', { name: 'Find a dependency' });
 		await search.tap();
 		await expect(search).toBeFocused();
 		await expect(page.getByTestId('depends-picker').getByRole('option').first()).toBeVisible();

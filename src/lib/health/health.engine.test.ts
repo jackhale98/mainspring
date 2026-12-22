@@ -39,7 +39,7 @@ function expectClean(before: Checked, after: Checked, check: CheckId): void {
 
 describe.skipIf(!REQUIRED && !fs.existsSync(ENGINE))('health fixes on the engine', () => {
 	it(
-		'H1: the start milestone, then "Add predecessor…" on build',
+		'H1: the start milestone, then "Add dependency…" on build',
 		async () => {
 			const before = await check(fixtureFiles('h1-no-predecessor', 'fail'));
 			const [f] = before.report.findings;

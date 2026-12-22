@@ -24,7 +24,7 @@ const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? '' : 
 export const healthStrings = {
 	title: 'Plan health',
 	check: {
-		'no-predecessor': 'No predecessor',
+		'no-predecessor': 'No dependency',
 		'no-successor': 'No successor',
 		'hard-constraint': 'Hard constraint',
 		'constraint-warning': 'Constraint warning',
@@ -89,7 +89,7 @@ export const healthStrings = {
 		},
 	},
 	fix: {
-		addPredecessor: 'Add predecessor…',
+		addPredecessor: 'Add dependency…',
 		addSuccessor: 'Add successor…',
 		why: 'Why here?',
 		show: 'Show in text',
@@ -153,7 +153,7 @@ export const healthStrings = {
 		invalid: 'Enter a whole number of days from 1 to 3650.',
 		decrease: (what: string): string => `Fewer days: ${what}`,
 		increase: (what: string): string => `More days: ${what}`,
-		linkMilestones: 'Check milestones for predecessors and successors',
+		linkMilestones: 'Check milestones for dependencies and successors',
 		linkMilestonesHint:
 			'Off by default: key dates such as a release are often left unlinked on purpose.',
 		enabled: (check: string): string => `Check for ${check.toLowerCase()}`,

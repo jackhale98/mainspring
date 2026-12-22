@@ -604,8 +604,8 @@ export const inspectorStrings = {
 		dates: 'Dates',
 		options: 'Options',
 		people: 'People',
-		waitsFor: 'Waits for',
-		followedBy: 'Followed by',
+		waitsFor: 'Dependencies',
+		followedBy: 'Successors',
 		links: 'Links',
 	},
 	field: {
@@ -626,8 +626,8 @@ export const inspectorStrings = {
 		responsible: 'Responsible',
 		gap: 'Gap',
 		gapKind: 'Kind of gap',
-		predecessor: 'Waits for',
-		successor: 'Then',
+		predecessor: 'Dependency',
+		successor: 'Successor',
 		type: 'Type',
 	},
 	size: {
@@ -726,8 +726,8 @@ export const inspectorStrings = {
 		missing: 'This link is no longer in the plan.',
 		openTask: (name: string) => `Open ${name}`,
 		/** The Add buttons of "Waits for" and "Followed by" (the picker's own copy is strings-depends.ts). */
-		addWaitsFor: 'Add a task this one waits for',
-		addFollowedBy: 'Add a task that follows this one',
+		addWaitsFor: 'Add a dependency',
+		addFollowedBy: 'Add a successor',
 		pickerFailed: 'The task list could not be loaded. Try again.',
 	},
 	/** Edit labels, for the toast and the undo entry. */
@@ -1130,7 +1130,7 @@ export const strings = {
 			float: 'Float (estimate)',
 			critical: 'Critical (estimate)',
 			status: 'Status',
-			predecessors: 'Predecessors',
+			predecessors: 'Dependencies',
 			successors: 'Successors',
 		},
 		/** What a screen reader says for a header whose visible text is a symbol. */
@@ -1142,11 +1142,11 @@ export const strings = {
 		 */
 		links: {
 			/** The cell's accessible name: "Predecessors: Research, Sketch". */
-			predecessors: (list: string) => `Predecessors: ${list}`,
+			predecessors: (list: string) => `Dependencies: ${list}`,
 			successors: (list: string) => `Successors: ${list}`,
 			/** The hover text: the same, by id. */
-			predecessorsIds: (list: string) => `Waits for: ${list}`,
-			successorsIds: (list: string) => `Followed by: ${list}`,
+			predecessorsIds: (list: string) => `Dependencies: ${list}`,
+			successorsIds: (list: string) => `Successors: ${list}`,
 			/** The kind of link when it is not the usual finish to start, as a suffix of the number. */
 			typeShort: {
 				'finish-start': '',

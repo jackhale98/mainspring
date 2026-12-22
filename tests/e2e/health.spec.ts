@@ -169,7 +169,7 @@ task mid "Midpoint" {
 		// Back to the findings: the counts are the milestones-included report's.
 		await panel.getByRole('button', { name: H.settings.back }).click();
 		await expectTotal(page, info, panel, on.findings.length);
-		await expect(heading(panel, `No predecessor, ${on.counts['no-predecessor']}`)).toHaveCount(1);
+		await expect(heading(panel, `No dependency, ${on.counts['no-predecessor']}`)).toHaveCount(1);
 		await expect(heading(panel, `No successor, ${on.counts['no-successor']}`)).toHaveCount(1);
 		// What is kept is only what differs from the defaults, under the plan's own key.
 		expect(await storedSettings(page, key)).toBe('{"linkMilestones":true}');

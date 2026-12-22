@@ -88,10 +88,10 @@ test('the picker: the sheet goes full, the list fills it with 44 px rows, the se
 	await expect(sheet).toHaveAttribute('data-detent', 'half');
 	await shot(page, '1-details', info);
 	await openSettings(sheet, 'waitsFor');
-	await page.getByRole('button', { name: 'Add a task this one waits for' }).tap();
+	await page.getByRole('button', { name: 'Add a dependency' }).tap();
 	const picker = page.getByTestId('depends-picker');
 	await expect(picker).toBeVisible();
-	const search = page.getByRole('combobox', { name: 'Find a task this one waits for' });
+	const search = page.getByRole('combobox', { name: 'Find a dependency' });
 	await search.tap();
 	await expect(search).toBeFocused();
 	await expect(picker.getByRole('option').first()).toBeVisible();

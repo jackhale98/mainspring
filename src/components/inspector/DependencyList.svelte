@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
-	A task's links (phase-2.md 9.3 "Dependencies"; phase-4.md 46): "Waits for" lists what the task depends
-	on, "Followed by" the tasks that wait for it. A row is the other task: its name, which opens it, when
+	A task's links (phase-2.md 9.3 "Dependencies"; phase-4.md 46): "Dependencies" lists what the task depends
+	on, "Successors" the tasks that wait for it. A row is the other task: its name, which opens it, when
 	it runs, its id, and the gap when the link has one. The arrow at its end opens what can be done with
 	the link: the gap (`setDependsGap`), its own details and Remove (R4, `unlink`). The links are the schedule's (the engine says
 	which exist and their gaps) joined with the text's sites (which say where they are written and
@@ -106,7 +106,7 @@
 		<div class="line">
 			<button type="button" class="task" onclick={() => openTask(otherId)}>
 				<span class="name">{other}</span>
-				<!-- The TaskJuggler id, as the table's Predecessors and Successors cells show on hover. -->
+				<!-- The TaskJuggler id, as the table's Dependencies and Successors cells show on hover. -->
 				<span class="sub"
 					>{#if dates}<span class="dates">{dates}</span>{/if}<code class="id">{otherId}</code></span
 				>
@@ -320,7 +320,6 @@
 		place-items: center;
 		inline-size: var(--size-control);
 		min-block-size: var(--size-control);
-		margin-inline-end: calc(-1 * var(--space-2));
 		padding: 0;
 		border: 0;
 		border-radius: var(--radius-sm);

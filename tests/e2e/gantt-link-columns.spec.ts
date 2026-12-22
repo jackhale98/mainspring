@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The # , Predecessors and Successors columns of the Gantt's task table (polish item 16), on the
+// The # , Dependencies and Successors columns of the Gantt's task table (polish item 16), on the
 // "Gantt manipulation shapes" sample: the cells' text (row numbers, a gap, a start-to-start link, a
 // link whose task is declared by a macro, a link into another file), their accessible names (task
 // names, not numbers) and hover text (ids), that numbers do not move when a group is collapsed,
@@ -101,13 +101,13 @@ test.describe('the number and link columns', () => {
 		await open(page);
 		const sketch = row(page, 'task:design.sketch');
 		await expect(cell(sketch, 'predecessors')).toHaveAccessibleName(
-			'Predecessors: Research (plus 2 days)',
+			'Dependencies: Research (plus 2 days)',
 		);
 		// The ids are the hover text of the numbers, which a screen reader does not read: the
 		// cell is announced once, with no second description.
 		await expect(cell(sketch, 'predecessors').locator('.vis')).toHaveAttribute(
 			'title',
-			'Waits for: design.research (plus 2 days)',
+			'Dependencies: design.research (plus 2 days)',
 		);
 		await expect(cell(sketch, 'predecessors')).toHaveAccessibleDescription('');
 		await expect(cell(sketch, 'predecessors')).not.toHaveAttribute('aria-label');
@@ -119,17 +119,17 @@ test.describe('the number and link columns', () => {
 			'true',
 		);
 		await expect(cell(row(page, 'task:design.review'), 'predecessors')).toHaveAccessibleName(
-			'Predecessors: Sketch (start to start)',
+			'Dependencies: Sketch (start to start)',
 		);
 		await expect(cell(row(page, 'task:design.gate'), 'predecessors')).toHaveAccessibleName(
-			'Predecessors: Review, Write docs',
+			'Dependencies: Review, Write docs',
 		);
 		await expect(cell(row(page, 'task:design.gate'), 'successors')).toHaveAccessibleName(
 			'Successors: Hotfix, Build',
 		);
 		await expect(cell(row(page, 'task:design.gate'), 'successors').locator('.vis')).toHaveAttribute(
 			'title',
-			'Followed by: support.hotfix, build',
+			'Successors: support.hotfix, build',
 		);
 		// Blank cells say "none", as the other columns do.
 		await expect(cell(row(page, 'task:spike'), 'predecessors')).toHaveAccessibleName('none');
@@ -137,7 +137,7 @@ test.describe('the number and link columns', () => {
 		const heads = grid(page).getByRole('columnheader');
 		await expect(heads.first()).toHaveAccessibleName('Row number');
 		await expect(heads.nth(1)).toHaveAccessibleName('Task');
-		await expect(heads.nth(9)).toHaveAccessibleName('Predecessors');
+		await expect(heads.nth(9)).toHaveAccessibleName('Dependencies');
 		await expect(heads.nth(10)).toHaveAccessibleName('Successors');
 		await expect(grid(page)).toHaveAttribute('aria-colcount', '11');
 		await expect(cell(sketch, 'predecessors')).toHaveAttribute('aria-colindex', '10');
@@ -258,7 +258,7 @@ test.describe('the number and link columns', () => {
 		}
 		// Hidden from the eye, not from a screen reader: the words are still there.
 		await expect(cell(sketch, 'predecessors')).toHaveAccessibleName(
-			'Predecessors: Research (plus 2 days)',
+			'Dependencies: Research (plus 2 days)',
 		);
 	});
 
@@ -274,7 +274,7 @@ test.describe('the number and link columns', () => {
 		// The table is the same for a screen reader.
 		expect(await text(cell(sketch, 'number'))).toBe('3');
 		await expect(cell(sketch, 'predecessors')).toHaveAccessibleName(
-			'Predecessors: Research (plus 2 days)',
+			'Dependencies: Research (plus 2 days)',
 		);
 		if (process.env['SCREENSHOTS']) {
 			await page.screenshot({ path: path.join(OUT, 'polish-16-pixel7-gantt-light.png') });
@@ -327,21 +327,21 @@ test.describe('the number and link columns', () => {
 		await open(page);
 		const panel = await openDetails(page, info, 'task:design.sketch');
 		if (isPhone(info)) await openSettings(panel, 'waitsFor', 'followedBy');
-		const waits = panel.getByRole('heading', { name: 'Waits for' }).last();
+		const waits = panel.getByRole('heading', { name: 'Dependencies' }).last();
 		await waits.scrollIntoViewIfNeeded();
 		await expect(waits).toBeVisible();
 		// Each linked task: its name as the button, its id beside it.
 		const wait = panel.locator('li', {
-			has: page.getByRole('button', { name: 'Research', exact: true }),
+			has: page.getByRole('button', { name: /^Research/ }),
 		});
 		await expect(wait.locator('code.id')).toHaveText('design.research');
 		await expect(wait.locator('code.id')).toBeVisible();
 		const follow = panel.locator('li', {
-			has: page.getByRole('button', { name: 'Review', exact: true }),
+			has: page.getByRole('button', { name: /^Review/ }),
 		});
 		await expect(follow.locator('code.id')).toHaveText('design.review');
 		// The name is still the link's button, unchanged.
-		await expect(wait.getByRole('button', { name: 'Research', exact: true })).toBeVisible();
+		await expect(wait.getByRole('button', { name: /^Research/ })).toBeVisible();
 	});
 });
 
@@ -370,7 +370,7 @@ test.describe('polish-16 pictures', () => {
 			await page.emulateMedia({ colorScheme: scheme });
 			await open(page);
 			const panel = await openDetails(page, info, 'task:design.sketch');
-			await panel.getByRole('heading', { name: 'Waits for' }).scrollIntoViewIfNeeded();
+			await panel.getByRole('heading', { name: 'Dependencies' }).scrollIntoViewIfNeeded();
 			await animationsDone(page, 4);
 			await page.screenshot({ path: path.join(OUT, `polish-16-details-desktop-${scheme}.png`) });
 		});
@@ -419,7 +419,7 @@ test.describe('polish-16 phone pictures', () => {
 			await page.emulateMedia({ colorScheme: scheme });
 			await open(page);
 			const panel = await openDetails(page, info, 'task:design.sketch');
-			await panel.getByRole('heading', { name: 'Waits for' }).scrollIntoViewIfNeeded();
+			await panel.getByRole('heading', { name: 'Dependencies' }).scrollIntoViewIfNeeded();
 			await animationsDone(page, 4);
 			await page.screenshot({ path: path.join(OUT, `polish-16-details-pixel7-${scheme}.png`) });
 		});

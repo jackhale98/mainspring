@@ -30,7 +30,7 @@ test.describe('gantt screenshots', () => {
 		await pictureReady(page);
 	}
 
-	// Anchored on the name cell: a row's text also holds the names of its links (the Predecessors
+	// Anchored on the name cell: a row's text also holds the names of its links (the Dependencies
 	// and Successors columns), so a plain text filter finds the row that points at the task. The
 	// click lands on the name itself: the middle of a row can fall on its drag grip, which does
 	// not select.

@@ -7,7 +7,7 @@
 // the plan's text, exactly: the patch is the text before with one change, one Undo restores every
 // byte, and the finding goes and comes back with the schedule. The kinds:
 // - "Remove start" (H3): `removeAttr`; "Convert gap to task" and "Edit gap" (H5): `gapToTask`,
-//   `setDependsGap`; "Replace Desktop 01…" (H8): `replaceAllocation`; "Add predecessor…" (H1): the
+//   `setDependsGap`; "Replace Desktop 01…" (H8): `replaceAllocation`; "Add dependency…" (H1): the
 //   dependency picker of the details, ending in `addDepends`;
 // - a refusal shows the dispatcher's toast and changes nothing (a gap that is not a gap);
 // - a fix whose text is written with a macro is disabled, with the reason.
@@ -192,7 +192,7 @@ test.describe('every fix kind makes an exact patch that Undo takes back', () => 
 		await undone(page, info, start);
 	});
 
-	test('H1 "Add predecessor…": the picker\'s choice is one addDepends, and Undo restores the report', async ({
+	test('H1 "Add dependency…": the picker\'s choice is one addDepends, and Undo restores the report', async ({
 		page,
 	}, info) => {
 		const { panel, start, fix } = await ready(page, info);

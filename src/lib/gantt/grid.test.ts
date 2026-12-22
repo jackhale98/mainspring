@@ -257,17 +257,17 @@ describe('the number and link cells', () => {
 
 	it('says the task names to a screen reader, not the numbers', () => {
 		expect(spokenText(of(1, 'predecessors'))).toBe(
-			'Predecessors: Research, Brief (start to start)',
+			'Dependencies: Research, Brief (start to start)',
 		);
 		expect(spokenText(of(1, 'successors'))).toBe('Successors: Build (plus 2 days)');
 		expect(spokenText(of(2, 'predecessors'))).toBe(
-			'Predecessors: Sketch (finish to finish, plus 4 hours, plus 1 day calendar time), Research (not scheduled yet)',
+			'Dependencies: Sketch (finish to finish, plus 4 hours, plus 1 day calendar time), Research (not scheduled yet)',
 		);
 	});
 
 	it('gives the ids on hover, in the same words', () => {
-		expect(of(1, 'predecessors').hint).toBe('Waits for: research, brief (start to start)');
-		expect(of(0, 'successors').hint).toBe('Followed by: sketch, build');
+		expect(of(1, 'predecessors').hint).toBe('Dependencies: research, brief (start to start)');
+		expect(of(0, 'successors').hint).toBe('Successors: sketch, build');
 	});
 
 	it('is blank, a dash and "none", when a row has no link', () => {

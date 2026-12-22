@@ -162,7 +162,7 @@ describe('health sentences', () => {
 		] as const;
 		expect(labels.map((x) => fixLabel({ ...x, disabled: null }, C))).toEqual([
 			'Remove start',
-			'Add predecessor…',
+			'Add dependency…',
 			'Add successor…',
 			'Replace Dev 1…',
 			'Open in Workload',

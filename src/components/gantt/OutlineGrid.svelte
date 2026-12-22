@@ -545,7 +545,7 @@
 								<!--
 									Row numbers to the eye, task names to a screen reader: the names are real text
 									that only assistive technology reads, the numbers are hidden from it (so the
-									cell is read once, as "Predecessors: Research"), and the hover text, the ids,
+									cell is read once, as "Dependencies: Research"), and the hover text, the ids,
 									is on the numbers for the same reason: a title on the cell would be read as a
 									second description. The cell has no aria-label, so that WCAG 2.5.3 (axe:
 									label-content-name-mismatch) has no name to compare the numbers with.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Predecessors and successors from the task details (polish item 11): "Waits for" and "Followed by"
+// Dependencies and successors from the task details (polish item 11): "Dependencies" and "Successors"
 // each have an Add button that opens a searchable task picker (an ARIA combobox). Covered: the
 // picker is a lazy chunk (nothing fetched before Add), adding a predecessor and a successor by
 // search with the exact text patch (a successor is `depends` written on the OTHER task), one undo
@@ -69,8 +69,7 @@ async function select(page: Page, info: TestInfo, name: string): Promise<Locator
 	return panel;
 }
 
-const addWaitsFor = (panel: Locator) =>
-	panel.getByRole('button', { name: 'Add a task this one waits for' });
+const addWaitsFor = (panel: Locator) => panel.getByRole('button', { name: 'Add a dependency' });
 /**
  * Press Add while the picker is open. On a phone the open picker holds itself at the top of the
  * sheet, which scrolls Add out of sight; the hold lets go when a finger presses or drags on the
@@ -92,14 +91,10 @@ async function pressAddAgain(page: Page, panel: Locator): Promise<void> {
 	}
 	await add.click();
 }
-const addFollowedBy = (panel: Locator) =>
-	panel.getByRole('button', { name: 'Add a task that follows this one' });
+const addFollowedBy = (panel: Locator) => panel.getByRole('button', { name: 'Add a successor' });
 const searchFor = (page: Page, role: 'predecessor' | 'successor') =>
 	page.getByRole('combobox', {
-		name:
-			role === 'predecessor'
-				? 'Find a task this one waits for'
-				: 'Find a task that follows this one',
+		name: role === 'predecessor' ? 'Find a dependency' : 'Find a successor',
 	});
 const options = (page: Page) => page.getByTestId('depends-picker').getByRole('option');
 const optionFor = (page: Page, id: string) =>

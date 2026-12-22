@@ -24,7 +24,7 @@ const COLUMNS = [
 	'Float (estimate)',
 	'Critical (estimate)',
 	'Status',
-	'Predecessors',
+	'Dependencies',
 	'Successors',
 ];
 
