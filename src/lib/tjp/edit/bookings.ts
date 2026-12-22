@@ -27,13 +27,15 @@
  * Refusals: bookings-checks.ts. A place in a file read in several visits is `shared-declaration`: the
  * line would record the work once for each.
  */
+import type { TjpFile } from '../document';
 import { statementsIn, type SourceRange } from '../tree';
 import type { BookingInterval, BookingSite, TaskSymbol } from '../index';
 import { intervalSpan, readBooking, type WrittenInterval } from '../index/booking';
 import { dateFromEpoch, printDate } from '../values';
 import { resourceText } from './allocation';
-import type { IntentHandler } from './apply';
+import { addHandlers, type IntentHandler } from './apply';
 import {
+	checkGroups,
 	checkMacros,
 	checkOverlap,
 	checkPerson,
@@ -44,6 +46,7 @@ import {
 	inScenario,
 	readDays,
 	resolveDays,
+	scenariosOf,
 	statusDate,
 } from './bookings-checks';
 import { topScenario } from './dep-graph';
@@ -103,7 +106,7 @@ function extend(
 	iv: BookingInterval,
 	bound: 'start' | 'end',
 	epoch: number,
-): IntentPlan {
+): readonly EditOp[] | Refused {
 	const written = writtenAt(ctx, site, iv.at);
 	if (!written) return refused('unsupported-form', [iv.at]);
 	const { start, end } = written.spans;
@@ -124,6 +127,10 @@ function extend(
 	const last = dateAt(ctx, iv.end, iv.at);
 	return isRefused(last) ? last : [op(start.from, iv.at.to, '', ` - ${last}`)];
 }
+
+/** Whether the text an op replaces holds a comment. */
+const hasComment = (ctx: EditContext, op: EditOp): boolean =>
+	/#|\/\*/.test(ctx.ws.files.get(op.file)?.text.sliceString(op.from, op.to) ?? '');
 
 /** Where a new line goes (module comment). */
 function placeOf(ctx: EditContext, task: TaskSymbol, own: readonly BookingSite[]): Placement {
@@ -149,8 +156,13 @@ export function planAddBooking(ctx: EditContext, intent: IntentOf<'addBooking'>)
 	if (isRefused(res)) return res;
 	const scenario = checkScenario(ctx, intent.scenario);
 	if (isRefused(scenario)) return scenario;
-	const bad = checkPerson(ctx, res) ?? checkTask(ctx, task, scenario);
-	if (bad) return bad;
+	const person = checkPerson(ctx, res);
+	if (person) return person;
+	const counts = scenariosOf(ctx, scenario);
+	for (const s of counts) {
+		const bad = checkTask(ctx, task, s);
+		if (bad) return bad;
+	}
 	const hidden = checkMacros(ctx, task, res) ?? checkPurge(ctx, task);
 	if (hidden) return hidden;
 
@@ -173,15 +185,22 @@ export function planAddBooking(ctx: EditContext, intent: IntentOf<'addBooking'>)
 		return noop('already-set');
 	const now = statusDate(index);
 	if (now !== null && to > now) return refused('booking-future', at);
-	const clash = checkStart(ctx, task, scenario, to) ?? checkOverlap(ctx, res.id, scenario, range);
+	for (const s of counts) {
+		const bad = checkStart(ctx, task, s, to) ?? checkGroups(ctx, task, s, range);
+		if (bad) return bad;
+	}
+	const clash = checkOverlap(ctx, res.id, scenario, range);
 	if (clash) return clash;
 
 	const plain = own.filter((b) => b.textOnly === null && b.sloppy === 2 && b.overtime === 0);
 	for (const bound of ['end', 'start'] as const)
 		for (const site of plain)
 			for (const iv of site.intervals ?? [])
-				if (bound === 'end' ? iv.end === from : iv.start === to)
-					return extend(ctx, site, iv, bound, bound === 'end' ? to : from);
+				if (bound === 'end' ? iv.end === from : iv.start === to) {
+					const ops = extend(ctx, site, iv, bound, bound === 'end' ? to : from);
+					// A comment inside the dates would go: the days get a line of their own then.
+					if (isRefused(ops) || ops.every((op) => !hasComment(ctx, op))) return ops;
+				}
 
 	const file = fileOf(ctx, block);
 	if (isRefused(file)) return file;
@@ -204,7 +223,7 @@ export function planAddBooking(ctx: EditContext, intent: IntentOf<'addBooking'>)
 	if (isRefused(ops)) return ops;
 	return readBefore(ctx, res.decl.header, pointOf(ops) ?? block)
 		? ops
-		: refused('reading-order', [res.decl.header]);
+		: refused('booking-person-later', [res.decl.header]);
 }
 
 export function planRemoveBooking(ctx: EditContext, intent: IntentOf<'removeBooking'>): IntentPlan {
@@ -212,21 +231,36 @@ export function planRemoveBooking(ctx: EditContext, intent: IntentOf<'removeBook
 	if (basedOn !== ctx.index.version) return refused('target-changed', [ref]);
 	const task = taskOf(ctx, intent.task);
 	if (isRefused(task)) return task;
+	let known = false;
 	for (const site of ctx.index.bookings) {
 		const i = site.intervals?.findIndex((iv) => sameRange(iv.at, ref)) ?? -1;
 		if (i < 0 && !sameRange(site.statement, ref)) continue;
 		if (site.textOnly)
 			return refused('text-only', [site.statement], { textOnly: site.textOnly.reason });
-		if (site.task !== task.id) break;
+		if (site.task !== task.id) {
+			known = true;
+			break;
+		}
 		const file = fileOf(ctx, site.statement);
 		if (isRefused(file)) return file;
 		const items = (site.intervals ?? []).map((iv) => iv.at);
+		// TaskJuggler ends a block comment at the last mark of its line, so joined lines could lose
+		// what is between two of them.
+		if (i >= 0 && items.length > 1 && blockComments(file, site.statement) > 1)
+			return refused('unsupported-form', [site.statement]);
 		const ops = (i >= 0 && removeListItems(file, items, [i])) || [
 			removeStatement(file, site.statement),
 		];
 		return ops.map((op) => ({ ...op, opaque: [site.statement] }));
 	}
-	return refused('unknown-target', [ref]);
+	// The version is the index's, so the range was carried here from an older one (edits-rebase.ts).
+	return refused(known ? 'unknown-target' : 'target-changed', [ref]);
+}
+
+/** Block comments on the lines a statement is on. */
+function blockComments(file: TjpFile, st: SourceRange): number {
+	const from = file.text.lineAt(st.from).from;
+	return file.text.sliceString(from, file.text.lineAt(st.to).to).split('/*').length - 1;
 }
 
 export const BOOKING_HANDLERS: {
@@ -236,3 +270,6 @@ export const BOOKING_HANDLERS: {
 	addBooking: { plan: planAddBooking },
 	removeBooking: { plan: planRemoveBooking },
 };
+
+// Not in apply.ts's list: the views that record work load this module (addHandlers).
+addHandlers(BOOKING_HANDLERS);

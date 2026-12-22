@@ -15,6 +15,7 @@ import { createWorkspace } from '../../workspace/workspace';
 import { buildIndex, type BookingSite, type SymbolIndex } from '../index';
 import { syntaxIssues } from '../tree';
 import { applyIntent } from './apply';
+import './bookings';
 import { linkCorpora } from './links-testing';
 import { textsAfter } from './testing';
 import type { EditIntent, IntentOf, RefusalReason } from './types';
@@ -104,7 +105,8 @@ const EXPECTED: ReadonlySet<string> = new Set<RefusalReason | 'already-set'>([
 	'text-only',
 	'macro-in-body',
 	'syntax-error',
-	'reading-order',
+	'booking-person-later',
+	'booking-outside-group',
 	'shared-declaration',
 	'unsupported-form',
 	'unknown-target',

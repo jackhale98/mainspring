@@ -17,6 +17,7 @@ import { createTimeZoneHost } from '../../../engine/timezone';
 import { createWorkspace, type WorkspaceSnapshot } from '../../workspace/workspace';
 import { buildIndex, type SymbolIndex } from '../index';
 import { applyIntent } from './apply';
+import './bookings';
 import { HERE, REFUSED, record } from './bookings-testing';
 import { textsAfter } from './testing';
 import type { EditIntent } from './types';

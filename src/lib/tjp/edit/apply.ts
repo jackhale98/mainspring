@@ -39,7 +39,6 @@ import { formatFile as formatChanges, type FormatOptions } from '../format';
 import type { SymbolIndex } from '../index';
 import { syntaxIssues } from '../tree';
 import { ALLOCATION_HANDLERS } from './allocation';
-import { BOOKING_HANDLERS } from './bookings';
 import { WORKING_HOURS_HANDLERS } from './calendar';
 import { LEAVE_HANDLERS } from './calendar-leaves';
 import { CUSTOM_ATTR_HANDLERS } from './custom-attr';
@@ -90,8 +89,11 @@ interface AnyHandler {
 }
 export type IntentHandlers = { readonly [K in Exclude<IntentType, 'format'>]?: IntentHandler<K> };
 
-/** One handler per intent type; T11a to T11d add theirs. `format` goes through `formatFile`. */
-export const HANDLERS: IntentHandlers = {
+/**
+ * One handler per intent type; T11a to T11d add theirs. `format` goes through `formatFile`. Recording
+ * work is only offered by a view that loads later, so its handlers come with it (`addHandlers`).
+ */
+export const HANDLERS: { -readonly [K in keyof IntentHandlers]: IntentHandlers[K] } = {
 	...DEPENDENCY_HANDLERS,
 	...ALLOCATION_HANDLERS,
 	...RESOURCE_TREE_HANDLERS,
@@ -106,8 +108,12 @@ export const HANDLERS: IntentHandlers = {
 	...INCLUDE_HANDLERS,
 	...FILE_MOVE_HANDLERS,
 	...CUSTOM_ATTR_HANDLERS,
-	...BOOKING_HANDLERS,
 };
+
+/** Adds the handlers of a module that loads after the first view; adding them again changes nothing. */
+export function addHandlers(more: IntentHandlers): void {
+	Object.assign(HANDLERS, more);
+}
 
 let seq = 0;
 const session = Math.random().toString(36).slice(2, 8);

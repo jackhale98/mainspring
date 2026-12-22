@@ -5,6 +5,7 @@
 // first call only.
 import { describe, expect, it } from 'vitest';
 import type { EditIntent, IntentOf, SourceRange } from '../tjp/edit/types';
+import '../tjp/edit/bookings';
 import type { SymbolIndex } from '../tjp/index';
 import { changesIds, ID_CHANGES, prepare } from './edits-plan';
 import { KEEP, Kept, rebase, rebaser, subjectsOf } from './edits-rebase';

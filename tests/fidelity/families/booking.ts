@@ -11,6 +11,7 @@ import { insertZone, lineEndOf, rg, type Facts, type StmtF, type TaskF } from '.
 import type { Rng } from '../gen/rng';
 import type { Change, Drawn, Family, Region } from './types';
 import { isLeaf, leafResources, own } from './util';
+import '../../../src/lib/tjp/edit/bookings';
 
 const NOW = '2026-01-19-09:00';
 const DAY = 86400;

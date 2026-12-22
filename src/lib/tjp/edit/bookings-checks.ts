@@ -4,14 +4,14 @@
  * each checked against native tj3; `planAddBooking` (bookings.ts) runs them before it writes one.
  * The message ids are TaskJuggler's:
  *
- * - The person: `booking-group` (`booking_group`, `booking_resource_not_leaf`), `reading-order` when
- *   declared after the task's booking would be read (`resource_id_expected`).
+ * - The person: `booking-group` (`booking_group`, `booking_resource_not_leaf`), `booking-person-later`
+ *   when declared after the task's booking would be read (`resource_id_expected`).
  * - The task: `booking-container` (`booking_no_leaf`, `container_booking`), `booking-milestone`
- *   (`booking_milestone`, `milestone_booking`; also a task TaskJuggler takes for a milestone),
+ *   (`booking_milestone`, `milestone_booking`),
  *   `booking-alap` (`booking_forward_only`, `alap_booking`) unless it is `scheduled` or only its dates,
  *   `booking-effort-set` (`bookings_and_effort`), `booking-no-end` (`task_underspecified`,
  *   `not_scheduled`: a booking keeps a task without size or end from being a milestone, and nothing
- *   says when it ends).
+ *   says when it ends; also a task TaskJuggler only takes for a milestone, being without both).
  * - The scenario: `inherits-bookings` below the tracking scenario (`no_own_task_booking`).
  * - The days: `booking-outside` (`interval_start_in_range`, `interval_end_in_range`),
  *   `booking-resolution` (`misaligned_date`, `iv_duration_not_aligned`), `invalid-value`
@@ -19,9 +19,12 @@
  *   ends after it is no record of work done, so it is refused as well), `booking-overlap`
  *   (`booking_conflict`), `booking-before-start` (`start_after_end`: work that fulfils the effort
  *   ends the task, before its own `start`. Whether it does needs the schedule, and otherwise the
- *   work lies outside the task's bar, so work that is over by then is always refused).
+ *   work lies outside the task's bar, so work that is over by then is always refused),
+ *   `booking-outside-group` (`task_start_in_parent`, `task_end_in_parent`: a group with both its dates).
  *
- * All of them are read in the booking's own scenario: TaskJuggler copies no booking to another one.
+ * All of them are read in the booking's own scenario, and those of the task and its dates also in the
+ * scenarios that take their bookings from it: the leaves below the tracking scenario, each from its
+ * parent (`findBookings`, TaskScenario.rb:2747). No other scenario gets a booking from another one.
  *
  * What a macro may write is refused where it could clash: a booking of the same person that cannot
  * be read is `text-only`, a macro call in a body whose macro says `booking` is `macro-in-body`. Dates
@@ -45,22 +48,12 @@ import {
 	type Interval,
 	type TjDate,
 } from '../values';
+import { planned, scenarioChain } from './bookings-direction';
 import { dependentsOf } from './dep-anchors';
 import { isMilestone, taskState, topScenario } from './dep-graph';
 import { checkBodyMacros } from './lists';
 import { isContainer } from './task-attrs-checks';
 import { refused, type EditContext, type Refused } from './types';
-
-const scenarioParent = (index: SymbolIndex, id: string): string | null =>
-	index.scenarios.find((s) => s.id === id)?.parent ?? null;
-
-/** `id` and the scenarios above it, nearest first. */
-function scenarioChain(index: SymbolIndex, id: string): string[] {
-	const out: string[] = [];
-	for (let s: string | null = id; s !== null && !out.includes(s); s = scenarioParent(index, s))
-		out.push(s);
-	return out;
-}
 
 /** The project's last `trackingscenario`, which decides (TjpSyntaxRules.rb:3421). */
 const trackingSite = (index: SymbolIndex): AttrSite | null =>
@@ -93,10 +86,23 @@ export function checkScenario(ctx: EditContext, scenario: string | null): string
 	const reason = site.textOnly?.reason;
 	if (reason && reason !== 'opaque')
 		return refused('text-only', [site.statement], { textOnly: reason });
+	return inherits(ws, index, id) ? refused('inherits-bookings', [site.statement]) : id;
+}
+
+/** Whether a scenario takes its bookings from its parent (TjpSyntaxRules.rb:3428, only leaves). */
+function inherits(ws: WorkspaceSnapshot, index: SymbolIndex, id: string): boolean {
 	const tracking = trackingOf(ws, index);
-	return tracking !== null && scenarioChain(index, id).slice(1).includes(tracking)
-		? refused('inherits-bookings', [site.statement])
-		: id;
+	return (
+		tracking !== null &&
+		!index.scenarios.some((s) => s.parent === id) &&
+		scenarioChain(index, id).slice(1).includes(tracking)
+	);
+}
+
+/** The scenarios a booking of `id` counts in: its own, and those that inherit it. */
+export function scenariosOf({ ws, index }: EditContext, id: string): string[] {
+	const below = index.scenarios.filter((s) => s.parent === id && inherits(ws, index, s.id));
+	return [id, ...below.map((s) => s.id)];
 }
 
 const inside = (r: SourceRange, o: SourceRange): boolean =>
@@ -121,17 +127,14 @@ export function checkTask(ctx: EditContext, sym: TaskSymbol, scenario: string): 
 	if (isContainer(ctx, sym)) return refused('booking-container', at);
 	const { ws, index } = ctx;
 	const { state } = taskState(ws, index, sym.id, scenario);
-	if (isMilestone(state, false)) return refused('booking-milestone', at);
+	if (isMilestone(state, false))
+		return refused(state.milestone ? 'booking-milestone' : 'booking-no-end', at);
+	if (!planned(ctx, sym, scenario, state)) return refused('booking-alap', at);
 	const chain = scenarioChain(index, scenario);
 	const own = (keywords: readonly string[]): AttrSite[] =>
 		sym.attrs.filter(
 			(a) => keywords.includes(a.keyword) && (a.scenario === null || chain.includes(a.scenario)),
 		);
-	// A task that is only its two dates counts as scheduled before its bookings are read
-	// (TaskScenario.rb:121).
-	const fixed = state.start && state.end && !state.sizing && state.allocs.length === 0;
-	if (!state.forward && !fixed && own(['scheduled']).length === 0)
-		return refused('booking-alap', at);
 	const effort = own(['effortdone', 'effortleft']);
 	if (effort.length > 0)
 		return refused(
@@ -226,21 +229,62 @@ export function statusDate(index: SymbolIndex): number | null {
 	return site ? dateOf(index, site) : null;
 }
 
-/** `booking-before-start` when [from, to) is over before the task's own `start` in `scenario`. */
+interface OwnDates {
+	readonly start: number | null;
+	readonly end: number | null;
+	readonly at: readonly SourceRange[];
+}
+
+/** The dates a task writes in `scenario`: `start`, `end` and `period`, the last of each. */
+function datesOf({ ws, index }: EditContext, sym: TaskSymbol, scenario: string): OwnDates {
+	const chain = scenarioChain(index, scenario);
+	let start: number | null = null;
+	let end: number | null = null;
+	const at: SourceRange[] = [];
+	for (const a of sym.attrs) {
+		if (a.scenario !== null && !chain.includes(a.scenario)) continue;
+		if (a.keyword === 'start') start = dateOf(index, a);
+		else if (a.keyword === 'end') end = dateOf(index, a);
+		// The index keeps a `period` as text only ('opaque'), whatever it says.
+		else if (a.keyword === 'period' && a.value && a.textOnly?.reason === 'opaque') {
+			const text = ws.files.get(a.value.file)?.text.sliceString(a.value.from, a.value.to) ?? '';
+			const c = index.contextAt(a.statement.file, a.statement.from);
+			const iv = parseInterval(text);
+			const r = iv.ok && !c.unknown.has('zone') ? resolveInterval(iv.value, c) : null;
+			[start, end] = r?.ok ? r.value : [null, null];
+		} else continue;
+		at.push(a.statement);
+	}
+	return { start, end, at };
+}
+
+/** `booking-before-start` when [from, to) is over before the task's own start in `scenario`. */
 export function checkStart(
 	ctx: EditContext,
 	sym: TaskSymbol,
 	scenario: string,
 	to: number,
 ): Refused | null {
-	const chain = scenarioChain(ctx.index, scenario);
-	const site = sym.attrs
-		.filter((a) => a.keyword === 'start' && (a.scenario === null || chain.includes(a.scenario)))
-		.pop();
-	const start = site ? dateOf(ctx.index, site) : null;
-	return site && start !== null && to <= start
-		? refused('booking-before-start', [site.statement])
-		: null;
+	const { start, at } = datesOf(ctx, sym, scenario);
+	return start !== null && to <= start ? refused('booking-before-start', at) : null;
+}
+
+/** `booking-outside-group` when [from, to) leaves the fixed dates of a group the task is in. */
+export function checkGroups(
+	ctx: EditContext,
+	sym: TaskSymbol,
+	scenario: string,
+	[from, to]: readonly [number, number],
+): Refused | null {
+	for (let up = sym.parent; up !== null;) {
+		const group = ctx.index.tasks.get(up);
+		if (!group) return null;
+		const { start, end, at } = datesOf(ctx, group, scenario);
+		if (start !== null && end !== null && (from < start || to > end))
+			return refused('booking-outside-group', at);
+		up = group.parent;
+	}
+	return null;
 }
 
 /** Whether a site counts in `scenario`, unprefixed statements in the top one. */

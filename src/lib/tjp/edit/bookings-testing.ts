@@ -59,6 +59,25 @@ const c = (
 	intent?: Partial<Add>,
 ): RefusedCase => ({ name, reason, says, files, ...(intent ? { intent } : {}) });
 
+/** A record in the tracking scenario that only the scenario below it, which inherits it, refuses. */
+const below = (name: string, reason: RefusalReason, says: string, body: string): RefusedCase =>
+	c(name, reason, says, on(body, '', project('trackingscenario actual') + PEOPLE), {
+		scenario: 'actual',
+	});
+const inGroup = (
+	name: string,
+	dates: string,
+	says: string,
+	intent: Partial<Add> = {},
+): RefusedCase =>
+	c(
+		name,
+		'booking-outside-group',
+		says,
+		`${HEAD}task g "G" { ${dates} task a "A" { ${EFFORT} ${HERE} } }\n`,
+		{ task: 'g.a', ...intent },
+	);
+
 export const REFUSED: readonly RefusedCase[] = [
 	c('a group', 'booking-group', 'booking_group', on(EFFORT), { resource: 'team' }),
 	c(
@@ -69,7 +88,7 @@ export const REFUSED: readonly RefusedCase[] = [
 	),
 	c(
 		'a person declared after the task',
-		'reading-order',
+		'booking-person-later',
 		'resource_id_expected',
 		on('duration 5d', 'resource zoe "Zoe"\n'),
 		{ resource: 'zoe' },
@@ -87,8 +106,8 @@ export const REFUSED: readonly RefusedCase[] = [
 		on('', 'supplement task a { task b "B" { duration 1d } }\n'),
 	),
 	c('a milestone', 'booking-milestone', 'booking_milestone', on('milestone start 2026-01-05')),
-	c('a task with only a start', 'booking-milestone', 'task_underspecified', on('start 2026-01-05')),
-	c('an empty task', 'booking-milestone', 'task_underspecified', on('')),
+	c('a task with only a start', 'booking-no-end', 'task_underspecified', on('start 2026-01-05')),
+	c('an empty task', 'booking-no-end', 'task_underspecified', on('')),
 	c(
 		'a task that something waits for, without an end',
 		'booking-no-end',
@@ -138,6 +157,34 @@ export const REFUSED: readonly RefusedCase[] = [
 		on(EFFORT, '', project('trackingscenario plan') + PEOPLE),
 		{ scenario: 'late' },
 	),
+	below(
+		'its end below the tracking scenario',
+		'booking-alap',
+		'booking_forward_only',
+		`${EFFORT} late:end 2026-02-20`,
+	),
+	below(
+		'effort left below the tracking scenario',
+		'booking-effort-set',
+		'bookings_and_effort',
+		`start 2026-01-05 ${EFFORT} late:effortleft 5d`,
+	),
+	below(
+		'a later start below the tracking scenario',
+		'booking-before-start',
+		'start_after_end',
+		'effort 2d allocate ana late:start 2026-01-12',
+	),
+	inGroup('before the group', 'period 2026-01-12 - 2026-02-20', 'task_start_in_parent'),
+	inGroup(
+		'before the group, by its dates',
+		'end 2026-02-20 start 2026-01-12',
+		'task_start_in_parent',
+	),
+	inGroup('after the group', 'period 2026-01-05 - 2026-01-10', 'task_end_in_parent', {
+		start: '2026-01-12',
+		end: '2026-01-14',
+	}),
 	c(
 		'partly recorded on the task',
 		'booking-overlap',

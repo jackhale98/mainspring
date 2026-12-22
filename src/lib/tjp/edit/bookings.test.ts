@@ -6,6 +6,7 @@ import { createTimeZoneHost } from '../../../engine/timezone';
 import { createWorkspace } from '../../workspace/workspace';
 import { buildIndex } from '../index';
 import { applyEdit, applyIntent, undoEdit } from './apply';
+import './bookings';
 import { bookingScenario } from './bookings-checks';
 import { HEAD, REFUSED, record } from './bookings-testing';
 import { setup, textsAfter } from './testing';
@@ -132,6 +133,12 @@ describe('addBooking: next to a booking there is', () => {
 		expect(got).toBe(there + line('2026-01-06 - 2026-01-07'));
 	});
 
+	it('gives the days a line of their own when moving a date would take a comment with it', () => {
+		const there = '  booking ana 2026-01-07 /* half */ +2d { sloppy 2 }\n';
+		const got = recorded(there, '2026-01-06', '2026-01-07');
+		expect(got).toBe(there + line('2026-01-06 - 2026-01-07'));
+	});
+
 	it('leaves days alone that are recorded on the task already', () => {
 		const there = line('2026-01-05 - 2026-01-09');
 		expect(recorded(there, '2026-01-05', '2026-01-09')).toBe('noop already-set');
@@ -163,6 +170,18 @@ describe('addBooking: refusals', () => {
 		expect(why(macro + other('${done}'))).toMatchObject({ reason: 'macro-in-body' });
 		expect(why(macro + other('${n}')).status).toBe('edit');
 		expect(why(plan(EFFORT + '  ${nobody}\n'))).toMatchObject({ reason: 'macro-in-body' });
+	});
+
+	it('allows what only a scenario that does not take the record refuses, and a group with a start', () => {
+		const body = `${EFFORT}  late:end 2026-02-20\n`;
+		expect(why(plan(body), { scenario: 'actual' }).status).toBe('edit');
+		const tracked = HEAD.replace('  now', '  trackingscenario plan\n  now');
+		const text = `${tracked}task a "A" {\n${EFFORT}}\n`;
+		// `actual` has a scenario below it, so TaskJuggler lets it have bookings of its own.
+		expect(why(text, { scenario: 'actual' }).status).toBe('edit');
+		expect(why(text, { scenario: 'late' })).toMatchObject({ reason: 'inherits-bookings' });
+		const group = `${HEAD}task g "G" {\n  start 2026-01-12\n  task a "A" {\n${EFFORT}}\n}\n`;
+		expect(why(group, { task: 'g.a' }).status).toBe('edit');
 	});
 
 	it('a purge of the bookings, a task that is not there, text that is no date', () => {
@@ -230,6 +249,27 @@ describe('removeBooking', () => {
 		expect(textsAfter(s.snap, go('a'))['plan.tjp']).not.toContain('booking');
 		expect(go('b')).toMatchObject({ reason: 'unknown-target' });
 		expect(go('a', s.index.version - 1)).toMatchObject({ reason: 'target-changed' });
+		// A range carried here from an older version, of a booking that has changed since.
+		const moved = { ...booking, to: booking.to - 2 };
+		expect(
+			applyIntent(s.snap, s.index, {
+				type: 'removeBooking',
+				task: 'a',
+				booking: moved,
+				basedOn: s.index.version,
+			}),
+		).toMatchObject({ reason: 'target-changed' });
+	});
+
+	it('leaves lines alone whose block comments would join and hide the rest', () => {
+		const s = setup(
+			plan(`${EFFORT}  booking ana /* w */ 2026-01-05 ,\n    2026-01-07 { sloppy 2 } /* c */\n`),
+		);
+		const booking = s.index.bookings[0]?.intervals?.[1]?.at;
+		if (!booking) throw new Error('no booking');
+		const basedOn = s.index.version;
+		const intent = { type: 'removeBooking', task: 'a', booking, basedOn } as const;
+		expect(applyIntent(s.snap, s.index, intent)).toMatchObject({ reason: 'unsupported-form' });
 	});
 
 	it('refuses one written with a macro', () => {

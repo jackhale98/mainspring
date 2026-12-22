@@ -113,6 +113,24 @@ describe('addAllocation', () => {
 	});
 });
 
+describe('allocating to a task with recorded work', () => {
+	const HEAD =
+		'project p "P" 2026-01-05 +3m {\n  timezone "UTC"\n  now 2026-01-14\n}\nresource a "A"\n';
+	const go = (dates: string, task: string): string => {
+		const s = setup(
+			`${HEAD}task g "G" {\n  task t "T" {\n    ${dates}\n    booking a 2026-01-05 { sloppy 2 }\n  }\n}\n`,
+		);
+		const r = applyIntent(s.snap, s.index, { type: 'addAllocation', task, resource: 'a' });
+		return r.status === 'edit' ? 'edit' : r.reason;
+	};
+	it('is refused where only its two dates let it have any, also through its group', () => {
+		expect(go('start 2026-01-05\n    end 2026-01-20', 'g.t')).toBe('booking-alap');
+		expect(go('start 2026-01-05\n    end 2026-01-20', 'g')).toBe('booking-alap');
+		expect(go('end 2026-01-20\n    start 2026-01-05', 'g.t')).toBe('edit');
+		expect(go('start 2026-01-05\n    end 2026-01-20\n    scheduled', 'g.t')).toBe('edit');
+	});
+});
+
 describe('removeAllocation', () => {
 	it('removes the item or the statement, across declaration and supplements', () => {
 		const plan =

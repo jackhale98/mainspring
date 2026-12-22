@@ -27,7 +27,8 @@
  *   itself, or for a container a leaf declared after the removed item, which inherited it) and
  *   allocating to a task TaskJuggler would otherwise make a milestone when that leaves it
  *   underspecified (dep-graph.ts `isUnderspecified`: neither a start nor an end, or only one while
- *   a dependency waits on the other) are refused (`conflicting-attribute`).
+ *   a dependency waits on the other) are refused (`conflicting-attribute`). Allocating to a task with
+ *   recorded work that has only its dates, planned backwards, is `booking-alap` (bookings-direction.ts).
  *
  * All four change list items, so they are refused in shared files (15.16).
  */
@@ -35,6 +36,7 @@ import { compareParseOrder } from '../../workspace/include-order';
 import type { AllocationSite, AttrSite, ResourceId, SourceRange, TaskSymbol } from '../index';
 import { isId } from '../values';
 import type { IntentHandlers } from './apply';
+import { checkAllocated } from './bookings-direction';
 import { dependentsOf, isUnderspecified } from './dep-anchors';
 import { isMilestone, stateReader, taskState, topScenario } from './dep-graph';
 import { rangeKey, unprefixed } from './deps-links';
@@ -212,7 +214,7 @@ function reshape(
 		if (remove.length === 0) return noop('already-set');
 		return effortLeft(ctx, own, remove, null) ?? removeOwn(ctx, remove);
 	}
-	const lost = milestoneLost(ctx, own);
+	const lost = milestoneLost(ctx, own) ?? checkAllocated(ctx, own.task);
 	if (lost) return lost;
 	const survivor = [...own.sites]
 		.reverse()

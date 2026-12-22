@@ -197,16 +197,20 @@ export const refusalStrings = {
 	'inherits-bookings':
 		'This scenario takes its recorded work from the scenario it is based on. Record it there.',
 	'booking-group': 'Work is recorded for a person, not for a group.',
+	'booking-person-later':
+		'This person is declared after the task, and TaskJuggler reads a plan from top to bottom. Move the person above the tasks first.',
 	'booking-container': 'This task has subtasks. Record the work on one of them.',
 	'booking-milestone': 'A milestone has no work to record.',
 	'booking-alap':
-		'This task is planned backwards from its end, and TaskJuggler records no work on such a task.',
+		'This task is planned backwards from its end, and TaskJuggler records no work on such a task. Set its scheduling to “As soon as possible” first.',
 	'booking-effort-set':
 		'This task already says how much effort is done or left. Remove that first, then record the work.',
 	'booking-no-end': 'Give the task an effort or an end first, then record the work.',
 	'booking-overlap': 'Work is already recorded for this person at that time.',
 	'booking-future': 'Work can only be recorded up to the status date.',
 	'booking-before-start': 'That is before the start date of the task. Move the start first.',
+	'booking-outside-group':
+		'Those days are outside the fixed dates of the group this task is in. Change those dates first.',
 	'booking-outside': 'Those days are outside the project.',
 	'booking-resolution': 'Those times do not fit the time steps of the plan.',
 } as const satisfies Record<RefusalReason, string>;

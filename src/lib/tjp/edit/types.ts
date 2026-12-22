@@ -212,7 +212,9 @@ export type EditIntent =
 	/**
 	 * Records work: `resource` worked on `task` from `start` to `end` (exclusive), in their working
 	 * hours. `start` is a date, `end` a date or `+2d` (days of the calendar). `scenario`: null for the
-	 * top one; the plan's tracking scenario is `bookingScenario` (bookings-checks.ts).
+	 * top one; the plan's tracking scenario is `bookingScenario` (bookings-checks.ts). The planner
+	 * knows a status date only from the text: without a `now` there, and for days with no working time,
+	 * which would book nothing, the caller refuses from the schedule (lib/tracking/record.ts).
 	 */
 	| {
 			type: 'addBooking';
@@ -266,6 +268,8 @@ export type RefusalReason =
 	| 'inherits-bookings'
 	/** The person is a group. */
 	| 'booking-group'
+	/** The person is declared after the place in the task where the booking goes. */
+	| 'booking-person-later'
 	/** The task has subtasks. */
 	| 'booking-container'
 	| 'booking-milestone'
@@ -281,6 +285,8 @@ export type RefusalReason =
 	| 'booking-future'
 	/** All of it before the task's own `start`. */
 	| 'booking-before-start'
+	/** Outside the fixed dates of a group the task is in. */
+	| 'booking-outside-group'
 	/** Outside the project's dates. */
 	| 'booking-outside'
 	/** Not on the plan's timing resolution. */
