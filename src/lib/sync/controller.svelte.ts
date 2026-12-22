@@ -168,8 +168,10 @@ export class Controller implements SyncController {
 		let out: T | null = null;
 		const { core } = this;
 		await core.run(async () => {
-			const waits = core.queue.length > 0 || core.stored || core.conflict || core.base.merge;
-			if (!waits && (await core.flushed())) out = await f(core.base);
+			// A merge with nothing left to write waits for nothing (`merging`), and stays behind.
+			const merge = core.merging() || core.base.merge?.pending;
+			const waits = core.queue.length > 0 || core.stored || core.conflict || merge;
+			if (!waits && (await core.flushed())) out = await f({ ...core.base, merge: null });
 			return { kind: 'cancelled' };
 		});
 		return out;

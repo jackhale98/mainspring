@@ -1409,7 +1409,9 @@ For a plan on GitHub. The user agreed to have this before Phase 5; the design be
 **As built** (2026-12-22). A past version closes the plan it is of, as opening any plan does: its text and changes are kept, its
 undo history is not. A new branch keeps the history, and the branch it left stays on the device as its last
 commit has it. Making one waits for a sync under way and is refused while commits are queued or a conflict or a merge
-is open. A version whose main file had another name, or that is not UTF-8, can be read but not brought back. The code is
+is open. Restoring changes only the plan's own files: another `.tjp` in the
+folder, and a file that neither text includes, stay as they are. A file that it adds is not taken away by Undo, and the
+message names it. A version whose main file had another name, or that is not UTF-8, can be read but not brought back. The code is
 `state/plan-versions.ts`, `storage/github/versions.ts`, `sync/PlanLists.svelte` and `sync/VersionBar.svelte`.
 
 Two endpoints join the table in ADR-0019 #3: `GET /repos/{o}/{r}/commits` (with `sha` and `path`) and

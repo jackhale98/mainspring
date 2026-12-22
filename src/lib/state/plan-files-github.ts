@@ -74,11 +74,15 @@ export const sameRepoFolder = (a: Location, b: GitHubLocation): boolean =>
 export const whereOf = (loc: Pick<GitHubLocation, 'repo' | 'dir'>): string =>
 	loc.dir === '' ? loc.repo : `${loc.repo}/${loc.dir}`;
 
-/** Opens a repository folder (module comment). */
+/**
+ * Opens a repository folder (module comment). `still`, asked after the read: whether it may still open
+ * over what is open now.
+ */
 export async function openGitHubFolder(
 	h: PlanFilesHost,
 	loc: GitHubLocation,
 	choose: ChoosePlan = asking(h),
+	still: () => boolean = () => true,
 ): Promise<GitHubOpen> {
 	if (locationProblem(loc) !== null) {
 		return { kind: 'failed', error: storageError('not-found', 'open-github: bad location') };
@@ -96,6 +100,7 @@ export async function openGitHubFolder(
 	} catch (e) {
 		return { kind: 'failed', error: errorOf(e) };
 	}
+	if (!still()) return { kind: 'cancelled' };
 	const plans = planEntries(base.files.keys());
 	if (plans.length === 0) return { kind: 'no-plan' };
 	const where = whereOf(loc);

@@ -11,6 +11,7 @@ const failed: Partial<Record<StorageErrorKind, string>> & { readonly default: st
 	permission: 'This account cannot do that in this repository.',
 	'rate-limited': 'GitHub is limiting requests for now. Try again in a few minutes.',
 	quota: 'This browser has no room left to keep another plan.',
+	'not-owner': 'Another tab took over this plan. Open it here again, then try once more.',
 	default: 'That did not work. Try again.',
 };
 
@@ -33,6 +34,7 @@ export const versionStrings = {
 			empty: 'Type a name.',
 			name: 'A branch name cannot have spaces or any of ~ ^ : ? * [ \\, two dots in a row, or a slash or dot at its ends.',
 			exists: 'There is already a branch with this name.',
+			prefix: 'GitHub cannot have both a branch and others under its name, like “a” and “a/b”.',
 			busy: 'Something is still waiting to be sent or merged. Finish that first, then make the branch.',
 		},
 		now: (name: string) => `Now on the branch ${name}.`,
@@ -41,7 +43,7 @@ export const versionStrings = {
 		newTab: '(opens in a new tab)',
 	},
 	versions: {
-		hint: 'Every commit that changed this plan. Opening one does not change yours.',
+		hint: 'The commits that changed this plan’s folder. Opening one does not change your plan.',
 		none: 'There are no commits for this plan yet.',
 		older: 'Show older versions',
 		open: 'Open now',
@@ -69,8 +71,12 @@ export const versionStrings = {
 		noChanges: 'This commit changed no text of the plan.',
 	},
 	undoLabel: (subject: string) => `Bring back “${subject}”`,
-	brought: (subject: string) =>
-		`Brought back “${subject}”. Undo takes it away again. Commit to keep it on GitHub.`,
+	/** `added`: files the plan did not have, which Undo leaves there. */
+	brought: (subject: string, added: readonly string[]) =>
+		added.length === 0
+			? `Brought back “${subject}”. Undo takes it away again. Commit to keep it on GitHub.`
+			: `Brought back “${subject}”, with ${added.join(', ')} added. Undo does not remove added files. Commit to keep it on GitHub.`,
+	elsewhere: 'Another tab has this plan open, so the version was not brought back.',
 	same: 'Your plan already has the text of that version.',
 	clash: (paths: readonly string[]) =>
 		`Not brought back: ${paths.join(', ')} differs from a file of your plan only in upper and lower case.`,

@@ -228,6 +228,13 @@ export class MergeFlow {
 		if (!c.stored) return;
 		const m = await this.#merge(c.d.workspace.snapshot(), c.stored.theirs.files);
 		c.live();
+		if (m.conflicts.length === 0) {
+			// The text changed so that nothing is in conflict any more: the next sync takes theirs.
+			await c.setStored(null);
+			c.conflict = null;
+			c.emit();
+			return;
+		}
 		this.#show(c.stored, m);
 	}
 

@@ -485,6 +485,8 @@ function route(f: FakeGitHub, c: Call): Api {
 			if (typeof ref !== 'string' || typeof sha !== 'string') return err(422, 'Invalid request.');
 			if (!/^refs\/[^/]+\/./.test(ref)) return err(422, 'Reference name must start with refs/.');
 			if (r.refs.has(ref)) return err(422, 'Reference already exists');
+			if ([...r.refs.keys()].some((x) => x.startsWith(`${ref}/`) || ref.startsWith(`${x}/`)))
+				return err(422, 'Reference update failed');
 			if (!r.commit(sha)) return err(422, 'Object does not exist');
 			r.setRef(ref, sha);
 			return ok(refJson(r, ref), 201);

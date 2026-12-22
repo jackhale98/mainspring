@@ -32,6 +32,7 @@
 	let name = $state('');
 	let nameProblem = $state('');
 	let field: HTMLInputElement | undefined = $state();
+	let newButton: HTMLButtonElement | undefined = $state();
 	const abort = new AbortController();
 	onMount(() => {
 		void load();
@@ -73,11 +74,21 @@
 		field?.focus();
 	}
 
+	async function cancel(): Promise<void> {
+		making = false;
+		await tick();
+		newButton?.focus();
+	}
+
 	async function make(e: SubmitEvent): Promise<void> {
 		e.preventDefault();
 		if (busy !== null) return;
 		const want = name.trim();
-		const bad = branchProblem(want, location.branch);
+		const bad = branchProblem(
+			want,
+			location.branch,
+			list?.items.map((b) => b.name),
+		);
 		if (bad) {
 			nameProblem = B.problem[bad];
 			field?.focus();
@@ -123,14 +134,16 @@
 			<p class="hint" id="{uid}-hint">{B.makeHint}</p>
 			<p class="problem" id="{uid}-problem" role="alert">{nameProblem}</p>
 			<div class="buttons">
-				<button type="button" onclick={() => (making = false)}>{B.cancel}</button>
+				<button type="button" onclick={cancel}>{B.cancel}</button>
 				<button type="submit" class="primary" aria-disabled={busy !== null ? 'true' : undefined}
 					>{busy === '' ? B.creating : B.create}</button
 				>
 			</div>
 		</form>
 	{:else if !app.readOnly}
-		<button type="button" class="wide" data-action="new-branch" onclick={ask}>{B.make}</button>
+		<button type="button" class="wide" data-action="new-branch" bind:this={newButton} onclick={ask}
+			>{B.make}</button
+		>
 	{/if}
 	{#if problem}
 		<p class="problem" role="alert">{problem}</p>

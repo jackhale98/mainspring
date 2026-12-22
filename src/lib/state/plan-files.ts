@@ -289,7 +289,9 @@ const same = (a: Uint8Array | undefined, b: Uint8Array): boolean =>
 /**
  * The open plan lives at `target` from now on, as `name`, with `synced` as its base (Save to…): it is
  * stored anew there (a new id, the views' preferences copied), the open workspace becomes that
- * plan's, and the browser copy goes once it has. Null when it worked, else the failure.
+ * plan's, and the browser copy goes once it has. Null when it worked, else the failure. When another
+ * plan opened or another tab took this one meanwhile, the plan at `target` stays kept (Save to… has
+ * written it there); `exact` (a new branch) takes it away again and answers `cancelled`.
  */
 export async function keepAt(
 	h: PlanFilesHost,
@@ -297,6 +299,7 @@ export async function keepAt(
 	target: FolderLocation | GitHubLocation,
 	name: string,
 	synced: SyncBase,
+	exact = false,
 ): Promise<SyncOutcome | null> {
 	const was = cur.where.from ?? cur.unstored?.from ?? { opened: true };
 	const from: StoredPlan['from'] = 'opened' in was ? { opened: true } : was;
@@ -311,8 +314,11 @@ export async function keepAt(
 		// The views' preferences go with the plan (as a sample's copy's do, plan-keeper.ts).
 		copyPlanPrefs(h.prefs(), h.key(), opening.key);
 		// The browser copy goes only once the open workspace is the new place's plan.
-		if (h.adopt(cur.ws, { ...opening, all: true }) && cur.storedId !== null) {
-			await k.remove(cur.storedId).catch(() => undefined);
+		if (h.adopt(cur.ws, { ...opening, all: true })) {
+			if (cur.storedId !== null) await k.remove(cur.storedId).catch(() => undefined);
+		} else if (exact) {
+			if (opening.stored) await k.remove(opening.stored.id).catch(() => undefined);
+			return { kind: 'cancelled' };
 		}
 	} catch (e) {
 		return failed(errorOf(e));

@@ -34,8 +34,12 @@
 		if (busy) return;
 		busy = true;
 		problem = '';
+		const was = past;
 		try {
 			await app.versions((m, h) => m[what](h));
+			// Still here: the plan did not open. Gone, the focus goes to the status, which says where one is.
+			if (app.past === was) problem = V.failed.default;
+			else document.querySelector<HTMLElement>('[data-testid="sync-status"]')?.focus();
 		} catch (e) {
 			problem = versionProblem(errorOf(e).kind);
 		} finally {
