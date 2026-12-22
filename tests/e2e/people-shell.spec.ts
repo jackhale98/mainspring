@@ -244,6 +244,7 @@ test.describe('the view switcher (desktop and tablet)', () => {
 			if (await radios.isVisible()) {
 				await expect(radios.getByRole('radio')).toHaveText([
 					'Gantt',
+					'Work',
 					'Workload',
 					'Resources',
 					'Calendar',
@@ -251,6 +252,7 @@ test.describe('the view switcher (desktop and tablet)', () => {
 			} else {
 				await expect(viewMenu(page).locator('option')).toHaveText([
 					'Gantt',
+					'Work',
 					'Workload',
 					'Resources',
 					'Calendar',

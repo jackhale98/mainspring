@@ -32,7 +32,7 @@
 		w.dragging !== null && percentFor(id as BoardColumn, w.dragging) !== null;
 </script>
 
-<div class="groups" class:columns data-scroller={columns ? undefined : ''}>
+<div class="groups" class:columns data-scroller={columns ? undefined : ''} data-work-list>
 	{#each w.groups as g (g.id)}
 		{@const shut = !columns && w.isShut(g.id)}
 		<section

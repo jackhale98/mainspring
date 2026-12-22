@@ -16,6 +16,7 @@ Status: **Accepted**, 2026-12-22 (user: "I agree with your recommendations", pha
    started, marked overdue, with "No progress recorded".
 2. **A move is one `complete` statement** through the `progress` action of the edit API: 100 for Done, 5 for In progress (95
    from Done), 0 for Not started. It writes 0 instead of removing the statement, or the reports would guess again.
+   A number typed or stepped to is written as it is; only the Gantt's drag snaps to 5.
    An engine test makes every move of two plans and finds the same schedule but for that value.
 3. **A milestone is reached or not.** The action takes 0 and 100 for one, and refuses anything between with a sentence.
 4. **Late is measured against the plan's status date** (`project.now` of the result), never the device's clock, so the

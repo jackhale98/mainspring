@@ -27,6 +27,15 @@ describe('focus helpers', () => {
 		expect(document.activeElement?.textContent).toBe('P');
 	});
 
+	it('finds a row of the Work view and its scroller', () => {
+		document.body.innerHTML = `<div data-work-list data-scroller><li><div class="head" data-key="task:a" tabindex="-1">W</div></li></div>`;
+		expect(focusRow('task:a')).toBe(true);
+		const scroller = document.querySelector<HTMLElement>('[data-scroller]')!;
+		document.querySelector('.head')!.getBoundingClientRect = () => ({ bottom: 700 }) as DOMRect;
+		keepRowClear('task:a', 400, document, 800);
+		expect(scroller.scrollTop).toBe(308);
+	});
+
 	it('scrolls the chart so that a row ends above the sheet', () => {
 		const root = grid();
 		const scroller = root.querySelector<HTMLElement>('.scroller');

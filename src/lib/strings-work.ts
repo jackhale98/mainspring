@@ -36,6 +36,9 @@ export const workStrings = {
 	/** An empty column or group that is shown. */
 	none: 'Nothing here',
 	waiting: 'Waiting for the schedule…',
+	noSchedule: 'This plan does not schedule yet. Plan health says what to fix.',
+	/** Over the groups while the newest text does not schedule. */
+	lastGood: 'Showing the last good schedule',
 	noTasks: 'No tasks yet. Add the first one in the Plan or the Gantt.',
 	noPeople:
 		'Nobody is in this plan yet. Add people, and book them on tasks, to see their work here.',

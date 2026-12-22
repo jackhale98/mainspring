@@ -7,8 +7,8 @@
 
 	Keys on a row: arrow up and down to the next row, Enter or Space opens it; on a wide board arrow left
 	and right go to the next column, and with Shift they move the card. A moved row keeps its place under
-	the finger as far as the list can scroll, and the focus goes with it (or to the heading of the shut
-	group it went into).
+	the finger as far as the list can scroll, and the focus goes with it: to the same part of the stepper,
+	else to the row, or to the heading of the shut group it went into.
 -->
 <script lang="ts">
 	import { onDestroy, tick, untrack, type Snippet } from 'svelte';
@@ -16,6 +16,7 @@
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { followPlan } from '../../lib/state/plan-follow';
 	import { workStrings as S } from '../../lib/strings-work';
+	import { percentFor } from '../../lib/work/items';
 	import { WORK_SEGMENTS } from '../../lib/work/prefs';
 	import { COLUMNS } from '../../lib/work/types';
 	import SegmentTabs from '../people/SegmentTabs.svelte';
@@ -63,7 +64,11 @@
 	/** Room for three columns. */
 	const columns = $derived(!phone && w.segment === 'board' && width >= 600);
 	const message = $derived.by(() => {
-		if (!w.result) return S.waiting;
+		if (app.emptyPlan) return S.noTasks;
+		if (!w.result) {
+			const status = app.run?.status;
+			return status === 'errors' || status === 'failed' ? S.noSchedule : S.waiting;
+		}
 		if (w.items.length === 0) return S.noTasks;
 		if (w.segment === 'mine') {
 			if (w.people.length === 0) return S.noPeople;
@@ -91,6 +96,7 @@
 			if (!held || !task) return;
 			const top = held.getBoundingClientRect().top;
 			const column = held.dataset['column'];
+			const part = active?.closest('.stepper') ? active.getAttribute('aria-label') : null;
 			void tick().then(() => {
 				const now = rowOf(task);
 				if (now?.dataset['column'] === column) return;
@@ -99,7 +105,10 @@
 					const scroller = now.closest<HTMLElement>('[data-scroller]');
 					if (columns) now.scrollIntoView({ block: 'nearest' });
 					else if (scroller) scroller.scrollTop += now.getBoundingClientRect().top - top;
-					if (lost) headOf(now)?.focus({ preventScroll: true });
+					const same = [...now.querySelectorAll<HTMLElement>('.stepper [aria-label]:enabled')].find(
+						(e) => part !== null && e.getAttribute('aria-label') === part,
+					);
+					if (lost) (same ?? headOf(now))?.focus({ preventScroll: true });
 				} else if (lost) {
 					const to = w.items.find((i) => i.task === task)?.column;
 					root?.querySelector<HTMLElement>(`[data-toggle="${to}"]`)?.focus({ preventScroll: true });
@@ -125,8 +134,9 @@
 			const at = COLUMNS.findIndex((c) => c === row.dataset['column']);
 			if (e.shiftKey) {
 				const item = w.items.find((i) => i.task === task);
+				let to = COLUMNS[at + side];
 				// A milestone has no In progress: it goes over it.
-				const to = COLUMNS[at + (item?.milestone ? 2 * side : side)];
+				if (item && to && percentFor(to, item) === null) to = COLUMNS[at + 2 * side];
 				if (item && to) void w.move(item, to);
 			} else {
 				for (let c = at + side; COLUMNS[c]; c += side) {
@@ -217,6 +227,7 @@
 		aria-labelledby={phone ? `work-tab-${w.segment}` : undefined}
 	>
 		{#if active}
+			{#if app.run?.outdated && !message}<p class="outdated" role="status">{S.lastGood}</p>{/if}
 			{#if message}
 				<p class="message" role="status">{message}</p>
 			{:else if w.segment === 'mine' && !w.person}
@@ -304,6 +315,14 @@
 		padding: var(--space-6) var(--gutter);
 		color: var(--color-text-muted);
 		text-align: center;
+	}
+	.outdated {
+		flex: none;
+		margin: 0;
+		padding: var(--space-2) var(--space-4);
+		border-block-end: 1px solid var(--color-gantt-border);
+		color: var(--color-text-muted);
+		font-size: var(--text-xs);
 	}
 	.keys {
 		flex: none;

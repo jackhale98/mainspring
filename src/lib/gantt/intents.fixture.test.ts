@@ -474,6 +474,11 @@ describe('R8 rename, R9 progress, add and delete', () => {
 				),
 			},
 		);
+		// A number a person typed stays as it is.
+		expectFiles(
+			{ type: 'progress', task: 'design.research', percent: 43, exact: true },
+			{ [PLAN]: patched(plan, '    complete 40\n', '    complete 43\n') },
+		);
 		expect(refusal({ type: 'progress', task: 'design', percent: 50 })).toBe('container');
 		// A milestone is reached or it is not (phase-5.md 5.1).
 		const gate = { type: 'progress', task: 'design.gate' } as const;

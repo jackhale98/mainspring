@@ -10,7 +10,7 @@
 	import { COLUMNS, type BoardColumn, type WorkItem } from '../../lib/work/types';
 	import Stepper from '../inspector/Stepper.svelte';
 	import Avatar from './Avatar.svelte';
-	import type { WorkState } from './work-state.svelte';
+	import { progressKey, type WorkState } from './work-state.svelte';
 
 	interface Props {
 		w: WorkState;
@@ -59,7 +59,7 @@
 		to === 'doing' && item.column === 'done' ? S.reopen : S.move[to];
 
 	// The presses of a burst send the value each reaches; the dispatcher makes them one edit.
-	const key = $derived(`work:complete:${item.task}`);
+	const key = $derived(progressKey(item.task));
 	let last: Promise<boolean> = Promise.resolve(false);
 	function press(total: number, base: number): void {
 		last = w.record(item.task, base + total, key);
@@ -67,6 +67,11 @@
 	async function end(): Promise<boolean> {
 		w.flush(key);
 		return last;
+	}
+	// The details show the app's selected task, and another view may have selected one since.
+	function details(open: () => void): void {
+		w.select(item.task);
+		open();
 	}
 	async function type(text: string): Promise<boolean> {
 		const n = Number(text.trim());
@@ -93,6 +98,7 @@
 	<!-- svelte-ignore a11y_click_events_have_key_events (WorkView handles the keys of every row) -->
 	<div
 		class="head"
+		data-key="task:{item.task}"
 		role="button"
 		tabindex={stop ? 0 : -1}
 		aria-expanded={open}
@@ -114,7 +120,7 @@
 			{#if card && people.length > 0}
 				<span class="who">
 					{#each people.slice(0, 3) as p (p.id)}<Avatar person={p} />{/each}
-					{#if people.length > 3}<span>+{people.length - 3}</span>{/if}
+					{#if people.length > 3}<span aria-hidden="true">+{people.length - 3}</span>{/if}
 					<span class="sr-only">{people.map((p) => p.name).join(', ')}</span>
 				</span>
 			{/if}
@@ -166,7 +172,7 @@
 				{/if}
 			{/if}
 			{#if ondetails}
-				<button type="button" class="link" onclick={ondetails}>{S.details}</button>
+				<button type="button" class="link" onclick={() => details(ondetails)}>{S.details}</button>
 			{/if}
 		</div>
 	{/if}

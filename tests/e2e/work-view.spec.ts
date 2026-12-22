@@ -48,7 +48,7 @@ async function axe(page: Page): Promise<void> {
 }
 
 test.describe('the Work view', () => {
-	test.setTimeout(READY_TIMEOUT_MS * 2);
+	test.setTimeout(READY_TIMEOUT_MS);
 
 	test('My work asks whose, lists their tasks by what they ask, and remembers', async ({
 		page,
@@ -128,6 +128,33 @@ test.describe('the Work view', () => {
 		expect((await text(page)).match(/complete 100/g)).toHaveLength(2);
 	});
 
+	test('the stepper keeps the focus while the task changes its group; dark mode', async ({
+		page,
+	}, info) => {
+		await page.emulateMedia({ colorScheme: 'dark' });
+		await openBoard(page, info);
+		const at = 'build.data';
+		await head(page, at).focus();
+		await page.keyboard.press('Enter');
+		await expect(card(page, at)).toHaveAttribute('data-column', 'todo');
+		const plus = card(page, at).getByRole('button', { name: `Increase ${W.progress}` });
+		await plus.focus();
+		await page.keyboard.press('Enter');
+		await expect(card(page, at)).toHaveAttribute('data-column', 'doing');
+		await expect(plus).toBeFocused();
+		await page.keyboard.press('Enter');
+		await expect.poll(() => text(page)).toContain('complete 10');
+		await expect(plus).toBeFocused();
+		// A typed number stays as it is.
+		const field = card(page, at).getByRole('textbox');
+		await field.fill('98');
+		await field.press('Enter');
+		await expect.poll(() => text(page)).toContain('complete 98');
+		await expect(card(page, at)).toHaveAttribute('data-column', 'doing');
+		await axe(page);
+		await shot(page, info, 'dark');
+	});
+
 	test('a milestone is reached or not', async ({ page }, info) => {
 		await openBoard(page, info);
 		const at = await view(page)
@@ -143,16 +170,18 @@ test.describe('the Work view', () => {
 
 	test('the filter is the one of the other views', async ({ page }, info) => {
 		await openBoard(page, info);
-		await press(
-			info,
-			view(page)
-				.page()
-				.getByTestId('work-slot')
-				.getByRole('button', { name: /^Filter/ }),
-		);
-		await press(info, page.getByRole('radio', { name: /Cy/ }));
-		await expect.poll(() => tasks(group(page, 'todo'))).toEqual(['build.data']);
+		await press(info, page.getByTestId('work-slot').getByTestId('filter-button'));
+		const panel = page.getByTestId('work-slot').getByTestId('filter-panel');
+		await press(info, panel.getByRole('option', { name: /Cy/ }));
+		await expect.poll(() => tasks(group(page, 'todo'))).toContain('build.data');
+		expect(await tasks(group(page, 'todo'))).not.toContain('build.core.web');
 		await shot(page, info, 'filter');
+		expect(
+			await panel.evaluate((e) => {
+				const r = e.getBoundingClientRect();
+				return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight;
+			}),
+		).toBe(true);
 	});
 
 	test('a wide board takes a drag, and arrow keys', async ({ page }, info) => {

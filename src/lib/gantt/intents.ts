@@ -115,7 +115,13 @@ export type GanttAction =
 			readonly to: ResourceId;
 	  }
 	| { readonly type: 'rename'; readonly task: TaskId; readonly name: string }
-	| { readonly type: 'progress'; readonly task: TaskId; readonly percent: number }
+	| {
+			readonly type: 'progress';
+			readonly task: TaskId;
+			readonly percent: number;
+			/** A number a person typed or stepped to: written as it is, not in steps of 5 (a drag's). */
+			readonly exact?: boolean;
+	  }
 	| {
 			readonly type: 'add';
 			readonly parent: TaskId | null;

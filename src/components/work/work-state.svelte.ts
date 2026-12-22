@@ -4,13 +4,15 @@
  * schedule; a move is the `progress` action through the edit dispatcher (one `complete` statement, one
  * undo step), and nothing here schedules. Between the edit and the engine's answer the moved card
  * already stands where it goes: `#moved` holds what was recorded and the text version that holds it,
- * and any result made from that version or a later one replaces it (an undo too).
+ * and any result made from that version or a later one replaces it. Until then the text decides as soon
+ * as it is read again, so an undo takes the card back even while the plan does not schedule.
  */
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { createTimeZoneHost } from '../../engine/timezone';
 import { workingTimeFor } from '../../lib/gantt/context';
 import { resourceOrder } from '../../lib/gantt/resource-order';
 import { memoZones } from '../../lib/gantt/zones';
+import { readField } from '../../lib/inspector/field';
 import { assignable } from '../../lib/inspector/task';
 import { finishScenario } from '../../lib/schedule/finish';
 import type { AppState } from '../../lib/state/app.svelte';
@@ -50,6 +52,9 @@ export interface WorkPerson {
 	/** Their place among the plan's resources, for the avatar's colour. */
 	readonly index: number;
 }
+
+/** The stepper's burst on a task: one edit, one undo step. */
+export const progressKey = (task: TaskId): string => `work:complete:${task}`;
 
 const zones = memoZones(createTimeZoneHost());
 const storage = browserStorage();
@@ -110,9 +115,21 @@ export class WorkState {
 		const version = this.#run?.workspaceVersion ?? 0;
 		return this.#scheduled.map((i) => {
 			const m = this.#moved.get(i.task);
-			return m && m.version > version ? withRecorded(i, m.percent, this.now) : i;
+			if (!m || m.version <= version) return i;
+			const read = (this.#app.run?.indexVersion ?? 0) >= m.version;
+			const percent = read ? this.#written(i.task) : m.percent;
+			return percent === null ? i : withRecorded(i, percent, this.now);
 		});
 	});
+	/** The `complete` the text gives a task; null without one, or when it is not a plain number. */
+	#written(task: TaskId): number | null {
+		const index = this.#app.index;
+		const sym = index?.tasks.get(task);
+		if (!index || !sym) return null;
+		const field = readField(index, sym, 'complete');
+		const n = field.kind === 'own' ? Number(field.text) : NaN;
+		return Number.isFinite(n) ? n : null;
+	}
 
 	readonly people = $derived.by((): readonly WorkPerson[] => {
 		if (!this.#app.index) return [];
@@ -171,6 +188,9 @@ export class WorkState {
 	/** A tap on a row: it opens in place and is the app's selected task; a tap on the open one shuts it. */
 	press(task: TaskId): void {
 		this.open = this.open === task ? null : task;
+		this.select(task);
+	}
+	select(task: TaskId): void {
 		this.#app.selectTask(`task:${task}`);
 	}
 
@@ -178,18 +198,20 @@ export class WorkState {
 	async move(item: WorkItem, to: BoardColumn): Promise<boolean> {
 		const percent = percentFor(to, item);
 		if (percent === null || this.#app.readOnly) return false;
+		// A press of the stepper that still waits goes first, or it would undo this move.
+		this.flush(progressKey(item.task));
 		// Started: the card stays open on its progress, so that the real number is one press away.
-		if (to === 'doing') this.open = item.task;
+		if (to === 'doing' && this.open !== item.task) this.press(item.task);
 		return this.record(item.task, percent);
 	}
 	async record(task: TaskId, percent: number, coalesceKey?: string): Promise<boolean> {
 		const o = await this.#actor.run(
-			{ type: 'progress', task, percent },
+			{ type: 'progress', task, percent, exact: true },
 			coalesceKey === undefined ? {} : { coalesceKey },
 		);
 		if (o.status !== 'applied') return false;
-		// As the action wrote it: whole steps of 5.
-		this.#moved.set(task, { percent: Math.round(percent / 5) * 5, version: o.version });
+		// As the action wrote it: a whole number.
+		this.#moved.set(task, { percent: Math.round(percent), version: o.version });
 		return true;
 	}
 	flush(key: string): void {

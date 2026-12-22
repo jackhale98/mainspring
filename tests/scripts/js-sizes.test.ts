@@ -91,12 +91,13 @@ describe('checkBudgets', () => {
 		}
 	});
 
-	it('caps the health panel and the checks, and neither is a People chunk', () => {
+	it('caps the health panel, the checks and the Work view, and none is a People chunk', () => {
 		const cap = (name: string) => CHUNK_CAPS.find((c) => c.name === name);
 		const one = (file: string, gzip: number) => [{ file, gzip }];
 		for (const [name, file] of [
 			['health', 'HealthPanel.abc.js'],
 			['health', 'WhyHere.abc.js'],
+			['work', 'WorkView.abc.js'],
 			['health-checks', 'compute.abc.js'],
 		] as const) {
 			const c = cap(name);
@@ -127,6 +128,7 @@ describe('checkBudgets', () => {
 				'Calendar.a.js',
 				'ResourcesView.a.js',
 				'ResourcePanel.a.js',
+				'WorkView.a.js',
 				'HealthPanel.a.js',
 				'compute.a.js',
 				'run-export.a.js',

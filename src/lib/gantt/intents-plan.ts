@@ -55,7 +55,7 @@ export function planAction(a: GanttAction, ctx: ActionContext): Planned {
 			if (a.type === 'resize') return planResize(f, a.at, ctx);
 			if (a.type === 'size-step') return planSizeStep(f, a.steps, ctx);
 			if (a.type === 'move') return planMove(f, a.days, a.kind, ctx, at, (id) => nameIn(ctx, id));
-			return planProgress(f, a.percent);
+			return planProgress(f, a.percent, a.exact);
 		}
 		case 'link':
 			return intent(

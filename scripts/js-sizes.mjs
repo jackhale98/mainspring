@@ -50,8 +50,9 @@ import zlib from 'node:zlib';
  * Raised from 790,000 to 800,000 (2026-12-22): the sign-in on GitHub's page and the text changes in the Commit
  * sheet measured 791,467, with branches and past versions (T42) still to come, all in lazy chunks.
  * Raised from 800,000 to 810,000 (2026-12-22): T42 measured 801,097.
+ * Raised from 810,000 to 820,000 (2026-12-22; phase-5.md decision 10): the board and My work measured 815,521.
  */
-export const TOTAL_CAP = 810_000;
+export const TOTAL_CAP = 820_000;
 export const VISUAL_FIRST_CAP = 360_000;
 export const TEXT_FIRST_CAP = 470_000;
 /**
@@ -94,6 +95,8 @@ export const CHUNK_CAPS = [
 		cap: 15_800,
 		view: true,
 	},
+	// The board and My work (phase-5.md release 1): fetched when Work first shows (8,102 bytes on 2026-12-22).
+	{ name: 'work', pattern: /^WorkView\./, cap: 8_800, lazy: true },
 	// Plan health (T18, phase-3.md 9.7). The panel (findings, fixes, settings, the sheet) and "Why
 	// here?" are fetched when first asked for, and not by a first load; `text` is the findings'
 	// sentences (lib/health/text.ts with the panel's copy). Not a People chunk: the Gantt's details
