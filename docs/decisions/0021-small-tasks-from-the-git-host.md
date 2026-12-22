@@ -1,7 +1,7 @@
 # ADR-0021: Small tasks from the git host's issues
 
-Status: **Proposed**, 2026-12-22. Nothing here is built. The user approved one part
-(2026-12-22): the GitHub App asks for the Issues permission from the start. The rest waits for the user.
+Status: **Accepted**, 2026-12-22 (user: "I agree with your recommendations", phase-5.md section 15, decisions 4 to 6).
+Not built yet: phase-5.md releases 2 and 3. The GitHub App asks for the Issues permission from the start.
 Source: the user, 2026-12-22 ("leverage what's often provided with git servers ... with notifications for
 members of the repo if they're assigned something, and the ability to elevate a task to the actual project
 plan?" and "is the framework for GitHub issues etc portable ...?"). Related: ADR-0019 (GitHub, sign-in),
@@ -23,7 +23,7 @@ plan?" and "is the framework for GitHub issues etc portable ...?"). Related: ADR
 | Forgejo, Gitea | Yes (Forgejo's documentation; Gitea not checked) | Not checked | Not checked | Only where the server turns CORS on; it is off by default |
 | Bitbucket Cloud | **No.** Atlassian removed Issues on 2026-08-20 and points to Jira | - | - | - |
 
-## Proposal
+## Decision
 
 1. **Issues stay in the host.** Mainspring lists, creates, assigns and closes them there. They are never copied
    into the plan's text, and never into the schedule. The list is kept for reading offline; a change needs a

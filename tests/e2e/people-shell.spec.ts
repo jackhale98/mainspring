@@ -145,7 +145,7 @@ test.describe('the view switcher (desktop and tablet)', () => {
 		await page.setViewportSize({ width: 1500, height: 800 });
 		await open(page);
 		const radios = page.getByRole('radiogroup', { name: 'Views' }).getByRole('radio');
-		await expect(radios).toHaveText(['Gantt', 'Workload', 'Resources', 'Calendar']);
+		await expect(radios).toHaveText(['Gantt', 'Work', 'Workload', 'Resources', 'Calendar']);
 		await expect(viewRadio(page, 'Gantt')).toBeChecked();
 		await expect(page.getByTestId('gantt')).toBeVisible();
 		await expect(page.getByTestId('people-slot')).toHaveCount(0);
@@ -415,7 +415,7 @@ test.describe('the view switcher (desktop and tablet)', () => {
 		await chooseView(page, 'Workload');
 		const alert = page.getByTestId('people-failed');
 		await expect(alert).toBeVisible({ timeout: READY_TIMEOUT_MS });
-		await expect(alert).toContainText('The people views could not be loaded.');
+		await expect(alert).toContainText('This view could not be loaded.');
 		// The switcher is still there to go back, and a person can try again once the network is back.
 		await expect(page.getByTestId('view-bar')).toBeVisible();
 		await expectView(page, 'Workload');
@@ -473,13 +473,14 @@ test.describe('the phone People tab', () => {
 		test.skip(!isTouch(info), 'the desktop has the view switcher, above');
 	});
 
-	test('has Plan, Gantt, People and Text; People has Load, Lanes, Calendar and Team', async ({
+	test('has Plan, Gantt, Work, People and Text; People has Load, Lanes, Calendar and Team', async ({
 		page,
 	}) => {
 		await open(page);
 		await expect(page.getByRole('tablist', { name: 'Panels' }).getByRole('tab')).toHaveText([
 			'Plan',
 			'Gantt',
+			'Work',
 			'People',
 			'Text',
 		]);

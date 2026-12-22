@@ -1,13 +1,13 @@
 # Phase 5: Tasks, tracking, scenarios and depth (v1)
 
-Status: **decisions agreed by the user on 2026-12-22** (section 15, every recommendation). Nothing here is built.
+Status: **in progress.** The user agreed to every recommendation of section 15 and approved the Phase 4 gate on
+2026-12-22, and asked for release 1 first. Release 1 (T1 to T4) is built; ADR-0022 has what was decided on the way.
 Sources: `docs/BUILD_PLAN.md` ("Phase 5" and the v1 column of "Product scope"), `docs/phases/phase-4.md` sections 36, 37
 and 44, `docs/phases/phase-4-gate.md`, polish 28, ADR-0008, 0010, 0014, 0015, 0019 and 0021. TaskJuggler facts were
 read in `engine/tj` at `3b36c79`; file and line are given where a rule rests on one. They were **read, not run**,
 unless this document says otherwise (section 14).
 
-Work starts only after the Phase 4 gate is approved (CLAUDE.md). That gate still waits for T26 and the user's
-real-device smoke. OneDrive and Dropbox come after release 3 (decision 1; ADR-0019 #1, amended).
+OneDrive and Dropbox come after release 3 (decision 1; ADR-0019 #1, amended).
 
 ## 1. Goal
 

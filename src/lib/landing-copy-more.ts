@@ -25,7 +25,7 @@ export const more = {
 		{
 			icon: 'move',
 			title: 'Visual editing',
-			body: 'Drag bars, draw links, move rows and assign people. Every change is written back as a small text edit, with undo.',
+			body: 'Drag bars, draw links, move rows and assign people. A board shows what is not started, in progress and done. Every change is written back as a small text edit, with undo.',
 		},
 		{
 			icon: 'cpu',
@@ -81,8 +81,8 @@ export const more = {
 		},
 		{
 			icon: 'check',
-			title: 'Progress board',
-			body: 'Tasks in columns: not started, in progress and done. Drag a card to update its progress.',
+			title: 'Small tasks as issues',
+			body: 'Keep small jobs as issues in your GitHub repository, and add one to the plan when it grows.',
 		},
 	] satisfies FeatureCopy[],
 	phone: {
@@ -90,14 +90,14 @@ export const more = {
 		before: 'The same plan, ',
 		accent: 'in your pocket',
 		after: '.',
-		lead: 'On a desktop, the text and the chart sit side by side. On a phone, a tab bar switches between the plan, the Gantt, the people and the text. The layouts for phone, tablet and desktop are built together.',
+		lead: 'On a desktop, the text and the chart sit side by side. On a phone, a tab bar switches between the plan, the Gantt, the work, the people and the text. The layouts for phone, tablet and desktop are built together.',
 		points: [
 			'Touch targets are at least 44 pixels on phones and tablets.',
 			'Light and dark follow your system.',
 			'The same scheduler runs on every screen.',
 		],
 		mockLabel:
-			'Mainspring on a phone. A Gantt chart of five tasks, with the Build task open in a card that shows 30 percent complete, and a tab bar for Plan, Gantt, People and Text.',
+			'Mainspring on a phone. A Gantt chart of five tasks, with the Build task open in a card that shows 30 percent complete, and a tab bar for Plan, Gantt, Work, People and Text.',
 		mock: {
 			plan: 'plan.tjp',
 			chips: ['Week', 'Today', 'Critical path'],
@@ -105,7 +105,7 @@ export const more = {
 			critical: 'Critical',
 			complete: 'complete',
 			detail: 'Effort 10d · Ana, Ben',
-			tabs: ['Plan', 'Gantt', 'People', 'Text'],
+			tabs: ['Plan', 'Gantt', 'Work', 'People', 'Text'],
 			activeTab: 1,
 		},
 	},

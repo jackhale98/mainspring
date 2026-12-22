@@ -15,7 +15,7 @@
 import type { PeopleSegment, View } from '../state/selection.svelte';
 import { readPref, writePref, type PrefStorage } from '../state/storage';
 
-export const VIEWS: readonly View[] = ['gantt', 'workload', 'resources', 'calendar'];
+export const VIEWS: readonly View[] = ['gantt', 'work', 'workload', 'resources', 'calendar'];
 export const SEGMENTS: readonly PeopleSegment[] = ['load', 'lanes', 'calendar', 'team'];
 
 /** Gantt first: the Gantt is the plan's main view, and the only one a Gantt-first load fetches. */

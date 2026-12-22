@@ -135,7 +135,7 @@ import type { GitHubOpen } from './plan-files-github';
 import type { PastVersion } from './plan-versions';
 import type { FolderLocation, GitHubLocation, Location } from '../storage/types';
 
-export type PhoneTab = 'plan' | 'gantt' | 'people' | 'text';
+export type PhoneTab = 'plan' | 'gantt' | 'work' | 'people' | 'text';
 export type Phase = 'loading' | 'ready' | 'failed';
 
 /** A request to put the cursor on a range of a file; `nonce` makes repeats distinct. */

@@ -27,6 +27,9 @@ All notable changes to Mainspring are recorded here. The format follows
 - New file in the file switcher adds a `.tji` file to the plan and includes it in the plan.
 - Files that no `include` line reads are marked "Not included". Nothing is deleted.
 - Copy the Gantt as an image, and export the tasks as CSV.
+- Work: a tab on a phone, and a view beside the Gantt on a desktop. My work lists one person's tasks as late, now, next,
+  later and done. The Board shows every task by its recorded progress: not started, in progress and done. Move a card with
+  its buttons, by dragging it on a desktop, or with Shift and an arrow key. A move records progress and changes no date.
 - Project settings are a dropdown on a desktop, with everything in view, and short rows on a phone. Its dates use the date
   picker, and the end can be a date or a length.
 - Task details are short on a phone: one row for each setting, opened by a tap, and "Add a setting" for the rest. On a

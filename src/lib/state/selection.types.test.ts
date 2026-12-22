@@ -21,7 +21,7 @@ describe('Phase 3 selection types (6.7)', () => {
 	});
 
 	it('names the views and the phone People segments (18.10)', () => {
-		expectTypeOf<View>().toEqualTypeOf<'gantt' | 'workload' | 'resources' | 'calendar'>();
+		expectTypeOf<View>().toEqualTypeOf<'gantt' | 'work' | 'workload' | 'resources' | 'calendar'>();
 		expectTypeOf<PeopleSegment>().toEqualTypeOf<'load' | 'lanes' | 'calendar' | 'team'>();
 		const picks: PeopleSelection[] = [
 			{ kind: 'resource', id: 'dev1', origin: 'visual' },

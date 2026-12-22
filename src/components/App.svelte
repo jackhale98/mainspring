@@ -13,14 +13,17 @@
 	editor; tablets put the outline in a drawer. Split shows the editor and the Gantt side by side
 	with a draggable divider, stacked on a tablet (the Gantt above); Visual shows the Gantt alone.
 	In Split and Visual the outline is the same drawer on every width. Phones show one panel at a
-	time under a floating pill tab bar (Plan, Gantt, People, Text).
+	time under a floating pill tab bar (Plan, Gantt, Work, People, Text).
 
 	People (phase-3.md 9.1, T13): on a desktop and a tablet the toolbar of the chart panel (the
-	Gantt's, or a People view's bar) leads with a view switcher (Gantt, Workload, Resources,
+	Gantt's, or a People view's bar) leads with a view switcher (Gantt, Work, Workload, Resources,
 	Calendar), and a phone has the People tab with Load, Lanes, Calendar and Team segments. The
 	People views are a lazy chunk (people/PeopleSlot.svelte imports PeopleView.svelte when one first
 	shows, and the slot is then kept mounted, as the Gantt is), and the view and segment are
 	remembered per plan (lib/workload/prefs.ts).
+
+	Work (phase-5.md, release 1) is a view of the switcher and a phone tab in the same way
+	(work/WorkSlot.svelte): My work and the Board, lazy and kept mounted.
 
 	The editor packages are a separate chunk: the editor panel is imported when a mode first shows
 	it and then kept mounted, so a Visual-first load never fetches CodeMirror, and a switch keeps
@@ -32,7 +35,7 @@
 -->
 <script lang="ts">
 	import { onDestroy, untrack, type Component } from 'svelte';
-	import { AppState } from '../lib/state/app.svelte';
+	import { AppState, type PhoneTab } from '../lib/state/app.svelte';
 	import { hookAsked, installHookLazily } from '../lib/state/hook-params';
 	import { LayoutState } from '../lib/state/layout.svelte';
 	import { ModeState } from '../lib/state/mode.svelte';
@@ -50,6 +53,7 @@
 	import Gantt from './gantt/Gantt.svelte';
 	import PeopleSlot from './people/PeopleSlot.svelte';
 	import ViewSwitcher from './people/ViewSwitcher.svelte';
+	import WorkSlot from './work/WorkSlot.svelte';
 	import InspectorHost from './inspector/InspectorHost.svelte';
 	import Sheet from './Sheet.svelte';
 	import StatusStrip from './StatusStrip.svelte';
@@ -246,43 +250,55 @@
 	/** The Gantt itself: the chart panel, unless a desktop or tablet view other than Gantt is chosen. */
 	const showGantt = $derived(showChart && (phone || people.view === 'gantt'));
 	/** A People view is on screen: the phone's People tab, or a view of the switcher. */
-	const showPeople = $derived(phone ? app.phoneTab === 'people' : showChart && !showGantt);
+	const showPeople = $derived(
+		phone ? app.phoneTab === 'people' : showChart && !showGantt && people.view !== 'work',
+	);
+	/** Work is on screen: the phone's Work tab, or a view of the switcher. */
+	const showWork = $derived(phone ? app.phoneTab === 'work' : showChart && people.view === 'work');
 	/**
 	 * The details are on screen with the Gantt, and with the people table (the Resources view, the
 	 * phone's Team segment), where they are the selected person's (phase-3.md 9.1, 9.6).
 	 */
-	let planAsked = $state(false);
-	const planDetails = $derived(phone && app.phoneTab === 'plan' && planAsked);
-	// Asked for on the Plan tab, for as long as they are open there: another tab forgets it.
+	let askedOn = $state<PhoneTab | null>(null);
+	const askedDetails = $derived(phone && askedOn === app.phoneTab);
+	// Asked for on the phone's Plan or Work tab, for as long as they are open there: another tab forgets it.
 	$effect(() => {
-		if (app.phoneTab !== 'plan' || !app.inspector.sheet) planAsked = false;
+		if (askedOn !== null && (app.phoneTab !== askedOn || !app.inspector.sheet)) askedOn = null;
 	});
-	function openPlanDetails(): void {
+	function openDetails(): void {
 		// The details read what the Gantt draws, so it is made (hidden) if this visit has not yet.
 		ganttSeen = true;
+		app.inspector.collapsed = false;
 		app.inspector.show();
-		planAsked = true;
+		askedOn = app.phoneTab;
 	}
 	const showDetails = $derived(
 		showGantt ||
-			planDetails ||
+			askedDetails ||
+			(!phone && showWork) ||
 			(showPeople && (phone ? people.segment === 'team' : people.view === 'resources')),
 	);
 	const showEditor = $derived(phone ? app.phoneTab === 'text' : mode !== 'visual');
 	// The details beside the people table talk about people when nothing is selected.
 	$effect(() => {
-		app.inspector.peopleView = !showGantt && showDetails;
+		app.inspector.peopleView = showPeople && showDetails;
 	});
 	const split = $derived(!phone && mode === 'split');
 	/** The Gantt is mounted when first shown and then kept, so zoom and scroll survive a switch. */
 	let ganttSeen = $state(false);
 	$effect(() => {
-		if (showGantt) ganttSeen = true;
+		// The side panel beside the board reads what the Gantt draws, so it is made then too, hidden.
+		if (showGantt || (showWork && !phone)) ganttSeen = true;
 	});
 	/** The People views are mounted when first shown and then kept, as the Gantt is (scroll, zoom). */
 	let peopleSeen = $state(false);
 	$effect(() => {
 		if (showPeople) peopleSeen = true;
+	});
+	/** The Work view is mounted when first shown and then kept, as the People views are. */
+	let workSeen = $state(false);
+	$effect(() => {
+		if (showWork) workSeen = true;
 	});
 	/** The editor panel is imported (with CodeMirror) when first shown, and then kept mounted. */
 	let EditorPanel = $state.raw<Component<{
@@ -466,18 +482,21 @@
 		app.phoneTab = 'text';
 	}
 
-	function pickTab(tab: 'plan' | 'gantt' | 'people' | 'text'): void {
+	function pickTab(tab: PhoneTab): void {
 		if (tab === 'text') modes.set('text');
 		else if (tab === 'gantt') modes.set('visual');
 	}
 </script>
 
-<!-- The view switcher, one copy in the Gantt's toolbar and one in a People view's bar (ids differ). -->
+<!-- The view switcher, one copy in the Gantt's toolbar, one in a People view's bar and one in the Work view's (ids differ). -->
 {#snippet ganttSwitcher()}
 	<ViewSwitcher view={people.view} onchange={(v) => people.setView(v)} scope="gantt" />
 {/snippet}
 {#snippet peopleSwitcher()}
 	<ViewSwitcher view={people.view} onchange={(v) => people.setView(v)} scope="people" />
+{/snippet}
+{#snippet workSwitcher()}
+	<ViewSwitcher view={people.view} onchange={(v) => people.setView(v)} scope="work" />
 {/snippet}
 
 <svelte:window {onkeydown} />
@@ -545,7 +564,7 @@
 												onadd: addFromPlan,
 											},
 									ontext: openText,
-									ondetails: openPlanDetails,
+									ondetails: openDetails,
 								}}
 								onfail={treeFailed}
 							/>
@@ -622,10 +641,32 @@
 								/>
 							</div>
 						{/if}
+						{#if !phone && workSeen}
+							<div class="view-host" hidden={!showWork}>
+								<WorkSlot
+									{app}
+									phone={false}
+									active={showWork}
+									ondetails={kind === 'desktop' && dock && !app.inspector.collapsed
+										? undefined
+										: openDetails}
+									lead={workSwitcher}
+								/>
+							</div>
+						{/if}
 					</div>
 				</div>
 			{/if}
 			{#if phone}
+				<div
+					id="panel-work"
+					class="panel"
+					role="tabpanel"
+					aria-labelledby="tab-work"
+					hidden={!showWork}
+				>
+					{#if workSeen}<WorkSlot {app} phone active={showWork} ondetails={openDetails} />{/if}
+				</div>
 				<div
 					id="panel-people"
 					class="panel people"

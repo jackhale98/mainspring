@@ -346,6 +346,7 @@ export const ganttActionStrings = {
 	/** Why a Gantt action is not possible before it reaches the edit API (`NotPossibleReason`). */
 	notPossible: {
 		milestone: 'A milestone has no length to change.',
+		'milestone-progress': 'A milestone is reached or not: set 0% or 100%.',
 		container: 'This task gets its dates from the tasks inside it.',
 		'text-only': 'That part of the plan is written with macros, so it can only be edited as text.',
 		'no-driver': 'This task does not wait on another task, so there is no gap to change.',
@@ -856,12 +857,18 @@ export const strings = {
 	people: {
 		/** The view switcher of the desktop and tablet toolbars (a radio group). */
 		switcher: 'Views',
-		view: { gantt: 'Gantt', workload: 'Workload', resources: 'Resources', calendar: 'Calendar' },
+		view: {
+			gantt: 'Gantt',
+			work: 'Work',
+			workload: 'Workload',
+			resources: 'Resources',
+			calendar: 'Calendar',
+		},
 		/** The segmented control of the phone's People tab (a tablist). */
 		segments: 'People views',
 		segment: { load: 'Load', lanes: 'Lanes', calendar: 'Calendar', team: 'Team' },
 		loading: 'Loading the people views…',
-		loadFailed: 'The people views could not be loaded.',
+		loadFailed: 'This view could not be loaded.',
 		retry: 'Try again',
 		/** The retry failed too: the browser may remember a failed import, a reload does not. */
 		reload: 'Reload the page',
@@ -967,6 +974,7 @@ export const strings = {
 	panels: {
 		plan: 'Plan',
 		gantt: 'Gantt',
+		work: 'Work',
 		people: 'People',
 		text: 'Text',
 		tabs: 'Panels',

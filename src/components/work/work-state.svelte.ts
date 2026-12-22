@@ -1,0 +1,224 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/**
+ * What the Work view shows and does (phase-5.md 5.1, ADR-0022). The items come from the newest good
+ * schedule; a move is the `progress` action through the edit dispatcher (one `complete` statement, one
+ * undo step), and nothing here schedules. Between the edit and the engine's answer the moved card
+ * already stands where it goes: `#moved` holds what was recorded and the text version that holds it,
+ * and any result made from that version or a later one replaces it (an undo too).
+ */
+import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+import { createTimeZoneHost } from '../../engine/timezone';
+import { workingTimeFor } from '../../lib/gantt/context';
+import { resourceOrder } from '../../lib/gantt/resource-order';
+import { memoZones } from '../../lib/gantt/zones';
+import { assignable } from '../../lib/inspector/task';
+import { finishScenario } from '../../lib/schedule/finish';
+import type { AppState } from '../../lib/state/app.svelte';
+import { browserStorage } from '../../lib/state/storage';
+import { workStrings as S } from '../../lib/strings-work';
+import type { TaskId } from '../../lib/tjp/index';
+import { nowOf, percentFor, withRecorded, workItems } from '../../lib/work/items';
+import { mine } from '../../lib/work/mine';
+import {
+	DEFAULT_WORK_SEGMENT,
+	readWorkPerson,
+	readWorkSegment,
+	writeWorkPerson,
+	writeWorkSegment,
+} from '../../lib/work/prefs';
+import {
+	COLUMNS,
+	MINE_GROUPS,
+	type BoardColumn,
+	type WorkItem,
+	type WorkSegment,
+} from '../../lib/work/types';
+import { GanttActor } from '../gantt/actor.svelte';
+
+/** A heading and its tasks: a column of the board, or a group of My work. */
+export interface WorkGroup {
+	readonly id: string;
+	readonly label: string;
+	readonly hint?: string;
+	readonly late?: boolean;
+	readonly items: readonly WorkItem[];
+}
+
+export interface WorkPerson {
+	readonly id: string;
+	readonly name: string;
+	/** Their place among the plan's resources, for the avatar's colour. */
+	readonly index: number;
+}
+
+const zones = memoZones(createTimeZoneHost());
+const storage = browserStorage();
+
+export class WorkState {
+	segment = $state<WorkSegment>(DEFAULT_WORK_SEGMENT);
+	/** Whose work was chosen; the plan may not have them any more (`person`). */
+	#chosen = $state<string | null>(null);
+	/** The opened row. */
+	open = $state<TaskId | null>(null);
+	/** Groups shut or opened by hand: Later and Done start shut. */
+	readonly #toggled = new SvelteSet<string>();
+	/** The board's filter: the tasks it keeps, or null without one. */
+	kept = $state.raw<ReadonlySet<TaskId> | null>(null);
+	/** The card being dragged (a wide board). */
+	dragging = $state<WorkItem | null>(null);
+	readonly #moved = new SvelteMap<TaskId, { percent: number; version: number }>();
+	#plan = '';
+	readonly #app: AppState;
+	readonly #actor: GanttActor;
+
+	constructor(app: AppState) {
+		this.#app = app;
+		this.#actor = new GanttActor({
+			app,
+			shown: () => app.inspector.view ?? { result: this.result, analysis: null },
+		});
+	}
+
+	/** Another plan opened: what it remembers. */
+	use(plan: string): void {
+		this.#plan = plan;
+		this.segment = readWorkSegment(storage, plan);
+		this.#chosen = readWorkPerson(storage, plan);
+		this.open = null;
+		this.#toggled.clear();
+		this.#moved.clear();
+	}
+	/** The same plan under another key (a sample's copy). */
+	rekey(plan: string): void {
+		this.#plan = plan;
+	}
+
+	readonly #run = $derived.by(() => this.#app.run?.lastGood ?? null);
+	readonly result = $derived.by(() => this.#run?.result ?? null);
+	readonly project = $derived.by(() => this.result?.project ?? null);
+	readonly now = $derived.by(() => (this.project ? nowOf(this.project) : 0));
+	/** The plan itself says which day it is seen from. */
+	readonly nowInPlan = $derived.by(
+		() => this.#app.index?.project?.attrs.some((a) => a.keyword === 'now') ?? false,
+	);
+	readonly #scheduled = $derived.by(() => {
+		const scenario = this.result && finishScenario(this.result);
+		return this.result && scenario ? workItems(this.result, scenario) : [];
+	});
+	readonly items = $derived.by((): readonly WorkItem[] => {
+		if (this.#moved.size === 0) return this.#scheduled;
+		const version = this.#run?.workspaceVersion ?? 0;
+		return this.#scheduled.map((i) => {
+			const m = this.#moved.get(i.task);
+			return m && m.version > version ? withRecorded(i, m.percent, this.now) : i;
+		});
+	});
+
+	readonly people = $derived.by((): readonly WorkPerson[] => {
+		if (!this.#app.index) return [];
+		const order = resourceOrder(this.result);
+		return assignable(this.#app.index).map((r, i) => ({ ...r, index: order.get(r.id) ?? i }));
+	});
+	readonly #byId = $derived.by(() => new Map(this.people.map((p) => [p.id, p])));
+	personOf(id: string): WorkPerson {
+		return this.#byId.get(id) ?? { id, name: id, index: 0 };
+	}
+	/** Whose work it is: the one chosen, or the only one there is. */
+	readonly person = $derived.by((): WorkPerson | null => {
+		const chosen = this.#chosen === null ? null : (this.#byId.get(this.#chosen) ?? null);
+		return chosen ?? (this.people.length === 1 ? (this.people[0] ?? null) : null);
+	});
+	setPerson(id: string): void {
+		this.#chosen = id;
+		if (this.#plan !== '') writeWorkPerson(storage, this.#plan, id);
+	}
+	setSegment(segment: WorkSegment): void {
+		this.segment = segment;
+		if (this.#plan !== '') writeWorkSegment(storage, this.#plan, segment);
+	}
+
+	readonly groups = $derived.by((): readonly WorkGroup[] => {
+		if (this.segment === 'board') {
+			const shown = this.kept ? this.items.filter((i) => this.kept?.has(i.task)) : this.items;
+			return COLUMNS.map((id) => ({
+				id,
+				label: S.column[id],
+				items: shown.filter((i) => i.column === id),
+			}));
+		}
+		const wt = workingTimeFor(this.result, zones);
+		if (!this.person || !wt) return [];
+		const by = mine(this.items, this.person.id, this.now, wt);
+		// A group with nothing in it asks nothing: My work leaves it out, the board keeps its columns.
+		return MINE_GROUPS.filter((id) => by.get(id)?.length).map((id) => ({
+			id,
+			label: S.group[id],
+			...(id === 'next' ? { hint: S.nextHint } : {}),
+			late: id === 'late',
+			items: by.get(id) ?? [],
+		}));
+	});
+
+	isShut(group: string): boolean {
+		const starts = group === 'done' || group === 'later';
+		return this.#toggled.has(`${this.segment}:${group}`) !== starts;
+	}
+	toggle(group: string): void {
+		const key = `${this.segment}:${group}`;
+		if (!this.#toggled.delete(key)) this.#toggled.add(key);
+	}
+
+	/** A tap on a row: it opens in place and is the app's selected task; a tap on the open one shuts it. */
+	press(task: TaskId): void {
+		this.open = this.open === task ? null : task;
+		this.#app.selectTask(`task:${task}`);
+	}
+
+	/** Moves a card to a column. */
+	async move(item: WorkItem, to: BoardColumn): Promise<boolean> {
+		const percent = percentFor(to, item);
+		if (percent === null || this.#app.readOnly) return false;
+		// Started: the card stays open on its progress, so that the real number is one press away.
+		if (to === 'doing') this.open = item.task;
+		return this.record(item.task, percent);
+	}
+	async record(task: TaskId, percent: number, coalesceKey?: string): Promise<boolean> {
+		const o = await this.#actor.run(
+			{ type: 'progress', task, percent },
+			coalesceKey === undefined ? {} : { coalesceKey },
+		);
+		if (o.status !== 'applied') return false;
+		// As the action wrote it: whole steps of 5.
+		this.#moved.set(task, { percent: Math.round(percent / 5) * 5, version: o.version });
+		return true;
+	}
+	flush(key: string): void {
+		this.#actor.flush(key);
+	}
+
+	readonly #format = $derived.by(() => {
+		const zone = this.project?.timezone ?? 'UTC';
+		const o: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' };
+		const make = (extra: Intl.DateTimeFormatOptions): Intl.DateTimeFormat => {
+			try {
+				return new Intl.DateTimeFormat(undefined, { ...o, ...extra, timeZone: zone });
+			} catch {
+				return new Intl.DateTimeFormat(undefined, { ...o, ...extra, timeZone: 'UTC' });
+			}
+		};
+		const start = Date.parse(this.project?.start ?? '1970-01-01T00:00:00Z');
+		const year = make({ year: 'numeric' });
+		const short = make({});
+		const yearOf = (at: Date): string =>
+			year.formatToParts(at).find((p) => p.type === 'year')?.value ?? '';
+		const thisYear = yearOf(new Date(start + this.now * 60_000));
+		return (m: number): string => {
+			const at = new Date(start + m * 60_000);
+			return (yearOf(at) === thisYear ? short : year).format(at);
+		};
+	});
+	/** A day in the plan's zone, with its year when it is not the status date's. */
+	day(m: number, end = false): string {
+		return this.#format(end ? m - 1 : m);
+	}
+}

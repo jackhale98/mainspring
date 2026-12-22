@@ -42,6 +42,8 @@
 		/** Tabs only: the id of the panel they control. */
 		controls?: string;
 		variant?: 'pill' | 'block';
+		/** Every label stays in a narrow toolbar too (a few choices whose icons would say nothing). */
+		words?: boolean;
 		/**
 		 * Called after a choice made by a click or a key, to put the focus on the chosen one itself:
 		 * the owner's, when the choice swaps the panel the group is in for one with its own copy of it
@@ -59,6 +61,7 @@
 		kind = 'tabs',
 		controls,
 		variant = 'pill',
+		words = false,
 		refocus,
 	}: Props = $props();
 
@@ -90,6 +93,7 @@
 <div
 	class="tabs"
 	data-variant={variant}
+	data-words={words ? '' : undefined}
 	role={radios ? 'radiogroup' : 'tablist'}
 	aria-label={label}
 	{onkeydown}
@@ -198,7 +202,9 @@
 	}
 	/* A narrower toolbar keeps the icons, and the label of the chosen one only. */
 	@container (max-width: 1379px) {
-		.tabs[data-variant='pill'] button:not([aria-selected='true'], [aria-checked='true']) .label {
+		.tabs[data-variant='pill']:not([data-words])
+			button:not([aria-selected='true'], [aria-checked='true'])
+			.label {
 			position: absolute;
 			inline-size: 1px;
 			block-size: 1px;
@@ -206,7 +212,8 @@
 			clip-path: inset(50%);
 			white-space: nowrap;
 		}
-		.tabs[data-variant='pill'] button:not([aria-selected='true'], [aria-checked='true']) {
+		.tabs[data-variant='pill']:not([data-words])
+			button:not([aria-selected='true'], [aria-checked='true']) {
 			padding-inline: 11px;
 		}
 	}

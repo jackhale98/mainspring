@@ -229,11 +229,11 @@ export function planSizeStep(f: TaskFacts, steps: number, ctx: ActionContext): P
 export function planProgress(f: TaskFacts, percent: number): Planned {
 	if (f.textOnly) return notPossible('text-only', f);
 	if (f.container) return notPossible('container', f);
-	if (f.milestone) return notPossible('milestone', f);
 	const p = Math.min(
 		100,
 		Math.max(0, Math.round((Number.isFinite(percent) ? percent : 0) / 5) * 5),
 	);
+	if (f.milestone && p !== 0 && p !== 100) return notPossible('milestone-progress', f);
 	return intent(
 		{ type: 'setAttr', task: f.id, attr: 'complete', value: String(p) },
 		S.label.progress(f.name, p),

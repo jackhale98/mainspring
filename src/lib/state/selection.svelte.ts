@@ -90,8 +90,8 @@ export function originOf(s: NonNullable<Selection>): 'text' | 'visual' {
 	return s.kind === 'task' || s.kind === 'resource' ? s.origin : 'visual';
 }
 
-/** The visual views: the desktop and tablet view switcher (18.10). */
-export type View = 'gantt' | 'workload' | 'resources' | 'calendar';
+/** The visual views: the desktop and tablet view switcher (18.10; Work: phase-5.md 5.1). */
+export type View = 'gantt' | 'work' | 'workload' | 'resources' | 'calendar';
 /** The segments of the phone People tab: Load, Lanes, Calendar, Team (18.10). */
 export type PeopleSegment = 'load' | 'lanes' | 'calendar' | 'team';
 

@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
-	The view switcher (phase-3.md 9.1, 18.10): Gantt, Workload, Resources and Calendar, the leading
+	The view switcher (phase-3.md 9.1, 18.10): Gantt, Work, Workload, Resources and Calendar, the leading
 	group of the view toolbar on a desktop and a tablet. The Gantt's toolbar (`GanttToolbar`'s
 	`lead`) and the People views' bar (`ViewBar`) each place one; T14's heatmap toolbar places it the
 	same way. A phone has none: its tab bar has People. Shown in Split and Visual, where a chart
@@ -36,6 +36,7 @@
 	const S = strings.people;
 	const ICON: Record<View, IconName> = {
 		gantt: 'visual',
+		work: 'work',
 		workload: 'grid',
 		resources: 'rows',
 		calendar: 'calendar',

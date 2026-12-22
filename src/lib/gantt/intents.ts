@@ -149,6 +149,8 @@ export interface ToastLabel {
 /** Why the Gantt does not offer an action here, before the edit API is asked. */
 export type NotPossibleReason =
 	| 'milestone'
+	/** Progress between 0 and 100 on a milestone: it is reached or it is not. */
+	| 'milestone-progress'
 	| 'container'
 	| 'text-only'
 	| 'no-driver'

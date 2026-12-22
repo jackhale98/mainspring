@@ -16,9 +16,9 @@ import type { PeopleSegment, View } from '../state/selection.svelte';
 
 export type PeopleContent = 'workload' | 'resources' | 'calendar' | 'team';
 
-/** The content of a view of the switcher; null for the Gantt, which is not a People view. */
+/** The content of a view of the switcher; null for the Gantt and Work, which are not People views. */
 export function contentOfView(view: View): PeopleContent | null {
-	return view === 'gantt' ? null : view;
+	return view === 'gantt' || view === 'work' ? null : view;
 }
 
 export function contentOfSegment(segment: PeopleSegment): PeopleContent {

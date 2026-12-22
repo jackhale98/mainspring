@@ -24,7 +24,7 @@ describe('landing copy: honesty', () => {
 		expect(landing.coming.map((c) => c.title)).toEqual([
 			'Schedule diff',
 			'Scenarios and baselines',
-			'Progress board',
+			'Small tasks as issues',
 		]);
 	});
 
@@ -32,7 +32,7 @@ describe('landing copy: honesty', () => {
 		const available = allText([landing.available, landing.syntax, landing.hero, landing.faq])
 			.join(' ')
 			.toLowerCase();
-		for (const planned of ['schedule diff', 'scenario', 'baseline', 'kanban', 'board']) {
+		for (const planned of ['schedule diff', 'scenario', 'baseline', 'issues']) {
 			expect(available, planned).not.toContain(planned);
 		}
 	});

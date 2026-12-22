@@ -475,7 +475,11 @@ describe('R8 rename, R9 progress, add and delete', () => {
 			},
 		);
 		expect(refusal({ type: 'progress', task: 'design', percent: 50 })).toBe('container');
-		expect(refusal({ type: 'progress', task: 'design.gate', percent: 50 })).toBe('milestone');
+		// A milestone is reached or it is not (phase-5.md 5.1).
+		const gate = { type: 'progress', task: 'design.gate' } as const;
+		expect(refusal({ ...gate, percent: 50 })).toBe('milestone-progress');
+		for (const percent of [0, 100])
+			expect(refusal({ ...gate, percent })).toMatchObject({ status: 'edit' });
 	});
 
 	it('adds a task after the last child, its id from the name', () => {
