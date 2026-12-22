@@ -24,6 +24,7 @@ On GitHub: your picture, Settings, Developer settings, GitHub Apps, **New GitHub
 | Enable Device Flow | **On** |
 | Webhook, Active | **Off** |
 | Repository permissions, Contents | **Read and write** |
+| Repository permissions, Issues | **Read and write**. Not used yet: it is for small tasks (ADR-0021), and adding it later would make everyone who installed the app approve again |
 | Repository permissions, Metadata | Read-only (GitHub sets it) |
 | Every other permission | No access |
 | Where can this GitHub App be installed? | **Only on this account** for now; **Any account** at the release |
@@ -154,6 +155,22 @@ and the device flow is the only one Mainspring uses. So this relay holds no secr
 nothing in it to leak. This differs from the ADR, so it waits for the user's word
 (`phase-4-gate.md`, decision 13). If the 8-hour check in step 4 fails, a secret and one line in the
 worker put it back as the ADR has it.
+
+## If the site moves to its own domain
+
+The same app carries on: keep its Client ID, and nobody has to install or approve it again. The device
+flow has no callback address, so GitHub does not tie the sign-in to the site's address.
+
+- [ ] In the app's settings, change the Homepage URL.
+- [ ] In the worker, add the new address to `ALLOWED_ORIGINS`, and keep the old one until everyone has moved.
+- [ ] In the Mainspring repository, set the custom domain for Pages, and change `MAINSPRING_BASE` in
+      `.github/workflows/pages.yml` from `/mainspring/` to `/`.
+- [ ] The worker can stay at its `workers.dev` address. If it moves, change `PUBLIC_GITHUB_RELAY_ORIGIN`.
+
+**A browser keeps its data per address.** On the new address everyone signs in again and installs the app
+again, and work kept only in the browser stays behind at the old one. GitHub Pages is expected to send the
+old address on to the new one (its documentation does not say so plainly), and then that work is hard to
+reach: commit it, or export the plan files, **before** the domain is set.
 
 ## If something goes wrong
 

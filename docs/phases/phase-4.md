@@ -488,7 +488,7 @@ The SHA-256 check must stay (hash a tee of the stream).
   - Never in `localStorage`, URLs, logs, error reports or toasts.
   - "Sign out" deletes them. For the GitHub App, the user is linked to GitHub's settings to revoke the app.
   - Session-only sign-in is an option (18.2).
-- **Scopes.** App: Contents read and write, Metadata read, installed on chosen repos only. Token: the same fine-grained permissions, and the copy says which to tick.
+- **Scopes.** App: Contents read and write, Metadata read, installed on chosen repos only. Since 2026-12-22 (user) the app also asks for Issues read and write, for ADR-0021; nothing uses it yet. Token: Contents and Metadata, and the copy says which to tick.
 - **Network allowlist.** `net.ts` sends a token only to `https://api.github.com`, and sign-in calls only to the configured worker host. Any other host is refused in code.
 - **No secrets in the repo or the bundle.**
   - The GitHub App's client id is public and may be in the bundle. Its secret lives only in the worker's environment.

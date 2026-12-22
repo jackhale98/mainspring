@@ -1,6 +1,7 @@
 # ADR-0021: Small tasks from the git host's issues
 
-Status: **Proposed**, 2026-12-22. Waiting for the user. Nothing here is built.
+Status: **Proposed**, 2026-12-22. Nothing here is built. The user approved one part
+(2026-12-22): the GitHub App asks for the Issues permission from the start. The rest waits for the user.
 Source: the user, 2026-12-22 ("leverage what's often provided with git servers ... with notifications for
 members of the repo if they're assigned something, and the ability to elevate a task to the actual project
 plan?" and "is the framework for GitHub issues etc portable ...?"). Related: ADR-0019 (GitHub, sign-in),
