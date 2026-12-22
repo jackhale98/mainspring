@@ -48,6 +48,20 @@ test('Commit: an editable message, Commit once checked, the commit has the messa
 	// The check, then the line that says the plan schedules, and Commit is enabled.
 	await expect(sheet(page).getByTestId('commit-check')).toHaveText('The plan schedules.');
 	await expect(sheet(page).getByTestId('commit-files')).toContainText('plan.tjp');
+	// The text changes, when asked for: the old line and the new one, with what differs marked.
+	await expect(sheet(page).getByTestId('text-diff')).toHaveCount(0);
+	await sheet(page).getByRole('button', { name: 'Show the text changes' }).click();
+	const diff = sheet(page).getByTestId('text-diff');
+	await expect(diff.locator('.del')).toContainText('effort 3d');
+	await expect(diff.locator('.add')).toContainText('effort 5d');
+	await expect(diff.locator('.add mark')).toHaveText('5');
+	await axeClean(page, 'the text changes');
+	if (process.env['DETAIL_SHOTS']) {
+		await diff.scrollIntoViewIfNeeded();
+		await page.screenshot({
+			path: `${process.env['DETAIL_SHOTS']}/diff-${test.info().project.name}.png`,
+		});
+	}
 	const generated = await message(page).inputValue();
 	expect(generated.split('\n')[0]).not.toBe('');
 	await message(page).fill('Longer effort for X\n\nAsked for in the review.');

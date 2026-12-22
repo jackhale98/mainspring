@@ -26,6 +26,7 @@ const diag = (severity: 'error' | 'warning' = 'error'): TjpDiagnostic => ({
 const draft = (over: Partial<CommitDraft> = {}): CommitDraft => ({
 	version: 4,
 	files: ['plan.tjp'],
+	texts: new Map(),
 	readded: [],
 	message: { subject: 's', body: '' },
 	ok: true,

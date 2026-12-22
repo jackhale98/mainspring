@@ -47,8 +47,10 @@ import zlib from 'node:zlib';
  * the zip writer for "Download both versions") measured 719,805, with T15 and T17 still to come.
  * Raised from 780,000 to 790,000 (2026-12-22): the short details, plan health in the details, and the
  * filter and dragging on the Plan tab (T31 to T43), all in lazy chunks, measured 782,974.
+ * Raised from 790,000 to 800,000 (2026-12-22): the sign-in on GitHub's page and the text changes in the Commit
+ * sheet measured 791,467, with branches and past versions (T42) still to come, all in lazy chunks.
  */
-export const TOTAL_CAP = 790_000;
+export const TOTAL_CAP = 800_000;
 export const VISUAL_FIRST_CAP = 360_000;
 export const TEXT_FIRST_CAP = 470_000;
 /**
@@ -147,7 +149,11 @@ export const CHUNK_CAPS = [
 	// question and the problem views, and its copy (strings-commit.ts); fetched by the panel's Commit or
 	// Ctrl or Cmd+S, never by a first load (4,049 bytes on 2026-12-01; 4,944 with the draft taken again when the text
 	// moves, the version check at Commit and the question the panel hands over, review B1 and M2).
-	{ name: 'commit-sheet', pattern: /^CommitSheet\./, cap: 5_100, lazy: true },
+	// 5,553 with "Show the text changes", 2026-12-22.
+	{ name: 'commit-sheet', pattern: /^CommitSheet\./, cap: 5_700, lazy: true },
+	// The text changes of the Commit sheet (phase-4.md 44): the line diff and its rows, fetched when they are
+	// first shown (2,095 bytes on 2026-12-22).
+	{ name: 'text-diff', pattern: /^TextDiff\./, cap: 2_300, lazy: true },
 	// The conflict view (T16, phase-4.md 8.3): the large sheet, the groups and choices, the result of Apply,
 	// what it does (choices, Apply, Later, the download) and its copy (strings-conflict.ts); fetched when
 	// `conflictOpen` is first set, never by a first load. Download both versions is in the export-files

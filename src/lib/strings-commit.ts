@@ -11,6 +11,9 @@ export const commitStrings = {
 	message: 'Commit message',
 	messageHint: 'The first line is the summary. Change it if you like.',
 	files: 'Changed files',
+	showText: 'Show the text changes',
+	hideText: 'Hide the text changes',
+	textFailed: 'The text changes could not be loaded. Try again.',
 	/** A file the provider deleted and this commit adds again (sync/types.ts `CommitDraft.readded`). */
 	readded: (files: readonly string[]) =>
 		files.length === 1

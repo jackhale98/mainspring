@@ -4,6 +4,7 @@
 // a reload; Reconnect after a revoked token leads to signing in again, as the plan's account, and the plan
 // syncs; another account does not reconnect it; the device flow shows a code and signs in where the build
 // has a relay (it skips itself in a build without one: github-sheet.spec.ts has the rest).
+import type { Page } from '@playwright/test';
 import { expect, test } from './lib/fixtures';
 import {
 	TOKEN,

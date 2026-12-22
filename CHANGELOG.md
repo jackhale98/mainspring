@@ -37,6 +37,7 @@ All notable changes to Mainspring are recorded here. The format follows
   findings in its details. Each finding is one line that opens to its fixes.
 - A task that has an effort and nobody on it yet says that it needs a person, instead of reporting an error.
 - A task's dates open the device's own date picker, with an optional time of day.
+- The Commit sheet can show the text changes of each file, line by line.
 - Sign in to GitHub on GitHub's own page and come back to where you were, where the site is set up for it. A code still works.
 - A task's dependencies and successors are plain lists that say when each task runs. The options of a link open under it, from either end.
 - The app says "Dependencies" where it said "Waits for" or "Predecessors", and "Successors" where it said "Followed by".

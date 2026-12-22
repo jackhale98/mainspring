@@ -42,6 +42,7 @@ function rig(
 		Promise.resolve({
 			version,
 			files: o.files ? o.files(version) : [`f${version}.tjp`],
+			texts: new Map(),
 			readded: [],
 			message: { subject: `Edit v${version}`, body: '' },
 			ok: o.ok ?? true,
@@ -135,6 +136,7 @@ describe('the draft', () => {
 			const d: CommitDraft = {
 				version: 1,
 				files: ['f1.tjp'],
+				texts: new Map(),
 				readded: [],
 				message: { subject: 'Edit v1', body: '' },
 				ok: true,
@@ -326,6 +328,7 @@ describe('what the sheet cannot do', () => {
 			Promise.resolve({
 				version: 1,
 				files: ['plan.tjp'],
+				texts: new Map(),
 				readded: [],
 				message: { subject: 's', body: '' },
 				ok: false,

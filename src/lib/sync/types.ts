@@ -277,6 +277,8 @@ export interface CommitDraft {
 	readonly version: number;
 	/** The files that differ from the base (or the last queued write), added files included (21). */
 	readonly files: readonly WorkspacePath[];
+	/** The text of each of `files` before and now, for "Show the text changes"; null: not there. */
+	readonly texts: ReadonlyMap<WorkspacePath, readonly [before: string | null, now: string | null]>;
 	/**
 	 * Of `files`, those the provider deleted and this write adds again (`SyncBase.kept`, contract
 	 * "Files deleted on the provider"): the sheet names them, so nothing returns unannounced.

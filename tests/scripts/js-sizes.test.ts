@@ -141,6 +141,7 @@ describe('checkBudgets', () => {
 				'sign-in-text.a.js',
 				'SyncPanel.a.js',
 				'CommitSheet.a.js',
+				'TextDiff.a.js',
 				'ConflictView.a.js',
 				'ReviewList.a.js',
 				'save-key.a.js',

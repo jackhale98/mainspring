@@ -1399,6 +1399,9 @@ For a plan on GitHub. The user agreed to have this before Phase 5; the design be
 - **Bringing one back.** "Bring this version back" puts its text into the plan as one undo step. It reaches GitHub as an
   ordinary new commit: history is never rewritten and nothing is force-pushed. A file that the old version did not have
   stays, marked "Not included".
+- **Text changes** (user, 2026-12-22). "Show the text changes" in the Commit sheet shows the changed lines of each file: old
+  and new, with a few lines around them and the part that differs marked. It is off until asked for. A past version shows
+  its own changes the same way. The Commit sheet's half is built (`sync/text-diff.ts`, `TextDiff.svelte`).
 - **Words.** The panel says what its buttons do in git's terms: Commit also pushes, Sync fetches and merges.
 - **Not in it.** Merging one branch into another and pull requests stay on GitHub (the panel links to the branch
   there), and the schedule diff between branches stays later.

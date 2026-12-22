@@ -21,6 +21,7 @@
 	import { bySeverity, rowsOf } from '../../lib/sync/review-view';
 	import { commitStrings as C } from '../../lib/strings-commit';
 	import { syncStrings as S } from '../../lib/strings-sync';
+	import LazyMount from '../app/LazyMount.svelte';
 	import Sheet from '../Sheet.svelte';
 	import ReviewEdits from './ReviewEdits.svelte';
 	import ReviewList from './ReviewList.svelte';
@@ -49,6 +50,13 @@
 		// Not tracked: starting reads and clears `commitAsk`, which must not start it again.
 		untrack(() => flow.start());
 		return () => flow.stop();
+	});
+
+	/** "Show the text changes": stays as it was chosen while the app is open. */
+	let showText = $state(false);
+	let textFailed = $state(false);
+	$effect(() => {
+		if (!showText) textFailed = false;
 	});
 
 	const close = () => (app.commitOpen = false);
@@ -148,10 +156,31 @@
 			</div>
 			{#if flow.draft}
 				<div class="files" data-testid="commit-files">
-					<h3>{C.files}</h3>
-					<ul>
-						{#each flow.draft.files as f (f)}<li>{f}</li>{/each}
-					</ul>
+					<div class="files-head">
+						<h3>{C.files}</h3>
+						{#if flow.draft.files.length > 0}
+							<button
+								type="button"
+								class="text"
+								aria-expanded={showText}
+								data-action="text-changes"
+								onclick={() => (showText = !showText)}>{showText ? C.hideText : C.showText}</button
+							>
+						{/if}
+					</div>
+					{#if showText && !textFailed && flow.draft.files.length > 0}
+						<LazyMount
+							when
+							load={() => import('./TextDiff.svelte')}
+							props={{ files: flow.draft.texts }}
+							onfail={() => (textFailed = true)}
+						/>
+					{:else}
+						<ul>
+							{#each flow.draft.files as f (f)}<li>{f}</li>{/each}
+						</ul>
+						{#if showText}<p class="hint" role="status">{C.textFailed}</p>{/if}
+					{/if}
 					{#if flow.draft.readded.length > 0}
 						<p class="hint" data-testid="commit-readded">{C.readded(flow.draft.readded)}</p>
 					{/if}
@@ -230,6 +259,21 @@
 	.files {
 		display: grid;
 		gap: var(--space-1);
+	}
+	.files-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0 var(--space-3);
+	}
+	button.text {
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--color-accent);
+		text-decoration: underline;
+		text-underline-offset: 3px;
 	}
 	ul {
 		display: grid;

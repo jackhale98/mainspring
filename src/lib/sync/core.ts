@@ -476,9 +476,13 @@ export class SyncCore {
 		const c = await this.d.runner.checked(this.d.workspace.snapshot().version, signal);
 		if (!c || this.disposed) return null;
 		const p = this.prepare(c);
+		const before = this.followed();
 		return {
 			version: c.version,
 			files: p.changed,
+			texts: new Map(
+				p.changed.map((f) => [f, [before.get(f) ?? null, p.files.get(f) ?? null]] as const),
+			),
 			readded: p.changed.filter((f) => this.base.kept.has(f)),
 			message: p.message,
 			ok: c.ok,
