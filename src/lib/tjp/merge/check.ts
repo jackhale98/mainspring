@@ -18,7 +18,8 @@
  *   does not know): both sides changed the slot, to different results, is a clash.
  * - **Repeatable** (`allocate`, `flags`, `booking` …): changes clash only when their items meet:
  *   `depends`/`precedes` by target (`a` and `!a` are one), `workinghours` by weekday (each
- *   statement replaces the hours of its days), anything else by its text.
+ *   statement replaces the hours of its days), `booking` by person and time (bookings.ts), anything
+ *   else by its text.
  * - **`purge X`** changed on one side clashes with any change to `X` on the other.
  * - **Declarations** (nested blocks, macros, includes, accounts, shifts, reports …) are merged
  *   in turn; both sides adding one with the same key is a clash.
@@ -32,6 +33,7 @@
  */
 import type { SyntaxNode } from '@lezer/common';
 import { SIDES, type SideIx, type Tri } from './emit';
+import { bookingsMeet } from './bookings';
 import { attrName, blockKind, statementKey } from './hints';
 import { keywordOf, repeatable } from './keywords';
 
@@ -121,7 +123,7 @@ export function independent(x: SyntaxNode, tx: string, y: SyntaxNode, ty: string
 	}
 	if (declares(x, tx) && !repeatable(kx)) return false;
 	if (!repeatable(kx)) return false;
-	return !meet(itemsOf(x, tx), itemsOf(y, ty));
+	return !same(x, tx, y, ty);
 }
 
 /**
@@ -135,6 +137,12 @@ const ANY = '\u0000any';
 function meet(ix: readonly string[], iy: readonly string[]): boolean {
 	return ix.includes(ANY) || iy.includes(ANY) || iy.some((k) => ix.includes(k));
 }
+
+/** Whether two repeatable statements of one slot say something about the same item. */
+const same = (x: SyntaxNode, tx: string, y: SyntaxNode, ty: string): boolean =>
+	keywordOf(x, tx) === 'booking'
+		? bookingsMeet(x, tx, y, ty)
+		: meet(itemsOf(x, tx), itemsOf(y, ty));
 
 /** The weekdays a `workinghours` statement sets, or null when its day list cannot be read. */
 export function weekdaysOf(rest: string): string[] | null {
@@ -330,12 +338,11 @@ export function checkBlock(
 		}
 		const kw = keywordOf(any, sample.text);
 		if (repeatable(kw)) {
-			const items = (side: Side, n: SyntaxNode): string[] => itemsOf(n, side.text);
 			for (const x of [...da.added, ...da.removed]) {
 				const sx = da.added.includes(x) ? a : o;
 				for (const y of [...db.added, ...db.removed]) {
 					const sy = db.added.includes(y) ? b : o;
-					if (!meet(items(sx, x), items(sy, y))) continue;
+					if (!same(x, sx.text, y, sy.text)) continue;
 					if (da.added.includes(x) && db.added.includes(y) && said(a, x) === said(b, y)) {
 						collapse(x, y);
 						continue;
