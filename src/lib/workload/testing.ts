@@ -32,6 +32,7 @@ export function resourceResult(id: string, s: ResourceSpec = {}): ResourceResult
 		efficiency: s.efficiency ?? 1,
 		workingTime: group ? [] : (s.workingTime ?? null),
 		leaves: group ? [] : (s.leaves ?? []),
+		limits: [],
 	};
 	const scenarios: ResourceResult['scenarios'] = {};
 	for (const sc of ['plan', ...(s.scenarios ?? [])]) scenarios[sc] = { ...data };

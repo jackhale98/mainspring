@@ -19,8 +19,13 @@
  * Result schema v3 (phase-3 spec 6.1, ADR-0014 #1) adds fields only, for the workload, calendar and
  * explainer: `ProjectInfo.weekStartsMonday` and `leaves`, per resource scenario `workingTime` and
  * `leaves` (`ResourceScenarioResult`), and per task scenario `allocate`. Every v2 field keeps its
- * meaning. engine/bridge/serialize.rb writes them (T6), and the goldens hold schema 3
- * (`GoldenFile.schemaVersion`, `GOLDEN_SCHEMA_VERSION` in engine/golden/lib.mjs).
+ * meaning. engine/bridge/serialize.rb writes them (T6).
+ *
+ * Result schema v4 (phase-5 spec 5.3, ADR-0023) adds fields only, for tracking, scenarios and the
+ * allocation and limit controls: `ProjectInfo.trackingScenario`, per task scenario
+ * `expectedComplete`, `gauge`, `recorded` and `limits`, per `allocate` item `select`, `persistent`
+ * and `mandatory`, and per resource scenario `limits`. Every v3 field keeps its meaning. The
+ * goldens hold the schema `GOLDEN_SCHEMA_VERSION` names (engine/golden/lib.mjs).
  */
 
 /** Strictly increasing per EngineClient. */
@@ -163,6 +168,12 @@ export interface ProjectInfo {
 	// T6: "empty when parsing failed": the header holds the leaves read before the error, but the
 	// result has no tasks or resources then either, so the serializer sends none.
 	leaves: ProjectLeave[];
+	/**
+	 * v4. The id of the scenario `trackingscenario` names, or null. TaskJuggler plans it and every
+	 * scenario below it in projection mode: nobody is booked before `now` except by `booking`
+	 * lines, and the scenarios below it use its bookings.
+	 */
+	trackingScenario: string | null;
 }
 
 /**
@@ -257,6 +268,75 @@ export interface TaskScenarioResult {
 	 * Containers report the list they hold too (their children inherit it).
 	 */
 	allocate: AllocateItem[];
+	/**
+	 * v4. How far the task should be at `ProjectInfo.now`, in percent, by TaskJuggler's own
+	 * calcTaskCompletion (TaskScenario.rb:2439-2474). Not rounded. A task without subtasks: 100
+	 * when it ended by `now`, 0 when it has not started, else the share of its effort booked before
+	 * `now`, or of its calendar time for a length or duration task. It never reads the task's own
+	 * `complete`.
+	 *
+	 * A group: the average of its direct children, where a child counts with its recorded
+	 * `complete` when it has one and with its calculated value otherwise. So a group's number is
+	 * what TaskJuggler's reports show for the group, not a figure from dates alone.
+	 *
+	 * Null when TaskJuggler cannot say: the task, or a child without a recorded value that the
+	 * average needs, has no start or end.
+	 */
+	expectedComplete: number | null;
+	/**
+	 * v4. TaskJuggler's gauge (calcGauge, TaskScenario.rb:2500-2531). A task without subtasks:
+	 * `complete` against `expectedComplete` by exact comparison, so nearly every running task with
+	 * a recorded value is ahead or behind; without a recorded value it is always `on`. A group: the
+	 * worst of its children, in the order on, ahead, behind, unknown; its own `complete` is not
+	 * read. `unknown` when a date is missing.
+	 */
+	gauge: TaskGauge;
+	/**
+	 * v4. The work the plan's `booking` lines record for this task in this scenario, one entry per
+	 * person, in resource pre-order; [] when there are none. A scenario below the tracking scenario
+	 * shows the bookings it inherits. The intervals are the lines' own, so with `sloppy` they span
+	 * nights, weekends and leave: the slots actually worked are these intervals cut with the
+	 * task's `ScheduleResult.bookings` of the same person. `bookings` holds what the lines and the
+	 * scheduler booked together; this is only what was written down.
+	 */
+	recorded: RecordedWork[];
+	/**
+	 * v4. The task's own `limits`, in TaskJuggler's order. The limits of every task above it apply
+	 * to it too (TaskScenario.rb:125-134) and are on those tasks.
+	 */
+	limits: LimitResult[];
+}
+
+/** v4. See `TaskScenarioResult.gauge`. */
+export type TaskGauge = 'ahead' | 'on' | 'behind' | 'unknown';
+
+/** v4. One person's recorded work on a task (`TaskScenarioResult.recorded`). */
+export interface RecordedWork {
+	resource: string;
+	/** [start, end) as written: ascending, disjoint, touching or overlapping pairs merged. */
+	intervals: Array<[start: Minutes, end: Minutes]>;
+}
+
+/**
+ * v4. One upper or lower limit of a task or a resource. TaskJuggler counts booked slots in
+ * periods from the start of `interval`: 24 hours for `daily…`, 7 days for `weekly…`, 30 days (not
+ * a calendar month) for `monthly…`, the whole interval for `maximum` and `minimum`
+ * (Limits.rb:180-236). Only the `…max` kinds and `maximum` hold the scheduler back.
+ */
+export interface LimitResult {
+	/** The keyword: 'dailymax', 'dailymin', 'weeklymax', 'weeklymin', 'monthlymax', 'monthlymin', 'maximum' or 'minimum'. */
+	kind: string;
+	/** Working time per period, in minutes. */
+	minutes: number;
+	/**
+	 * [start, end) where the limit applies, as TaskJuggler holds it: the limit's `period`, or the
+	 * project frame, with both bounds moved back to midnight, to the start of the week or to the
+	 * first of the month. It may start before the frame (negative minutes) and end before the plan
+	 * does: a weekly limit does not cover the frame's last, incomplete week.
+	 */
+	interval: [start: Minutes, end: Minutes];
+	/** The one person it counts (`{ resources … }` on a task's limit); null counts everyone. */
+	resource: string | null;
 }
 
 /** v3. One `allocate` item of a task scenario (`TaskScenarioResult.allocate`). */
@@ -266,7 +346,19 @@ export interface AllocateItem {
 	 * the group's id, as written; it is not expanded into its members.
 	 */
 	candidates: string[];
+	/**
+	 * v4. How TaskJuggler picks among the candidates (`select`); 'minallocated' when the plan does
+	 * not say (Allocation.rb:33).
+	 */
+	select: AllocateSelect;
+	/** v4. `persistent`: the first person picked keeps the task. */
+	persistent: boolean;
+	/** v4. `mandatory`: nobody works on the task in a slot where this item has no one. */
+	mandatory: boolean;
 }
+
+/** v4. TaskJuggler's selection modes (`AllocateItem.select`). */
+export type AllocateSelect = 'maxloaded' | 'minloaded' | 'minallocated' | 'order' | 'random';
 
 /**
  * v2. One resolved `depends` or `precedes` entry of a task scenario. Entries TaskJuggler rejects
@@ -352,6 +444,12 @@ export interface ResourceScenarioResult {
 	// as leave (Project.rb:1291-1299). The T9 sentence above is the main session's ruling at the
 	// T6 review.
 	leaves: ResourceLeaves[];
+	/**
+	 * v4. The person's `limits` after inheritance from the group and the project, in TaskJuggler's
+	 * order; `resource` is null in each. A group shows the list it holds. It is not a limit on the
+	 * group's total: every member has a copy with a counter of its own (ResourceScenario.rb:160-168).
+	 */
+	limits: LimitResult[];
 }
 
 /** v3. One leave type's slots in a resource's working hours (`ResourceScenarioResult.leaves`). */

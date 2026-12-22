@@ -9,7 +9,7 @@ import { booking, resourceResult, withPeople } from '../workload/testing';
 import { explainTask } from './explain-task';
 import { goldenContext, inlineContext } from './explain-testing';
 import type { Cause, ExplainContext } from './explain-types';
-import { at, dep, plan } from './testing';
+import { allocateItem, at, dep, plan } from './testing';
 
 /** The resource whose declaration holds a `limit` cause's statement, and the statement's keyword. */
 const limitOf = (c: Cause | undefined, ctx: ExplainContext): [string | null, string] => {
@@ -299,7 +299,7 @@ describe('hand-made results', () => {
 			plan(
 				['p', 'q', 'a', 'e', 'l', 't', 'n', 'z'].map((id) => {
 					const spec = over[id] ?? { start: null, end: null };
-					const allocate = ASKS.has(id) ? [{ candidates: ['dev'] }] : [];
+					const allocate = ASKS.has(id) ? [allocateItem('dev')] : [];
 					return [id, { ...spec, scenarios: { plan: { allocate } } }];
 				}),
 			),

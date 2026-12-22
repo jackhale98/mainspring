@@ -3,6 +3,7 @@
 // shares its id with the default scenario `plan` leaves the scenario keys alone (nightly 2026-11-18).
 import { describe, expect, it } from 'vitest';
 import type { ScheduleResult, TaskResult } from '../../src/engine/protocol';
+import { allocateItem } from '../../src/lib/schedule/testing';
 import { normalized, withTaskId } from './p4-compare';
 
 const task = (id: string, name: string, deps: string[] = [], pre: string[] = []): TaskResult => ({
@@ -23,7 +24,11 @@ const task = (id: string, name: string, deps: string[] = [], pre: string[] = [])
 			complete: null,
 			depends: deps.map((t) => ({ task: t, onEnd: true, gapDurationMin: 0, gapLengthMin: 0 })),
 			precedes: pre.map((t) => ({ task: t, onEnd: false, gapDurationMin: 0, gapLengthMin: 0 })),
-			allocate: [{ candidates: ['ana'] }],
+			allocate: [allocateItem('ana')],
+			expectedComplete: 0,
+			gauge: 'on',
+			recorded: [],
+			limits: [],
 		},
 	},
 });

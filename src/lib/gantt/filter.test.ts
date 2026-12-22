@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { describe, expect, it } from 'vitest';
 import type { BookingResult, ScheduleResult } from '../../engine/protocol';
+import { allocateItem } from '../schedule/testing';
 import { buildOutline } from '../state/outline';
 import { buildIndex } from '../tjp/index';
 import { inline } from '../tjp/index/testing';
@@ -71,7 +72,7 @@ function resultOf(bookings: BookingResult[] = []): ScheduleResult {
 		const s = tasks.find((t) => t.id === id)?.scenarios['plan'];
 		if (!s) throw new Error(id);
 		s.allocated = allocated;
-		s.allocate = candidates.map((candidates) => ({ candidates }));
+		s.allocate = candidates.map((c) => allocateItem(...c));
 	};
 	set('app.design', ['ana'], [['ana']]);
 	set('app.build.api', ['ben'], [['ben']]);
@@ -179,7 +180,7 @@ describe('tasksOfPerson', () => {
 		ship.milestone = true;
 		const s = ship.scenarios['plan'];
 		if (!s) throw new Error('no scenario');
-		s.allocate = [{ candidates: ['ana'] }];
+		s.allocate = [allocateItem('ana')];
 		expect(tasksOfPerson(r, 'ana').has('app.ship')).toBe(false);
 		r.bookings = [booking('ana', 'app.ship')];
 		expect(tasksOfPerson(r, 'ana').has('app.ship')).toBe(true);

@@ -12,7 +12,7 @@ import { fixtureFrom, goldenResult, type Fixture } from '../gantt/intents-testin
 import { workingTimeOf } from '../schedule/working-time';
 import { buildIndex, hintsFromResult, type SymbolIndex } from '../tjp/index';
 import { golden } from '../tjp/index/testing';
-import { at, plan as resultOf } from '../schedule/testing';
+import { allocateItem, at, plan as resultOf } from '../schedule/testing';
 import type { WorkspaceSnapshot } from '../workspace/workspace';
 import { availabilityOf } from './availability';
 import { buildLoad } from './load';
@@ -193,10 +193,10 @@ export function inlinePlan(): Plan {
 			booking('c', 'late', [[at(9, 9), at(10, 17)]]),
 		],
 	);
-	r = withTask(r, 'pair', { allocate: [{ candidates: ['a'] }, { candidates: ['c'] }] });
-	r = withTask(r, 'parent', { allocate: [{ candidates: ['a'] }] });
-	r = withTask(r, 'parent.child', { allocate: [{ candidates: ['a'] }] });
-	r = withTask(r, 'late', { allocate: [{ candidates: ['c'] }] });
+	r = withTask(r, 'pair', { allocate: [allocateItem('a'), allocateItem('c')] });
+	r = withTask(r, 'parent', { allocate: [allocateItem('a')] });
+	r = withTask(r, 'parent.child', { allocate: [allocateItem('a')] });
+	r = withTask(r, 'late', { allocate: [allocateItem('c')] });
 	return planFrom({ 'plan.tjp': INLINE_TEXT }, 'plan.tjp', r);
 }
 

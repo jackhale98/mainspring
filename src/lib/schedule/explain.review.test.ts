@@ -13,12 +13,12 @@ import { booking, resourceResult, withPeople } from '../workload/testing';
 import { demandOf } from './demand';
 import { explainTask } from './explain-task';
 import { inlineContext } from './explain-testing';
-import { at, plan } from './testing';
+import { allocateItem, at, plan } from './testing';
 
 const H = 'project p "P" 2026-01-05 - 2026-01-30\n';
 const SHIFT = 'shift aft "Afternoon" {\n  workinghours mon - fri 13:00 - 17:00\n}\n';
 const day = (d: number, from = 9, to = 17): [number, number] => [at(d, from), at(d, to)];
-const asks = { scenarios: { plan: { allocate: [{ candidates: ['r'] }] } } };
+const asks = { scenarios: { plan: { allocate: [allocateItem('r')] } } };
 
 /** x books r Mon 09:00 to 13:00; a books r Mon 13:00 to 17:00 (the engine's result for F1). */
 const f1 = (a: string): ScheduleResult =>

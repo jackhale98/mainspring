@@ -2,7 +2,7 @@
 // What the checks share (common.ts): the run's task tree, working days, the text-only reasons of
 // a fix (task, site, allocation), group members and the resource a task's `allocate` writes.
 import { describe, expect, it } from 'vitest';
-import { at, plan } from '../schedule/testing';
+import { allocateItem, at, plan } from '../schedule/testing';
 import { resourceResult, withPeople } from '../workload/testing';
 import {
 	checkedTasks,
@@ -85,7 +85,7 @@ describe('health common', () => {
 		expect([leaves('team'), leaves('dev'), leaves('ann')]).toEqual([['dev'], ['dev'], ['ann']]);
 		const s = (candidates: string[][]) => ({
 			...(RESULT.tasks[1]?.scenarios['plan'] ?? (null as never)),
-			allocate: candidates.map((c) => ({ candidates: c })),
+			allocate: candidates.map((c) => allocateItem(...c)),
 		});
 		expect(writtenCandidate(s([['team']]), 'dev', leaves)).toBe('team');
 		expect(writtenCandidate(s([['ann', 'dev']]), 'dev', leaves)).toBe('dev');

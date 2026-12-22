@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { describe, expect, it } from 'vitest';
 import type { ScheduleResult, TaskResult } from '../../engine/protocol';
+import { allocateItem } from '../schedule/testing';
 import { buildOutline } from '../state/outline';
 import { buildIndex } from '../tjp/index';
 import { inline } from '../tjp/index/testing';
@@ -48,7 +49,11 @@ function scheduled(
 				pathCriticalness: 0,
 				direction: 'asap',
 				complete: null,
-				allocate: [{ candidates: ['dev'] }],
+				allocate: [allocateItem('dev')],
+				expectedComplete: 0,
+				gauge: 'on',
+				recorded: [],
+				limits: [],
 				depends: [],
 				precedes: [],
 			},

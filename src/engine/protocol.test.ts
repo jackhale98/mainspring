@@ -1,24 +1,28 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Result schema v3 types (phase-3.md 6.1): compile checks, which `npm run typecheck` enforces. Since
-// T6 (bridge schema v3) the engine writes every v3 field, so they are required: a v2-shaped result
-// no longer typechecks.
+// Result schema v3 (phase-3.md 6.1) and v4 types (phase-5.md 5.3, ADR-0023): compile checks, which
+// `npm run typecheck` enforces. The engine writes every field, so all are required: a result of an
+// older shape does not typecheck.
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { LeaveType as EditLeaveType } from '../lib/tjp/edit/types';
 import type { LeaveType as ValueLeaveType } from '../lib/tjp/values/leave';
 import type {
 	AllocateItem,
+	AllocateSelect,
 	EngineLeaveType,
+	LimitResult,
 	Minutes,
 	ProjectInfo,
 	ProjectLeave,
+	RecordedWork,
 	ResourceLeaves,
 	ResourceResult,
 	ResourceScenarioResult,
 	ScheduleResult,
+	TaskGauge,
 	TaskScenarioResult,
 } from './protocol';
 
-const v2Project: Omit<ProjectInfo, 'weekStartsMonday' | 'leaves'> = {
+const v2Project: Omit<ProjectInfo, 'weekStartsMonday' | 'leaves' | 'trackingScenario'> = {
 	id: 'p',
 	name: 'P',
 	version: null,
@@ -34,7 +38,8 @@ const v2Project: Omit<ProjectInfo, 'weekStartsMonday' | 'leaves'> = {
 	yearlyWorkingDays: 260.714,
 	workingTime: [[540, 1020]],
 };
-const v2Task: Omit<TaskScenarioResult, 'allocate'> = {
+type V4Task = 'expectedComplete' | 'gauge' | 'recorded' | 'limits';
+const v2Task: Omit<TaskScenarioResult, 'allocate' | V4Task> = {
 	scheduled: true,
 	start: 540,
 	end: 1020,
@@ -46,11 +51,26 @@ const v2Task: Omit<TaskScenarioResult, 'allocate'> = {
 	depends: [],
 	precedes: [],
 };
-const v3Project: ProjectInfo = { ...v2Project, weekStartsMonday: true, leaves: [] };
-const v3Result: ScheduleResult = {
+const v3Project = { ...v2Project, weekStartsMonday: true, leaves: [] };
+const v4Project: ProjectInfo = { ...v3Project, trackingScenario: null };
+const item = (...candidates: string[]): AllocateItem => ({
+	candidates,
+	select: 'minallocated',
+	persistent: false,
+	mandatory: false,
+});
+const v4Task: TaskScenarioResult = {
+	...v2Task,
+	allocate: [item('dev1')],
+	expectedComplete: 0,
+	gauge: 'on',
+	recorded: [],
+	limits: [],
+};
+const v4Result: ScheduleResult = {
 	revision: 1,
 	ok: true,
-	project: v3Project,
+	project: v4Project,
 	tasks: [
 		{
 			id: 't',
@@ -58,7 +78,7 @@ const v3Result: ScheduleResult = {
 			parent: null,
 			source: null,
 			milestone: false,
-			scenarios: { plan: { ...v2Task, allocate: [{ candidates: ['dev1'] }] } },
+			scenarios: { plan: v4Task },
 		},
 	],
 	resources: [
@@ -69,7 +89,7 @@ const v3Result: ScheduleResult = {
 			source: null,
 			group: false,
 			// null: the same working time as the project (T6 review ruling).
-			scenarios: { plan: { efficiency: 1, workingTime: null, leaves: [] } },
+			scenarios: { plan: { efficiency: 1, workingTime: null, leaves: [], limits: [] } },
 		},
 	],
 	bookings: [{ scenario: 'plan', resource: 'dev1', task: 't', intervals: [[540, 1020]] }],
@@ -79,7 +99,7 @@ const v3Result: ScheduleResult = {
 
 describe('schema v3 types (6.1)', () => {
 	it('requires every v3 field (T6)', () => {
-		expect(v3Result.project?.weekStartsMonday).toBe(true);
+		expect(v4Result.project?.weekStartsMonday).toBe(true);
 		expectTypeOf<Pick<ProjectInfo, 'weekStartsMonday' | 'leaves'>>().toEqualTypeOf<{
 			weekStartsMonday: boolean;
 			leaves: ProjectLeave[];
@@ -98,7 +118,7 @@ describe('schema v3 types (6.1)', () => {
 
 	it('takes a v3 result with every field', () => {
 		const project: ProjectInfo = {
-			...v3Project,
+			...v4Project,
 			weekStartsMonday: false,
 			leaves: [
 				{ type: 'holiday', name: 'New Year', interval: [-7200, -5760] },
@@ -106,8 +126,8 @@ describe('schema v3 types (6.1)', () => {
 			],
 		};
 		const task: TaskScenarioResult = {
-			...v2Task,
-			allocate: [{ candidates: ['dev1', 'dev2'] }, { candidates: ['team'] }],
+			...v4Task,
+			allocate: [item('dev1', 'dev2'), item('team')],
 		};
 		const scenario: ResourceScenarioResult = {
 			efficiency: 0.8,
@@ -116,12 +136,13 @@ describe('schema v3 types (6.1)', () => {
 				[1980, 2460],
 			],
 			leaves: [{ type: 'annual', intervals: [[2880, 4320]] }],
+			limits: [],
 		};
 		const result: ScheduleResult = {
-			...v3Result,
+			...v4Result,
 			project,
-			tasks: v3Result.tasks.map((t) => ({ ...t, scenarios: { plan: task } })),
-			resources: v3Result.resources.map((r) => ({ ...r, scenarios: { plan: scenario } })),
+			tasks: v4Result.tasks.map((t) => ({ ...t, scenarios: { plan: task } })),
+			resources: v4Result.resources.map((r) => ({ ...r, scenarios: { plan: scenario } })),
 		};
 		expect(result.resources[0]?.scenarios['plan']?.leaves[0]?.type).toBe('annual');
 	});
@@ -130,5 +151,63 @@ describe('schema v3 types (6.1)', () => {
 		expectTypeOf<EngineLeaveType>().toEqualTypeOf<ValueLeaveType>();
 		expectTypeOf<EditLeaveType>().toEqualTypeOf<Exclude<EngineLeaveType, 'project'>>();
 		expectTypeOf<ResourceResult['scenarios'][string]>().toEqualTypeOf<ResourceScenarioResult>();
+	});
+});
+
+describe('schema v4 types (phase-5 5.3)', () => {
+	it('requires every v4 field', () => {
+		expectTypeOf<Pick<ProjectInfo, 'trackingScenario'>>().toEqualTypeOf<{
+			trackingScenario: string | null;
+		}>();
+		expectTypeOf<Pick<TaskScenarioResult, V4Task>>().toEqualTypeOf<{
+			expectedComplete: number | null;
+			gauge: 'ahead' | 'on' | 'behind' | 'unknown';
+			recorded: Array<{ resource: string; intervals: Array<[Minutes, Minutes]> }>;
+			limits: LimitResult[];
+		}>();
+		expectTypeOf<Pick<ResourceScenarioResult, 'limits'>>().toEqualTypeOf<{
+			limits: LimitResult[];
+		}>();
+		expectTypeOf<Omit<AllocateItem, 'candidates'>>().toEqualTypeOf<{
+			select: 'maxloaded' | 'minloaded' | 'minallocated' | 'order' | 'random';
+			persistent: boolean;
+			mandatory: boolean;
+		}>();
+		expectTypeOf<LimitResult>().toEqualTypeOf<{
+			kind: string;
+			minutes: number;
+			interval: [Minutes, Minutes];
+			resource: string | null;
+		}>();
+		// @ts-expect-error a v3 project lacks trackingScenario
+		const v3: ProjectInfo = v3Project;
+		expect(v3).toBe(v3Project);
+	});
+
+	it('takes a v4 result with every field', () => {
+		const gauge: TaskGauge = 'behind';
+		const select: AllocateSelect = 'order';
+		const recorded: RecordedWork = { resource: 'dev1', intervals: [[540, 1020]] };
+		const weekly: LimitResult = {
+			kind: 'weeklymax',
+			minutes: 960,
+			interval: [-1440, 8640],
+			resource: 'dev1',
+		};
+		const task: TaskScenarioResult = {
+			...v4Task,
+			complete: 40,
+			allocate: [{ ...item('dev1', 'dev2'), select, persistent: true, mandatory: true }],
+			expectedComplete: 55.5,
+			gauge,
+			recorded: [recorded],
+			limits: [weekly, { ...weekly, kind: 'maximum', resource: null }],
+		};
+		const result: ScheduleResult = {
+			...v4Result,
+			project: { ...v4Project, trackingScenario: 'actual' },
+			tasks: v4Result.tasks.map((t) => ({ ...t, scenarios: { actual: task } })),
+		};
+		expect(result.tasks[0]?.scenarios['actual']?.recorded[0]?.intervals).toEqual([[540, 1020]]);
 	});
 });

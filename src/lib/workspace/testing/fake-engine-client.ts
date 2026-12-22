@@ -54,6 +54,10 @@ export function task(
 				depends: [],
 				precedes: [],
 				allocate: [],
+				expectedComplete: end === null ? null : 0,
+				gauge: end === null ? 'unknown' : 'on',
+				recorded: [],
+				limits: [],
 			},
 		},
 	};
@@ -89,6 +93,7 @@ export function result(revision: Revision, over: Partial<ScheduleResult> = {}): 
 			workingTime: [],
 			weekStartsMonday: true,
 			leaves: [],
+			trackingScenario: null,
 		},
 		tasks: [],
 		resources: [],

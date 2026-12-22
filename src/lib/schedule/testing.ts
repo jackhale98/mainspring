@@ -5,6 +5,7 @@
  * dependencies, without an engine. `at(day, hour)` gives the minutes of a working-day instant.
  */
 import type {
+	AllocateItem,
 	DependencyResult,
 	Minutes,
 	ProjectInfo,
@@ -44,6 +45,7 @@ export function project(over: Partial<ProjectInfo> = {}): ProjectInfo {
 		workingTime: weekdays(56),
 		weekStartsMonday: true,
 		leaves: [],
+		trackingScenario: null,
 		...over,
 	};
 }
@@ -51,6 +53,11 @@ export function project(over: Partial<ProjectInfo> = {}): ProjectInfo {
 /** A dependency entry: `onEnd` defaults to the `depends` default (true). */
 export function dep(task: string, over: Partial<DependencyResult> = {}): DependencyResult {
 	return { task, onEnd: true, gapDurationMin: 0, gapLengthMin: 0, ...over };
+}
+
+/** An `allocate` item with these candidates and TaskJuggler's defaults for the rest. */
+export function allocateItem(...candidates: string[]): AllocateItem {
+	return { candidates, select: 'minallocated', persistent: false, mandatory: false };
 }
 
 export interface TaskSpec {
@@ -67,8 +74,9 @@ export interface TaskSpec {
 }
 
 export function taskResult(id: string, s: TaskSpec): TaskResult {
+	const dated = s.start !== null && s.end !== null;
 	const base: TaskScenarioResult = {
-		scheduled: s.scheduled ?? (s.start !== null && s.end !== null),
+		scheduled: s.scheduled ?? dated,
 		start: s.start,
 		end: s.end,
 		allocated: [],
@@ -79,6 +87,11 @@ export function taskResult(id: string, s: TaskSpec): TaskResult {
 		depends: [...(s.depends ?? [])],
 		precedes: [...(s.precedes ?? [])],
 		allocate: [],
+		// Not started yet at the status date, as `project()` has it at the frame's start.
+		expectedComplete: dated ? 0 : null,
+		gauge: dated ? 'on' : 'unknown',
+		recorded: [],
+		limits: [],
 	};
 	const scenarios: Record<string, TaskScenarioResult> = { plan: base };
 	for (const [k, v] of Object.entries(s.scenarios ?? {})) scenarios[k] = { ...base, ...v };

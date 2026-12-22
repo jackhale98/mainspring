@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EngineMessage } from '../../engine/protocol';
 import type { DemandMarks } from '../schedule/explain-types';
-import { at, plan, type TaskSpec } from '../schedule/testing';
+import { allocateItem, at, plan, type TaskSpec } from '../schedule/testing';
 import { booking, resourceResult, withPeople } from '../workload/testing';
 import { checkPlan } from './report';
 import { inlineInput, ofCheck, only } from './testing';
@@ -31,7 +31,7 @@ task c "C" {
 `;
 
 function withAllocate(spec: TaskSpec, candidates: string[]): TaskSpec {
-	return { ...spec, scenarios: { plan: { allocate: [{ candidates }] } } };
+	return { ...spec, scenarios: { plan: { allocate: [allocateItem(...candidates)] } } };
 }
 
 const RESULT = withPeople(

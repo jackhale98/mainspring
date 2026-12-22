@@ -9,7 +9,7 @@ import { booking, resourceResult, withPeople, type ResourceSpec } from '../workl
 import { demandOf } from './demand';
 import { goldenContext, inlineContext, zones } from './explain-testing';
 import type { DemandMarks } from './explain-types';
-import { at, dep, plan, weekdays } from './testing';
+import { allocateItem, at, dep, plan, weekdays } from './testing';
 
 const plain = (d: DemandMarks) => ({
 	held: Object.fromEntries(d.held),
@@ -103,7 +103,7 @@ task x "X" {
 					{
 						start: 0,
 						end: at(2, 17),
-						scenarios: { plan: { allocate: allocate.map((candidates) => ({ candidates })) } },
+						scenarios: { plan: { allocate: allocate.map((c) => allocateItem(...c)) } },
 					},
 				],
 				['x', { start: 0, end: at(2, 17) }],
@@ -222,7 +222,7 @@ task z "Z" {
 						end: at(2, 17),
 						alap: true,
 						precedes: [dep('q', { onEnd: false })],
-						scenarios: { plan: { allocate: [{ candidates: ['dev'] }] } },
+						scenarios: { plan: { allocate: [allocateItem('dev')] } },
 					},
 				],
 			]),

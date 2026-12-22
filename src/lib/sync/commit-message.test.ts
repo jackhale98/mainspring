@@ -40,6 +40,10 @@ function task(
 				depends: [],
 				precedes: [],
 				allocate: [],
+				expectedComplete: 0,
+				gauge: 'on',
+				recorded: [],
+				limits: [],
 			},
 		},
 	};
