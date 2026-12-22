@@ -12,6 +12,7 @@ export const trackingStrings = {
 	},
 	record: {
 		title: 'Work done',
+		titleFor: (name: string) => `Work done by ${name}`,
 		person: 'Who',
 		from: 'From',
 		to: 'To',
@@ -23,8 +24,11 @@ export const trackingStrings = {
 		note: 'Nights, weekends and leave in between do not count. The rest of the task is planned after the status date.',
 		asText: 'Some work on this task is recorded in a way only the text can change.',
 		nothingYet: 'The status date is at the start of the plan, so there is no work to record yet.',
-		all: (name: string) => `${name}’s work is recorded up to the status date.`,
-		other: 'Record other days',
+		/** Work is recorded in another scenario than the one the views show. */
+		elsewhere: (scenario: string, shown: string) =>
+			`Recorded in the scenario “${scenario}”. The views show “${shown}”, so they stay as they are.`,
+		all: (name: string) => `${name}’s work on this task is recorded.`,
+		other: 'Record more days',
 		done: (name: string) => `Recorded ${name}’s work`,
 		removed: (name: string) => `Removed ${name}’s recorded work`,
 		remove: (name: string, days: string) => `Remove ${name}’s work, ${days}`,

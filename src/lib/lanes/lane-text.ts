@@ -23,5 +23,11 @@ export function laneCellTasks(lanes: LanesModel, row: number, col: number): stri
 		.slice(0, MAX_NAMED)
 		.map((t) => L.task(lanes.taskName(t.task), hoursNumber(t.minutes), lanes.isTextOnly(t.task)));
 	const more = booked.length - named.length;
-	return L.assigned(named.join(', ') + (more > 0 ? L.more(more) : ''));
+	const runs = lanes.recorded(row);
+	const { bounds } = lanes.load.axis;
+	const [lo, hi] = [bounds[col] ?? 0, bounds[col + 1] ?? 0];
+	const done = runs.some((x) => x.from < hi && lo < x.to);
+	return (
+		L.assigned(named.join(', ') + (more > 0 ? L.more(more) : '')) + (done ? L.withRecorded : '')
+	);
 }

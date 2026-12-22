@@ -162,9 +162,10 @@
 				<button type="button" class="link" onclick={() => details(ondetails)}>{S.details}</button>
 			{/if}
 		</div>
-		{#if w.recording}
+		{#if w.recording && !readOnly}
 			<LazyMount
 				when
+				id="{w.person?.id}:{item.task}"
 				load={() => import('../tracking/RecordWork.svelte')}
 				props={{ app: w.app, task: item.task, person: card ? null : (w.person?.id ?? null) }}
 			/>

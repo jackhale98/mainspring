@@ -45,7 +45,9 @@ function stub(tasks: Array<{ task: string; minutes: number }>): LanesModel {
 		load: {
 			rows: [{ id: 'p', name: 'P', depth: 0, group: false, expanded: null, textOnly: null }],
 			cellTasks: () => booked,
+			axis: { bounds: [0, 7 * 1440] },
 		},
+		recorded: () => [],
 		taskName: (id: string) => id.toUpperCase(),
 		isTextOnly: () => false,
 	} as unknown as LanesModel;

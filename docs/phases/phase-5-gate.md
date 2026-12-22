@@ -109,6 +109,13 @@ recorded part.
 Found on the way and fixed: opened straight on Resources, a task's details beside the lanes waited for a Gantt that was not
 there; and recording work, which can move a task from Late to Now, closed the form.
 
-Sizes: the form with the booking edits is a lazy chunk (6,911 bytes). First loads: 354,506 and 467,653 bytes, under their
-limits. The whole app's guard rose from 850,000 to 865,000 (855,463 measured, decision 10) and the People views' from 100,000 to
-104,000 (101,474).
+An independent review of the screens found eleven problems, five of them reproduced; all are fixed. The ones that mattered: days typed
+in one person's lane were recorded for another when that person was selected with the form open; with a `trackingscenario` a
+macro writes, work went to the wrong scenario without a word (TaskJuggler's own answer counts now); the form proposed a weekend it then refused, and
+days beyond the end of a finished task; and times typed on the day the clock changes were an hour off
+(`record.test.ts`, `lines.test.ts`, `tracking.spec.ts`). Where work is recorded in another scenario than the one the views show, the
+form says so, as the views get their choice of scenario in release 5.
+
+Sizes: the form with the booking edits is a lazy chunk (about 7,300 bytes). First loads: 354,510 and 467,660 bytes, under their
+limits. The whole app's guard rose from 850,000 to 865,000 (856,211 measured, decision 10) and the People views' from 100,000 to
+104,000 (102,208).

@@ -79,12 +79,12 @@ export function labelRunInto(
 
 /**
  * Where what stands beside each row's bar begins: its name when it is not inside the bar, then
- * the avatars, which start at the same place when the name is inside. Infinity for a row with
- * neither (or no bar). The links keep their runs along a bar's mid-height short of it (route.ts).
+ * the avatars and the progress it is not expected to have, which start at the same place when the
+ * name is inside. Infinity for a row with none of them (or no bar). The links keep their runs along a bar's mid-height short of it (route.ts).
  * Avatars are known from the row alone, names only with the text measured (`labels`).
  */
 export function besideStarts(
-	rows: readonly Pick<GanttRow, 'people' | 'lateEnd' | 'floatMin'>[],
+	rows: readonly Pick<GanttRow, 'people' | 'lateEnd' | 'floatMin' | 'expected'>[],
 	bars: { readonly x: Float64Array; readonly w: Float64Array },
 	labels: Float64Array,
 	scale: Pick<TimeScale, 'x'>,
@@ -95,7 +95,8 @@ export function besideStarts(
 		const x = bars.x[i];
 		if (x === undefined || Number.isNaN(x)) return;
 		const named = (labels[LABEL_STRIDE * i] ?? NaN) >= 0 && labels[LABEL_STRIDE * i + 2] === 0;
-		if (named || r.people.length > 0) out[i] = tailEndX(r, scale, x, bars.w[i] ?? 0) + gap;
+		if (named || r.people.length > 0 || r.expected !== null)
+			out[i] = tailEndX(r, scale, x, bars.w[i] ?? 0) + gap;
 	});
 	return out;
 }

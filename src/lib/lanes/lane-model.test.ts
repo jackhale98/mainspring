@@ -76,6 +76,8 @@ describe('LanesModel', () => {
 		expect(l.recorded(rowOf(l, 'a')).map((r) => [r.from, r.to])).toEqual(slots([0, 1, 2]));
 		expect(l.recorded(rowOf(l, 'c'))).toEqual([]);
 		expect(l.recorded(rowOf(l, 'team'))).toEqual([]);
+		expect(laneCellTasks(l, rowOf(l, 'a'), 0)).toMatch(/^works on .*, with recorded work$/);
+		expect(laneCellTasks(l, rowOf(l, 'c'), 0)).not.toContain('recorded');
 		expect([l.hasRecorded(), lanes.hasRecorded()]).toEqual([true, false]);
 	});
 

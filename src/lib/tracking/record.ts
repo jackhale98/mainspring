@@ -7,7 +7,7 @@
  */
 import type { Minutes, ProjectInfo } from '../../engine/protocol';
 import { dayOf, formatMinutes, midnightOf, type GanttCalendar } from '../gantt/ticks';
-import { civilFromDays, daysFromCivil, epochToLocal } from '../tjp/values/civil';
+import { civilFromDays, daysFromCivil, epochToLocal, localToEpoch } from '../tjp/values/civil';
 import { dateFromEpoch, epochAt, printTjDate } from '../tjp/values/date';
 
 type Intervals = ReadonlyArray<readonly [start: Minutes, end: Minutes]>;
@@ -16,6 +16,8 @@ type Intervals = ReadonlyArray<readonly [start: Minutes, end: Minutes]>;
 export interface Recordable {
 	readonly first: string;
 	readonly last: string;
+	/** The status date, or the plan's end if that is first. */
+	readonly until: Minutes;
 }
 
 export interface RecordForm {
@@ -40,9 +42,15 @@ const dayNumber = (text: string): number | null => {
 	return m ? daysFromCivil(Number(m[1]), Number(m[2]), Number(m[3])) : null;
 };
 const TIME = /^(\d{2}):(\d{2})/;
-const minutesOf = (time: string): number => {
+/** A time of a day, as the clock shows it: on the day the clock changes that is not minutes after midnight. */
+const minuteAt = (cal: GanttCalendar, day: number, time: string): Minutes => {
 	const m = TIME.exec(time);
-	return m ? Number(m[1]) * 60 + Number(m[2]) : 0;
+	if (!m) return midnightOf(cal, day);
+	const [hour, minute] = [Number(m[1]), Number(m[2])];
+	const epoch = localToEpoch({ ...civilFromDays(day), hour, minute, second: 0 }, cal.env);
+	return epoch === null
+		? midnightOf(cal, day) + hour * 60 + minute
+		: Math.round((epoch - cal.startEpoch) / 60);
 };
 
 /** The status date, on the plan's time steps. */
@@ -51,34 +59,44 @@ const statusMinute = (p: ProjectInfo): Minutes => {
 	return Math.floor(at / p.timingResolutionMin) * p.timingResolutionMin;
 };
 
+const endMinute = (p: ProjectInfo): Minutes =>
+	Math.round((Date.parse(p.end) - Date.parse(p.start)) / 60_000);
+
 /** Null when the status date is not after the plan's start: there is no past to record. */
 export function recordable(p: ProjectInfo, cal: GanttCalendar): Recordable | null {
 	const now = statusMinute(p);
 	if (now <= 0) return null;
-	const end = Math.round((Date.parse(p.end) - Date.parse(p.start)) / 60_000);
-	return { first: iso(dayOf(cal, 0)), last: iso(dayOf(cal, Math.min(now, end) - 1)) };
+	const until = Math.min(now, endMinute(p));
+	return { first: iso(dayOf(cal, 0)), last: iso(dayOf(cal, until - 1)), until };
 }
 
 /**
- * What the form starts with: from where the person's records on this task end, else from the task's start,
- * to its end or the status date, whichever is first.
+ * What the form starts with: from the first working day after the person's records on this task, else from
+ * the task's start, to its end or the status date, whichever is first. Null when nothing is left to
+ * record: the task ends with the records, or the person had no working time since.
  */
 export function proposed(
 	r: Recordable,
 	cal: GanttCalendar,
 	task: { readonly start: Minutes | null; readonly end: Minutes | null },
 	recorded: Intervals,
-): RecordForm {
+	working: Intervals,
+): RecordForm | null {
+	const past = working.filter(([s]) => s < r.until);
+	const lastWorked = past.at(-1);
+	if (!lastWorked) return null;
 	const first = dayNumber(r.first) ?? 0;
-	const last = dayNumber(r.last) ?? 0;
+	const last = dayOf(cal, Math.min(lastWorked[1], r.until) - 1);
 	const clamp = (d: number): number => Math.min(Math.max(d, first), last);
-	const done = recorded.at(-1)?.[1] ?? null;
-	// Midnight begins the next day; a record that ends within a day leaves the rest of it.
-	const from = clamp(
-		done !== null ? dayOf(cal, done) : task.start === null ? last : dayOf(cal, task.start),
-	);
-	const ends = done === null && task.end !== null ? clamp(dayOf(cal, task.end - 1)) : last;
-	return { from: iso(from), to: iso(Math.max(from, ends)), fromTime: '', toTime: '' };
+	const done = recorded.reduce<Minutes | null>((max, [, e]) => Math.max(max ?? e, e), null);
+	let from: number;
+	if (done !== null) {
+		const next = past.find(([, e]) => e > done);
+		if (!next || (task.end !== null && task.end <= done)) return null;
+		from = clamp(dayOf(cal, Math.max(next[0], done)));
+	} else from = task.start === null ? last : clamp(dayOf(cal, task.start));
+	const to = task.end === null ? last : clamp(dayOf(cal, task.end - 1));
+	return { from: iso(from), to: iso(Math.max(from, to)), fromTime: '', toTime: '' };
 }
 
 /**
@@ -95,12 +113,11 @@ export function recordedDates(
 	const [a, b] = [dayNumber(form.from), dayNumber(form.to)];
 	if (a === null || b === null) return 'no-day';
 	const now = statusMinute(p);
-	let start = midnightOf(cal, a) + minutesOf(form.fromTime);
-	let end =
-		form.toTime === '' ? midnightOf(cal, b + 1) : midnightOf(cal, b) + minutesOf(form.toTime);
+	let start = minuteAt(cal, a, form.fromTime);
+	let end = form.toTime === '' ? midnightOf(cal, b + 1) : minuteAt(cal, b, form.toTime);
 	if (end <= start) return 'backwards';
 	if (start >= now) return 'after-status';
-	if (form.toTime === '') end = Math.min(end, now);
+	if (form.toTime === '') end = Math.min(end, now, endMinute(p));
 	if (end > now) return 'after-status';
 	if (end <= 0) return 'before-plan';
 	// The plan may begin within its first day.

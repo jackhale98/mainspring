@@ -31,6 +31,8 @@ export const lanesStrings = {
 	/** "Login page 24 h" in a period's accessible name. */
 	assigned: (tasks: string) => `works on ${tasks}`,
 	more: (n: number) => ` and ${n} more`,
+	/** Added to a period with recorded work, which the bars show with a line. */
+	withRecorded: ', with recorded work',
 	task: (name: string, hours: string, textOnly: boolean) =>
 		`${name} ${hours} h${textOnly ? ' (text only)' : ''}`,
 	/** The lifted bar, announced when a long-press lifts it. */

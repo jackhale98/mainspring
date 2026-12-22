@@ -7,6 +7,7 @@
 	status date. Loading this module also brings the edits themselves (`addHandlers`).
 -->
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { createTimeZoneHost } from '../../engine/timezone';
 	import { runIntent } from '../../lib/calendar/run';
 	import type { GanttCalendar } from '../../lib/gantt/ticks';
@@ -18,16 +19,21 @@
 	import '../../lib/tjp/edit/bookings';
 	import { bookingScenario, inScenario } from '../../lib/tjp/edit/bookings-checks';
 	import { topScenario } from '../../lib/tjp/edit/dep-graph';
-	import type { BookingSite, SourceRange } from '../../lib/tjp/index';
+	import type { BookingSite } from '../../lib/tjp/index';
+	import {
+		hasTextOnly,
+		recordLines,
+		recordScenario,
+		type RecordLine,
+	} from '../../lib/tracking/lines';
 	import {
 		proposed,
 		recordable,
 		recordedDates,
-		recordText,
 		type RecordForm,
 		type RecordRefusal,
 	} from '../../lib/tracking/record';
-	import Icon from '../Icon.svelte';
+	import RecordedList from './RecordedList.svelte';
 	import Select from '../ui/Select.svelte';
 
 	interface Props {
@@ -52,11 +58,26 @@
 			env: { zone: project.timezone, zones },
 		},
 	);
+	const top = $derived(index ? topScenario(index) : null);
 	/** The scenario work is recorded in, as an edit names it (null: the top one). */
 	const scenario = $derived(
-		index && app.workspace ? bookingScenario(app.workspace.snapshot(), index) : null,
+		index && top !== null && app.workspace
+			? recordScenario(
+					bookingScenario(app.workspace.snapshot(), index),
+					top,
+					project?.trackingScenario ?? null,
+				)
+			: null,
 	);
-	const shown = $derived(scenario ?? (result ? finishScenario(result) : null));
+	const views = $derived(result ? finishScenario(result) : null);
+	/** Said when the views show another scenario: there the record changes nothing. */
+	const elsewhere = $derived.by(() => {
+		const id = scenario ?? top;
+		if (id === null || views === null || id === views) return null;
+		const name = (x: string): string => project?.scenarios.find((s) => s.id === x)?.name ?? x;
+		return S.elsewhere(name(id), name(views));
+	});
+	const shown = $derived(scenario ?? views);
 	const facts = $derived(
 		shown === null ? null : (result?.tasks.find((t) => t.id === task)?.scenarios[shown] ?? null),
 	);
@@ -78,60 +99,45 @@
 			(b) => b.task === task && inScenario(index, b, sc) && (!fixed || b.resource === person),
 		);
 	});
-	interface Line {
-		readonly at: SourceRange;
-		readonly resource: string;
-		readonly name: string;
-		readonly start: number;
-		readonly end: number;
-	}
-	const lines = $derived.by((): readonly Line[] => {
-		if (!cal) return [];
-		const min = (epoch: number): number => Math.round((epoch - cal.startEpoch) / 60);
-		return sites
-			.flatMap((b) =>
-				b.resource === null || b.textOnly
-					? []
-					: (b.intervals ?? []).map((iv) => ({
-							at: iv.at,
-							resource: b.resource as string,
-							name: people.find((p) => p.id === b.resource)?.name ?? (b.resource as string),
-							start: min(iv.start),
-							end: min(iv.end),
-						})),
-			)
-			.sort((a, b) => a.start - b.start);
-	});
-	/** Some of them the text alone can change. */
-	const hidden = $derived(sites.some((b) => b.resource === null || b.textOnly || !b.intervals));
+	const lines = $derived(
+		cal ? recordLines(sites, cal.startEpoch, (r) => people.find((p) => p.id === r)?.name ?? r) : [],
+	);
 
 	const range = $derived(project && cal ? recordable(project, cal) : null);
 	const mine = $derived(
 		lines.filter((l) => l.resource === who?.id).map((l) => [l.start, l.end] as const),
 	);
-	const start = $derived<RecordForm>(
-		range && cal
-			? proposed(range, cal, { start: facts?.start ?? null, end: facts?.end ?? null }, mine)
-			: { from: '', to: '', fromTime: '', toTime: '' },
-	);
-	let draft = $state.raw<RecordForm | null>(null);
-	const form = $derived(draft ?? start);
-	let times = $state(false);
-	let problem = $state<RecordRefusal | null>(null);
-	let busy = $state(false);
-
 	/** The person's working time; days without any would book nothing. */
 	const working = $derived.by(() => {
 		const r = result?.resources.find((x) => x.id === who?.id);
 		return (shown && r?.scenarios[shown]?.workingTime) || (project?.workingTime ?? []);
 	});
-	/** Everything up to the status date is recorded, and nobody asked for other days. */
-	const all = $derived(
-		draft === null &&
-			project !== null &&
-			cal !== null &&
-			recordedDates(start, project, cal, mine, working) === 'recorded',
+	/** Null when nothing is left to record. */
+	const start = $derived(
+		range && cal
+			? proposed(
+					range,
+					cal,
+					{ start: facts?.start ?? null, end: facts?.end ?? null },
+					mine,
+					working,
+				)
+			: null,
 	);
+	let draft = $state.raw<RecordForm | null>(null);
+	const form = $derived<RecordForm>(
+		draft ?? start ?? { from: range?.last ?? '', to: range?.last ?? '', fromTime: '', toTime: '' },
+	);
+	let times = $state(false);
+	let problem = $state<RecordRefusal | null>(null);
+	let busy = $state(false);
+	/** Just recorded: the days shut, so that a second press does not record the next ones too. */
+	let recorded = $state(false);
+	let asked = $state(false);
+	const shut = $derived(!asked && (recorded || start === null));
+	let title: HTMLHeadingElement;
+	let more = $state<HTMLButtonElement>();
+	let first = $state<HTMLInputElement>();
 
 	function change(part: keyof RecordForm, value: string): void {
 		problem = null;
@@ -141,6 +147,12 @@
 		picked = id;
 		draft = null;
 		problem = null;
+		recorded = asked = false;
+	}
+	async function another(): Promise<void> {
+		asked = true;
+		await tick();
+		first?.focus();
 	}
 	/** A press anywhere on a date opens its picker, as in the details (DateInput.svelte). */
 	function open(e: MouseEvent & { currentTarget: HTMLInputElement }): void {
@@ -171,10 +183,13 @@
 		// The next days are proposed; a refusal has its sentence in the toast, and the days stay.
 		if (r.status === 'applied') {
 			draft = null;
-			times = false;
+			times = asked = false;
+			recorded = true;
+			await tick();
+			more?.focus();
 		}
 	}
-	async function remove(l: Line): Promise<void> {
+	async function remove(l: RecordLine): Promise<void> {
 		if (!index || !app.edits) return;
 		await runIntent(
 			app.edits,
@@ -182,31 +197,21 @@
 			{ text: S.removed(l.name), approx: false },
 			ask,
 		);
+		recorded = false;
+		// Its button is gone.
+		title.focus();
 	}
 </script>
 
 <section class="record" aria-labelledby="{uid}-title" data-testid="record-work">
-	<h3 id="{uid}-title">{S.title}</h3>
-	{#if lines.length > 0}
-		<ul aria-label={S.recorded}>
-			{#each lines as l (`${l.at.file}:${l.at.from}`)}
-				{@const days = cal ? recordText(cal, l.start, l.end) : ''}
-				<li>
-					<span
-						>{#if !fixed}<b>{l.name}</b>{' '}{/if}{days}</span
-					>
-					<button
-						type="button"
-						class="remove"
-						aria-label={S.remove(l.name, days)}
-						title={S.remove(l.name, days)}
-						onclick={() => void remove(l)}><Icon name="close" size={16} /></button
-					>
-				</li>
-			{/each}
-		</ul>
+	<h3 id="{uid}-title" tabindex="-1" bind:this={title}>
+		{fixed && who ? S.titleFor(who.name) : S.title}
+	</h3>
+	{#if lines.length > 0 && cal}
+		<RecordedList {lines} {cal} named={!fixed} onremove={(l) => void remove(l)} />
 	{/if}
-	{#if hidden}<p class="note">{S.asText}</p>{/if}
+	{#if elsewhere}<p class="note">{elsewhere}</p>{/if}
+	{#if hasTextOnly(sites)}<p class="note">{S.asText}</p>{/if}
 	{#if !range}
 		<p class="note">{S.nothingYet}</p>
 	{:else if who}
@@ -220,9 +225,11 @@
 					onchange={pick}
 				/>
 			{/if}
-			{#if all}
-				<p class="note wide">{S.all(who.name)}</p>
-				<button type="button" class="link wide" onclick={() => (draft = start)}>{S.other}</button>
+			{#if shut}
+				{#if start === null}<p class="note wide">{S.all(who.name)}</p>{/if}
+				<button type="button" class="link wide" bind:this={more} onclick={() => void another()}
+					>{S.other}</button
+				>
 			{:else}
 				{#each ['from', 'to'] as const as part (part)}
 					{@const time = part === 'from' ? 'fromTime' : 'toTime'}
@@ -230,6 +237,9 @@
 					<span class="when">
 						<input
 							id="{uid}-{part}"
+							{@attach (el) => {
+								if (part === 'from') first = el;
+							}}
 							type="date"
 							min={range.first}
 							max={range.last}
@@ -276,24 +286,6 @@
 	h3 {
 		margin: 0;
 		font-size: var(--text-sm);
-		font-weight: 600;
-	}
-	ul {
-		display: grid;
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-	li {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-3);
-		min-block-size: 36px;
-		border-block-end: 1px solid var(--color-border);
-		font-variant-numeric: tabular-nums;
-	}
-	b {
 		font-weight: 600;
 	}
 	.form {
@@ -368,34 +360,15 @@
 		color: var(--color-accent);
 		font-weight: 600;
 	}
-	.remove {
-		display: grid;
-		place-items: center;
-		inline-size: 36px;
-		margin-inline-end: calc(-1 * var(--space-2));
-		padding: 0;
-		border: 0;
-		border-radius: var(--radius-pill);
-		background: none;
-		color: var(--color-text-muted);
-	}
-	.remove:hover {
-		background: var(--color-row-hover);
-		color: var(--color-text);
-	}
 	button:focus-visible,
 	input:focus-visible {
 		outline: 3px solid var(--color-focus);
 		outline-offset: 2px;
 	}
 	@media (pointer: coarse) {
-		li,
 		button,
 		input {
 			min-block-size: var(--size-tap);
-		}
-		.remove {
-			inline-size: var(--size-tap);
 		}
 		/* iOS zooms the page into a smaller field. */
 		input {

@@ -38,7 +38,7 @@ import { motionFor } from './motion';
 import type { Theme } from './theme';
 
 /** How far right of a bar its label may reach, for deciding whether to draw a bar at all. */
-const LABEL_REACH = 360;
+const LABEL_REACH = 520;
 /** Avatars shown beside a bar before "+n". */
 const MAX_AVATARS = 3;
 

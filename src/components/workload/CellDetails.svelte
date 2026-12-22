@@ -278,10 +278,11 @@
 									>
 								</span>
 							</div>
-							{#if resource !== null && recording === t.task}
+							{#if resource !== null && recording === t.task && !app.readOnly}
 								<div class="recording">
 									<LazyMount
 										when
+										id="{resource}:{t.task}"
 										load={() => import('../tracking/RecordWork.svelte')}
 										props={{ app, task: t.task, person: resource, fixed: true }}
 									/>

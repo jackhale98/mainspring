@@ -129,6 +129,10 @@ test.describe('tracking', () => {
 		]);
 		await shot(page, info, 'recorded');
 
+		// The days shut, so that a second press does not record the next ones as well.
+		await expect(form.getByRole('button', { name: R.other })).toBeFocused();
+		await expect(form.getByLabel(R.from, { exact: true })).toHaveCount(0);
+
 		// What the engine made of it: those two days, and nothing else before the status date.
 		await expect.poll(() => booked(page)).toEqual({ past: [1, 2], later: true });
 
@@ -164,6 +168,20 @@ test.describe('tracking', () => {
 		await rig.barPoint('dee', 'discover.survey');
 		await shot(page, info, 'lane');
 		if (rig.touch) return;
+		// The form is one person's: the days typed for one are not kept for another.
+		const findings = details.getByRole('button', { name: `${W.record}, Findings` });
+		await rig.tap(await rig.barPoint('ana', 'discover.findings'));
+		await findings.click();
+		await expect(form.getByRole('heading')).toHaveText(R.titleFor('Ana'));
+		const from = form.getByLabel(R.from, { exact: true });
+		if ((await from.count()) === 0) await form.getByRole('button', { name: R.other }).click();
+		await from.fill('2026-03-12');
+		await rig.tap(await rig.barPoint('dee', 'discover.findings'));
+		await expect(form.getByRole('heading')).toHaveText(R.titleFor('Dee'));
+		const days = form.locator('input[type="date"]');
+		expect(
+			await days.evaluateAll((e) => e.map((x) => (x as HTMLInputElement).value)),
+		).not.toContain('2026-03-12');
 		// The legend shows where there is room for it.
 		await page.setViewportSize({ width: 2400, height: 900 });
 		await expect(page.getByText(L.legend.recorded, { exact: true })).toBeVisible();
