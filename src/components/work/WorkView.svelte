@@ -24,6 +24,7 @@
 	import type { PartBar } from './types';
 	import Avatar from './Avatar.svelte';
 	import { CardList } from './card-list.svelte';
+	import StatusDate from './StatusDate.svelte';
 	import WorkGroups from './WorkGroups.svelte';
 	import WorkRow from './WorkRow.svelte';
 	import { WorkState } from './work-state.svelte';
@@ -174,7 +175,11 @@
 		{@render part?.status()}
 	{:else if w.project}
 		<p class="asof">
-			{S.asOf(w.day(w.now))}{#if w.nowInPlan}, {S.asOfPlan}{/if}
+			<StatusDate
+				{app}
+				text={w.nowInPlan ? `${S.asOf(w.day(w.now))}, ${S.asOfPlan}` : S.asOf(w.day(w.now))}
+				align="end"
+			/>
 		</p>
 	{/if}
 {/snippet}
