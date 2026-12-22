@@ -655,7 +655,7 @@ Every task runs in its own worktree, and its report includes end-to-end evidence
 | T7 | Sync controller, queue, pull and push, `checked()` in the runner, summary and commit message | `grammar-specialist`; `engine-specialist` for `checked()` | `src/lib/sync/**`, `schedule-runner.ts` | T4, T6 |
 | T8 | GitHub provider: auth (18.2), credentials, REST transport, listing, rate limits, `net.ts` | `engine-specialist` | `src/lib/storage/github/**`, `net.ts` | T3; T9 alongside |
 | T9 | Fake GitHub, OpenAPI drift test, network guard | `test-writer` | `tests/fakes/github/**`, `tests/e2e/lib/network-guard.ts` | T3 |
-| T10 | Register the "Mainspring" GitHub App (Contents read and write, Metadata read, device flow on), worker relay routes and secret, `ALLOWED_ORIGINS` for staging and Pages | **User**; main session writes the checklist | Outside the repo | T1; before the staging smoke |
+| T10 | Register the "Mainspring" GitHub App (Contents read and write, Metadata read, device flow on), worker relay routes and secret, `ALLOWED_ORIGINS` for staging and Pages | **User**; main session writes the checklist | `phase-4-t10-github-app.md`; the rest is outside the repo | T1; before the staging smoke |
 | T11 | Service worker, precache integration, engine cache, update flow, install plumbing, persistence request, offline readiness | `engine-specialist` | `src/pwa/sw.ts`, `scripts/astro-sw.mjs`, `src/lib/app/pwa.svelte.ts`, `astro.config.mjs` | T3 |
 | T12 | Wasm code-cache spike (9.3); adopt only on the numbers | `engine-specialist` | `src/engine/**`, `src/pwa/sw.ts` | T11 |
 | T13 | OpenSSL-free ruby.wasm: a reproducible build recipe, the bundle on it, golden parity, sizes and timings, notices, licence exception removed | `engine-specialist`; `reviewer` with parity | `engine/ruby-wasm/**`, `engine/build-bundle.mjs`, `THIRD_PARTY_NOTICES.md`, `scripts/ci/licenses.mjs` | 18.13 |
@@ -1235,3 +1235,19 @@ Two tracks at most: T28b and T28c, after T28a merges.
 | Reopen of an unchanged stored plan (hit) | Schedule shown before the engine is ready; time recorded on desktop and phones |
 | First result after a miss | At most 50 ms later than with the cache off (desktop) |
 | Cache key, read, write | No task over 50 ms at 4x CPU on `fedora-res` |
+
+## 36. Amendment: Plan tab and editor requests before the gate (user, 2026-12-22)
+
+The user moved polish 24 to 27 from after the gate into Phase 4 ("We should move those other post gate items
+earlier"). They are view and editor features: none changes the engine, the edit API or stored plans, and none
+needs an ADR. The kanban view (polish 28) stays in Phase 5 with its own ADR.
+
+| # | Task | Notes | Order |
+| --- | --- | --- | --- |
+| T29 | Editor text size (polish 26) | A preference of this browser, in Settings. Never under 16 px on a touch device, where iOS zooms on focus | 1 |
+| T30 | Jump to definition (polish 27) | Task and resource ids, across files, from the symbol index: F12, Ctrl or Cmd and click, and an action on phones. Renaming across files stays in v1 | 2 |
+| T31 | Filters on the Plan tab (polish 24) | The Gantt's filter state (`app.ganttFilter`), shared: one filter, two views | 3 |
+| T32 | Dates, effort and progress on the Plan tab (polish 25) | A second line on each row, read from the schedule result. **The user sees a picture before it is built** (polish 19's design turn) | 4, after T31: both change the Plan tab's rows |
+
+Each ships with unit tests, an e2e spec on desktop, Pixel 7 and iPhone 14, axe, and phone screenshots. The
+first-load caps hold; what is only used on demand loads on demand.

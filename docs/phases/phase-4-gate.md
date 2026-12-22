@@ -8,23 +8,59 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
 
 | Item | Now |
 | --- | --- |
-| Last green commit on main | `e0e99fa3` (2026-12-02; T21, polish 20 and 21, the gesture size fix; main fast-forwarded) |
-| Merged on the branch, CI pending | T23 (perf and a11y audit specs: `phase4-timing`, `phase4-a11y`, `phase4-vitals`; no source change), with its WebKit-skip fix (both specs now run on the iPhone); the Nightly fixes: the fidelity oracle (golden hints carried as the app does; inherited `managers`), the plan chooser helper race (reviewed) |
-| Done and on main | T21 (13.1 and 8.1 audited; gaps filled; 8.1 #8 asserted end to end), polish 20 (the Gantt toolbar fits at every width; the legend follows the selection) and 21 (the edge scroll follows the dragging pointer), T22 (13.2, 16.1 and 16.2 audited against the specs; the one gap, a rate-limited commit, added), T25 help page in the app (`help/where-your-plans-live/`, linked from Settings and the landing FAQ), T20 (two-device fixtures, checked with the real merge), T25 docs part (help page `docs/help/where-your-plans-live.md` fact-checked against the code, README, CHANGELOG, landing copy: the schedule diff replaces save, sync and offline as coming), T17 (Settings, the install hint with the iOS steps, Save to the folder automatically, Reload from Settings), T19 (the CSP as a meta tag on every page and as `dist/_headers`, inline-script hashes, csp-check, the secret scan, the bridge patch that loads the js gem without eval), T1 (ADR-0019, ADR-0020 and amendments), T3 (interfaces), T4 (plans kept in the browser), T5 (folder provider, import, export), T8 (GitHub provider and its fake), T15a (plan chooser, folder controls), T15 GitHub part (sign-in, repository pick, Save to GitHub, Reconnect), T27a and T27b (New file), T7 (sync controller), T11 (service worker, offline, update flow), T14 part two (Commit sheet, queue, needs review, Ctrl/Cmd+S), T12 (wasm code cache; uncompressed on Chromium only), T16 (conflict view), the merge follow-ups (moves, resources at two levels, declarations, the oracle; round 6: no final newline, overlapping pairs, step size), T6 (merge), T13 (the app ships the pinned OpenSSL-free ruby.wasm; no licence exception), T14 part one (sync status control and panel; polish 22), T18 (export of the Gantt as PNG and of tasks as CSV) |
+| Last green commit on main | `a900364` (2026-12-17; T28, T23, polish 23 and 29 to 37, the Nightly fixes; Nightly green on it from 18 to 21 December) |
+| Merged on the branch, CI pending | The landing copy (2026-12-22, below), the T10 checklist and its `pages.yml` variables |
+| Done and on main | T28 (the last-schedule cache, evidence below), T23 (perf and a11y audit specs), polish 23 and 29 to 37, T21 (13.1 and 8.1 audited; gaps filled; 8.1 #8 asserted end to end), polish 20 (the Gantt toolbar fits at every width; the legend follows the selection) and 21 (the edge scroll follows the dragging pointer), T22 (13.2, 16.1 and 16.2 audited against the specs; the one gap, a rate-limited commit, added), T25 help page in the app (`help/where-your-plans-live/`, linked from Settings and the landing FAQ), T20 (two-device fixtures, checked with the real merge), T25 docs part (help page `docs/help/where-your-plans-live.md` fact-checked against the code, README, CHANGELOG, landing copy: the schedule diff replaces save, sync and offline as coming), T17 (Settings, the install hint with the iOS steps, Save to the folder automatically, Reload from Settings), T19 (the CSP as a meta tag on every page and as `dist/_headers`, inline-script hashes, csp-check, the secret scan, the bridge patch that loads the js gem without eval), T1 (ADR-0019, ADR-0020 and amendments), T3 (interfaces), T4 (plans kept in the browser), T5 (folder provider, import, export), T8 (GitHub provider and its fake), T15a (plan chooser, folder controls), T15 GitHub part (sign-in, repository pick, Save to GitHub, Reconnect), T27a and T27b (New file), T7 (sync controller), T11 (service worker, offline, update flow), T14 part two (Commit sheet, queue, needs review, Ctrl/Cmd+S), T12 (wasm code cache; uncompressed on Chromium only), T16 (conflict view), the merge follow-ups (moves, resources at two levels, declarations, the oracle; round 6: no final newline, overlapping pairs, step size), T6 (merge), T13 (the app ships the pinned OpenSSL-free ruby.wasm; no licence exception), T14 part one (sync status control and panel; polish 22), T18 (export of the Gantt as PNG and of tasks as CSV) |
 | Also in progress | T13 hardening (attestation, pin checks; reviewed, waiting on the user's check of the attest action's commit) |
-| Not started | T28 (last-schedule cache, ADR-0015, spec section 35: after the CI fix and the two Nightly engine bugs), then T24 (staging deploy workflow), T26; polish 23 (the Plan tab's tap, a bug) |
-| Waiting on the user | T10 (register the GitHub App, the worker's host); the decisions below |
-| First-load bytes | Visual-first 346,615 of 350,000; Text-first 454,905 of 455,000 (CI-style build, 2026-12-02, after the gesture size fix). Text-first has 95 bytes of headroom: T28 adds an estimated 300 to 500 bytes to each first load; the user raised the Text-first cap to 455,500 for it (2026-12-17, 18.16). Then the day's phone fixes (focus rings, Plan tab, toolbars, fold by line number, sidebar person) took it to 455,713 before T28; the user raised the cap to **456,500** (2026-12-17): those fixes plus T28's 500 |
-| iPhone 14 skips | None outside the allowlist (5 of 6 entries); the four folder tests skip by capability (no `showDirectoryPicker` in WebKit) |
+| Not started | Polish 24 to 27 (moved into Phase 4 on 2026-12-22, spec section 36); T24, only what is left of 13.5 without the staging deploy (18.14); T26 |
+| Waiting on the user | T10 ([checklist](phase-4-t10-github-app.md), about 20 minutes); the goldens on Ruby 3.4 (compared, ready to record: below); the decisions below; the real-device smoke (18.15) |
+| First-load bytes | Visual-first 345,875 of 360,000; Text-first 454,327 of 470,000; the `schedule-cache` chunk 1,975 of 2,000 (local build, 2026-12-17) |
+| iPhone 14 skips | None outside the allowlist (6 of 6 entries used); the four folder tests skip by capability (no `showDirectoryPicker` in WebKit) |
 | CI wall time | About 20 min; the target stays waived (18.19) |
+
+## Decisions taken on 2026-12-22 (user)
+
+- **Polish 24 to 27 come before the Phase 4 gate,** not after it: filters on the Plan tab, dates, effort and
+  progress on the Plan tab, the editor's text size, jump to definition (spec section 36). The kanban view stays
+  in Phase 5 with its own ADR.
+
+## Goldens on Ruby 3.4 (compared 2026-12-22)
+
+The app's engine is CRuby 3.4.1; the goldens were recorded by native TaskJuggler on Ruby 3.3.6. Ruby 3.4.1 was
+built in the session from the source pinned in `engine/ruby-wasm/inputs.json` (SHA-256 checked), and
+`golden:verify` ran on all 72 plans with the gems of `engine/golden/Gemfile.lock`. **Every plan's schedule and
+messages are identical.** The one difference in each file is the recorded version (`/native/ruby`: 3.3.6 against
+3.4.1), and the sort and time-zone checks pass on 3.4.1. Nothing was written. Recording them changes that line
+in 72 files and the timings file, and no longer needs the user's machine; ADR-0003 #5 and 18.15 name the user as
+the one who records, so it waits for the user's word (decision 14).
+
+## Landing copy (2026-12-22)
+
+Visual editing, workload and people, plan health, folders and GitHub, and offline use moved from "coming" to
+"What works today". Still coming: schedule diff, scenarios and baselines, progress board. The hero note
+the user had worded is replaced, since it said dragging was coming next. `landing.spec.ts` passes on desktop,
+Pixel 7 and iPhone 14 with axe in light and dark. Pictures: `phase-4/landing-copy-*`.
+
+## T28 evidence (the last-schedule cache, spec 35.3)
+
+- `schedule-cache.spec.ts`, three repeats on desktop, Pixel 7 and iPhone 14: 87 passed (A1, A2, A3, A8, A9).
+  The unit, property and engine tests (A2 to A5, A8) pass in CI.
+- A7, the write's put on `fedora-res` at 4x CPU: desktop 38 ms, Pixel 7 43 ms (limit 60 ms); iPhone 14 6 ms
+  (WebKit has no CPU throttle).
+- A10: the chunk is lazy, 1,975 bytes of its 2,000, fetched after the first paint.
+- Reviewed, no correctness bug open. Nightly green from 18 to 21 December.
 
 ## Decisions taken on 2026-12-17 (user)
 
 - **Last-schedule cache in Phase 4** (T28, ADR-0015, spec section 35). It is built after the CI fix and the two Nightly engine bugs, before T24 and T26.
 - **First-load caps raised to Visual-first 360,000 and Text-first 470,000** (18.16): the day's phone and desktop fixes took Text-first to 455,713 in CI's build (over 455,000); the user first chose 456,500, then raised both further, since a few hundred bytes cost a millisecond or two ("it doesn't save us that much"). The caps stay as alarms for a large jump; small fixes under them need no sign-off. T28 keeps its own criterion (A10: at most +500 bytes per first load).
-- **ADR-0015 accepted**, with samples opened unchanged cached too; the Text-first cap moves from 455,000 to 455,500 for T28; "same engine" is the build id for now (a finer engine identity can come later).
+- **ADR-0015 accepted**, with samples opened unchanged cached too (its Text-first cap of 455,500 was replaced by the 470,000 above); "same engine" is the build id for now (a finer engine identity can come later).
 - **Reuse rule:** the same text (a hash of every plan file and the entry), the same engine build, and for a plan whose `now` comes from the clock, the same calendar day. A new day runs again; within a day, clock-based figures may be a few hours old. On a hit the engine boots but does not schedule.
 - **Plan tab and editor requests** (polish 23 to 28): the Plan tab's tap that jumps to the text is a bug and is fixed in Phase 4; filters and a details line on the Plan tab, the editor's text size and jump to definition come after the Phase 4 gate; a kanban view is Phase 5 with its own ADR, its columns from progress (`complete` and the status date).
+- **ADR-0015 #8 amended:** the first run waits for the cache while the engine boots, and at most 500 ms after the
+  engine is ready (it was 500 ms from the start). IndexedDB opens slowly on WebKit, and the engine is not ready before then anyway.
+- **A7:** the idle-time save may take up to 60 ms on the main thread at 4x CPU; everything else stays under 50 ms.
+- **A10:** the cache is a lazy chunk with its own 2,000-byte cap.
 
 ## Decisions taken on 2026-12-02 (user)
 
@@ -91,6 +127,10 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
     driver, mergetool and schedule check outside the app. Suggested path when it is taken up: after
     the Phase 4 gate, an internal package (grammar, index, workspace, merge) with a one-file
     `git-merge-tjp` command and an ADR; a repo of its own only once it has an outside user.
+13. **The sign-in relay without a client secret** (T10, 2026-12-22). ADR-0019 #2 has the relay hold the secret for
+    renewing tokens. GitHub's documentation says the secret is not needed for tokens from the device flow, the only
+    flow the app uses. Recommended: no secret, as the checklist has it, and amend ADR-0019 #2.
+14. **Record the goldens on Ruby 3.4 in a session** (above). Recommended: yes; it settles that part of 18.15.
 
 ## Open items and watch list
 
@@ -164,4 +204,4 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
   image"; T15's pickers and share sheet on an iPhone; whether Chrome or Safari still offers to save
   the GitHub token (the field is a masked text field outside a form; Firefox falls back to a password
   field and may offer); sign-in and the write probe against real GitHub.
-- **Before the release:** the user re-records the goldens on Ruby 3.4.
+- **Before the release:** the goldens are recorded on Ruby 3.4 (compared on 2026-12-22, decision 14).
