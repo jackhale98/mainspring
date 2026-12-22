@@ -26,6 +26,7 @@ import { blockingIn, stronger } from './ranges';
 import type {
 	AllocationSite,
 	AttrSite,
+	BookingSite,
 	CustomAttribute,
 	CustomAttributeUse,
 	DeclSite,
@@ -125,6 +126,10 @@ export class LinkState {
 	readonly customAttributeUses: CustomAttributeUse[] = [];
 	/** What each use says, until its declared type is known (link-finish.ts). */
 	readonly customParts = new Map<CustomAttributeUse, CustomParts>();
+	readonly bookings: BookingSite[] = [];
+	/** The id each booking names, until every declaration is known (link-finish.ts). */
+	readonly pendingBookings: Array<{ readonly site: BookingSite; readonly lookup: string | null }> =
+		[];
 	readonly supplementHits: SymbolHit[] = [];
 	/** Statement-level macro calls, per visit read (finishLink decides which are safe). */
 	readonly macroCalls: SourceRange[] = [];

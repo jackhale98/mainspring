@@ -297,7 +297,7 @@ export class Linker extends LinkState {
 
 	private attr(frame: Frame, fact: AttrFact, scope: Scope): void {
 		if (scope.kind === 'decl') {
-			declAttr(this, fact, scope, this.prefixOf(frame, 'resource'));
+			declAttr(this, fact, scope, this.visits[frame.visit] as IndexVisit);
 			return;
 		}
 		const site = fact.site;

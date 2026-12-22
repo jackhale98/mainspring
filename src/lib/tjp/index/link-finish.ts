@@ -63,6 +63,11 @@ export function finishLink(s: LinkState): void {
 		const parts = s.customParts.get(u);
 		if (decl && parts) u.value = customValue(parts, decl.type);
 	}
+	for (const { site, lookup } of s.pendingBookings) {
+		if (site.owner === 'task')
+			site.resource = lookup !== null && s.resources.has(lookup) ? lookup : null;
+		else site.task = lookup !== null && s.tasks.has(lookup) ? lookup : null;
+	}
 	sharedTexts(s);
 }
 

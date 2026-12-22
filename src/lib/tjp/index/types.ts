@@ -13,7 +13,8 @@
  *   ranges with engine hints applied (X4 narrowed, X5 added), and the per-position
  *   ProjectContext for `checkValue`.
  *
- * Phase 5 (phase-5.md 5.4) adds `CustomValue`, and `value` and `scenario` of a custom attribute use.
+ * Phase 5 (phase-5.md 5.4) adds `CustomValue`, `value` and `scenario` of a custom attribute use, and
+ * `bookings`.
  */
 import type { WorkspacePath } from '../../../engine/protocol';
 import type { WorkspaceSnapshot } from '../../workspace/workspace';
@@ -229,6 +230,36 @@ export interface CustomAttributeUse {
 	value: CustomValue | null;
 }
 
+/** One interval of a booking: where it is written, and its instants in epoch seconds, end exclusive. */
+export interface BookingInterval {
+	at: SourceRange;
+	start: number;
+	end: number;
+}
+
+/** A `booking` statement: work a person did on a task, in the task's body or in the person's. */
+export interface BookingSite {
+	/** Null when the id is written with a macro or names nothing. */
+	task: TaskId | null;
+	resource: ResourceId | null;
+	/** The body that holds it. */
+	owner: PropertyKind;
+	/** The scenario prefix without its colon, or null. A booking counts in that scenario alone. */
+	scenario: string | null;
+	statement: SourceRange;
+	/** In the order written; null when they cannot be read (a macro, a time zone without its data). */
+	intervals: readonly BookingInterval[] | null;
+	/**
+	 * What it may span without an error: 0 working time only, 1 also hours off, 2 also leave. Null when
+	 * a macro may write it.
+	 */
+	sloppy: number | null;
+	/** What it books besides working time: 0 nothing, 1 hours off, 2 also leave. Null as `sloppy`. */
+	overtime: number | null;
+	/** Null for a plain statement (that the grammar leaves bookings opaque does not count). */
+	textOnly: TextOnly | null;
+}
+
 export interface ProjectSymbol {
 	id: string | null;
 	name: string | null;
@@ -326,6 +357,8 @@ export interface SymbolIndex {
 	readonly scenarios: readonly ScenarioSymbol[];
 	readonly customAttributes: readonly CustomAttribute[];
 	readonly customAttributeUses: readonly CustomAttributeUse[];
+	/** Every `booking` statement of a task or a person, in reading order. */
+	readonly bookings: readonly BookingSite[];
 	readonly unresolved: readonly UnresolvedDecl[];
 	symbolAt(file: WorkspacePath, pos: number): SymbolHit | null;
 	/** Mentions in macro bodies and opaque statements (5.4 References). */

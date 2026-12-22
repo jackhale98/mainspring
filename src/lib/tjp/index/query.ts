@@ -62,6 +62,7 @@ export class IndexImpl implements SymbolIndex {
 	readonly scenarios;
 	readonly customAttributes;
 	readonly customAttributeUses;
+	readonly bookings;
 	readonly unresolved;
 	readonly #ws: WorkspaceSnapshot;
 	readonly #facts: ReadonlyMap<WorkspacePath, FileFacts>;
@@ -91,6 +92,7 @@ export class IndexImpl implements SymbolIndex {
 		this.scenarios = s.scenarios;
 		this.customAttributes = s.customAttributes;
 		this.customAttributeUses = s.customAttributeUses;
+		this.bookings = s.bookings;
 		this.unresolved = s.unresolved;
 		this.#ws = ws;
 		this.#facts = facts;

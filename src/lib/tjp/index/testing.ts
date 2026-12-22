@@ -75,6 +75,7 @@ export function plain(idx: SymbolIndex, files: Iterable<string>): unknown {
 		scenarios: idx.scenarios,
 		customAttributes: idx.customAttributes,
 		customAttributeUses: idx.customAttributeUses,
+		bookings: idx.bookings,
 		unresolved: idx.unresolved,
 		textOnly: [...files].map((f) => [f, idx.textOnly(f)]),
 	};
