@@ -4,7 +4,7 @@ One gate at the end of the phase; each release goes live by itself. Each release
 
 | Release | Now |
 | --- | --- |
-| 1. Board and My work | Built and reviewed; evidence below. Next: the user tries it on their phone before release 2's layout is fixed |
+| 1. Board and My work | Live since 2026-12-22 (`5379d35`, CI green: 42 passed, 1 skipped); evidence below. Next: the user tries it on their phone before release 2's layout is fixed |
 | 2 to 6 | Not started |
 
 ## Release 1: Board and My work (ADR-0022)
