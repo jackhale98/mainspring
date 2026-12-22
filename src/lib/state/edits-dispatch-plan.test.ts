@@ -5,6 +5,7 @@
 // target the text now no longer holds is refused `target-changed` while the published index lags.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ganttActionStrings, refusalStrings, toastStrings } from '../strings';
+import '../tjp/edit/bookings';
 import type { EditIntent } from '../tjp/edit/types';
 import { harness, type Harness } from './edits-testing';
 import { type DispatchOutcome, type PlanBase, type ViewPlanner } from './edits.svelte';

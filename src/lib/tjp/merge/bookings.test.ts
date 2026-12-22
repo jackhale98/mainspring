@@ -4,6 +4,7 @@
 // since TaskJuggler refuses that plan.
 import { describe, expect, it } from 'vitest';
 import { applyIntent } from '../edit/apply';
+import '../edit/bookings';
 import { record } from '../edit/bookings-testing';
 import { setup, textsAfter } from '../edit/testing';
 import type { EditIntent } from '../edit/types';
