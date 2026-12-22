@@ -186,9 +186,10 @@ test.describe('selection sync', () => {
 		if (phone(info)) await row(page, 'Sketch').click();
 		const panel = details(page, info);
 		if (phone(info)) await openSettings(panel, 'waitsFor');
+		await panel.getByRole('button', { name: 'Options of the link with Research' }).click();
 		await panel
-			.getByRole('button', { name: /^Details\s*:\s*Open the link/ })
-			.first()
+			.locator('.deps .tools')
+			.getByRole('button', { name: /^Link details/ })
 			.click();
 		await expect(details(page, info).getByText('Sketch waits for Research')).toBeVisible();
 		await tab(page, info, 'Text');
