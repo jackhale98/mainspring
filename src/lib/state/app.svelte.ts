@@ -293,6 +293,8 @@ export class AppState implements AppStorageState {
 	phoneTab = $state<PhoneTab>('text');
 	outlineOpen = $state(false);
 	docsOpen = $state(false);
+	/** Where the id the docs sheet is about is declared; null when it is there already, or on a keyword. */
+	docsTarget = $state.raw<SourceRange | null>(null);
 	/** The phone's History sheet (long-press on Undo, or the status card's History row). */
 	historyOpen = $state(false);
 	/**
@@ -1045,6 +1047,7 @@ export class AppState implements AppStorageState {
 				workspace: () => ws,
 				index: () => runner.state.index ?? null,
 				onFormat: (o) => this.#onFormat(o),
+				onGoTo: (at) => this.goTo(at),
 				readOnly: this.readOnly,
 			}),
 		);
@@ -1497,7 +1500,17 @@ export class AppState implements AppStorageState {
 		// A later call won, or the editor went away meanwhile (Visual mode, another plan).
 		if (ticket !== this.#docsTicket || this.editor !== editor) return;
 		this.docsContent = content;
+		const at = bundle.definitionAtCursor(editor.state);
+		const head = editor.state.selection.main.head;
+		const here = at?.file === this.activeFile && at.from <= head && head <= at.to;
+		this.docsTarget = here ? null : at;
 		this.docsOpen = true;
+	}
+
+	/** Goes to a definition the editor found (tjp/cm/definition.ts); null: says there is none here. */
+	goTo(at: SourceRange | null): void {
+		if (at) this.revealRange(at.file, at.from, at.to, !coarsePointer());
+		else this.#tell(editorStrings.noDefinition);
 	}
 
 	/** Runs the scheduler again after a failure. */
@@ -1507,7 +1520,7 @@ export class AppState implements AppStorageState {
 
 	#onFormat(outcome: FormatOutcome): void {
 		const f = editorStrings.format;
-		this.#showNote(
+		this.#tell(
 			outcome.status === 'formatted'
 				? f.formatted
 				: outcome.status === 'unchanged'
@@ -1516,6 +1529,12 @@ export class AppState implements AppStorageState {
 						? f.stale
 						: f.refused,
 		);
+	}
+
+	/** Says it where this layout shows messages: a phone's toolbar has no room for the editor's note. */
+	#tell(text: string): void {
+		if (this.compactMessages && this.edits) this.edits.say(text, true);
+		else this.#showNote(text);
 	}
 
 	#showNote(text: string): void {

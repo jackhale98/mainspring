@@ -55,6 +55,8 @@ export interface TjpEditorOptions {
 	readonly ids?: boolean;
 	/** Called after each run of the format command. */
 	readonly onFormat?: (outcome: FormatOutcome) => void;
+	/** Go to a definition (definition.ts), which may be in another file; null when there is none here. */
+	readonly onGoTo?: (at: SourceRange | null) => void;
 }
 
 export interface TjpEnv {
@@ -66,6 +68,7 @@ export interface TjpEnv {
 	readonly index: () => SymbolIndex | null;
 	readonly ids: boolean;
 	readonly onFormat: (outcome: FormatOutcome) => void;
+	readonly onGoTo: (at: SourceRange | null) => void;
 }
 
 const TABLE_ONLY: KeywordDocsSource = { table: KEYWORDS, engine: null, loading: false };
@@ -80,6 +83,7 @@ export function envOf(opts: TjpEditorOptions): TjpEnv {
 		index: opts.index ?? (() => null),
 		ids: opts.ids ?? true,
 		onFormat: opts.onFormat ?? (() => {}),
+		onGoTo: opts.onGoTo ?? (() => {}),
 	};
 }
 

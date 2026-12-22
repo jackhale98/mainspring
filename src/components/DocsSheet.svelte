@@ -4,6 +4,7 @@
 	not exist on touch, so every width has the Docs button; this is what it opens. The content is
 	the same `docsAtCursor` the keyboard command shows as a tooltip, in the hover's order: the syntax
 	line, the documentation (or the summary), then the notes, the loading note last (ADR-0017).
+	On an id declared elsewhere, "Go to definition" (T30): F12 and the Ctrl or Cmd click for a finger.
 -->
 <script lang="ts">
 	import type { AppState } from '../lib/state/app.svelte';
@@ -30,6 +31,16 @@
 				{editorStrings.hover.seeAlso(doc.seeAlso)}
 			</p>
 		{/if}
+		{#if app.docsTarget}
+			<button
+				type="button"
+				data-testid="docs-go-to-definition"
+				onclick={() => {
+					app.docsOpen = false;
+					app.goTo(app.docsTarget);
+				}}>{editorStrings.commands.goToDefinition.label}</button
+			>
+		{/if}
 	{/if}
 </Sheet>
 
@@ -48,6 +59,22 @@
 		font-size: var(--text-sm);
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
+	}
+	button {
+		min-block-size: var(--size-control);
+		padding-inline: var(--space-4);
+		border: 1px solid var(--color-border-strong);
+		border-radius: var(--radius-pill);
+		background: var(--color-surface);
+		color: var(--color-text);
+		font: inherit;
+		font-weight: 600;
+		cursor: pointer;
+	}
+	@media (pointer: coarse) {
+		button {
+			min-block-size: var(--size-tap);
+		}
 	}
 	.body,
 	.note,

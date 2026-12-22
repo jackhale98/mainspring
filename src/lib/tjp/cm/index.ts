@@ -10,6 +10,7 @@
  * - hover: keyword docs and id declarations (hover.ts), also by keyboard (docs-tooltip.ts); before
  *   the engine's keyword docs are in, hover, completion info and the docs command wait for them
  *   briefly (`loadDocs`, docs-wait.ts, ADR-0017);
+ * - jump to definition: F12, or a click with Ctrl or Cmd, on an id (definition.ts);
  * - lint: pushed diagnostics with a gutter (lint.ts);
  * - the editor keys: format, docs at the cursor, Enter in strings, lint (commands.ts);
  * - the selected-source highlight a visual selection draws (source-highlight.ts);
@@ -33,6 +34,7 @@ import { codemirrorPhrases } from '../../strings';
 import { tjpKeymap } from './commands';
 import { idCompletionSource, keywordCompletionSource } from './complete';
 import { envOf, tjpEnv, type TjpEditorOptions } from './env';
+import { definitionClick } from './definition';
 import { docsTooltipField } from './docs-tooltip';
 import { keywordHover } from './hover';
 import { tjpIndent } from './indent';
@@ -49,6 +51,7 @@ export {
 	hideDocsCommand,
 	showDocsCommand,
 } from './docs-tooltip';
+export { definitionAt, definitionAtCursor, goToDefinitionCommand } from './definition';
 export { DOCS_WAIT_MS, docsWithin } from './docs-wait';
 export {
 	formatCommand,
@@ -106,6 +109,7 @@ export function tjp(opts: TjpExtensionOptions): Extension {
 		tjpIndent(),
 		keywordHover(opts.docs),
 		docsTooltipField,
+		definitionClick(),
 		EditorState.phrases.of(codemirrorPhrases),
 		tjpLint({ gutter: opts.gutter ?? true }),
 		sourceHighlight(),

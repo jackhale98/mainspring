@@ -11,12 +11,14 @@
  * - **Install.** `install()` calls the browser's prompt in the same task as the tap: nothing is
  *   awaited before it (the prompt needs the gesture). The prompt is spent by it, so a dismissal is
  *   said (`installNote`) and nothing else is offered until the browser gives a new one.
+ * - **Text editor.** `editorSize` is the editor's text size (editor-size.ts); a change shows at once.
  * - **Folder plans.** `autoSave` is the "Save to the folder automatically" preference (18.6): off
  *   until it is turned on; turning it on or off acts on the open plan at once (`setAutoSave`).
  */
 import type { AppPwa } from '../app/pwa.svelte';
 import { dismissHint } from '../app/settings-view';
 import type { SyncController } from '../sync/types';
+import { applyEditorSize, readEditorSize, writeEditorSize, type EditorSize } from './editor-size';
 import { readFolderAutoSave, writeFolderAutoSave } from './folder-autosave';
 
 /** What the state reads of the app. */
@@ -26,6 +28,8 @@ export interface SettingsHost {
 	readonly estimate?: () => Promise<{ usage: number; quota: number } | null>;
 	/** The open plan's controller, when it has one. */
 	readonly sync: () => Pick<SyncController, 'setAutoSave'> | null;
+	/** The open editor, when there is one. */
+	readonly editor?: () => { requestMeasure(): void } | null;
 	/** The browser's persistence answer; default `navigator.storage.persisted()`. */
 	readonly persisted?: () => Promise<boolean | null>;
 }
@@ -59,6 +63,7 @@ export class SettingsState {
 	installNote = $state<InstallNote>('');
 	installing = $state(false);
 	autoSave = $state(false);
+	editorSize = $state<EditorSize>('standard');
 	readonly #host: SettingsHost;
 	#serial = 0;
 
@@ -66,6 +71,15 @@ export class SettingsState {
 		this.#host = host;
 		this.persisted = host.pwa.persisted;
 		this.autoSave = readFolderAutoSave(host.pwa.prefs);
+		this.editorSize = readEditorSize(host.pwa.prefs);
+	}
+
+	/** Keeps the editor's text size and shows it; an open editor measures itself again. */
+	setEditorSize(size: EditorSize): void {
+		this.editorSize = size;
+		writeEditorSize(this.#host.pwa.prefs, size);
+		applyEditorSize(size);
+		this.#host.editor?.()?.requestMeasure();
 	}
 
 	/** The sheet opened: usage, quota and the persistence answer, as they are now. */

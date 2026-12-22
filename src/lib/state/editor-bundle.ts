@@ -16,6 +16,7 @@ import { createEngineDocsLoader, type EngineDocsLoader } from '../../engine/docs
 import { engineDirUrl, engineManifestUrl } from '../../engine/engine-url';
 import { BUILD } from '../app/build';
 import {
+	definitionAtCursor,
 	docsAtCursor,
 	docsAtCursorWithin,
 	workspaceExtensions,
@@ -28,7 +29,7 @@ import { editorSetup } from './editor-setup';
 import type { HistoryCommands } from './history-keys';
 
 export { EditorController } from './editor-controller';
-export { docsAtCursor, docsAtCursorWithin };
+export { definitionAtCursor, docsAtCursor, docsAtCursorWithin };
 export type { EngineDocsLoader };
 
 /**

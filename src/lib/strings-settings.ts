@@ -22,6 +22,20 @@ export const settingsStrings = {
 		},
 	},
 
+	editor: {
+		heading: 'Text editor',
+		size: 'Text size',
+		sizes: {
+			small: 'Small',
+			standard: 'Standard',
+			large: 'Large',
+			larger: 'Larger',
+			largest: 'Largest',
+		},
+		sample: 'effort 5d',
+		hint: 'For this browser. The rest of the app follows your browser’s own text size.',
+	},
+
 	storage: {
 		heading: 'Storage',
 		persistence: 'Persistence',

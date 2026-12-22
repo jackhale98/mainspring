@@ -3,6 +3,7 @@
 // now, Install called inside the tap, and the folder auto-save preference acting on the open plan.
 import { describe, expect, it, vi } from 'vitest';
 import { INSTALL_HINT_KEY } from '../app/settings-view';
+import { EDITOR_SIZE_KEY } from './editor-size';
 import { FOLDER_AUTOSAVE_KEY } from './folder-autosave';
 import { SettingsState, type SettingsHost } from './settings.svelte';
 
@@ -183,5 +184,22 @@ describe('Save to the folder automatically (18.6)', () => {
 		expect(prefs.map.get(FOLDER_AUTOSAVE_KEY)).toBe('1');
 		const t = new SettingsState({ ...h, sync: () => ({}) });
 		expect(() => t.setAutoSave(false)).not.toThrow();
+	});
+});
+
+describe('the editor text size (T29)', () => {
+	it('reads the choice, keeps a new one and has the open editor measure itself', () => {
+		const setProperty = vi.fn();
+		vi.stubGlobal('document', { documentElement: { style: { setProperty } } });
+		const { h, prefs } = host();
+		prefs.setItem(EDITOR_SIZE_KEY, 'large');
+		const requestMeasure = vi.fn();
+		const s = new SettingsState({ ...h, editor: () => ({ requestMeasure }) });
+		expect(s.editorSize).toBe('large');
+		s.setEditorSize('largest');
+		expect(prefs.map.get(EDITOR_SIZE_KEY)).toBe('largest');
+		expect(setProperty).toHaveBeenCalledWith('--editor-text-scale', '1.5');
+		expect(requestMeasure).toHaveBeenCalledOnce();
+		vi.unstubAllGlobals();
 	});
 });

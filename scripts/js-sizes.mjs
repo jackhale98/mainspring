@@ -127,8 +127,8 @@ export const CHUNK_CAPS = [
 	// The Settings sheet: offline, storage, install, updates, folder plans and the accounts of GitHub, with
 	// the state behind them (settings.svelte.ts, settings-view.ts, folder-autosave.ts) and its copy
 	// (strings-settings.ts); fetched by the first press of Settings…, never by a first load (5,121 bytes on
-	// 2026-12-02).
-	{ name: 'settings', pattern: /^SettingsSheet\./, cap: 5_400, lazy: true },
+	// 2026-12-02; 5,775 with the editor's text size, T29, 2026-12-22).
+	{ name: 'settings', pattern: /^SettingsSheet\./, cap: 6_000, lazy: true },
 	// What Settings and the sheet for signing in share: the problems' words (sign-in-text.ts) with the copy
 	// they use (strings-github.ts), named after one of its modules (1,548 bytes on 2026-12-02).
 	{ name: 'sign-in-text', pattern: /^sign-in-text\./, cap: 1_700, lazy: true },

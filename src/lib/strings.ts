@@ -100,6 +100,8 @@ export const editorStrings = {
 		task: 'Task',
 		resource: 'Resource',
 	},
+	/** Go to definition, where the cursor is on nothing that has one. */
+	noDefinition: 'No definition here. Put the cursor on the id of a task or a resource.',
 	format: {
 		formatted: 'Formatted.',
 		unchanged: 'Already formatted.',
@@ -110,6 +112,7 @@ export const editorStrings = {
 	commands: {
 		format: { label: 'Format file', mac: '⇧⌥⌘F', other: 'Shift+Alt+F' },
 		showDocs: { label: 'Show documentation', mac: '⌘K ⌘I', other: 'Ctrl+K Ctrl+I' },
+		goToDefinition: { label: 'Go to definition', mac: 'F12', other: 'F12' },
 		nextDiagnostic: { label: 'Next problem', mac: 'F8', other: 'F8' },
 		openDiagnostics: { label: 'List problems', mac: '⇧⌘M', other: 'Ctrl+Shift+M' },
 	},

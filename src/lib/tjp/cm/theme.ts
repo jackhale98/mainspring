@@ -2,7 +2,8 @@
 /**
  * The editor's look (phase-1.md 8.2): every colour is a design token from src/styles/tokens.css,
  * whose theme files switch light and dark with `data-theme`, so one theme serves both. The font
- * is the token monospace stack, at least 16 px so that iOS does not zoom on focus (8.1).
+ * is the token monospace stack, 16 px or more times the person's text size (state/editor-size.ts),
+ * and on a touch device never under 16 px, so that iOS does not zoom on focus (8.1).
  */
 import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import type { Extension } from '@codemirror/state';
@@ -41,7 +42,7 @@ export const tjpEditorTheme = EditorView.theme({
 	'&': {
 		color: v('color-text'),
 		backgroundColor: v('color-surface'),
-		fontSize: `max(16px, ${v('text-md')})`,
+		fontSize: `calc(max(16px, ${v('text-md')}) * max(var(--editor-text-min, 0), var(--editor-text-scale, 1)))`,
 	},
 	'.cm-scroller': { fontFamily: v('font-mono'), lineHeight: v('leading') },
 	'.cm-content': { caretColor: v('color-text') },

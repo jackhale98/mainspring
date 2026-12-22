@@ -116,7 +116,13 @@ describe('formatCommand', () => {
 	it('is bound to Shift-Alt-f, and on macOS to a key that types no text', () => {
 		const fmt = tjpKeymap.find((k) => k.run === formatCommand);
 		expect(fmt).toMatchObject({ key: 'Shift-Alt-f', mac: 'Mod-Alt-Shift-f' });
-		expect(tjpKeymap.map((k) => k.key)).toEqual(['Shift-Alt-f', 'Mod-k Mod-i', 'Escape', 'Enter']);
+		expect(tjpKeymap.map((k) => k.key)).toEqual([
+			'Shift-Alt-f',
+			'Mod-k Mod-i',
+			'F12',
+			'Escape',
+			'Enter',
+		]);
 	});
 
 	it('does nothing in a read-only editor', () => {

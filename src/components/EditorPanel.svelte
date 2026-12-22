@@ -14,6 +14,8 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import { EditorController } from '../lib/state/editor-controller';
+	import { applyEditorSize, readEditorSize } from '../lib/state/editor-size';
+	import { browserStorage } from '../lib/state/storage';
 	import Icon from './Icon.svelte';
 	import type { AppState } from '../lib/state/app.svelte';
 	import type { LayoutKind } from '../lib/state/layout.svelte';
@@ -37,6 +39,7 @@
 	const C = editorStrings.commands;
 
 	onMount(() => {
+		applyEditorSize(readEditorSize(browserStorage()));
 		let made: EditorController | null = null;
 		let gone = false;
 		// The workspace gets its editor support first: the states then have history and the TJP

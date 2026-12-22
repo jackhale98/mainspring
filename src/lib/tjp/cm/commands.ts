@@ -20,6 +20,7 @@
  * - Format: Shift-Alt-f on Windows and Linux (spec 6.7). On macOS Option-Shift-F types "Ï", so
  *   binding it would swallow text input; there it is Cmd-Option-Shift-f, which types nothing.
  * - Show documentation at the cursor: Mod-k Mod-i (docs-tooltip.ts), Escape closes it.
+ * - Go to the definition of the id at the cursor: F12 (definition.ts).
  * - Enter inside a quoted string inserts a bare line break (indent.ts `enterInString`).
  * - F8 and Mod-Shift-m come from @codemirror/lint (lint.ts).
  */
@@ -38,6 +39,7 @@ import { createFile, type TjpFile } from '../document';
 import { formatFile as editFormatFile } from '../edit/apply';
 import { detectIndentUnit, formatFile, type FormatOptions } from '../format';
 import { tjpEnv, workspaceFile, type FormatOutcome } from './env';
+import { goToDefinitionCommand } from './definition';
 import { hideDocsCommand, showDocsCommand } from './docs-tooltip';
 import { enterInString, setIndentUnit } from './indent';
 
@@ -159,6 +161,7 @@ export const formatCommand: Command = (view) => {
 export const tjpKeymap: readonly KeyBinding[] = [
 	{ key: 'Shift-Alt-f', mac: 'Mod-Alt-Shift-f', run: formatCommand, preventDefault: true },
 	{ key: 'Mod-k Mod-i', run: showDocsCommand, preventDefault: true },
+	{ key: 'F12', run: goToDefinitionCommand, preventDefault: true },
 	{ key: 'Escape', run: hideDocsCommand },
 	{ key: 'Enter', run: enterInString },
 ];

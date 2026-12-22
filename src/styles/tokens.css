@@ -173,6 +173,8 @@
 		--size-row: var(--size-tap);
 		--size-control: var(--size-tap);
 		--size-divider: 1.5rem;
+		/* The editor's text is never under its own 16 px for a finger: iOS zooms the page on focus. */
+		--editor-text-min: 1;
 		--gantt-min-bar-width: 8px;
 		--gantt-handle-dot: 7px;
 		--gantt-handle-grip: 6px;

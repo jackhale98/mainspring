@@ -9,6 +9,7 @@
 
 	- **Offline**, only where a service worker can run: "Ready to work offline", "Getting ready…" or
 	  "Not available offline yet" (`app.pwa`).
+	- **Text editor**: the text size (T29), with a line of the plan's text at that size.
 	- **Storage**: whether the browser keeps it, usage over quota, and a line on what is kept where.
 	- **Install**: "Install app" (Chromium) or the Add to Home Screen steps (iOS); nothing once installed.
 	- **Updates**: the version, "Check for updates" and Reload (which stores what autosave holds first).
@@ -23,6 +24,7 @@
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { SignInState } from '../../lib/state/github-signin.svelte';
 	import { LayoutState } from '../../lib/state/layout.svelte';
+	import { editorSizes, type EditorSize } from '../../lib/state/editor-size';
 	import { capabilities, pageEnv } from '../../lib/state/plan-chooser';
 	import { SettingsState } from '../../lib/state/settings.svelte';
 	import type { AppUpdates } from '../../lib/state/updates.svelte';
@@ -52,7 +54,11 @@
 	let detent = $state<Detent | undefined>('full');
 
 	// svelte-ignore state_referenced_locally
-	const settings = new SettingsState({ pwa: app.pwa, sync: () => app.sync });
+	const settings = new SettingsState({
+		pwa: app.pwa,
+		sync: () => app.sync,
+		editor: () => app.editor,
+	});
 	const sign = new SignInState({
 		client: () => import('../../lib/storage/github/github-shared').then((m) => m.githubClient()),
 		// Signing in is the GitHub sheet's: this list only reads and signs out.
@@ -60,6 +66,7 @@
 	});
 	const caps = capabilities();
 	const apple = pageEnv().appleTouch;
+	const sizes = editorSizes(matchMedia('(pointer: coarse)').matches);
 
 	// Each time it opens: the numbers as the browser says them now, and the accounts as the device holds them.
 	$effect(() => {
@@ -124,6 +131,24 @@
 			{/snippet}
 			{@render section('offline', S.offline.heading, offlineBody)}
 		{/if}
+
+		{#snippet editorBody()}
+			<div class="size">
+				<label for="{uid}-size">{S.editor.size}</label>
+				<select
+					id="{uid}-size"
+					data-testid="settings-editor-size"
+					aria-describedby="{uid}-size-hint"
+					value={settings.editorSize}
+					onchange={(e) => settings.setEditorSize(e.currentTarget.value as EditorSize)}
+				>
+					{#each sizes as size (size)}<option value={size}>{S.editor.sizes[size]}</option>{/each}
+				</select>
+				<code aria-hidden="true">{S.editor.sample}</code>
+			</div>
+			<p class="hint" id="{uid}-size-hint">{S.editor.hint}</p>
+		{/snippet}
+		{@render section('editor', S.editor.heading, editorBody)}
 
 		{#snippet storageBody()}
 			<dl>
@@ -278,6 +303,29 @@
 		flex-wrap: wrap;
 		gap: var(--space-2);
 	}
+	.size {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2) var(--space-3);
+	}
+	.size label {
+		font-weight: 600;
+	}
+	select {
+		min-block-size: var(--size-control);
+		padding-inline: var(--space-3);
+		border: 1px solid var(--color-border-strong);
+		border-radius: var(--radius-pill);
+		background: var(--color-surface);
+		color: var(--color-text);
+		font: inherit;
+		font-size: max(16px, 1rem);
+	}
+	code {
+		font-family: var(--font-mono);
+		font-size: calc(max(16px, 1rem) * max(var(--editor-text-min, 0), var(--editor-text-scale, 1)));
+	}
 	.check {
 		display: grid;
 		grid-template-columns: auto 1fr;
@@ -336,12 +384,14 @@
 		cursor: progress;
 	}
 	button:focus-visible,
+	select:focus-visible,
 	input:focus-visible {
 		outline: 3px solid var(--color-focus);
 		outline-offset: 2px;
 	}
 	@media (pointer: coarse) {
 		button,
+		select,
 		.hint a {
 			min-block-size: var(--size-tap);
 		}
