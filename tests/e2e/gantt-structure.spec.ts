@@ -6,6 +6,7 @@
 // (hand-written expected text, as an exact replacement of original lines), then one Undo restores
 // both files and one Redo gives the patch again. With SCREENSHOTS=1 it writes
 // docs/phases/screenshots/phase-2/gesture-<what>-<device>-<light|dark>.png.
+import { openSettings } from './lib/details-rig';
 import path from 'node:path';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { REPO } from '../golden/corpus';
@@ -114,6 +115,7 @@ test.describe('adding, deleting and the included file', () => {
 		expect(after.tji).not.toBe(before.tji);
 		if (isTouch(info)) {
 			await rig.openDetails('build.code');
+			await openSettings(page.getByRole('dialog', { name: /Task details/ }), 'size');
 			const more = page.getByRole('button', { name: 'Increase Effort' });
 			await more.tap();
 		} else {

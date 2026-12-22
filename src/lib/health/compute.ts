@@ -27,7 +27,7 @@ import { finishScenario } from '../schedule/finish';
 import { workingTimeOf } from '../schedule/working-time';
 import type { SymbolIndex } from '../tjp/index';
 import { availabilityOf } from '../workload/availability';
-import { newFindings } from './panel-model';
+import { findingsByTask, newFindings } from './panel-model';
 import { checkPlan } from './report';
 import { readHealthSettings, writeHealthSettings } from './settings';
 import type { HealthReport, HealthSettings } from './types';
@@ -110,4 +110,4 @@ export function computeHealth(
 	}
 }
 
-export { newFindings, readHealthSettings, writeHealthSettings };
+export { findingsByTask, newFindings, readHealthSettings, writeHealthSettings };

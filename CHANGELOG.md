@@ -31,6 +31,10 @@ All notable changes to Mainspring are recorded here. The format follows
   desktop every field is open, with its name beside it. A person's details work the same way.
 - On a phone, the Plan tab adds tasks in the list: type a name, then the next one. The first person of a plan is also
   named before they are added.
+- On a phone, a task can be dragged to a new place on the Plan tab: tap it, then hold its grip.
+- On a phone, the Plan tab can be filtered to one person's tasks or one flag, together with the Gantt.
+- Plan health is one tap away on a phone, marks the tasks it is about in the task tree, and shows a task's own
+  findings in its details. Each finding is one line that opens to its fixes.
 - A task that has an effort and nobody on it yet says that it needs a person, instead of reporting an error.
 - A task's dates open the device's own date picker, with an optional time of day.
 - The list of GitHub repositories links to the page where Mainspring is installed on more of them.

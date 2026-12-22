@@ -334,7 +334,7 @@ test.describe('a windowed list', () => {
 		await openPlan(page, info);
 		const panel = await openHealth(page, info);
 		await panel.locator('[data-group="no-predecessor"] h3').scrollIntoViewIfNeeded();
-		const first = findings(panel, 'no-predecessor').first().locator('button').first();
+		const first = findings(panel, 'no-predecessor').first().locator('summary');
 		await first.focus();
 		let far = 0;
 		for (let i = 0; i < 90; i++) {

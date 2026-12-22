@@ -63,7 +63,7 @@
 <header class="topbar" data-layout={layout}>
 	{#if phone}
 		<h1 class="sr-only">{strings.appName}</h1>
-		<div class="title"><PlanChip {app} title sheet /></div>
+		<div class="title"><PlanChip {app} title sheet /><HealthButton {app} layout="phone" /></div>
 		<p class="finish" class:outdated={app.status?.outdated} data-testid="topbar-finish">
 			{#if finish !== null}
 				<span class="key">{strings.status.finish}</span>
@@ -175,6 +175,8 @@
 		flex: 1 0 auto;
 	}
 	.title {
+		display: flex;
+		gap: var(--space-2);
 		flex: 1 0 100%;
 		min-inline-size: 0;
 	}

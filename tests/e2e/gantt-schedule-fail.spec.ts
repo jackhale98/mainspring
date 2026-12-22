@@ -6,6 +6,7 @@
 // "not scheduled", and Undo gives back the text and a schedule. Redo breaks it again, and one more
 // Undo mends it. Desktop Chrome and Pixel 7. With SCREENSHOTS=1 it writes
 // docs/phases/screenshots/phase-2/not-scheduled-<device>-<light|dark>.png.
+import { openSettings } from './lib/details-rig';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { REPO } from '../golden/corpus';
@@ -27,6 +28,7 @@ test.describe('an edit that stops the plan scheduling', () => {
 		expect(end0).not.toBeNull();
 
 		await rig.openDetails('design.research');
+		if (rig.touch) await openSettings(page.getByRole('dialog', { name: /Task details/ }), 'size');
 		const size = page.getByRole('group', { name: 'Effort' }).getByRole('textbox');
 		await size.fill('900d');
 		await size.press('Enter');

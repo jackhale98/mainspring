@@ -91,10 +91,4 @@ export function fixLabel(x: Fix, c: TextContext): string {
 	}
 }
 
-/** The subject task of a finding (for a link, the successor), or null for a message. */
-export function subjectTask(f: Finding): TaskId | null {
-	if (f.subject.kind === 'task') return f.subject.id;
-	if (f.subject.kind === 'link') return f.subject.succ;
-	if (f.check === 'constraint-warning' || f.check === 'resource-warning') return f.facts.task;
-	return null;
-}
+export { subjectTask } from './panel-model';

@@ -19,7 +19,7 @@
  * The menu in the toolbar calls `perform`, the same commands for a mouse or a finger that cannot
  * drag (WCAG 2.5.7).
  */
-import type { ScheduleResult } from '../../engine/protocol';
+export { resourceOrder } from '../../lib/gantt/resource-order';
 import { clampPercent, snapPercent } from '../../lib/gantt/handles';
 import {
 	commandFor,
@@ -450,9 +450,4 @@ export class GanttInteractions {
 	dispose(): void {
 		this.#nudges.dispose();
 	}
-}
-
-/** The shown result's resources by id, for avatars: the plan's own order. */
-export function resourceOrder(result: ScheduleResult | null): ReadonlyMap<string, number> {
-	return new Map((result?.resources ?? []).map((r, i) => [r.id, i] as const));
 }

@@ -12,8 +12,13 @@ import { detailStrings } from '../../../src/lib/strings-details';
  * Opens these settings in the details `panel`, so that their fields can be found: nothing to do in
  * the side panel; in a sheet, the row's press, or "Add a setting" for one the plan does not set.
  */
-export async function openSettings(panel: Locator, ...keys: (RowKey | PersonRow)[]): Promise<void> {
-	if (await panel.locator('[data-beside] h3').count()) return;
+export async function openSettings(
+	panel: Locator,
+	...keys: (RowKey | PersonRow | 'health')[]
+): Promise<void> {
+	// The details are a chunk of their own: wait for either layout. Only the sheet has rows.
+	await expect(panel.locator('[data-detail], h3').first()).toBeVisible({ timeout: 30_000 });
+	if ((await panel.locator('[data-detail]').count()) === 0) return;
 	for (const key of keys) {
 		const row = panel.locator(`[data-detail="${key}"]`);
 		if ((await row.count()) === 0) {

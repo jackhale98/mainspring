@@ -12,10 +12,13 @@
 	same measurements, and the rows are drawn from them; the actions and the words are apart.
 -->
 <script lang="ts">
-	import { tick, untrack, type Snippet } from 'svelte';
+	import { tick, untrack, type Component, type Snippet } from 'svelte';
 	import { strings, toastStrings } from '../lib/strings';
 	import type { RowFacts } from '../lib/state/outline-facts';
 	import Icon from './Icon.svelte';
+	import type { RowDrag, RowDragView } from './gantt/row-drag.svelte';
+	import type { TreeGeometry } from './plan-drag.svelte';
+	import StatusGlyph from './app/StatusGlyph.svelte';
 	import {
 		visibleRows,
 		windowRows,
@@ -55,6 +58,15 @@
 		actions?: Snippet<[node: OutlineNode, stop: boolean, labelId: string]> | undefined;
 		/** The app's selected key, followed while the tree is shown (the Plan tab); undefined: the tree's own. */
 		selected?: string | null | undefined;
+		/** How many findings plan health has about a task (T35): a small mark on its row. */
+		problems?: ((id: string) => number) | undefined;
+		/** Dragging the selected row by its grip (the Plan tab, plan-drag.svelte.ts), and what it draws. */
+		drag?:
+			| {
+					make(g: TreeGeometry): RowDrag;
+					Marks: Component<{ view: RowDragView | null; rowHeight: number }>;
+			  }
+			| undefined;
 	}
 	let {
 		label,
@@ -69,6 +81,8 @@
 		facts,
 		actions,
 		selected,
+		problems,
+		drag,
 	}: Props = $props();
 
 	const rows = $derived(visibleRows(nodes, collapsed));
@@ -132,11 +146,30 @@
 	);
 	let extra = $state(0);
 
+	let tree: HTMLDivElement | undefined = $state();
+	let droppedAt = -Infinity;
+	const mover = $derived(
+		drag?.make({
+			rows: () => rows,
+			rowHeight: () => rowHeight,
+			gap: () => (openIndex < 0 ? null : { after: openIndex, px: extra }),
+			top: () =>
+				tree
+					? tree.getBoundingClientRect().top + parseFloat(getComputedStyle(tree).paddingBlockStart)
+					: 0,
+			scroller: () => scroller,
+			dropped: () => (droppedAt = performance.now()),
+		}),
+	);
+	$effect(() => (scroller && mover ? mover.attach(scroller) : undefined));
+
 	// A move of the selected task keeps its buttons under the finger: the list scrolls by as much as
-	// the row moved, where it can. Only for a changed tree, not for a group folded above it.
+	// the row moved, where it can. Only for a changed tree, not for a group folded above it, and not
+	// after a drag: the row is where the finger put it.
 	$effect.pre(() => {
 		void nodes;
 		untrack(() => {
+			if (performance.now() - droppedAt < 2000) return;
 			const top = openRow()?.getBoundingClientRect().top;
 			if (top === undefined) return;
 			void tick().then(() => {
@@ -218,7 +251,7 @@
 	}
 
 	function onclick(event: MouseEvent, row: OutlineRow): void {
-		if ((event.target as Element).closest('.reveal, .actions')) return;
+		if ((event.target as Element).closest('.reveal, .actions, .grip')) return;
 		const twisty = (event.target as Element).closest('.twisty');
 		focusKey = row.node.key;
 		if (twisty && row.expandable) ontoggle(row.node.key);
@@ -238,7 +271,7 @@
 			if (view) view.top = scrollTop;
 		}}
 	>
-		<div role="tree" aria-label={label} class="tree">
+		<div role="tree" aria-label={label} class="tree" bind:this={tree}>
 			{#if win.before > 0}<div
 					aria-hidden="true"
 					style:height="{win.before + (openIndex >= 0 && openIndex < win.start ? extra : 0)}px"
@@ -246,6 +279,7 @@
 			{#each shown as row, i (row.node.key)}
 				{@const n = row.node}
 				{@const errorCount = errors.get(n.key) ?? 0}
+				{@const found = n.id !== null && problems ? problems(n.id) : 0}
 				{@const reveal = !!onreveal && selectedKey === n.key}
 				<!-- With the "Show in text" button the row is named by its own parts, so the button's name
 				     is not read as part of the task's. -->
@@ -255,6 +289,7 @@
 					class:two={facts !== undefined}
 					class:open={openIndex === win.start + i}
 					class:selected={selectedKey === n.key}
+					class:dragged={mover?.view?.dragged === n.key}
 					data-key={n.key}
 					aria-level={n.level}
 					aria-posinset={n.posinset}
@@ -262,7 +297,7 @@
 					aria-expanded={row.expandable ? row.expanded : undefined}
 					aria-selected={selectedKey === n.key}
 					aria-labelledby={reveal
-						? `${uid}-t${n.textOnly ? ` ${uid}-x` : ''}${errorCount > 0 ? ` ${uid}-e` : ''}${actions ? ` ${uid}-d` : ''}`
+						? `${uid}-t${n.textOnly ? ` ${uid}-x` : ''}${errorCount > 0 ? ` ${uid}-e` : found > 0 ? ` ${uid}-h` : ''}${actions ? ` ${uid}-d` : ''}`
 						: undefined}
 					tabindex={tabKey === n.key ? 0 : -1}
 					style:--indent="calc(var(--space-2) + {n.level - 1} * var(--space-4))"
@@ -306,6 +341,16 @@
 							>
 						</span>
 					{/if}
+					{#if found > 0 && errorCount === 0}
+						<span
+							class="mark"
+							id={reveal ? `${uid}-h` : undefined}
+							title={strings.health.button(found)}
+							><StatusGlyph kind="warning" size={14} /><span class="sr-only"
+								>{strings.health.button(found)}</span
+							></span
+						>
+					{/if}
 					{#if errorCount > 0}
 						<span class="badge error" id={reveal ? `${uid}-e` : undefined}
 							>{strings.outline.errors(errorCount)}</span
@@ -323,6 +368,16 @@
 							<Icon name="code" size={18} />
 						</button>
 					{/if}
+					{#if mover && reveal && n.id !== null}
+						<span
+							class="grip"
+							aria-hidden="true"
+							data-testid="plan-grip"
+							onpointerdown={(e) => {
+								if (e.button === 0) mover.down(e, n.key);
+							}}><Icon name="grip" size={16} /></span
+						>
+					{/if}
 					{#if actions && openIndex === win.start + i}
 						<div class="actions" bind:offsetHeight={extra}>
 							{@render actions(n, focusKey === n.key, `${uid}-d`)}
@@ -334,6 +389,9 @@
 					aria-hidden="true"
 					style:height="{win.after + (openIndex >= win.end ? extra : 0)}px"
 				></div>{/if}
+			{#if drag && mover}
+				<div class="marks" aria-hidden="true"><drag.Marks view={mover.view} {rowHeight} /></div>
+			{/if}
 		</div>
 	</div>
 {/if}
@@ -348,6 +406,7 @@
 		flex: 1 1 auto;
 	}
 	.tree {
+		position: relative;
 		padding-block: var(--space-1) calc(var(--space-1) + var(--tree-inset, 0px));
 	}
 	.empty {
@@ -412,6 +471,10 @@
 		justify-content: center;
 		block-size: 3.75rem;
 	}
+	.mark {
+		flex: none;
+		display: grid;
+	}
 	.actions {
 		flex: none;
 		inline-size: calc(100% + var(--indent) + var(--space-2));
@@ -441,6 +504,13 @@
 		border-radius: var(--radius-pill);
 		background: var(--color-border-strong);
 		overflow: hidden;
+	}
+	/* The selected row has its own buttons beside the words: the number says it without the meter. */
+	.row.open .facts {
+		gap: var(--space-2);
+	}
+	.row.open .meter {
+		display: none;
 	}
 	.meter span {
 		display: block;
@@ -497,6 +567,28 @@
 	/* The global ring (layouts/Base.astro), inset: the scroller would clip it. */
 	.reveal:focus-visible {
 		outline-offset: -3px;
+	}
+	.grip {
+		flex: none;
+		align-self: stretch;
+		display: grid;
+		place-items: center;
+		min-inline-size: var(--size-tap);
+		margin-inline-end: calc(var(--space-2) * -1);
+		color: var(--color-text-muted);
+		cursor: grab;
+		touch-action: pan-y;
+		user-select: none;
+		-webkit-user-select: none;
+		-webkit-touch-callout: none;
+	}
+	.row.dragged {
+		opacity: 0.55;
+	}
+	.marks {
+		position: absolute;
+		inset-block-start: var(--space-1);
+		inset-inline: 0;
 	}
 	@media (prefers-reduced-motion: no-preference) {
 		.row {

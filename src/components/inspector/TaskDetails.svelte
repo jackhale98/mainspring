@@ -12,15 +12,17 @@
 	import type { GanttModel } from '../../lib/gantt/model';
 	import type { LinkFact } from '../../lib/inspector/links';
 	import type { TaskDetails } from '../../lib/inspector/task';
-	import { inspectorStrings as S } from '../../lib/strings';
+	import { inspectorStrings as S, strings } from '../../lib/strings';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { tick, untrack } from 'svelte';
 	import { formatMinutes } from '../../lib/gantt/ticks';
 	import { taskRows, type RowKey } from '../../lib/inspector/rows';
+	import LazyMount from '../app/LazyMount.svelte';
 	import CommitInput from './CommitInput.svelte';
 	import { getInspector } from './context';
 	import DatesSection from './DatesSection.svelte';
 	import DependencyList from './DependencyList.svelte';
+	import DetailRow from './DetailRow.svelte';
 	import Field from './Field.svelte';
 	import FlagsField from './FlagsField.svelte';
 	import OptionsSection from './OptionsSection.svelte';
@@ -94,6 +96,9 @@
 		}
 		if (why?.task === d.id) untrack(() => open.add('schedule'));
 	});
+	/** Plan health's findings about the task (T35). */
+	const problems = $derived(app.health.byTask.get(d.id)?.length ?? 0);
+	let healthOpen = $state(false);
 	let body: HTMLDivElement | undefined = $state();
 	// An effort with nobody on it: the next step is who, so that row opens (T40).
 	$effect(() => {
@@ -115,6 +120,10 @@
 		});
 	});
 </script>
+
+{#snippet health()}
+	<LazyMount when load={() => import('../health/TaskHealth.svelte')} props={{ app, task: d.id }} />
+{/snippet}
 
 {#snippet editor(key: RowKey)}
 	{#if key === 'size'}
@@ -159,7 +168,20 @@
 	</div>
 
 	{#if ctx.short && d.declaration === null}
-		<ShortRows {rows} {open} {added} {editor} />
+		<div class="list">
+			{#if problems > 0}
+				<DetailRow
+					name="health"
+					label={strings.health.title}
+					value={strings.health.problems(problems)}
+					open={healthOpen}
+					onopen={(on) => (healthOpen = on)}
+				>
+					{@render health()}
+				</DetailRow>
+			{/if}
+			<ShortRows {rows} {open} {added} {editor} />
+		</div>
 	{:else}
 		{#if d.declaration === null}
 			<section aria-labelledby="{d.id}-size">
@@ -172,6 +194,13 @@
 			<h3 id="{d.id}-schedule">{S.section.schedule}</h3>
 			<ScheduleBlock {d} {model} />
 		</section>
+
+		{#if problems > 0}
+			<section aria-labelledby="{d.id}-health">
+				<h3 id="{d.id}-health">{strings.health.title}</h3>
+				{@render health()}
+			</section>
+		{/if}
 
 		{#if d.declaration === null}
 			<section aria-labelledby="{d.id}-people">
@@ -253,6 +282,13 @@
 	code {
 		font-family: var(--font-mono);
 		overflow-wrap: anywhere;
+	}
+	/* One list: the health row's own line is the one between it and the rows. */
+	.list {
+		border-block-start: 1px solid var(--color-border);
+	}
+	.list > :global(.rows) {
+		border-block-start: 0;
 	}
 	.notice {
 		margin: 0;

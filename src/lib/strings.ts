@@ -1213,6 +1213,8 @@ export const strings = {
 	 */
 	health: {
 		title: 'Plan health',
+		/** A task's own findings: the mark in the tree and the row in its details (T35). */
+		problems: (n: number): string => plural(n, 'problem', 'problems'),
 		tab: 'Health',
 		detailsTab: 'Details',
 		tabs: 'Panel',

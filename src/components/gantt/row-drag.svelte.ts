@@ -38,6 +38,8 @@ export interface RowDragHost {
 	tree(): Tree;
 	roots(): readonly string[];
 	rowHeight(): number;
+	/** Room under one row that is not a row's (the Plan tab's open actions), or null. */
+	gap?(): { readonly after: number; readonly px: number } | null;
 	/** The client y of the top of the first row (it moves with the scroll). */
 	bodyTop(): number;
 	/** The visible rows' area in viewport px, for the edge auto-scroll. */
@@ -58,6 +60,8 @@ export interface RowDragView {
 	readonly dragged: string;
 	/** The drop line goes above this visible row (the row count for the end). */
 	readonly lineRow: number;
+	/** Px to add to the line's place: the `gap` above it. */
+	readonly offset: number;
 	readonly depth: number;
 	/** False where the drop would change nothing, or cannot be made. */
 	readonly valid: boolean;
@@ -242,7 +246,12 @@ export class RowDrag {
 		if (!key || !p) return;
 		const rows = this.#h.rows();
 		const own = rows.find((r) => r.key === key)?.depth ?? 0;
-		const boundary = boundaryAt(p.y - this.#h.bodyTop(), this.#h.rowHeight(), rows.length);
+		const h = this.#h.rowHeight();
+		const gap = this.#h.gap?.() ?? null;
+		let y = p.y - this.#h.bodyTop();
+		const under = gap ? (gap.after + 1) * h : 0;
+		if (gap && y > under) y = Math.max(under, y - gap.px);
+		const boundary = boundaryAt(y, h, rows.length);
 		const drop = dropTarget(
 			rows,
 			this.#h.tree(),
@@ -261,6 +270,7 @@ export class RowDrag {
 		this.view = {
 			dragged: key,
 			lineRow: drop.lineRow,
+			offset: gap && drop.lineRow > gap.after ? gap.px : 0,
 			depth: drop.depth,
 			valid: !drop.same,
 			label: gestureStrings.live.rowDrop(parent, drop.index + 1),

@@ -11,6 +11,7 @@
 // installed. `?hooks=edits,gantt` only reads: the text, the revision, and where the bars are on
 // the screen. With SCREENSHOTS=1 it writes
 // docs/phases/screenshots/phase-2/gesture-<what>-<device>-<light|dark>.png.
+import { openSettings } from './lib/details-rig';
 import path from 'node:path';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { REPO } from '../golden/corpus';
@@ -338,6 +339,7 @@ test.describe('direct manipulation (R1 to R10)', () => {
 			// A finger books people in the details sheet; the toolbar has no Assign control for it.
 			await expect(page.getByTestId('assign-button')).not.toBeVisible();
 			await shoot(page, info, 'people-palette');
+			await openSettings(page.getByRole('dialog', { name: /Task details/ }), 'people');
 			await page.getByRole('combobox', { name: /Add a person/ }).selectOption({ label: 'Dev 2' });
 		} else {
 			await rig.openPeople();
@@ -392,6 +394,7 @@ test.describe('direct manipulation (R1 to R10)', () => {
 		const before = await rig.text();
 		await rig.openDetails('design.research');
 		const rev = await rig.revision();
+		if (rig.touch) await openSettings(page.getByRole('dialog', { name: /Task details/ }), 'people');
 		await page.getByRole('combobox', { name: /Replace Dev 1/ }).selectOption({ label: 'Dev 3' });
 		await rig.patched(
 			before.replace(

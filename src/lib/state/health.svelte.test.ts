@@ -171,6 +171,7 @@ describe('HealthState with scripted reports', () => {
 	const fake = (reports: HealthReport[]) => ({
 		computeHealth: vi.fn(() => reports.shift() ?? null),
 		newFindings: compute.newFindings,
+		findingsByTask: compute.findingsByTask,
 		readHealthSettings: compute.readHealthSettings,
 		writeHealthSettings: compute.writeHealthSettings,
 	});

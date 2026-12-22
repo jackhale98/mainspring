@@ -12,7 +12,7 @@ import { RowDrag, type RowDragHost } from './row-drag.svelte';
 const KEYS = ['a', 'b', 'c', 'd', 'e', 'f'];
 
 /** The list's rows are y 100 to 500 (rows of 40 px): the bottom band is 452 to 500. */
-function rig() {
+function rig(gap: { after: number; px: number } | null = null) {
 	const scroller = fakeScroller({ top: 100, width: 300, height: 400, contentHeight: 1200 });
 	const grip = document.createElement('div');
 	scroller.append(grip);
@@ -26,6 +26,7 @@ function rig() {
 		tree: () => tree,
 		roots: () => KEYS,
 		rowHeight: () => 40,
+		gap: () => gap,
 		bodyTop: () => 100 - scroller.scrollTop,
 		visible: () => ({ left: 0, top: 100, right: 300, bottom: 500 }),
 		scroller: () => scroller,
@@ -78,6 +79,24 @@ describe('the task list auto-scroll for a dragged row', () => {
 		run(480, 480 + AUTOSCROLL_ARM_PX + 6);
 		expect(scroller.scrollTop).toBeGreaterThan(0);
 		send('pointerup', 480);
+		drag.dispose();
+	});
+});
+
+describe('a row with its actions open under it (the Plan tab)', () => {
+	beforeEach(() => vi.useFakeTimers());
+	afterEach(() => vi.useRealTimers());
+
+	it('puts the line under the row the pointer is on, past the extra height', () => {
+		// Row a is y 100 to 140, its actions 140 to 200, then b is 200 to 240 and c 240 to 280.
+		const { run, send, drag } = rig({ after: 0, px: 60 });
+		run(120, 236);
+		expect(drag.view).toMatchObject({ lineRow: 2, offset: 60, valid: true });
+		send('pointermove', 170);
+		vi.advanceTimersByTime(16);
+		// Over its own actions it is where it was.
+		expect(drag.view).toMatchObject({ lineRow: 1, offset: 60, valid: false });
+		send('pointerup', 170);
 		drag.dispose();
 	});
 });

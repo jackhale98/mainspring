@@ -16,6 +16,7 @@
 // - the keyboard path (Enter opens the details with the focus in them), axe in light and dark, and
 //   the phone's path with 44 px targets.
 // Over 400 lines on purpose: one spec file for one view, each test a user path.
+import { pictureReady } from './lib/settle';
 import { PERSON_MAIN, PERSON_OTHER } from '../../src/lib/resources/person-rows';
 import { detailStrings } from '../../src/lib/strings-details';
 import AxeBuilder from '@axe-core/playwright';
@@ -299,7 +300,7 @@ test('T41: a person’s details are short rows in a sheet and open fields in the
 	const d = await openPerson(page, info, 'ana', 'closed');
 	const shots = process.env['DETAIL_SHOTS'];
 	if (shots) {
-		await page.waitForTimeout(400);
+		await pictureReady(page);
 		await page.screenshot({ path: `${shots}/person-${info.project.name}.png` });
 	}
 	if (!isTouch(info)) {

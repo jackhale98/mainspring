@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
-	One finding of the health panel (phase-3.md 9.7, 10): a severity glyph (a shape, and its word for
-	a screen reader, never colour alone), the sentence, the task it is about (a button that selects
-	it) and its fixes as buttons. A fix whose text the editor cannot change is disabled and the
+	One finding, on one line that opens to the rest (phase-3.md 9.7, 10; phase-4.md 40, T35): a severity glyph (a shape, and its word for
+	a screen reader, never colour alone), the task and the sentence; under them, once it is open, the task
+	as a button that selects it and the fixes as buttons. A fix whose text the editor cannot change is disabled and the
 	reason is said once under the row, with the way to the text ("Show in text" stays on). "Replace
 	Dev…" is a native select, as the chip's; "Edit gap" opens a small field for the new gap.
 	Findings about a person (held, or run without them) add "Show in Gantt", which filters the
@@ -23,6 +23,7 @@
 	import { inspectorStrings } from '../../lib/strings';
 	import { healthStrings as H } from '../../lib/strings-health-panel';
 	import type { ResourceId } from '../../lib/tjp/index';
+	import Icon from '../Icon.svelte';
 	import StatusGlyph from '../app/StatusGlyph.svelte';
 	import Select from '../ui/Select.svelte';
 
@@ -38,11 +39,28 @@
 		size: number;
 		/** The finding's task is the selected one. */
 		current: boolean;
+		open: boolean;
+		onopen: (open: boolean) => void;
+		/** In the task's own details: the line does not name the task, and has no button for it. */
+		own?: boolean;
 		onselect: (task: string) => void;
 		onshowgantt: (task: string, person: ResourceId) => void;
 	}
-	let { finding, text, env, people, itemKey, pos, size, current, onselect, onshowgantt }: Props =
-		$props();
+	let {
+		finding,
+		text,
+		env,
+		people,
+		itemKey,
+		pos,
+		size,
+		current,
+		open,
+		onopen,
+		own = false,
+		onselect,
+		onshowgantt,
+	}: Props = $props();
 
 	const P = H.panel;
 	const uid = $props.id();
@@ -125,7 +143,7 @@
 <li
 	class="finding"
 	class:current
-	data-testid="finding"
+	data-testid={own ? 'task-finding' : 'finding'}
 	data-key={itemKey}
 	data-i={pos}
 	aria-posinset={pos + 1}
@@ -135,97 +153,109 @@
 	data-task={task ?? undefined}
 	aria-current={current ? 'true' : undefined}
 >
-	<span class="glyph" aria-hidden="true"><StatusGlyph kind={glyph} size={18} /></span>
-	<div class="main">
-		<p class="sentence">
-			<span class="sr-only">{P.severityWord[finding.severity]}: </span>{sentence}
-		</p>
-		{#if subject !== null && task !== null}
-			<p class="subject">
-				<button type="button" class="task" onclick={() => onselect(task)}>{subject}</button>
-			</p>
-		{/if}
-		<div class="fixes" role="group" aria-label={P.fixes}>
-			{#each finding.fixes as fix, i (i)}
-				{#if fix.kind === 'replace-person'}
-					{@const others = people.filter((p) => p.id !== fix.from)}
-					{#if fix.disabled === null && others.length > 0}
-						<label class="pick">
-							<span class="sr-only">{named(fixLabel(fix, text))}</span>
-							<Select
-								variant="pill"
-								value=""
-								disabled={busy}
-								data-fix="replace-person"
-								onchange={(v, select) => choose(fix, v, select)}
-								options={[
-									{ value: '', label: fixLabel(fix, text) },
-									...others.map((p) => ({ value: p.id, label: p.name })),
-								]}
-							/>
-						</label>
-					{:else}
-						<button type="button" class="fix" disabled data-fix="replace-person"
-							>{fixLabel(fix, text)}</button
+	<details {open} ontoggle={(e) => onopen(e.currentTarget.open)}>
+		<summary>
+			<span class="glyph" aria-hidden="true"><StatusGlyph kind={glyph} size={18} /></span>
+			<span class="line">
+				<span class="sr-only"
+					>{P.severityWord[finding.severity]}:
+				</span>{#if subject !== null && !own}<span class="about">{subject}</span>{' '}{/if}<span
+					class="sentence">{sentence}</span
+				>
+			</span>
+			<span class="chevron"><Icon name="chevronDown" size={16} /></span>
+		</summary>
+		{#if open}
+			<div class="main">
+				{#if subject !== null && task !== null && !own}
+					<p class="subject">
+						<button type="button" class="task" onclick={() => onselect(task)}>{subject}</button>
+					</p>
+				{/if}
+				<div class="fixes" role="group" aria-label={P.fixes}>
+					{#each finding.fixes as fix, i (i)}
+						{#if fix.kind === 'replace-person'}
+							{@const others = people.filter((p) => p.id !== fix.from)}
+							{#if fix.disabled === null && others.length > 0}
+								<label class="pick">
+									<span class="sr-only">{named(fixLabel(fix, text))}</span>
+									<Select
+										variant="pill"
+										value=""
+										disabled={busy}
+										data-fix="replace-person"
+										onchange={(v, select) => choose(fix, v, select)}
+										options={[
+											{ value: '', label: fixLabel(fix, text) },
+											...others.map((p) => ({ value: p.id, label: p.name })),
+										]}
+									/>
+								</label>
+							{:else}
+								<button type="button" class="fix" disabled data-fix="replace-person"
+									>{fixLabel(fix, text)}</button
+								>
+							{/if}
+						{:else}
+							<button
+								type="button"
+								class="fix"
+								disabled={fix.disabled !== null ||
+									busy ||
+									(fix.kind === 'show' && finding.at === null)}
+								aria-label={named(fixLabel(fix, text))}
+								data-fix={fix.kind === 'intent' ? fix.intent.type : fix.kind}
+								onclick={() => press(fix)}>{fixLabel(fix, text)}</button
+							>
+						{/if}
+					{/each}
+					{#if person !== null && task !== null}
+						<button
+							type="button"
+							class="fix"
+							disabled={busy}
+							aria-label={named(P.showInGantt)}
+							data-fix="show-in-gantt"
+							onclick={() => onshowgantt(task, person)}>{P.showInGantt}</button
 						>
 					{/if}
-				{:else}
-					<button
-						type="button"
-						class="fix"
-						disabled={fix.disabled !== null || busy || (fix.kind === 'show' && finding.at === null)}
-						aria-label={named(fixLabel(fix, text))}
-						data-fix={fix.kind === 'intent' ? fix.intent.type : fix.kind}
-						onclick={() => press(fix)}>{fixLabel(fix, text)}</button
-					>
+				</div>
+				{#if editing}
+					<form class="gap" onsubmit={applyGap}>
+						<label for="{uid}-gap">{P.gap.label}</label>
+						<input
+							id="{uid}-gap"
+							bind:this={gapField}
+							bind:value={gap}
+							autocomplete="off"
+							spellcheck="false"
+							aria-describedby="{uid}-gap-hint"
+							onkeydown={(e) => {
+								if (e.key === 'Escape') {
+									e.stopPropagation();
+									editing = null;
+								}
+							}}
+						/>
+						<button type="submit" class="fix primary" disabled={busy}>{P.gap.apply}</button>
+						<button type="button" class="fix" onclick={() => (editing = null)}
+							>{P.gap.cancel}</button
+						>
+						<p class="hint" id="{uid}-gap-hint">{P.gap.hint}</p>
+					</form>
 				{/if}
-			{/each}
-			{#if person !== null && task !== null}
-				<button
-					type="button"
-					class="fix"
-					disabled={busy}
-					aria-label={named(P.showInGantt)}
-					data-fix="show-in-gantt"
-					onclick={() => onshowgantt(task, person)}>{P.showInGantt}</button
-				>
-			{/if}
-		</div>
-		{#if editing}
-			<form class="gap" onsubmit={applyGap}>
-				<label for="{uid}-gap">{P.gap.label}</label>
-				<input
-					id="{uid}-gap"
-					bind:this={gapField}
-					bind:value={gap}
-					autocomplete="off"
-					spellcheck="false"
-					aria-describedby="{uid}-gap-hint"
-					onkeydown={(e) => {
-						if (e.key === 'Escape') {
-							e.stopPropagation();
-							editing = null;
-						}
-					}}
-				/>
-				<button type="submit" class="fix primary" disabled={busy}>{P.gap.apply}</button>
-				<button type="button" class="fix" onclick={() => (editing = null)}>{P.gap.cancel}</button>
-				<p class="hint" id="{uid}-gap-hint">{P.gap.hint}</p>
-			</form>
+				{#each reasons as reason (reason)}
+					<p class="hint" data-testid="fix-off">{reason}</p>
+				{/each}
+			</div>
 		{/if}
-		{#each reasons as reason (reason)}
-			<p class="hint" data-testid="fix-off">{reason}</p>
-		{/each}
-	</div>
+	</details>
 </li>
 
 <style>
 	.finding {
 		/* The gap below is the row's own (not the list's), so the window can measure it with the row. */
 		margin-block-end: var(--space-2);
-		display: flex;
-		gap: var(--space-2);
-		padding: var(--space-2) var(--space-2);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-md);
 		background: var(--color-surface);
@@ -234,11 +264,46 @@
 		border-color: var(--color-accent);
 		background: var(--color-brass-wash);
 	}
-	.glyph {
-		flex: none;
-		padding-block-start: 1px;
+	summary {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		align-items: center;
+		gap: var(--space-2);
+		min-block-size: 36px;
+		padding: var(--space-1) var(--space-2);
+		border-radius: var(--radius-md);
+		list-style: none;
+		cursor: pointer;
+	}
+	summary::-webkit-details-marker {
+		display: none;
+	}
+	summary:hover {
+		background: var(--color-row-hover);
+	}
+	/* One line until it is open; then all of it. */
+	.line {
+		overflow: hidden;
+		font-size: var(--text-sm);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	details[open] .line {
+		overflow-wrap: anywhere;
+		white-space: normal;
+	}
+	.about {
+		font-weight: 600;
+	}
+	.chevron {
+		display: grid;
+		color: var(--color-text-muted);
+	}
+	details[open] .chevron {
+		rotate: 180deg;
 	}
 	.main {
+		padding: var(--space-2) var(--space-2) var(--space-3) calc(18px + 2 * var(--space-2));
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-1);
@@ -247,10 +312,6 @@
 	}
 	p {
 		margin: 0;
-	}
-	.sentence {
-		font-size: var(--text-sm);
-		overflow-wrap: anywhere;
 	}
 	.subject {
 		font-size: var(--text-xs);
@@ -272,7 +333,7 @@
 	.fixes {
 		display: flex;
 		flex-wrap: wrap;
-		gap: var(--space-1) var(--space-2);
+		gap: var(--space-2);
 	}
 	.fix {
 		min-block-size: 32px;
@@ -297,6 +358,7 @@
 		background: var(--color-accent);
 		color: var(--color-accent-text);
 	}
+	summary:focus-visible,
 	.task:focus-visible,
 	.fix:focus-visible,
 	.gap input:focus-visible {
@@ -330,6 +392,9 @@
 		font-size: var(--text-xs);
 	}
 	@media (pointer: coarse) {
+		summary {
+			min-block-size: var(--size-tap);
+		}
 		.fix,
 		.gap input {
 			min-block-size: var(--size-tap);

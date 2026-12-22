@@ -6,6 +6,7 @@
 // editor (a line background and a left rule, the cursor only when the editor has no focus); a
 // toast's Show in Visual mode opens the source sheet. With SCREENSHOTS=1 it writes
 // docs/phases/screenshots/phase-2/selection-*.png.
+import { openSettings } from './lib/details-rig';
 import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { lineAt } from './lib/editor-lines';
@@ -184,6 +185,7 @@ test.describe('selection sync', () => {
 		// A phone selected on the first tap; a tap on the selected row opens its sheet.
 		if (phone(info)) await row(page, 'Sketch').click();
 		const panel = details(page, info);
+		if (phone(info)) await openSettings(panel, 'waitsFor');
 		await panel
 			.getByRole('button', { name: /^Details\s*:\s*Open the link/ })
 			.first()

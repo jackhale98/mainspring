@@ -172,8 +172,15 @@ const frames = (page: Page): Promise<unknown> =>
 		() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
 	);
 
+/** A finding is one line that opens to its fixes (phase-4.md 40, T35): opens it. */
+export async function openFinding(row: Locator): Promise<void> {
+	if ((await row.locator('details').getAttribute('open')) === null)
+		await row.locator('summary').click();
+	await expect(row.locator('.main')).toBeVisible();
+}
+
 /**
- * A finding's row, scrolled to until it is mounted: the lists are windowed (FindingGroup), so a row
+ * A finding's row, opened, scrolled to until it is mounted: the lists are windowed (FindingGroup), so a row
  * far down its check is not in the page until the panel has been scrolled to it. The list holds still
  * while it is measured on every engine (lib/health/anchor.ts), so the row Playwright scrolls to is
  * the row that is there when it gets to it. Each step waits for the frames the window needs to mount
@@ -186,6 +193,7 @@ export async function rowOf(panel: Locator, check: CheckId, task: string): Promi
 	for (let i = 0; i < 160; i++) {
 		if ((await row.count()) > 0) {
 			await row.first().scrollIntoViewIfNeeded();
+			await openFinding(row.first());
 			return row;
 		}
 		await head.evaluate((h) => {
@@ -269,7 +277,7 @@ export function driveList(panel: Locator, by: number, frames = 1): Promise<Drive
 						const r = li.getBoundingClientRect();
 						const key = `${li.dataset['check']}|${li.dataset['key']}`;
 						rows.set(key, { top: r.top - at, height: r.height });
-						if (first.key === '' && r.top >= at && li.querySelector('button.task'))
+						if (first.key === '' && r.top >= at && li.dataset['task'] !== undefined)
 							first = { key: li.dataset['key'] ?? '', top: r.top - at };
 					}
 					return { rows, first, height: scroller.scrollHeight, st: scroller.scrollTop };

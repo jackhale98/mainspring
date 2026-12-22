@@ -4,6 +4,7 @@
 // pills, the calendar bar's arrow, the row menu and the engine-details popover, on the phone emulations
 // (Pixel 7 and iPhone 14): docs/phases/screenshots/phase-3/t25-app-<what>-<device>-<scheme>.png.
 // Without SCREENSHOTS=1 the tests are skipped (each boots the engine).
+import { openSettings } from '../lib/details-rig';
 import path from 'node:path';
 import { expect, test, type TestInfo } from '@playwright/test';
 import { REPO } from '../../golden/corpus';
@@ -46,10 +47,8 @@ for (const scheme of ['light', 'dark'] as const) {
 			// Full height shows the selects (Size, scheduling, responsible).
 			await panel.getByRole('button', { name: /Details height/ }).click();
 			await pictureReady(page);
-			await panel
-				.getByLabel('Scheduling')
-				.scrollIntoViewIfNeeded()
-				.catch(() => undefined);
+			await openSettings(panel, 'size', 'scheduling');
+			await panel.getByLabel('Scheduling').last().scrollIntoViewIfNeeded();
 			await page.screenshot({ path: file('inspector-selects', info, scheme) });
 		});
 

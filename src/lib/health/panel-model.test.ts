@@ -5,7 +5,15 @@
 import { describe, expect, it } from 'vitest';
 import { checkPlan } from './report';
 import { goldenInput } from './testing';
-import { findingKey, groupsOf, newFindings, personOf, severityCounts } from './panel-model';
+import {
+	findingKey,
+	findingsByTask,
+	groupsOf,
+	newFindings,
+	personOf,
+	severityCounts,
+	subjectTask,
+} from './panel-model';
 import { CHECK_IDS, type HealthReport } from './types';
 
 const report = checkPlan(goldenInput('fedora-res'));
@@ -33,6 +41,18 @@ describe('groupsOf', () => {
 		expect(c.error + c.warning + c.info).toBe(report.findings.length);
 		expect(c.warning).toBe(224);
 		expect(c.info).toBe(17);
+	});
+});
+
+describe('findingsByTask', () => {
+	it('gives each task its findings in the report’s order, and loses none that is about a task', () => {
+		const by = findingsByTask(report);
+		for (const [task, list] of by) {
+			expect(list).toEqual(report.findings.filter((f) => subjectTask(f) === task));
+		}
+		expect([...by.values()].flat()).toHaveLength(
+			report.findings.filter((f) => subjectTask(f) !== null).length,
+		);
 	});
 });
 

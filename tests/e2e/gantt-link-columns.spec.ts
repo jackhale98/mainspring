@@ -6,6 +6,7 @@
 // that the frozen # and Task columns stay put and keep # beside the name at the table's least
 // width, and that a phone still draws the name column alone. Desktop Chrome and Pixel 7. With
 // SCREENSHOTS=1 it writes docs/phases/screenshots/phase-3/polish-16-*.png (device scale factor 2).
+import { openSettings } from './lib/details-rig';
 import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { REPO } from '../golden/corpus';
@@ -325,6 +326,7 @@ test.describe('the number and link columns', () => {
 	test('show the TaskJuggler ids beside the names in the details', async ({ page }, info) => {
 		await open(page);
 		const panel = await openDetails(page, info, 'task:design.sketch');
+		if (isPhone(info)) await openSettings(panel, 'waitsFor', 'followedBy');
 		const waits = panel.getByRole('heading', { name: 'Waits for' });
 		await waits.scrollIntoViewIfNeeded();
 		await expect(waits).toBeVisible();

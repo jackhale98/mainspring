@@ -669,7 +669,7 @@ Every task runs in its own worktree, and its report includes end-to-end evidence
 | T21 | Unit and property tests (13.1), alongside each task | `test-writer` | Beside each module | Per module |
 | T22 | E2E specs (13.2), gate specs, screenshots | `test-writer` | `tests/e2e/**` | T14 to T17 |
 | T23 | Perf and a11y audit (12) | `perf-a11y-auditor` | Perf and a11y specs, fixes | T14 to T17 |
-| T24 | CI changes (13.5) and the staging deploy workflow | `test-writer`; main session for deploy; `engine-specialist` reviews golden | `.github/workflows/*.yml` | As suites land |
+| T24 | CI changes (13.5; done, the staging deploy waits: 18.14) | `test-writer`; main session for deploy; `engine-specialist` reviews golden | `.github/workflows/*.yml` | As suites land |
 | T25 | Help page "Where your plans live", README, changelog, notices, landing copy | `docs-writer` | `docs/**`, `src/lib/landing-copy*.ts` | T15, T13 |
 | T26 | Staging release and gate evidence | Main session; `test-runner`; **user** (Cloudflare, smoke) | `docs/phases/phase-4-gate.md` | All |
 
@@ -1246,7 +1246,7 @@ needs an ADR. The kanban view (polish 28) stays in Phase 5 with its own ADR.
 | --- | --- | --- | --- |
 | T29 | Editor text size (polish 26) | A preference of this browser, in Settings. Never under 16 px on a touch device, where iOS zooms on focus | 1 |
 | T30 | Jump to definition (polish 27) | Task and resource ids, across files, from the symbol index: F12, Ctrl or Cmd and click, and an action on phones. Renaming across files stays in v1 | 2 |
-| T31 | Filters on the Plan tab (polish 24) | The Gantt's filter state (`app.ganttFilter`), shared: one filter, two views | 3 |
+| T31 | Filters on the Plan tab (polish 24; built 2026-12-22, section 41) | The Gantt's filter state (`app.ganttFilter`), shared: one filter, two views | 3 |
 | T32 | Dates, effort and progress on the Plan tab (polish 25) | A second line on each row, read from the schedule result. **The user sees a picture before it is built** (polish 19's design turn) | 4, after T31: both change the Plan tab's rows |
 
 Each ships with unit tests, an e2e spec on desktop, Pixel 7 and iPhone 14, axe, and phone screenshots. The
@@ -1280,8 +1280,8 @@ Shown to the user as a mock-up to try. The user approved the direction (2026-12-
 | T33 | Move, indent, outdent and delete on the Plan tab | The Gantt's row actions (`reorder` and `delete` through the edit dispatcher), one undo step each; buttons under the selected task, which stay under the finger while it moves (the list scrolls). Built with T32: the same rows. Dragging follows |
 | T34 | Shorter task details (built 2026-12-22, section 39) | What matters first, one line each, edited in place; other settings show when set, or from "Add a setting"; a desktop can keep all of them open. No setting is removed |
 | T36 | The plan's name on a phone (user, 2026-12-22) | Across the top in the text face, up to two lines, with a small button to switch plans; the finish day and the controls are in a second row, never an empty space: before there is a finish it says what the scheduler is doing. The header is 94 px high (it was 60), and the half-height details sheet gives those 34 px back to the chart |
-| T35 | Plan health within reach | A count on the phone's top bar that opens it in one tap; a mark on the affected rows; a task's own findings in its details; one line per finding |
-| T37 | \"Move to file…\" for tasks and people (user, 2026-12-22) | Section 38 |
+| T35 | Plan health within reach (built 2026-12-22, section 40) | A count on the phone's top bar that opens it in one tap; a mark on the affected rows; a task's own findings in its details; one line per finding |
+| T37 | "Move to file…" for tasks and people (user, 2026-12-22) | Section 38 |
 
 Task management goes to Phase 5 with the board (polish 28): a "My work" list for one person (late, now, next) that
 reads the schedule and writes only `complete`, and small tasks from the git host's issues, the user's idea,
@@ -1346,3 +1346,29 @@ Booked tasks as rows, with Rate, E-mail and Managers under "Add a setting" until
 
 **T42, branches and past commits,** is not in this phase: the build plan has it later. **It waits for the user's
 decision.**
+
+## 40. Plan health within reach (T35, 2026-12-22)
+
+- **One tap.** On a phone the number of findings is a button beside the plan's name, and opens the Health sheet. It
+  shows only while there are findings; the status card keeps its row. A desktop and a tablet have their button already.
+- **On the rows.** A task with findings has an amber mark in the task tree (the Plan tab and the desktop's outline).
+  An error count of the scheduler takes its place, as before.
+- **In the task's details.** "Plan health: 1 problem" is the first row (a section on a desktop) while the task has
+  findings, with the same lines and fixes as the panel (`TaskHealth.svelte`, a lazy chunk).
+- **One line per finding.** The task and the sentence on one line, which opens to the whole sentence, the task's
+  button and the fixes. What is open stays open while the list is scrolled.
+
+## 41. Filters on the Plan tab (T31, 2026-12-22)
+
+The Plan tab has the Gantt's filter button beside +, with the same panel (a person, a flag). The state is the
+Gantt's (`app.ganttFilter`): one filter, two views, never stored. The list shows the matching tasks with the groups
+they are in, and a line under the heading says what is shown and how many ("Ben · 4 tasks"). A task added while a
+filter is on takes the filter off, so that the new task is seen.
+
+## 42. Dragging on the Plan tab (T43, 2026-12-22)
+
+The selected task's row has a grip at its end, as in the Gantt's task list and the people table. A long-press on the
+grip lifts the row; a line shows where it would go, and how far the finger moved sideways picks the level. It is the
+Gantt's own row drag (`row-drag.svelte.ts`) over the tree's rows, so the drop is the same `reorder` action: one text
+patch, one undo step. The buttons under the row do the same without a drag. There is no grip while a filter is on:
+the places between hidden tasks cannot be seen.

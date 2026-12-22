@@ -43,6 +43,7 @@
 	import type { Finding } from '../../lib/health/types';
 	import { estimateOf, sameWindow, windowOf, type Windowed } from '../../lib/health/window';
 	import type { ResourceId } from '../../lib/tjp/index';
+	import { SvelteSet } from 'svelte/reactivity';
 	import FindingRow from './FindingRow.svelte';
 	import { scrollerOf } from './scroller';
 
@@ -70,6 +71,9 @@
 			return n === 0 ? base : `${base}#${n}`;
 		});
 	});
+
+	/** The rows that are open, by key: a row that is scrolled out and back is as it was left. */
+	const open = new SvelteSet<string>();
 
 	let list: HTMLElement | undefined = $state();
 	/** Measured heights (with the gap below), by key. */
@@ -279,21 +283,22 @@
 		const ul = list;
 		if (!ul) return;
 		untrack(() => {
-			if (anchor) {
-				const b = boxes(ul);
-				hold(anchorShift(anchor, b.rows, b.height, rendering));
-				anchor = null;
-			}
+			const b = boxes(ul);
+			const moved = anchor ? anchorShift(anchor, b.rows, b.height, rendering) : 0;
+			anchor = null;
 			rendering = 0;
 			const lis = mounted(ul);
 			const gap = lis[0] ? gapOf(lis[0]) : 0;
-			learn(
-				lis.flatMap((li): Array<[string, number]> => {
-					const h = li.getBoundingClientRect().height;
-					return h > 0 ? [[li.dataset['key'] ?? '', h + gap]] : [];
-				}),
+			const heights = b.rows.flatMap((r): Array<[string, number]> =>
+				r.bottom > r.top ? [[r.key, r.bottom - r.top + gap]] : [],
 			);
 			if (rows) for (const li of lis) rows.observe(li);
+			// After the effect, still before a paint: Svelte runs the blocks of a state set inside an
+			// effect at once, before the effect above has noted where the rows were.
+			queueMicrotask(() => {
+				hold(moved);
+				learn(heights);
+			});
 		});
 	});
 	// The list moves when what is above it changes size (a group above, a filter): look again.
@@ -331,6 +336,8 @@
 			current={selected !== null &&
 				finding.subject.kind === 'task' &&
 				finding.subject.id === selected}
+			open={open.has(keys[i] ?? '')}
+			onopen={(on) => void (on ? open.add(keys[i] ?? '') : open.delete(keys[i] ?? ''))}
 			{onselect}
 			{onshowgantt}
 		/>

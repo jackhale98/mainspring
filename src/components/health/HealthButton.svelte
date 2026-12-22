@@ -1,8 +1,9 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
-	The Health button of the top bar on a desktop and a tablet (phase-3.md 9.1): an icon with the
+	The Health button of the top bar (phase-3.md 9.1; phase-4.md 40, T35): an icon with the
 	number of findings. It opens the right panel's Health tab on a desktop and a bottom sheet on a
-	tablet (a phone has the status button's card instead). The count is in the button's name, so a
+	tablet and a phone. A phone shows it beside the plan's name, and only while there are findings (its
+	status card always has the way in). The count is in the button's name, so a
 	screen reader hears "Plan health: 12 problems" (10). Before the first report there is no number
 	and the name is just "Plan health". Only this button, the state and the tabs are in a first
 	load: the panel, the checks and the explainer are chunks that load when they are first needed.
@@ -12,7 +13,7 @@
 	import { strings } from '../../lib/strings';
 	import Icon from '../Icon.svelte';
 
-	let { app, layout }: { app: AppState; layout: 'desktop' | 'tablet' } = $props();
+	let { app, layout }: { app: AppState; layout: 'desktop' | 'tablet' | 'phone' } = $props();
 
 	const health = $derived(app.health);
 	const count = $derived(health.count);
@@ -21,26 +22,31 @@
 	const badge = $derived(count === null ? '' : count > 999 ? '999+' : String(count));
 </script>
 
-<button
-	type="button"
-	class="health-button"
-	class:open={health.open}
-	aria-label={name}
-	aria-expanded={health.open}
-	aria-controls={layout === 'desktop' ? 'inspector-panel' : undefined}
-	aria-haspopup={layout === 'desktop' ? undefined : 'dialog'}
-	title={name}
-	data-testid="health-button"
-	data-count={count ?? ''}
-	onclick={() => health.toggle()}
->
-	<Icon name="pulse" size={17} />
-	{#if count !== null}
-		<span class="count" class:zero={count === 0} aria-hidden="true" data-testid="health-count"
-			>{badge}</span
-		>
-	{/if}
-</button>
+{#if layout !== 'phone' || (count ?? 0) > 0}
+	<button
+		type="button"
+		class="health-button"
+		class:phone={layout === 'phone'}
+		class:open={health.open}
+		aria-label={name}
+		aria-expanded={health.open}
+		aria-controls={layout === 'desktop' ? 'inspector-panel' : undefined}
+		aria-haspopup={layout === 'desktop' ? undefined : 'dialog'}
+		title={name}
+		data-testid="health-button"
+		data-count={count ?? ''}
+		onclick={() => health.toggle()}
+	>
+		<span class="pill">
+			<Icon name="pulse" size={17} />
+			{#if count !== null}
+				<span class="count" class:zero={count === 0} aria-hidden="true" data-testid="health-count"
+					>{badge}</span
+				>
+			{/if}
+		</span>
+	</button>
+{/if}
 
 <style>
 	.health-button {
@@ -69,6 +75,9 @@
 	.health-button:focus-visible {
 		outline: 2px solid var(--color-focus);
 		outline-offset: 2px;
+	}
+	.pill {
+		display: contents;
 	}
 	.count {
 		font-size: var(--text-xs);
@@ -100,5 +109,32 @@
 			background: var(--color-badge-bg);
 			color: var(--color-badge-text);
 		}
+	}
+	/* Beside the plan's name: as high as the switch there, with the row's whole height to press. */
+	.health-button.phone {
+		min-block-size: var(--size-tap);
+		min-inline-size: var(--size-tap);
+		block-size: auto;
+		padding: 8px 0 0;
+		border: 0;
+		background: transparent;
+		box-shadow: none;
+	}
+	.phone .pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		min-block-size: 28px;
+		padding-inline: 8px;
+		border: 1px solid var(--color-border-strong);
+		border-radius: var(--radius-sm);
+		background: var(--color-surface);
+	}
+	.phone .count {
+		position: static;
+		min-inline-size: 0;
+		padding: 0;
+		background: none;
+		color: inherit;
 	}
 </style>

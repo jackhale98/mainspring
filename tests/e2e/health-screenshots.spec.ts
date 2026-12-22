@@ -11,6 +11,7 @@
 //   cannot fully explain;
 // - the heatmap's cell details with a task's reasons open, and the Gantt after "Show in Gantt" with
 //   the filter line naming the person.
+import { openSettings } from './lib/details-rig';
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
@@ -112,6 +113,8 @@ for (const scheme of ['light', 'dark'] as const) {
 			) {
 				await row.locator('[data-col="name"]').click();
 			}
+			if (isTouch(info))
+				await openSettings(page.getByRole('dialog', { name: /Task details/ }), 'schedule');
 			const why = page.getByTestId('why-here');
 			await expect(why.locator('li').first()).toBeVisible({ timeout: 30_000 });
 			// A small plan has the section before a phone's sheet has finished sliding in.

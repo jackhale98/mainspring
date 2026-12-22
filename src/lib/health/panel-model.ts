@@ -5,7 +5,7 @@
  * the last result (announced politely, once per result), and the person a finding is about. Pure:
  * no DOM, no state.
  */
-import type { ResourceId } from '../tjp/index';
+import type { ResourceId, TaskId } from '../tjp/index';
 import { CHECK_IDS, type CheckId, type Finding, type HealthReport, type Severity } from './types';
 
 export type SeverityFilter = 'all' | Severity;
@@ -60,6 +60,27 @@ export function findingKey(f: Finding): string {
 		case 'resource-warning':
 			return `${f.check}|${f.facts.message}|${f.facts.task ?? ''}|${f.facts.text}`;
 	}
+}
+
+/** The subject task of a finding (for a link, the successor), or null for a message. */
+export function subjectTask(f: Finding): TaskId | null {
+	if (f.subject.kind === 'task') return f.subject.id;
+	if (f.subject.kind === 'link') return f.subject.succ;
+	if (f.check === 'constraint-warning' || f.check === 'resource-warning') return f.facts.task;
+	return null;
+}
+
+/** The findings about each task (`subjectTask`), in the report's order. */
+export function findingsByTask(report: HealthReport): ReadonlyMap<TaskId, readonly Finding[]> {
+	const by = new Map<TaskId, Finding[]>();
+	for (const f of report.findings) {
+		const task = subjectTask(f);
+		if (task === null) continue;
+		const list = by.get(task);
+		if (list) list.push(f);
+		else by.set(task, [f]);
+	}
+	return by;
 }
 
 /** How many findings of `next` are not in `prev`. Zero without a previous report. */

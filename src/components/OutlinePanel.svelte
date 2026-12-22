@@ -3,6 +3,8 @@
      the people: user, 2026-11-18), and the line about where the plan is kept. -->
 <script lang="ts">
 	import type { AddMode } from '../lib/gantt/add-task';
+	import type { TreeGeometry } from './plan-drag.svelte';
+	import type { FilterView } from '../lib/gantt/filter';
 	import type { AppState } from '../lib/state/app.svelte';
 	import { strings } from '../lib/strings';
 	import type { OutlineNode, OutlineView } from '../lib/state/outline';
@@ -55,10 +57,18 @@
 			import('../lib/state/outline-facts'),
 			import('./PlanActions.svelte'),
 			import('./PlanAddTask.svelte'),
-		]).then(([facts, actions, form]) => ({
+			import('./PlanFilter.svelte'),
+			import('./plan-drag.svelte'),
+			import('./gantt/RowDropMarks.svelte'),
+		]).then(([facts, actions, form, filter, drag, marks]) => ({
 			rowFacts: facts.rowFacts,
 			PlanActions: actions.default,
 			PlanAddTask: form.default,
+			PlanFilter: filter.default,
+			drag: {
+				make: (g: TreeGeometry) => drag.planDrag(app, g),
+				Marks: marks.default,
+			},
 		}));
 	let lazy = $state.raw<Awaited<ReturnType<typeof fetchPlanTab>> | null>(null);
 	$effect(() => {
@@ -69,6 +79,15 @@
 			() => undefined,
 		);
 	});
+	/** What the filter keeps (the Plan tab, T31); null: the whole tree. */
+	let filtered = $state.raw<FilterView | null>(null);
+	const F = strings.gantt.filter;
+	const filterNote = $derived.by(() => {
+		if (!filtered) return '';
+		const { person, flag } = app.ganttFilter;
+		const name = person === null ? null : (app.index?.resources.get(person)?.name ?? person);
+		return F.note(F.summary(name, flag), filtered.matched.size);
+	});
 	/** The name of a new task is being typed (T38): where it goes. */
 	let adding = $state<AddMode | null>(null);
 	const beside = $derived(
@@ -76,6 +95,8 @@
 	);
 	async function addNamed(mode: AddMode, name: string): Promise<string | null> {
 		const key = (await add?.onadd(mode, name)) ?? null;
+		// A filter would hide the task that was just added.
+		if (key !== null) app.ganttFilter.clear();
 		// The next one goes after the one just added, a subtask's sibling too.
 		if (key !== null) adding = 'after';
 		return key;
@@ -119,12 +140,25 @@
 		{#if add}
 			<div class="head">
 				<h3 id="outline-tasks">{strings.outline.tasks}</h3>
-				<AddTaskMenu
-					hasSelection={add.hasSelection}
-					canSubtask={add.canSubtask}
-					onadd={(mode) => void (adding = mode)}
-					align="end"
-				/>
+				<div class="tools">
+					{#if lazy && !app.emptyPlan}<lazy.PlanFilter {app} bind:view={filtered} />{/if}
+					<AddTaskMenu
+						hasSelection={add.hasSelection}
+						canSubtask={add.canSubtask}
+						onadd={(mode) => void (adding = mode)}
+						align="end"
+					/>
+				</div>
+			</div>
+			<div class="filter-line">
+				<p class="filter-note" role="status" data-testid="plan-filter-note">
+					{filterNote}
+				</p>
+				{#if filtered}
+					<button type="button" class="link" onclick={() => app.ganttFilter.clear()}
+						>{F.clear}</button
+					>
+				{/if}
 			</div>
 		{:else}
 			<h3 id="outline-tasks">{strings.outline.tasks}</h3>
@@ -136,17 +170,19 @@
 		{:else}
 			<OutlineTree
 				label={strings.outline.tasks}
-				nodes={app.outline.tasks}
-				collapsed={app.collapsed}
+				nodes={filtered?.nodes ?? app.outline.tasks}
+				collapsed={filtered ? app.ganttFilter.collapsed : app.collapsed}
 				errors={app.errors}
-				emptyText={strings.outline.noTasks}
-				ontoggle={(k) => app.toggleNode(k)}
+				emptyText={filtered ? F.empty : strings.outline.noTasks}
+				ontoggle={(k) => (filtered ? app.ganttFilter.toggle(k) : app.toggleNode(k))}
 				onselect={(n) => (selectOnly ? app.selectTask(n.key) : app.revealNode(n))}
 				onreveal={selectOnly ? (n) => app.revealNode(n) : undefined}
 				selected={selectOnly ? app.selectedTask : undefined}
 				facts={selectOnly ? facts : undefined}
 				actions={ondetails && lazy && !app.readOnly ? taskActions : undefined}
+				drag={ondetails && lazy && !app.readOnly && !filtered ? lazy.drag : undefined}
 				view={views?.tasks}
+				problems={(id) => app.health.byTask.get(id)?.length ?? 0}
 			/>
 			{#if beside === null}{@render form(null)}{/if}
 		{/if}
@@ -187,7 +223,9 @@
 		flex-direction: column;
 		min-block-size: 0;
 	}
+	/* The filter's panel is a sheet at the foot of this list on a phone (FilterPanel.svelte). */
 	.tasks {
+		position: relative;
 		flex: 1 1 0;
 	}
 	.resources {
@@ -202,6 +240,38 @@
 		font-weight: 600;
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
+	}
+	.tools {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+	}
+	.filter-line {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+		padding-inline: var(--space-4);
+	}
+	.filter-note {
+		min-inline-size: 0;
+		margin: 0;
+		overflow: hidden;
+		color: var(--color-text-muted);
+		font-size: var(--text-sm);
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.link {
+		flex: none;
+		min-block-size: var(--size-tap);
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--color-accent);
+		font: inherit;
+		font-size: var(--text-sm);
+		font-weight: 600;
 	}
 	.head {
 		display: flex;

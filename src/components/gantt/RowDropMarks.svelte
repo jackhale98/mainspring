@@ -20,13 +20,14 @@
 	<div
 		class="drop-line"
 		class:invalid={!view.valid}
-		style:top="{view.lineRow * rowHeight}px"
+		style:top="{view.lineRow * rowHeight + view.offset}px"
 		style:--depth={view.depth}
 		data-testid="row-drop-line"
 		aria-hidden="true"
 	></div>
 	<div
 		class="drop-label"
+		class:before={view.x > innerWidth / 2}
 		class:invalid={!view.valid}
 		style:left="{view.x}px"
 		style:top="{view.y}px"
@@ -64,6 +65,10 @@
 		white-space: nowrap;
 		pointer-events: none;
 		transform: translate(14px, -130%);
+	}
+	/* A grip at the right edge (the Plan tab): the label is on the side that has the room. */
+	.drop-label.before {
+		transform: translate(calc(-100% - 14px), -130%);
 	}
 	.drop-label.invalid {
 		opacity: 0.75;

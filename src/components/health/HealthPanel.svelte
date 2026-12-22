@@ -18,7 +18,6 @@
 -->
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { InspectorActions } from '../../lib/inspector/actions';
 	import { assignable } from '../../lib/inspector/task';
 	import {
 		groupsOf,
@@ -26,6 +25,7 @@
 		SEVERITIES,
 		type SeverityFilter,
 	} from '../../lib/health/panel-model';
+	import { fixEnv } from '../../lib/health/fix-env';
 	import type { FixEnv } from '../../lib/health/run-fix';
 	import type { TextContext } from '../../lib/health/text';
 	import type { AppState } from '../../lib/state/app.svelte';
@@ -112,34 +112,17 @@
 	});
 
 	// --- What a fix does, through the app's doors (run-fix.ts)
-	// svelte-ignore state_referenced_locally
-	const actions = new InspectorActions({
-		edits: () => app.edits,
-		view: () => app.inspector.view,
-	});
 	const frame = (): Promise<void> => new Promise((r) => requestAnimationFrame(() => r()));
-	const env: FixEnv = {
-		openDependencyPicker: (task, role) => app.openDependencyPicker(task, role),
-		openInWorkload: (resource, at) => app.openInWorkload(resource, at),
-		openInCalendar: (resource) => {
-			app.selection.selectResource(resource, 'visual');
-			app.shell?.showView?.('calendar');
-		},
-		showWhy: (task) => app.showWhy(task),
-		showInText: (at) => (app.shell ? app.shell.showInText(at) : app.showRange(at)),
-		edit: (e) => actions.edit(e),
-		action: (a) => actions.action(a),
-		say: (message) => app.edits?.say(message, true),
-		leave: async (to) => {
-			// A sheet covers what the fix opens; a desktop's tab only for the details and other views.
-			if (!sheet && to === 'text') return;
-			health.hide();
-			if (sheet) {
-				await tick();
-				await frame();
-			}
-		},
-	};
+	// svelte-ignore state_referenced_locally
+	const env: FixEnv = fixEnv(app, async (to) => {
+		// A sheet covers what the fix opens; a desktop's tab only for the details and other views.
+		if (!sheet && to === 'text') return;
+		health.hide();
+		if (sheet) {
+			await tick();
+			await frame();
+		}
+	});
 
 	async function selectTask(task: string): Promise<void> {
 		await env.leave('details');

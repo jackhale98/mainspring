@@ -10,6 +10,7 @@
 //   stays above the list while the list scrolls.
 // The pictures (SCREENSHOTS=1, SHOT_TAG=before for the build before) are
 // docs/phases/screenshots/phase-3/picker-phone-*.png.
+import { openSettings } from './lib/details-rig';
 import path from 'node:path';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { REPO } from '../golden/corpus';
@@ -86,6 +87,7 @@ test('the picker: the sheet goes full, the list fills it with 44 px rows, the se
 	const sheet = page.locator(SHEET);
 	await expect(sheet).toHaveAttribute('data-detent', 'half');
 	await shot(page, '1-details', info);
+	await openSettings(sheet, 'waitsFor');
 	await page.getByRole('button', { name: 'Add a task this one waits for' }).tap();
 	const picker = page.getByTestId('depends-picker');
 	await expect(picker).toBeVisible();

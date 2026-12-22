@@ -380,9 +380,8 @@ test.describe('the view switcher (desktop and tablet)', () => {
 			.toEqual({ kind: 'resource', id: 'ana_lima', origin: 'visual' });
 		// The state goes with the first person; the focus is not dropped on the page.
 		await expect(none).toHaveCount(0);
-		await expect(
-			page.locator('[data-testid="heat-cell"]:focus, [data-testid="workload"]:focus'),
-		).toBeFocused();
+		// It is in the table of people, which the Resources view shows (T39).
+		await expect(page.locator('[data-testid="resource-row"]:focus')).toContainText('Ana Lima');
 		await expect(page.getByTestId('toast').filter({ hasText: 'Added Ana Lima' })).toBeVisible();
 	});
 

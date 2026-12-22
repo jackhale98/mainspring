@@ -45,8 +45,10 @@ import zlib from 'node:zlib';
  * 705,728 (11,288 bytes, all in lazy chunks with caps of their own); T11, T15 and T16 are still to come.
  * Raised from 720,000 to 780,000 by the user (2026-12-01) when the conflict view (T16, its chunk and
  * the zip writer for "Download both versions") measured 719,805, with T15 and T17 still to come.
+ * Raised from 780,000 to 790,000 (2026-12-22): the short details, plan health in the details, and the
+ * filter and dragging on the Plan tab (T31 to T43), all in lazy chunks, measured 782,974.
  */
-export const TOTAL_CAP = 780_000;
+export const TOTAL_CAP = 790_000;
 export const VISUAL_FIRST_CAP = 360_000;
 export const TEXT_FIRST_CAP = 470_000;
 /**

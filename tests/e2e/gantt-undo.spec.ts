@@ -5,6 +5,7 @@
 // both back, in that order, and the text is exactly what it was at each step (hand-written
 // expected text). Desktop Chrome (Split, the editor beside the Gantt) and Pixel 7 (the Text tab,
 // then the Gantt tab). The keys go to the page's own binding, with the focus on the task list.
+import { openSettings } from './lib/details-rig';
 import { expect, test } from '@playwright/test';
 import { READY_TIMEOUT_MS, Rig, isTouch } from './lib/gantt-rig';
 import { frames } from './lib/settle';
@@ -37,6 +38,7 @@ test.describe('one history for typing and visual edits', () => {
 		if (isTouch(info)) {
 			await page.getByRole('tab', { name: 'Gantt', exact: true }).click();
 			await rig.openDetails('design.research');
+			await openSettings(page.getByRole('dialog', { name: /Task details/ }), 'size');
 			await page.getByRole('button', { name: 'Increase Effort' }).tap();
 		} else {
 			await rig.row('task:design.research').focus();

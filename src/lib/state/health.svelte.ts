@@ -24,7 +24,7 @@ import type { ScheduleResult } from '../../engine/protocol';
 import { whenIdle, type Scheduler } from '../gantt/analysis';
 import type { Detent } from '../inspector/detent';
 import type { SeverityFilter } from '../health/panel-model';
-import type { HealthReport, HealthSettings } from '../health/types';
+import type { Finding, HealthReport, HealthSettings } from '../health/types';
 import { strings } from '../strings';
 import type { SymbolIndex } from '../tjp/index';
 import { browserStorage, type PrefStorage } from './storage';
@@ -32,8 +32,10 @@ import { browserStorage, type PrefStorage } from './storage';
 /** The lazy half: `lib/health/compute.ts`. */
 type Compute = Pick<
 	typeof import('../health/compute'),
-	'computeHealth' | 'newFindings' | 'readHealthSettings' | 'writeHealthSettings'
+	'computeHealth' | 'findingsByTask' | 'newFindings' | 'readHealthSettings' | 'writeHealthSettings'
 >;
+
+const NONE: ReadonlyMap<string, readonly Finding[]> = new Map();
 
 export type HealthStatus = 'idle' | 'loading' | 'ready' | 'failed';
 
@@ -58,6 +60,8 @@ export class HealthState {
 	/** The plan's settings; null until the checks' chunk has read them (a panel shows the defaults). */
 	settings = $state.raw<HealthSettings | null>(null);
 	report = $state.raw<HealthReport | null>(null);
+	/** The report's findings by the task they are about: the tree's marks and a task's own details. */
+	byTask = $state.raw<ReadonlyMap<string, readonly Finding[]>>(NONE);
 	/** What the report was made from: the names and dates of its sentences are read from it. */
 	basis = $state.raw<{ result: ScheduleResult; index: SymbolIndex } | null>(null);
 	status = $state<HealthStatus>('idle');
@@ -93,6 +97,7 @@ export class HealthState {
 		this.#cancel = null;
 		this.#input = null;
 		this.report = null;
+		this.byTask = NONE;
 		this.basis = null;
 		this.status = 'idle';
 		this.announcement = '';
@@ -118,6 +123,7 @@ export class HealthState {
 			this.#cancel = null;
 			this.#input = null;
 			this.report = null;
+			this.byTask = NONE;
 			this.basis = null;
 			this.status = 'idle';
 			return;
@@ -213,6 +219,7 @@ export class HealthState {
 		}
 		const was = this.report;
 		this.report = report;
+		this.byTask = compute.findingsByTask(report);
 		this.basis = input;
 		this.status = 'ready';
 		if (announce && was !== null && was.revision !== report.revision) {
