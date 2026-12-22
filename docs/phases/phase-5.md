@@ -38,7 +38,8 @@ Done when:
 
 ### Release 2: Issues
 
-- For a plan on GitHub: the repository's open issues beside My work. Create, assign, rename, close and reopen.
+- For a plan on GitHub: the repository's open issues beside My work. Create, assign, rename, start, close and reopen,
+  in a list or on a board (user, 2026-12-22; ADR-0021 #7).
 - GitHub sends the notifications. Mainspring sends none.
 
 Done when:
@@ -48,6 +49,8 @@ Done when:
 3. Offline, the last list shows with its date, and the buttons that need a connection say so.
 4. Without the Issues permission, the list says what to do, and opening and saving plans still works.
 5. If GitHub drops an assignee (it does so silently without push access), the app says the person was not assigned.
+6. A move on the board opens or closes the issue and puts the label "in progress" on or takes it off, and changes no
+   other label.
 
 ### Release 3: Add to plan
 
@@ -108,7 +111,8 @@ with the details of 5.2. The next free ADR number is 0022.
 ### 3.3 Out
 
 - Freeze, journal, alerts and costs (v1.x or Later in the plan).
-- Two-way sync between an issue and a task. Issue comments, labels, milestones and projects.
+- Two-way sync between an issue and a task. Issue comments, milestones and projects, and labels other than "in progress"
+  (ADR-0021 #7).
 - GitLab, Forgejo and Bitbucket adapters. The interface allows them; GitLab storage does not exist yet, and Atlassian
   removed Bitbucket's issues (ADR-0021).
 - Issues for a plan that is not on GitHub. Notifications of our own.
@@ -243,50 +247,20 @@ is the shared `app.ganttFilter`.
 
 ### 5.2 Issues (`src/lib/issues/`, ADR-0021)
 
-```ts
-/** What names an issue, on any host. */
-export interface IssueRef { readonly host: IssueHostId; readonly repo: string; readonly number: number }
-export type IssueHostId = 'github';
-export interface HostPerson { readonly login: string }
-export interface Issue {
-	readonly ref: IssueRef;
-	readonly url: string;
-	readonly title: string;
-	/** Plain text as the host sent it; never rendered as HTML. */
-	readonly body: string;
-	readonly open: boolean;
-	readonly assignees: readonly HostPerson[];
-	readonly updatedAt: string;
-}
-export interface IssueHostCaps {
-	readonly assignees: 'many' | 'one' | 'none';
-	readonly closesFromCommit: boolean;
-}
-export interface IssueQuery { readonly assignee?: string; readonly open?: boolean; readonly cursor?: string }
-export interface IssueHost {
-	readonly id: IssueHostId;
-	readonly caps: IssueHostCaps;
-	list(q: IssueQuery, s?: AbortSignal): Promise<{ items: readonly Issue[]; next: string | null }>;
-	create(i: { title: string; body?: string; assignees?: readonly string[] }): Promise<Issue>;
-	update(r: IssueRef, p: { title?: string; open?: boolean; assignees?: readonly string[] }): Promise<Issue>;
-	assignable(s?: AbortSignal): Promise<readonly HostPerson[]>;
-	/** The signed-in person. */
-	me(): Promise<HostPerson>;
-	link(r: IssueRef): string;
-	parse(url: string): IssueRef | null;
-	/** The words that close it from a commit message, or null. */
-	closing(r: IssueRef): string | null;
-}
-```
+The types and their contract are `src/lib/issues/types.ts` (T5, 2026-12-22). Against the first draft here: an issue has a
+`status` (the board's column) in place of `open`, `about()` says whether the repository is public and has issues turned
+on, and `closedLink()` leads to the closed issues past the ones the list reads.
 
 - Failures are the storage layer's `StorageFailure` kinds (`offline`, `auth`, `permission`, `rate-limited`, …), so the
   existing words and Reconnect are used.
 - It is **not** part of `StorageProvider` (ADR-0021 #5). The repository is the one the plan is in.
 - **GitHub adapter** (`src/lib/issues/github.ts`): over `createGitHubApi`, `net.ts`, `auth.ts` and the credential store,
   as they are. New rows in `GITHUB_ENDPOINTS`: `GET` and `POST /repos/{owner}/{repo}/issues`,
-  `PATCH /repos/{owner}/{repo}/issues/{issue_number}` and `GET /repos/{owner}/{repo}/assignees`, each with its shape in
+  `GET` and `PATCH /repos/{owner}/{repo}/issues/{issue_number}`, `GET /repos/{owner}/{repo}/assignees`, the repository
+  itself, two that put people on an issue and take them off, and four for the label (list, make, put on, take off), each with its shape in
   `schemas.ts` and `fits`, in the fake and in the drift test. `list` drops items with a `pull_request` key.
 - A create is sent once and never retried: GitHub may have made the issue before the answer was lost.
+- People and the label are put on and taken off one at a time, never sent as a whole list: someone else may have changed it.
 - After a create or an assign, the answer's assignees are compared with what was asked (release 2, criterion 5).
 
 **The link in the text.** Recommended: TaskJuggler's own custom attribute.

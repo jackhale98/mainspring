@@ -10,7 +10,7 @@ import { READY_TIMEOUT_MS, phone, press, text } from './lib/new-file-rig';
 
 const view = (page: Page): Locator => page.getByTestId('work-view');
 const group = (page: Page, id: string): Locator => view(page).locator(`[data-group="${id}"]`);
-const card = (page: Page, task: string): Locator => view(page).locator(`[data-task="${task}"]`);
+const card = (page: Page, task: string): Locator => view(page).locator(`[data-card="${task}"]`);
 const head = (page: Page, task: string): Locator => card(page, task).locator('.head');
 const segment = (page: Page, info: TestInfo, name: string): Locator =>
 	phone(info)
@@ -35,8 +35,8 @@ async function pickPerson(page: Page, info: TestInfo, name: string): Promise<voi
 }
 const tasks = (l: Locator): Promise<string[]> =>
 	l
-		.locator('[data-task]')
-		.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset['task']!));
+		.locator('[data-card]')
+		.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset['card']!));
 
 async function shot(page: Page, info: TestInfo, name: string): Promise<void> {
 	const dir = process.env['DETAIL_SHOTS'];
@@ -85,7 +85,7 @@ test.describe('the Work view', () => {
 		await shot(page, info, 'open');
 		await axe(page);
 		await press(info, card(page, at).getByRole('button', { name: W.move.doing, exact: true }));
-		await expect(group(page, 'doing').locator(`[data-task="${at}"]`)).toBeVisible();
+		await expect(group(page, 'doing').locator(`[data-card="${at}"]`)).toBeVisible();
 		// It stays open, so that the real number is one press away.
 		await expect(card(page, at).getByLabel(W.progress, { exact: true }).last()).toBeVisible();
 		const after = await text(page);
@@ -95,7 +95,7 @@ test.describe('the Work view', () => {
 		expect(after.split('\n')).toHaveLength(before.split('\n').length + 1);
 		await shot(page, info, 'moved');
 		await press(info, page.getByRole('button', { name: /^Undo/ }).first());
-		await expect(group(page, 'todo').locator(`[data-task="${at}"]`)).toBeVisible();
+		await expect(group(page, 'todo').locator(`[data-card="${at}"]`)).toBeVisible();
 		expect(await text(page)).toBe(before);
 	});
 
@@ -158,14 +158,14 @@ test.describe('the Work view', () => {
 	test('a milestone is reached or not', async ({ page }, info) => {
 		await openBoard(page, info);
 		const at = await view(page)
-			.locator('[data-task]', { has: page.locator('.diamond') })
+			.locator('[data-card]', { has: page.locator('.diamond') })
 			.first()
-			.getAttribute('data-task');
+			.getAttribute('data-card');
 		await press(info, head(page, at!));
 		await expect(card(page, at!).locator('[data-act]')).toHaveCount(1);
 		await expect(card(page, at!).getByLabel(W.progress)).toHaveCount(0);
 		await press(info, card(page, at!).locator('[data-act="done"]'));
-		await expect(group(page, 'done').locator(`[data-task="${at}"]`)).toBeVisible();
+		await expect(group(page, 'done').locator(`[data-card="${at}"]`)).toBeVisible();
 	});
 
 	test('the filter is the one of the other views', async ({ page }, info) => {
@@ -200,7 +200,7 @@ test.describe('the Work view', () => {
 		// Done: the column stays, with the next task under the finger.
 		await head(page, 'discover.findings').tap();
 		await card(page, 'discover.findings').locator('[data-act="done"]').tap();
-		await expect(group(page, 'done').locator('[data-task="discover.findings"]')).toBeAttached();
+		await expect(group(page, 'done').locator('[data-card="discover.findings"]')).toBeAttached();
 		await expect(view(page).locator('.row.open')).toHaveCount(0);
 		expect((await box('todo')).x).toBe(todo.x);
 		// Start: the view goes along, with the progress open.
@@ -246,7 +246,7 @@ test.describe('the Work view', () => {
 			},
 		);
 		await expect(ghost).toHaveCount(0);
-		await expect(group(page, 'done').locator('[data-task="discover.findings"]')).toBeVisible();
+		await expect(group(page, 'done').locator('[data-card="discover.findings"]')).toBeVisible();
 		// The release did not open it, and it is one edit.
 		await expect(view(page).locator('.row.open')).toHaveCount(0);
 		expect((await text(page)).match(/complete 100/g)).toHaveLength(2);
@@ -267,7 +267,7 @@ test.describe('the Work view', () => {
 		test.skip(phone(info), 'a finger holds a card first, above');
 		await openBoard(page, info);
 		await head(page, 'build.data').dragTo(group(page, 'done'));
-		await expect(group(page, 'done').locator('[data-task="build.data"]')).toBeVisible();
+		await expect(group(page, 'done').locator('[data-card="build.data"]')).toBeVisible();
 		await expect(view(page).locator('.row.open')).toHaveCount(0);
 		// Escape puts a card back.
 		const b = (await head(page, 'build.data').boundingBox())!;
@@ -279,10 +279,10 @@ test.describe('the Work view', () => {
 		await page.keyboard.press('Escape');
 		await expect(page.getByTestId('card-ghost')).toHaveCount(0);
 		await page.mouse.up();
-		await expect(group(page, 'done').locator('[data-task="build.data"]')).toBeVisible();
+		await expect(group(page, 'done').locator('[data-card="build.data"]')).toBeVisible();
 		await head(page, 'build.data').focus();
 		await page.keyboard.press('Shift+ArrowLeft');
-		await expect(group(page, 'doing').locator('[data-task="build.data"]')).toContainText('95%');
+		await expect(group(page, 'doing').locator('[data-card="build.data"]')).toContainText('95%');
 		await expect(head(page, 'build.data')).toBeFocused();
 		await page.keyboard.press('ArrowUp');
 		await expect(head(page, 'discover.survey')).toBeFocused();

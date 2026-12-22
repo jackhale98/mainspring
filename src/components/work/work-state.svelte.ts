@@ -17,6 +17,7 @@ import { assignable } from '../../lib/inspector/task';
 import { finishScenario } from '../../lib/schedule/finish';
 import type { AppState } from '../../lib/state/app.svelte';
 import { browserStorage } from '../../lib/state/storage';
+import type { GitHubLocation } from '../../lib/storage/types';
 import { workStrings as S } from '../../lib/strings-work';
 import type { TaskId } from '../../lib/tjp/index';
 import { nowOf, percentFor, withRecorded, workItems } from '../../lib/work/items';
@@ -25,6 +26,7 @@ import {
 	DEFAULT_WORK_SEGMENT,
 	readWorkPerson,
 	readWorkSegment,
+	WORK_SEGMENTS,
 	writeWorkPerson,
 	writeWorkSegment,
 } from '../../lib/work/prefs';
@@ -36,15 +38,9 @@ import {
 	type WorkSegment,
 } from '../../lib/work/types';
 import { GanttActor } from '../gantt/actor.svelte';
+import type { CardGroup } from './types';
 
-/** A heading and its tasks: a column of the board, or a group of My work. */
-export interface WorkGroup {
-	readonly id: string;
-	readonly label: string;
-	readonly hint?: string;
-	readonly late?: boolean;
-	readonly items: readonly WorkItem[];
-}
+export type WorkGroup = CardGroup<WorkItem>;
 
 export interface WorkPerson {
 	readonly id: string;
@@ -60,7 +56,19 @@ const zones = memoZones(createTimeZoneHost());
 const storage = browserStorage();
 
 export class WorkState {
-	segment = $state<WorkSegment>(DEFAULT_WORK_SEGMENT);
+	#segment = $state<WorkSegment>(DEFAULT_WORK_SEGMENT);
+	/** The repository of the plan, whose issues are the third part; null for a plan that is not on GitHub. */
+	readonly github = $derived.by((): GitHubLocation | null => {
+		const l = this.#app.planLocation;
+		return l?.kind === 'github' ? l : null;
+	});
+	readonly segments = $derived.by(() =>
+		WORK_SEGMENTS.filter((s) => s !== 'issues' || this.github !== null),
+	);
+	/** The part shown: a plan that left GitHub has no issues to show. */
+	readonly segment = $derived.by((): WorkSegment =>
+		this.segments.includes(this.#segment) ? this.#segment : DEFAULT_WORK_SEGMENT,
+	);
 	/** Whose work was chosen; the plan may not have them any more (`person`). */
 	#chosen = $state<string | null>(null);
 	/** The opened row. */
@@ -72,7 +80,7 @@ export class WorkState {
 	/** The task a press just sent to Done or Not started (WorkView: a swiped board stays where it is). */
 	leaving: TaskId | null = null;
 	readonly #moved = new SvelteMap<TaskId, { percent: number; version: number }>();
-	#plan = '';
+	#plan = $state('');
 	readonly #app: AppState;
 	readonly #actor: GanttActor;
 
@@ -84,10 +92,13 @@ export class WorkState {
 		});
 	}
 
+	get plan(): string {
+		return this.#plan;
+	}
 	/** Another plan opened: what it remembers. */
 	use(plan: string): void {
 		this.#plan = plan;
-		this.segment = readWorkSegment(storage, plan);
+		this.#segment = readWorkSegment(storage, plan);
 		this.#chosen = readWorkPerson(storage, plan);
 		this.open = null;
 		this.#toggled.clear();
@@ -150,7 +161,7 @@ export class WorkState {
 		if (this.#plan !== '') writeWorkPerson(storage, this.#plan, id);
 	}
 	setSegment(segment: WorkSegment): void {
-		this.segment = segment;
+		this.#segment = segment;
 		if (this.#plan !== '') writeWorkSegment(storage, this.#plan, segment);
 	}
 

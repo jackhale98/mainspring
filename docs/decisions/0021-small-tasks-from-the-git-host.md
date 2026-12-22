@@ -1,7 +1,7 @@
 # ADR-0021: Small tasks from the git host's issues
 
 Status: **Accepted**, 2026-12-22 (user: "I agree with your recommendations", phase-5.md section 15, decisions 4 to 6).
-Not built yet: phase-5.md releases 2 and 3. The GitHub App asks for the Issues permission from the start.
+Amended 2026-12-22 with #7. Being built: phase-5.md releases 2 and 3. The GitHub App asks for the Issues permission from the start.
 Source: the user, 2026-12-22 ("leverage what's often provided with git servers ... with notifications for
 members of the repo if they're assigned something, and the ability to elevate a task to the actual project
 plan?" and "is the framework for GitHub issues etc portable ...?"). Related: ADR-0019 (GitHub, sign-in),
@@ -40,6 +40,18 @@ plan?" and "is the framework for GitHub issues etc portable ...?"). Related: ADR
    storage would have none. What a host cannot do is a capability flag, not a special case in the views.
 6. **Issues are off until asked for.** The permission is requested, but the app reads no issue until the person opens
    the list.
+7. **Issues have a list and a board** (user, 2026-12-22: "Should we support list and kanban for GitHub issues as well?", and
+   "That works" to this). The list opens first. An issue is open or closed, so what is between is a label:
+
+   | Column | On GitHub |
+   | --- | --- |
+   | Not started | Open |
+   | In progress | Open, with the label "in progress" |
+   | Done | Closed |
+
+   Start puts the label on and any other move takes it off. A repository that writes it "In Progress" or "in-progress"
+   keeps its own; without one the app makes it on the first Start. No other label is read, shown or changed. Issues and
+   the plan's tasks stay on boards of their own, since a task has dates and an issue has none.
 
 ## Consequences
 
@@ -52,6 +64,9 @@ plan?" and "is the framework for GitHub issues etc portable ...?"). Related: ADR
 - Phase 5, with "My work" and the board: those two show plan tasks, and issues beside them, marked as such.
 
 ## Rejected
+
+- **The status columns of GitHub Projects** for the board: another permission, and a project to set up per repository.
+- **"Assigned" as In progress**: people are assigned work long before they start it.
 
 - **Our own task service** (accounts, notifications): a server to run, and no offline use.
 - **Two-way sync of dates and progress**: two owners of one fact, and conflicts that no merge can settle.

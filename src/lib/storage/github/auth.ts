@@ -37,6 +37,9 @@
  *   page marks the account first, and its own refresh then stores nothing (or removes what it
  *   stored at the same moment). Revoking the app is the user's, on GitHub
  *   (`GITHUB_APP_SETTINGS_URL`, 10.1).
+ * - **What else is kept for an account** (its issues, phase-5.md 7) goes with the record: `forget` is
+ *   called after a sign-out, and after a spent sign-in was deleted, since that account is in no list
+ *   any more to sign out of. Its failure changes nothing: the account is signed out.
  */
 import { sleeper, type Net } from '../net';
 import type { AccountInfo, CredentialStore, GitHubCredential } from '../store-types';
@@ -95,6 +98,8 @@ export interface AuthOptions {
 	readonly locks?: LockManager | null;
 	/** How long a refresh or a sign-out waits for another tab's lock; default 15 s. */
 	readonly lockTimeoutMs?: number;
+	/** Deletes what else this browser keeps for an account that is signed out (module comment). */
+	readonly forget?: (account: string) => Promise<void>;
 }
 
 /** `p`, but rejecting with `signal.reason` once `signal` aborts (`p` itself goes on). */
@@ -156,6 +161,10 @@ export function createGitHubAuth(o: AuthOptions): GitHubAuth {
 		}
 	}
 
+	const forget = async (account: string): Promise<void> => {
+		await o.forget?.(account).catch(() => undefined);
+	};
+
 	/** The refresh itself, under the account's lock where there is one (module comment). */
 	async function refreshLocked(account: string, from: GitHubCredential): Promise<string | null> {
 		const signedOutBefore = outs(account);
@@ -187,8 +196,10 @@ export function createGitHubAuth(o: AuthOptions): GitHubAuth {
 			// Under the lock no tab of this browser can be storing a newer record: the refresh token
 			// is spent, so the sign-in is gone. Without the lock that cannot be known: keep the record
 			// and ask for a sign-in until it changes.
-			if (locks) await store.remove(account);
-			else spent.set(account, cur.refreshToken);
+			if (locks) {
+				await store.remove(account);
+				await forget(account);
+			} else spent.set(account, cur.refreshToken);
 			return null;
 		}
 		const e = expiries(reply, at);
@@ -290,6 +301,7 @@ export function createGitHubAuth(o: AuthOptions): GitHubAuth {
 			spent.delete(account);
 			const r = await underLock(account, () => store.remove(account));
 			if (r === 'timedOut') await store.remove(account); // a frozen tab keeps nobody signed in
+			await forget(account);
 		},
 		accounts: () => store.accounts(),
 	};

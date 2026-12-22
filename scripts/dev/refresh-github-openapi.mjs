@@ -37,6 +37,18 @@ export const OPERATIONS = [
 	['post', '/repos/{owner}/{repo}/git/commits'],
 	['post', '/repos/{owner}/{repo}/git/refs'],
 	['patch', '/repos/{owner}/{repo}/git/refs/{ref}'],
+	['get', '/repos/{owner}/{repo}'],
+	['get', '/repos/{owner}/{repo}/issues'],
+	['post', '/repos/{owner}/{repo}/issues'],
+	['patch', '/repos/{owner}/{repo}/issues/{issue_number}'],
+	['get', '/repos/{owner}/{repo}/issues/{issue_number}'],
+	['post', '/repos/{owner}/{repo}/issues/{issue_number}/assignees'],
+	['delete', '/repos/{owner}/{repo}/issues/{issue_number}/assignees'],
+	['get', '/repos/{owner}/{repo}/assignees'],
+	['get', '/repos/{owner}/{repo}/labels'],
+	['post', '/repos/{owner}/{repo}/labels'],
+	['post', '/repos/{owner}/{repo}/issues/{issue_number}/labels'],
+	['delete', '/repos/{owner}/{repo}/issues/{issue_number}/labels/{name}'],
 ];
 
 const KEEP = new Set([

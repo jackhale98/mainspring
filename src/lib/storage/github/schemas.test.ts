@@ -15,7 +15,7 @@ import type {
 describe('GitHub bodies (7.3)', () => {
 	it('has one entry per endpoint of the table', () => {
 		expectTypeOf<keyof GitHubIo>().toEqualTypeOf<GitHubEndpointName>();
-		expect(Object.keys(GITHUB_ENDPOINTS).length).toBe(15);
+		expect(Object.keys(GITHUB_ENDPOINTS).length).toBe(27);
 	});
 
 	it('sends a body only with the calls that write', () => {

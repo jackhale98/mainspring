@@ -14,9 +14,10 @@
  *    with the same type (schemas.ts is read as TypeScript source, so a new field is checked the
  *    day it is added).
  * 3. Every response of the fake validates against the description: each field it emits is
- *    declared with the right type; the git-data endpoints and branches also carry every field the
- *    description requires. (The user, installation and repository objects have dozens of required
- *    URL fields the provider never reads; for them the fake carries the fields schemas.ts reads.)
+ *    declared with the right type; the git-data endpoints, branches and labels also carry every field
+ *    the description requires. (The user, installation and repository objects, and an issue with its
+ *    people, have dozens of required URL fields the provider never reads; for them the fake carries
+ *    the fields schemas.ts reads.)
  */
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
@@ -74,7 +75,8 @@ type Shape =
 	| { k: 'literal'; values: (string | boolean)[] }
 	| { k: 'object'; props: Record<string, { shape: Shape; optional: boolean }> }
 	| { k: 'array'; item: Shape }
-	| { k: 'nullable'; of: Shape };
+	| { k: 'nullable'; of: Shape }
+	| { k: 'union'; of: Shape[] };
 
 const SOURCE = ts.createSourceFile(
 	'schemas.ts',
@@ -109,6 +111,7 @@ function shapeOf(n: ts.TypeNode): Shape {
 	if (n.kind === ts.SyntaxKind.StringKeyword) return { k: 'string' };
 	if (n.kind === ts.SyntaxKind.NumberKeyword) return { k: 'number' };
 	if (n.kind === ts.SyntaxKind.BooleanKeyword) return { k: 'boolean' };
+	if (n.kind === ts.SyntaxKind.ObjectKeyword) return { k: 'record' };
 	if (ts.isLiteralTypeNode(n)) {
 		if (ts.isStringLiteral(n.literal)) return { k: 'literal', values: [n.literal.text] };
 		if (n.literal.kind === ts.SyntaxKind.FalseKeyword) return { k: 'literal', values: [false] };
@@ -127,12 +130,9 @@ function shapeOf(n: ts.TypeNode): Shape {
 						k: 'literal',
 						values: shapes.flatMap((s) => (s.k === 'literal' ? s.values : [])),
 					}
-				: (first ?? { k: 'string' });
-		if (shapes.length > 1 && merged.k !== 'literal') {
-			throw new Error(
-				`schemas.ts: a union of ${n.getText(SOURCE)} is not supported by the drift test`,
-			);
-		}
+				: shapes.length > 1
+					? { k: 'union', of: shapes }
+					: (first ?? { k: 'string' });
 		return nullable ? { k: 'nullable', of: merged } : merged;
 	}
 	if (ts.isTypeReferenceNode(n)) {
@@ -189,6 +189,7 @@ function typeMatches(shape: Shape, s: Schema): boolean {
 /** What schemas.ts reads at `path` that the description does not declare, or declares differently. */
 function drift(shape: Shape, schema: Schema, path: string): string[] {
 	const alts = alternatives(schema);
+	if (shape.k === 'union') return shape.of.flatMap((s) => drift(s, schema, path));
 	if (shape.k === 'nullable') {
 		const out = isNullable(schema)
 			? []
@@ -253,13 +254,20 @@ describe('endpoints.ts against the description', () => {
 				`query ${q}`,
 			).toBe(true);
 		}
-		if (e.method !== 'GET') expect(op.requestBody).not.toBeNull();
+		const sends = e.method === 'POST' || e.method === 'PATCH' || name === 'removeAssignees';
+		expect(op.requestBody !== null, 'a request body').toBe(sends);
 	});
 
 	it('names the statuses the provider maps to errors', () => {
 		expect(opOf('ref').statuses).toEqual(expect.arrayContaining(['404', '409']));
 		expect(opOf('updateRef').statuses).toEqual(expect.arrayContaining(['409', '422']));
 		expect(opOf('createCommit').statuses).toEqual(expect.arrayContaining(['409']));
+		// Issues turned off (410), and what the label's steps take for an answer (src/lib/issues/github.ts).
+		for (const n of ['createIssue', 'updateIssue', 'addLabels', 'removeLabel'] as const) {
+			expect(opOf(n).statuses, n).toContain('410');
+		}
+		expect(opOf('createLabel').statuses).toEqual(expect.arrayContaining(['404', '422']));
+		expect(opOf('removeLabel').statuses).toContain('404');
 	});
 });
 
@@ -273,7 +281,7 @@ describe('schemas.ts against the description', () => {
 		expect(drift(ioShape(name, 'response'), schema as Schema, name)).toEqual([]);
 	});
 
-	it.each(names.filter((n) => GITHUB_ENDPOINTS[n].method !== 'GET'))(
+	it.each(names.filter((n) => ['POST', 'PATCH'].includes(GITHUB_ENDPOINTS[n].method)))(
 		'%s: every request field exists with the same type',
 		(name) => {
 			const body = opOf(name).requestBody as Schema;
@@ -344,6 +352,10 @@ function validateOne(v: unknown, s: Schema, path: string, strict: boolean): stri
 /** The fields schemas.ts says are always there must be in the fake's answer. */
 function missing(v: unknown, shape: Shape, path: string): string[] {
 	if (shape.k === 'nullable') return v === null ? [] : missing(v, shape.of, path);
+	if (shape.k === 'union') {
+		const objects = shape.of.filter((s) => s.k === 'object');
+		return typeof v === 'object' ? objects.flatMap((s) => missing(v, s, path)) : [];
+	}
 	if (shape.k === 'array') {
 		return Array.isArray(v)
 			? v.flatMap((x, i) => missing(x, shape.item, `${path}[${i}]`))
@@ -369,6 +381,10 @@ const STRICT: ReadonlySet<GitHubEndpointName> = new Set([
 	'createCommit',
 	'createRef',
 	'updateRef',
+	'labels',
+	'createLabel',
+	'addLabels',
+	'removeLabel',
 ]);
 
 describe('the fake against the description', () => {
@@ -376,6 +392,9 @@ describe('the fake against the description', () => {
 	gh.addToken('me', { login: 'me' });
 	gh.addToken('app', { login: 'me', kind: 'app' });
 	gh.seedRepo({ owner: 'me', name: 'plans', files: { 'plan.tjp': 'x\n', 'inc/a.tji': 'a\n' } });
+	gh.addIssue('me/plans', { title: 'One', body: 'text', assignees: ['me'], labels: ['bug'] });
+	gh.addIssue('me/plans', { title: 'Two', labels: ['docs', 'bug'], closed: true });
+	gh.addIssue('me/plans', { title: 'A pull request', pullRequest: true });
 	const P = { owner: 'me', repo: 'plans' };
 	const head = gh.head('me/plans') ?? '';
 	const tree = gh.repo('me/plans').commit(head)?.tree ?? '';
@@ -421,6 +440,51 @@ describe('the fake against the description', () => {
 				{ ...P, ref: 'heads/main' },
 				{ token: 'me', body: { sha: head, force: false } },
 			),
+		repo: () => send(gh, 'repo', P, { token: 'me' }),
+		issues: () => send(gh, 'issues', P, { token: 'me', query: { state: 'all', per_page: '100' } }),
+		createIssue: () =>
+			send(gh, 'createIssue', P, {
+				token: 'me',
+				body: { title: 't', body: 'b', assignees: ['me'], labels: ['bug'] },
+			}),
+		updateIssue: () =>
+			send(
+				gh,
+				'updateIssue',
+				{ ...P, issue_number: '1' },
+				{ token: 'me', body: { title: 'u', state: 'closed', assignees: ['me'] } },
+			),
+		issue: () => send(gh, 'issue', { ...P, issue_number: '1' }, { token: 'me' }),
+		addAssignees: () =>
+			send(
+				gh,
+				'addAssignees',
+				{ ...P, issue_number: '1' },
+				{ token: 'me', body: { assignees: ['me'] } },
+			),
+		removeAssignees: () =>
+			send(
+				gh,
+				'removeAssignees',
+				{ ...P, issue_number: '1' },
+				{ token: 'me', body: { assignees: ['me'] } },
+			),
+		assignees: () => send(gh, 'assignees', P, { token: 'me' }),
+		labels: () => send(gh, 'labels', P, { token: 'me' }),
+		createLabel: () =>
+			send(gh, 'createLabel', P, {
+				token: 'me',
+				body: { name: 'new', color: 'fbca04', description: 'd' },
+			}),
+		addLabels: () =>
+			send(
+				gh,
+				'addLabels',
+				{ ...P, issue_number: '1' },
+				{ token: 'me', body: { labels: ['in progress'] } },
+			),
+		removeLabel: () =>
+			send(gh, 'removeLabel', { ...P, issue_number: '2', name: 'Docs' }, { token: 'me' }),
 	};
 
 	it.each(Object.keys(GITHUB_ENDPOINTS) as GitHubEndpointName[])(

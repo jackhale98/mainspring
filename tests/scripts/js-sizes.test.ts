@@ -98,6 +98,7 @@ describe('checkBudgets', () => {
 			['health', 'HealthPanel.abc.js'],
 			['health', 'WhyHere.abc.js'],
 			['work', 'WorkView.abc.js'],
+			['issues', 'IssuesView.abc.js'],
 			['health-checks', 'compute.abc.js'],
 		] as const) {
 			const c = cap(name);
@@ -129,6 +130,7 @@ describe('checkBudgets', () => {
 				'ResourcesView.a.js',
 				'ResourcePanel.a.js',
 				'WorkView.a.js',
+				'IssuesView.a.js',
 				'HealthPanel.a.js',
 				'compute.a.js',
 				'run-export.a.js',

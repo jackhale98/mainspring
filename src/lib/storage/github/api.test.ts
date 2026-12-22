@@ -102,6 +102,41 @@ describe('api.call', () => {
 	});
 });
 
+describe('once', () => {
+	const issue = { who: { account: '1' }, params: P, body: { title: 't' } } as const;
+
+	it('sends a call a single time whatever goes wrong, where others are tried again', async () => {
+		for (const status of [500, 502, 503]) {
+			const { gh, api } = setup();
+			gh.failNext({ endpoint: 'createIssue', status });
+			await expect(api.call('createIssue', { ...issue, once: true })).rejects.toMatchObject({
+				error: { kind: 'server' },
+			});
+			expect(gh.requests).toHaveLength(1);
+			gh.failNext({ endpoint: 'createIssue', status });
+			expect((await api.call('createIssue', issue)).ok).toBe(true);
+			expect(gh.requests).toHaveLength(3);
+		}
+	});
+
+	it('does not send again after a timeout', async () => {
+		const { gh, api } = setup();
+		const hold = gh.hold({ endpoint: 'createIssue' });
+		const sent = api.call('createIssue', { ...issue, once: true, timeoutMs: 5 });
+		await expect(sent).rejects.toMatchObject({ error: { kind: 'offline' } });
+		hold.release();
+		expect(gh.requests).toHaveLength(1);
+	});
+
+	it('still renews the token: a call refused with 401 was not carried out', async () => {
+		const { gh, api, renewed } = setup();
+		gh.expireToken('t1');
+		expect((await api.call('createIssue', { ...issue, once: true })).ok).toBe(true);
+		expect(renewed).toEqual(['t1']);
+		expect(gh.issues('octo/plans')).toHaveLength(1);
+	});
+});
+
 describe('fits', () => {
 	const sha = 'a'.repeat(40);
 	it.each([
@@ -118,6 +153,20 @@ describe('fits', () => {
 		['createBlob', { sha }, { sha: 1 }],
 		['createTree', { sha }, {}],
 		['createCommit', { sha }, null],
+		['commits', [], {}],
+		['createRef', { object: { sha } }, { object: null }],
+		['repo', { private: true, has_issues: false }, { private: true }],
+		['issues', [], { items: [] }],
+		['createIssue', { number: 1, title: 't' }, { number: 1 }],
+		['updateIssue', { number: 1, title: '' }, { number: '1', title: 't' }],
+		['issue', { number: 1, title: 't' }, {}],
+		['addAssignees', { number: 1, title: 't' }, []],
+		['removeAssignees', { number: 1, title: 't' }, []],
+		['assignees', [], null],
+		['labels', [], {}],
+		['createLabel', { name: 'in progress' }, { color: 'fbca04' }],
+		['addLabels', [], { labels: [] }],
+		['removeLabel', [], null],
 	] as const)('%s', (name, good, bad) => {
 		expect(fits(name, good)).toBe(true);
 		expect(fits(name, bad)).toBe(false);

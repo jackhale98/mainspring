@@ -2,7 +2,7 @@
 /**
  * Over 400 lines because the fake is one object: its state, controls and `handle` share private
  * state, and splitting them would only pass that state around (the endpoint handlers and the
- * device flow, which need little of it, are in routes.ts and device.ts).
+ * device flow, which need little of it, are in routes.ts, issues.ts and device.ts).
  *
  * The fake GitHub (phase-4.md 13.3, ADR-0019): one in-memory GitHub that answers exactly the
  * endpoints of `src/lib/storage/github/endpoints.ts` and the two relayed sign-in calls, with
@@ -14,8 +14,9 @@
  *   gh.seedRepo({ owner: 'me', name: 'plans', files: { 'a.tjp': 'project p "P" 2026-01-01 +1m' } });
  *   const res = await gh.fetch('https://api.github.com/user', { headers: { authorization: 'Bearer ghp_x' } });
  *
- * The endpoint handlers are in routes.ts, the sign-in flow in device.ts, git objects in git.ts and
- * store.ts. Time is a manual clock (`gh.clock`): commit dates, token expiry and rate-limit resets
+ * The endpoint handlers are in routes.ts, issues in issues.ts and
+ * issue-routes.ts, the sign-in flow in device.ts, git
+ * objects in git.ts and store.ts. Time is a manual clock (`gh.clock`): commit dates, token expiry and rate-limit resets
  * follow it, so a run is deterministic. A request to any other host throws a `TypeError`, as a
  * `fetch` that cannot connect does.
  */
@@ -29,7 +30,9 @@ import {
 } from '../../../src/lib/storage/github/endpoints';
 import { DeviceFlows, type Approval, type MintedToken } from './device';
 import { makeCommit, type Bytes, type Signature } from './git';
-import { routeApi, type Api } from './routes';
+import type { Api } from './http';
+import { FakeIssues, type IssueSnapshot, type SeedIssue } from './issues';
+import { routeApi } from './routes';
 import { GitRepo, type FileRef } from './store';
 
 export type FakeEndpoint = GitHubEndpointName | 'deviceCode' | 'accessToken' | 'ways';
@@ -54,6 +57,8 @@ export interface TokenOptions {
 	readonly kind?: 'pat' | 'app';
 	/** The token's contents permission (default `write`). */
 	readonly contents?: 'read' | 'write';
+	/** The token's Issues permission (default `write`). */
+	readonly issues?: 'none' | 'read' | 'write';
 	/** `'all'` (default) or the `owner/name` of the repositories it was given access to. */
 	readonly repos?: 'all' | readonly string[];
 	/** Seconds on the fake clock until it stops working; omit for never. */
@@ -65,6 +70,7 @@ export interface TokenRecord {
 	readonly kind: 'pat' | 'app';
 	/** Tests may change what a token can do after it was made. */
 	contents: 'read' | 'write';
+	issues: 'none' | 'read' | 'write';
 	repos: 'all' | ReadonlySet<string>;
 	expiresAt: number | null;
 	revoked: boolean;
@@ -163,6 +169,8 @@ export class FakeGitHub {
 		},
 	};
 	readonly device: DeviceFlows;
+	/** Issues, labels and who can be assigned (issues.ts); the tests use the methods below. */
+	readonly tracker = new FakeIssues(this);
 	readonly repos = new Map<string, GitRepo>();
 	readonly tokens = new Map<string, TokenRecord>();
 	readonly users = new Map<string, number>();
@@ -214,6 +222,7 @@ export class FakeGitHub {
 			login: opts.login,
 			kind: opts.kind ?? 'pat',
 			contents: opts.contents ?? 'write',
+			issues: opts.issues ?? 'write',
 			repos:
 				opts.repos === undefined || opts.repos === 'all'
 					? 'all'
@@ -346,6 +355,39 @@ export class FakeGitHub {
 		return r.history(r.head(branch ?? r.defaultBranch));
 	}
 
+	// Issues -----------------------------------------------------------------------------------
+
+	/** An issue (or a pull request) made outside the app, by someone else unless `author` says; its number. */
+	addIssue(repo: string, issue: SeedIssue): number {
+		return this.tracker.add(this.repo(repo), issue);
+	}
+	/** One issue as it is now. */
+	issue(repo: string, number: number): IssueSnapshot {
+		return this.tracker.snapshot(this.repo(repo), number);
+	}
+	/** Every issue and pull request as it is now, oldest first. */
+	issues(repo: string): IssueSnapshot[] {
+		return this.tracker.snapshots(this.repo(repo));
+	}
+	/** Who can be assigned (default: the owner, and the login of every token that has the repository). */
+	setAssignable(repo: string, logins: readonly string[]): void {
+		this.tracker.setAssignable(this.repo(repo), logins);
+	}
+	setIssuesEnabled(repo: string, enabled: boolean): void {
+		this.tracker.setEnabled(this.repo(repo), enabled);
+	}
+	/** The names of the repository's labels, in the order they were made. */
+	labels(repo: string): string[] {
+		return this.tracker.labels(this.repo(repo));
+	}
+	addLabel(repo: string, name: string): void {
+		this.tracker.addLabel(this.repo(repo), name);
+	}
+	/** Deletes a label from the repository, and so from its issues. */
+	deleteLabel(repo: string, name: string): void {
+		this.tracker.deleteLabel(this.repo(repo), name);
+	}
+
 	// Controls ---------------------------------------------------------------------------------
 
 	/** The next matching request(s) get this answer instead of the real one. */
@@ -460,6 +502,7 @@ export class FakeGitHub {
 			login: a.login ?? 'octocat',
 			kind: 'app',
 			contents: a.contents ?? 'write',
+			issues: a.issues ?? 'write',
 			repos: a.repos ?? 'all',
 			...(expiresIn === null ? {} : { expiresIn }),
 		});

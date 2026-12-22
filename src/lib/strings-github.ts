@@ -67,7 +67,7 @@ function failure(e: StorageError): string {
 export const githubStrings = {
 	/** What to choose when making a fine-grained token (10.1). */
 	tokenPermissions:
-		'Make a fine-grained token for the repository with your plan, with "Contents" set to "Read and write". GitHub adds "Metadata: Read-only" by itself.',
+		'Make a fine-grained token for the repository with your plan, with "Contents" set to "Read and write". To use its issues too, set "Issues" to "Read and write". GitHub adds "Metadata: Read-only" by itself.',
 	/** One sentence per problem (auth.ts `TokenProblem`). */
 	tokenProblem(p: TokenProblem): string {
 		switch (p.kind) {

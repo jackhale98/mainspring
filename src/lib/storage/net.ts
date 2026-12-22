@@ -36,7 +36,7 @@
 import { GITHUB_ACCEPT, GITHUB_API_ORIGIN, GITHUB_API_VERSION } from './github/endpoints';
 import { StorageFailure, storageError } from './types';
 
-export type NetMethod = 'GET' | 'POST' | 'PATCH';
+export type NetMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
 export interface NetRequest {
 	readonly url: string;

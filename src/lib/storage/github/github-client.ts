@@ -16,9 +16,10 @@
  * one-refresh-at-a-time rule, the ETags and the object cache are per client. Across tabs, refreshes
  * are kept apart by a Web Lock (auth.ts), but two clients in one page would each refresh.
  */
+import { forgetIssues } from '../../issues/forget';
 import { createNet, type Fetch, type NetOptions } from '../net';
 import type { CredentialStore } from '../store-types';
-import { createGitHubApi } from './api';
+import { createGitHubApi, type GitHubApi } from './api';
 import { createGitHubAuth, type GitHubAuth } from './auth';
 import { githubAppConfig, type GitHubAppConfig } from './config';
 import { createCredentialStore } from './credentials';
@@ -32,6 +33,8 @@ export interface GitHubClient {
 	readonly auth: GitHubAuth;
 	readonly provider: GitHubProvider;
 	readonly listing: GitHubListing;
+	/** The REST calls, for the issues adapter (lib/issues/github.ts, its own chunk). */
+	readonly api: GitHubApi;
 	/** A plan's past versions, and new branches (T42). */
 	readonly versions: GitHubVersions;
 	readonly store: CredentialStore;
@@ -42,7 +45,7 @@ export interface GitHubClientOptions extends Omit<NetOptions, 'relayOrigin' | 'f
 	/** Default the build's (config.ts). */
 	readonly app?: GitHubAppConfig | null;
 	readonly store?: CredentialStore;
-	/** For the credential store when `store` is not given. */
+	/** For the credential store when `store` is not given, and for the issues a sign-out deletes. */
 	readonly indexedDB?: IDBFactory | undefined;
 	/** Default `navigator.locks`: refreshes take a lock per account across tabs (auth.ts). */
 	readonly locks?: LockManager | null;
@@ -66,6 +69,7 @@ export function createGitHubClient(o: GitHubClientOptions = {}): GitHubClient {
 		net,
 		store,
 		app,
+		forget: (account) => forgetIssues('indexedDB' in o ? indexedDB : globalThis.indexedDB, account),
 		...(o.locks === undefined ? {} : { locks: o.locks }),
 		...(o.lockTimeoutMs === undefined ? {} : { lockTimeoutMs: o.lockTimeoutMs }),
 		...(o.now ? { now: o.now } : {}),
@@ -76,6 +80,7 @@ export function createGitHubClient(o: GitHubClientOptions = {}): GitHubClient {
 		app,
 		auth,
 		store,
+		api,
 		provider: createGitHubProvider({ api, auth }),
 		listing: createGitHubListing(api, store),
 		versions: createGitHubVersions(api),

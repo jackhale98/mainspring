@@ -2,68 +2,29 @@
 /**
  * The endpoint handlers of the fake GitHub: one `case` per entry of `GITHUB_ENDPOINTS`
  * (src/lib/storage/github/endpoints.ts), answering as GitHub does for what the provider relies on.
- * Over 400 lines because it is one `switch` over the endpoint table plus the JSON shapes it needs.
+ * Over 400 lines because it is one `switch` over the endpoint table plus the JSON shapes it needs
+ * (what it shares with the issues, whose endpoints are in issue-routes.ts, is in http.ts).
  * The shapes are checked against GitHub's OpenAPI description by openapi-drift.test.ts.
  */
-import {
-	GITHUB_API_ORIGIN,
-	type GitHubRequestMatch,
-} from '../../../src/lib/storage/github/endpoints';
+import { GITHUB_API_ORIGIN } from '../../../src/lib/storage/github/endpoints';
 import { base64Lines, decodeBase64, isTreeMode, makeCommit, type TreeEntry } from './git';
 import type { FakeGitHub, TokenRecord } from './fake-github';
+import {
+	err,
+	isoDate,
+	ok,
+	ownerJson,
+	page,
+	record,
+	repoFor,
+	repoUrl,
+	type Api,
+	type Call,
+} from './http';
+import { issueRoute } from './issue-routes';
 import { GitError, type FileRef, type GitRepo } from './store';
 
-export interface Api {
-	readonly status: number;
-	readonly body?: unknown;
-	readonly headers?: Readonly<Record<string, string>>;
-}
-export interface Call {
-	readonly match: GitHubRequestMatch;
-	readonly token: TokenRecord;
-	readonly body: unknown;
-	readonly url: URL;
-}
-
-const DOCS = 'https://docs.github.com/rest';
-
-function err(status: number, message: string): Api {
-	return { status, body: { message, documentation_url: DOCS, status: String(status) } };
-}
-const ok = (body: unknown, status = 200, headers?: Record<string, string>): Api => ({
-	status,
-	body,
-	...(headers ? { headers } : {}),
-});
-
-function record(v: unknown): Record<string, unknown> | null {
-	return typeof v === 'object' && v !== null && !Array.isArray(v)
-		? (v as Record<string, unknown>)
-		: null;
-}
-
-function isoDate(seconds: number): string {
-	return new Date(seconds * 1000).toISOString().replace('.000Z', 'Z');
-}
-
 // Shapes -------------------------------------------------------------------------------------
-
-const repoUrl = (r: GitRepo, tail = ''): string =>
-	`${GITHUB_API_ORIGIN}/repos/${r.fullName}${tail}`;
-
-function ownerJson(f: FakeGitHub, login: string, type = 'User'): Record<string, unknown> {
-	return {
-		login,
-		id: f.userId(login),
-		node_id: `U_${login}`,
-		avatar_url: `https://avatars.githubusercontent.com/u/${f.userId(login)}?v=4`,
-		gravatar_id: '',
-		url: `${GITHUB_API_ORIGIN}/users/${login}`,
-		html_url: `https://github.com/${login}`,
-		type,
-		site_admin: false,
-	};
-}
 
 function repoJson(f: FakeGitHub, r: GitRepo, t: TokenRecord): Record<string, unknown> {
 	const level = f.accessOf(r, t);
@@ -82,6 +43,7 @@ function repoJson(f: FakeGitHub, r: GitRepo, t: TokenRecord): Record<string, unk
 		visibility: r.isPrivate ? 'private' : 'public',
 		archived: r.archived,
 		disabled: false,
+		has_issues: f.tracker.enabled(r),
 		permissions: {
 			admin: false,
 			maintain: level === 'write',
@@ -178,51 +140,7 @@ function refJson(r: GitRepo, ref: string): Record<string, unknown> {
 	};
 }
 
-/** One page of a list, with GitHub's `Link` header. */
-function page<T>(items: readonly T[], c: Call): { items: T[]; headers: Record<string, string> } {
-	const per = Math.min(100, Math.max(1, Number(c.match.query['per_page']) || 30));
-	const n = Math.max(1, Number(c.match.query['page']) || 1);
-	const last = Math.max(1, Math.ceil(items.length / per));
-	const link = (p: number, rel: string): string => {
-		const u = new URL(c.url);
-		u.searchParams.set('per_page', String(per));
-		u.searchParams.set('page', String(p));
-		return `<${u.toString()}>; rel="${rel}"`;
-	};
-	const links = [
-		...(n > 1 ? [link(n - 1, 'prev')] : []),
-		...(n < last ? [link(n + 1, 'next'), link(last, 'last')] : []),
-		...(n > 1 ? [link(1, 'first')] : []),
-	];
-	return {
-		items: items.slice((n - 1) * per, n * per),
-		headers: links.length > 0 ? { link: links.join(', ') } : {},
-	};
-}
-
-// Access ---------------------------------------------------------------------------------------
-
-/** A repository the token may use; 404 for one it cannot see, 403 for a write it may not make. */
-function repoFor(
-	f: FakeGitHub,
-	c: Call,
-	owner: string,
-	name: string,
-	need: 'read' | 'write',
-	git: boolean,
-): GitRepo | Api {
-	const r = f.findRepo(owner, name);
-	if (!r) return err(404, 'Not Found');
-	const level = f.accessOf(r, c.token);
-	if (level === 'none') return err(404, 'Not Found');
-	if (need === 'write' && level !== 'write') {
-		const by = c.token.kind === 'app' ? 'integration' : 'personal access token';
-		return err(403, `Resource not accessible by ${by}`);
-	}
-	if (need === 'write' && r.archived) return err(403, 'Repository was archived so is read-only.');
-	if (git && r.empty) return err(409, 'Git Repository is empty.');
-	return r;
-}
+// Checks ---------------------------------------------------------------------------------------
 
 function fullRef(ref: string): string {
 	return ref.startsWith('refs/') ? ref : `refs/${ref}`;
@@ -275,7 +193,11 @@ function route(f: FakeGitHub, c: Call): Api {
 						app_id: 1,
 						target_id: f.userId(owner),
 						target_type: 'User',
-						permissions: { contents: t.contents, metadata: 'read' },
+						permissions: {
+							contents: t.contents,
+							...(t.issues === 'none' ? {} : { issues: t.issues }),
+							metadata: 'read',
+						},
 						events: [],
 						created_at: isoDate(1_767_225_600),
 						updated_at: isoDate(1_767_225_600),
@@ -510,5 +432,23 @@ function route(f: FakeGitHub, c: Call): Api {
 			r.setRef(ref, b['sha']);
 			return ok(refJson(r, ref));
 		}
+
+		case 'repo': {
+			const r = repoFor(f, c, m.params.owner, m.params.repo, 'read', false);
+			return 'status' in r ? r : ok(repoJson(f, r, t));
+		}
+
+		case 'issues':
+		case 'createIssue':
+		case 'updateIssue':
+		case 'issue':
+		case 'addAssignees':
+		case 'removeAssignees':
+		case 'assignees':
+		case 'labels':
+		case 'createLabel':
+		case 'addLabels':
+		case 'removeLabel':
+			return issueRoute(f, c);
 	}
 }

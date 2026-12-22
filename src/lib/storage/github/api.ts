@@ -46,6 +46,8 @@ export interface CallOptions<N extends GitHubEndpointName> {
 	readonly fresh?: boolean;
 	readonly signal?: AbortSignal;
 	readonly timeoutMs?: number;
+	/** Sent once: the server may have carried it out before its answer was lost. */
+	readonly once?: boolean;
 	/** Statuses besides the endpoint's ok ones that resolve as a reply. */
 	readonly allow?: readonly number[];
 }
@@ -59,10 +61,14 @@ export type Reply<N extends GitHubEndpointName> =
 	  }
 	| { readonly ok: false; readonly status: number; readonly headers: Headers; readonly data: null };
 
+/** The endpoints `list` reads to the end. */
+export type ListEndpoint =
+	'installations' | 'installationRepos' | 'userRepos' | 'branches' | 'assignees' | 'labels';
+
 export interface GitHubApi {
 	call<N extends GitHubEndpointName>(name: N, o: CallOptions<N>): Promise<Reply<N>>;
 	/** Every page of a list endpoint (`per_page` 100, the next page while one is full). */
-	list<N extends 'installations' | 'installationRepos' | 'userRepos' | 'branches', T>(
+	list<N extends ListEndpoint, T>(
 		name: N,
 		o: Omit<CallOptions<N>, 'query' | 'allow'>,
 		items: (data: GitHubResponse<N>) => readonly T[],
@@ -89,7 +95,22 @@ export function fits(name: GitHubEndpointName, json: unknown): boolean {
 		case 'userRepos':
 		case 'branches':
 		case 'commits':
+		case 'issues':
+		case 'assignees':
+		case 'labels':
+		case 'addLabels':
+		case 'removeLabel':
 			return Array.isArray(json);
+		case 'repo':
+			return typeof o?.['private'] === 'boolean' && typeof o['has_issues'] === 'boolean';
+		case 'createIssue':
+		case 'updateIssue':
+		case 'issue':
+		case 'addAssignees':
+		case 'removeAssignees':
+			return typeof o?.['number'] === 'number' && typeof o['title'] === 'string';
+		case 'createLabel':
+			return typeof o?.['name'] === 'string';
 		case 'ref':
 		case 'createRef':
 		case 'updateRef':
@@ -123,6 +144,7 @@ export function createGitHubApi(net: Net, tokens: TokenSource): GitHubApi {
 				...(o.fresh ? { fresh: true } : {}),
 				...(o.signal ? { signal: o.signal } : {}),
 				...(o.timeoutMs ? { timeoutMs: o.timeoutMs } : {}),
+				...(o.once ? { retries: 0 } : {}),
 			});
 		let res = await send(token);
 		if (res.status === 401 && 'account' in o.who) {
@@ -148,10 +170,7 @@ export function createGitHubApi(net: Net, tokens: TokenSource): GitHubApi {
 		throw statusFailure(name, res.status, res.headers);
 	}
 
-	async function list<
-		N extends 'installations' | 'installationRepos' | 'userRepos' | 'branches',
-		T,
-	>(
+	async function list<N extends ListEndpoint, T>(
 		name: N,
 		o: Omit<CallOptions<N>, 'query' | 'allow'>,
 		items: (data: GitHubResponse<N>) => readonly T[],

@@ -51,8 +51,10 @@ import zlib from 'node:zlib';
  * sheet measured 791,467, with branches and past versions (T42) still to come, all in lazy chunks.
  * Raised from 800,000 to 810,000 (2026-12-22): T42 measured 801,097.
  * Raised from 810,000 to 820,000 (2026-12-22; phase-5.md decision 10): the board and My work measured 815,521.
+ * Raised from 820,000 to 835,000 (2026-12-22; phase-5.md decision 10): Issues measured 831,838;
+ * none of it is in a first load.
  */
-export const TOTAL_CAP = 820_000;
+export const TOTAL_CAP = 835_000;
 export const VISUAL_FIRST_CAP = 360_000;
 export const TEXT_FIRST_CAP = 470_000;
 /**
@@ -97,8 +99,10 @@ export const CHUNK_CAPS = [
 	},
 	// The board and My work (phase-5.md release 1): fetched when Work first shows (8,102 bytes on 2026-12-22;
 	// 8,723 with the review's fixes and the columns on a phone; 10,191 with
-	// dragging a card, by mouse and by finger).
-	{ name: 'work', pattern: /^WorkView\./, cap: 10_700, lazy: true },
+	// dragging a card, by mouse and by finger; 12,034 with the Issues part's way in and the cards it shares).
+	{ name: 'work', pattern: /^WorkView\./, cap: 12_600, lazy: true },
+	// GitHub issues (phase-5.md release 2): fetched when Issues first shows (11,771 bytes on 2026-12-22).
+	{ name: 'issues', pattern: /^IssuesView\./, cap: 12_400, lazy: true },
 	// Plan health (T18, phase-3.md 9.7). The panel (findings, fixes, settings, the sheet) and "Why
 	// here?" are fetched when first asked for, and not by a first load; `text` is the findings'
 	// sentences (lib/health/text.ts with the panel's copy). Not a People chunk: the Gantt's details

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * What the Work view remembers per plan in this browser (phase-5.md 5.1; ADR-0008 #3): the part shown
- * (My work or the board) and whose work it is. Never plan text; blocked or full storage and unknown
+ * (My work, the board or the issues), whose work it is, and whether the issues are a list or a board. Never plan text; blocked or full storage and unknown
  * values mean "no preference" (state/storage.ts).
  */
 import { readPref, writePref, type PrefStorage } from '../state/storage';
-import type { WorkSegment } from './types';
+import type { IssueLayout, WorkSegment } from './types';
 
-export const WORK_SEGMENTS: readonly WorkSegment[] = ['mine', 'board'];
+export const WORK_SEGMENTS: readonly WorkSegment[] = ['mine', 'board', 'issues'];
 export const DEFAULT_WORK_SEGMENT: WorkSegment = 'mine';
 
 export const workSegmentKey = (plan: string): string => `mainspring.work.${plan}`;
@@ -29,4 +29,15 @@ export const readWorkPerson = (storage: PrefStorage | null, plan: string): strin
 	readPref(storage, workPersonKey(plan)) || null;
 export function writeWorkPerson(storage: PrefStorage | null, plan: string, person: string): void {
 	writePref(storage, workPersonKey(plan), person);
+}
+
+export const issueLayoutKey = (plan: string): string => `mainspring.work.issues.${plan}`;
+export const readIssueLayout = (storage: PrefStorage | null, plan: string): IssueLayout =>
+	readPref(storage, issueLayoutKey(plan)) === 'board' ? 'board' : 'list';
+export function writeIssueLayout(
+	storage: PrefStorage | null,
+	plan: string,
+	layout: IssueLayout,
+): void {
+	writePref(storage, issueLayoutKey(plan), layout);
 }

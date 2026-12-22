@@ -39,6 +39,12 @@ export interface GitHubRepository {
 	readonly default_branch: string;
 	readonly permissions?: { readonly pull: boolean; readonly push: boolean };
 }
+/** One repository, as `repo` answers (Phase 5). */
+export interface GitHubRepositoryDetail {
+	readonly full_name: string;
+	readonly private: boolean;
+	readonly has_issues: boolean;
+}
 export interface GitHubBranch {
 	readonly name: string;
 	readonly commit: { readonly sha: string };
@@ -93,6 +99,25 @@ export interface GitHubCommit {
 	readonly parents: readonly { readonly sha: string }[];
 }
 
+/** One entry of `issues`, and what a create or an update answers (Phase 5). */
+export interface GitHubIssue {
+	readonly number: number;
+	readonly title: string;
+	readonly body?: string | null;
+	/** `open` or `closed`. */
+	readonly state: string;
+	readonly html_url: string;
+	readonly updated_at: string;
+	readonly assignees?: readonly { readonly login: string }[];
+	/** Text alone in old answers. */
+	readonly labels: readonly (string | { readonly name?: string })[];
+	/** There when it is a pull request. */
+	readonly pull_request?: object;
+}
+export interface GitHubLabel {
+	readonly name: string;
+}
+
 /** Request bodies and responses per endpoint (`body: null` for a GET). */
 export interface GitHubIo {
 	user: { body: null; response: GitHubUser };
@@ -128,6 +153,38 @@ export interface GitHubIo {
 	};
 	createRef: { body: { readonly ref: string; readonly sha: string }; response: GitRef };
 	updateRef: { body: { readonly sha: string; readonly force: false }; response: GitRef };
+	repo: { body: null; response: GitHubRepositoryDetail };
+	issues: { body: null; response: readonly GitHubIssue[] };
+	createIssue: {
+		body: {
+			readonly title: string;
+			readonly body?: string;
+			readonly assignees?: readonly string[];
+		};
+		response: GitHubIssue;
+	};
+	updateIssue: {
+		body: {
+			readonly title?: string;
+			readonly body?: string;
+			readonly state?: 'open' | 'closed';
+		};
+		response: GitHubIssue;
+	};
+	issue: { body: null; response: GitHubIssue };
+	addAssignees: { body: { readonly assignees: readonly string[] }; response: GitHubIssue };
+	removeAssignees: { body: { readonly assignees: readonly string[] }; response: GitHubIssue };
+	assignees: { body: null; response: readonly { readonly login: string }[] };
+	labels: { body: null; response: readonly GitHubLabel[] };
+	createLabel: {
+		body: { readonly name: string; readonly color: string; readonly description: string };
+		response: GitHubLabel;
+	};
+	addLabels: {
+		body: { readonly labels: readonly string[] };
+		response: readonly GitHubLabel[];
+	};
+	removeLabel: { body: null; response: readonly GitHubLabel[] };
 }
 
 export type GitHubBody<N extends keyof GitHubIo> = GitHubIo[N]['body'];

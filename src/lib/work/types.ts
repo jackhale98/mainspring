@@ -32,5 +32,6 @@ export interface WorkItem {
 export type MineGroup = 'late' | 'now' | 'next' | 'later' | 'done';
 export const MINE_GROUPS: readonly MineGroup[] = ['late', 'now', 'next', 'later', 'done'];
 
-/** The parts of the Work view: one person's tasks, and everyone's by progress. */
-export type WorkSegment = 'mine' | 'board';
+/** The parts of the Work view: one person's tasks, everyone's by progress, and the repository's issues. */
+export type WorkSegment = 'mine' | 'board' | 'issues';
+export type IssueLayout = 'list' | 'board';

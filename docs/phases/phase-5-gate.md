@@ -4,8 +4,9 @@ One gate at the end of the phase; each release goes live by itself. Each release
 
 | Release | Now |
 | --- | --- |
-| 1. Board and My work | Live since 2026-12-22 (`5379d35`, CI green: 42 passed, 1 skipped); evidence below. Next: the user tries it on their phone before release 2's layout is fixed |
-| 2 to 6 | Not started |
+| 1. Board and My work | Live since 2026-12-22 (`5379d35`; the columns and dragging on a phone `76ef802`, CI green: 42 passed, 1 skipped); evidence below |
+| 2. Issues | Built, evidence below. Using it live needs the user's GitHub sign-in setup, or a token with the Issues permission |
+| 3 to 6 | Not started |
 
 ## Release 1: Board and My work (ADR-0022)
 
@@ -29,3 +30,32 @@ columns of cards on every screen, swiped on a phone (ADR-0022 #7).
 
 Pictures: `screenshots/phase-5/work-*`. Sizes: the Work view is a lazy chunk with its own limit, and the whole app's guard
 rose from 810,000 to 820,000 bytes (section 15, decision 10).
+
+## Release 2: Issues (ADR-0021)
+
+| Done when | Evidence |
+| --- | --- |
+| 1. List, create, assign and close; pull requests never show | `issues.spec.ts` "the list", against the fake GitHub |
+| 2. No issue request before the person opens Issues | The same test opens Work and My work first and finds none |
+| 3. Offline, the last list with its time; what needs a connection says so | `issues.spec.ts` "offline"; the kept copy: `src/lib/issues/cache.test.ts` |
+| 4. Without the permission it says what to do, and the plan works | `issues.spec.ts` "without the permission", which also changes the plan and commits it |
+| 5. A person GitHub does not assign is said | `issues.spec.ts` "a person GitHub does not assign" |
+| 6. A move opens or closes the issue, sets the label, and changes no other label | `issues.spec.ts` "the board"; `github-moves.test.ts` for every move, repeated and half-failed |
+
+`issues.spec.ts` runs on the desktop, Pixel 7 and iPhone 14, with axe on every state. `issues-state.svelte.test.ts` has the
+order of changes and answers: a refused change goes back, two changes of one issue go one after the other, a list asked
+before a change is not used, and a new issue is never sent twice.
+
+An independent review found twelve problems, most of them reproduced; all are fixed. The ones that mattered: keys in Issues
+also reached the plan's list behind it; a list still loading at sign-out was kept again; a change whose answer was lost was
+shown as not made; assigning one person took off people others had assigned meanwhile, so people are now put on and taken
+off one at a time, as labels are; and typed text was lost to a refusal (`issues-state.svelte.test.ts`,
+`issues-view.svelte.test.ts`, `github-moves.test.ts`).
+
+The iPhone run (WebKit) found a fault that was in release 1 too: cards of the board that were on the screen could stay empty
+and not take a press (`content-visibility`). A long group is now drawn a few rows a frame instead. On `gantt-500` at 4x CPU the switch to the board
+went from about 215 ms blocked to between 0 and 54 ms once warm (the first one 192 ms).
+
+Issues and tasks share the card, the columns and the drag (`WorkCard`, `WorkGroups`, `CardDrag`). Pictures:
+`screenshots/phase-5/issues-*`. Sizes: Issues is a lazy chunk with its own limit, and the whole app's guard rose from 820,000 to
+835,000 bytes (decision 10).

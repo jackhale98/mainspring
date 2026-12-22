@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
+ * Over 400 lines because the table, its contract notes and the URLs made from it are one contract.
+ *
  * Every GitHub call Mainspring makes (phase-4.md 7.3, 10.1, 13.3; ADR-0019 #2, #3): the REST
  * endpoints on `api.github.com` and the two sign-in calls the worker relays. The GitHub provider
  * (T8: `api.ts`, `auth.ts`) builds its requests from this table, and the fake GitHub (T9:
@@ -78,13 +80,19 @@
  *   the real site at T10.
  * - `tree` is also asked with a commit SHA for `tree_sha` (a branch head's whole tree), which
  *   GitHub takes.
+ *
+ * Contract notes (Phase 5, issues; src/lib/issues, ADR-0021):
+ * - The rows from `repo` to `removeLabel` are asked only by the issues adapter, after the person opened Issues.
+ * - The two `DELETE`s take a label or a person off an issue. No label, issue or file is ever deleted.
+ * - `createIssue` is sent once (`CallOptions.once`); the others may be repeated.
+ * - `issues` answers with pull requests too (they carry `pull_request`), and 410 when issues are turned off.
  */
 
 export const GITHUB_API_ORIGIN = 'https://api.github.com';
 export const GITHUB_API_VERSION = '2022-11-28';
 export const GITHUB_ACCEPT = 'application/vnd.github+json';
 
-export type GitHubMethod = 'GET' | 'POST' | 'PATCH';
+export type GitHubMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
 export interface GitHubEndpoint {
 	readonly method: GitHubMethod;
@@ -223,6 +231,107 @@ export const GITHUB_ENDPOINTS = {
 	updateRef: {
 		method: 'PATCH',
 		path: '/repos/{owner}/{repo}/git/refs/{ref}',
+		ok: [200],
+		query: [],
+		conditional: false,
+		signIn: 'both',
+	},
+	/** Whether it is public, and has issues turned on. */
+	repo: {
+		method: 'GET',
+		path: '/repos/{owner}/{repo}',
+		ok: [200],
+		query: [],
+		conditional: false,
+		signIn: 'both',
+	},
+	issues: {
+		method: 'GET',
+		path: '/repos/{owner}/{repo}/issues',
+		ok: [200],
+		query: ['state', 'sort', 'direction', ...LIST],
+		conditional: false,
+		signIn: 'both',
+	},
+	createIssue: {
+		method: 'POST',
+		path: '/repos/{owner}/{repo}/issues',
+		ok: [201],
+		query: [],
+		conditional: false,
+		signIn: 'both',
+	},
+	updateIssue: {
+		method: 'PATCH',
+		path: '/repos/{owner}/{repo}/issues/{issue_number}',
+		ok: [200],
+		query: [],
+		conditional: false,
+		signIn: 'both',
+	},
+	/** One issue, read before its text is written. */
+	issue: {
+		method: 'GET',
+		path: '/repos/{owner}/{repo}/issues/{issue_number}',
+		ok: [200],
+		query: [],
+		conditional: false,
+		signIn: 'both',
+	},
+	/** Who can be assigned. */
+	assignees: {
+		method: 'GET',
+		path: '/repos/{owner}/{repo}/assignees',
+		ok: [200],
+		query: LIST,
+		conditional: false,
+		signIn: 'both',
+	},
+	/** People put on and taken off one issue: never its whole list, which another person may have changed. */
+	addAssignees: {
+		method: 'POST',
+		path: '/repos/{owner}/{repo}/issues/{issue_number}/assignees',
+		ok: [201],
+		query: [],
+		conditional: false,
+		signIn: 'both',
+	},
+	removeAssignees: {
+		method: 'DELETE',
+		path: '/repos/{owner}/{repo}/issues/{issue_number}/assignees',
+		ok: [200],
+		query: [],
+		conditional: false,
+		signIn: 'both',
+	},
+	/** The repository's labels: how it writes "in progress", if it has it. */
+	labels: {
+		method: 'GET',
+		path: '/repos/{owner}/{repo}/labels',
+		ok: [200],
+		query: LIST,
+		conditional: false,
+		signIn: 'both',
+	},
+	createLabel: {
+		method: 'POST',
+		path: '/repos/{owner}/{repo}/labels',
+		ok: [201],
+		query: [],
+		conditional: false,
+		signIn: 'both',
+	},
+	addLabels: {
+		method: 'POST',
+		path: '/repos/{owner}/{repo}/issues/{issue_number}/labels',
+		ok: [200],
+		query: [],
+		conditional: false,
+		signIn: 'both',
+	},
+	removeLabel: {
+		method: 'DELETE',
+		path: '/repos/{owner}/{repo}/issues/{issue_number}/labels/{name}',
 		ok: [200],
 		query: [],
 		conditional: false,

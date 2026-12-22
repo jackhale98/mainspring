@@ -31,6 +31,10 @@ All notable changes to Mainspring are recorded here. The format follows
   later and done. The Board shows every task by its recorded progress: not started, in progress and done. Move a card with
   its buttons, by dragging it (on a phone,
   hold it first), or with Shift and an arrow key. A phone shows one column at a time; swipe for the next. A move records progress and changes no date.
+- Issues: for a plan in a GitHub repository, Work also shows the repository's issues, as a list or as a board. Add,
+  assign, start and close an issue there. "In progress" is a label in the repository. The last list is kept for when you
+  are offline.
+- Fixed: on an iPhone, cards of the board could stay empty and not take a press. A big plan's board also opens faster.
 - Fixed: on a smaller desktop window the Workload view's Day, Week, Month and % buttons lost their words.
 - Project settings are a dropdown on a desktop, with everything in view, and short rows on a phone. Its dates use the date
   picker, and the end can be a date or a length.

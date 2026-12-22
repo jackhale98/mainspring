@@ -20,6 +20,7 @@ export type DeviceOutcome = 'pending' | 'slow_down' | 'expired' | 'denied' | 'su
 export interface Approval {
 	readonly login?: string;
 	readonly contents?: 'read' | 'write';
+	readonly issues?: 'none' | 'read' | 'write';
 	/** `'all'` (default) or the `owner/name` of the repositories the installation selected. */
 	readonly repos?: 'all' | readonly string[];
 	/** Seconds until the access token expires (default 8 h); `null` for never. */

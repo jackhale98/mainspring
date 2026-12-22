@@ -2,7 +2,7 @@
 /** The copy of the Work view (phase-5.md, release 1; ADR-0022): loaded with it, never with the first screen. */
 export const workStrings = {
 	segments: 'Work views',
-	segment: { mine: 'My work', board: 'Board' },
+	segment: { mine: 'My work', board: 'Board', issues: 'Issues' },
 	/** The status date the marks are made against. */
 	asOf: (date: string) => `As of ${date}`,
 	asOfPlan: 'set in the plan',
@@ -30,6 +30,7 @@ export const workStrings = {
 	reopen: 'Reopen',
 	details: 'Open details',
 	progress: 'Progress',
+	loadingIssues: 'Loading issues…',
 	/** Said once, with the control that records it. */
 	recorded: 'Progress is recorded. It does not move dates; recording work does.',
 	actionsFor: (task: string) => `Actions for ${task}`,

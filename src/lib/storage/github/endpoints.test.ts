@@ -17,7 +17,7 @@ import {
 	type PathParams,
 } from './endpoints';
 
-/** 7.3's table, plus `branches` (contract notes), as method and OpenAPI path. */
+/** 7.3's table, plus `branches` (contract notes) and phase 5's issues, as method and OpenAPI path. */
 const EXPECTED: Record<GitHubEndpointName, string> = {
 	user: 'GET /user',
 	installations: 'GET /user/installations',
@@ -34,6 +34,18 @@ const EXPECTED: Record<GitHubEndpointName, string> = {
 	createCommit: 'POST /repos/{owner}/{repo}/git/commits',
 	createRef: 'POST /repos/{owner}/{repo}/git/refs',
 	updateRef: 'PATCH /repos/{owner}/{repo}/git/refs/{ref}',
+	repo: 'GET /repos/{owner}/{repo}',
+	issues: 'GET /repos/{owner}/{repo}/issues',
+	createIssue: 'POST /repos/{owner}/{repo}/issues',
+	updateIssue: 'PATCH /repos/{owner}/{repo}/issues/{issue_number}',
+	issue: 'GET /repos/{owner}/{repo}/issues/{issue_number}',
+	addAssignees: 'POST /repos/{owner}/{repo}/issues/{issue_number}/assignees',
+	removeAssignees: 'DELETE /repos/{owner}/{repo}/issues/{issue_number}/assignees',
+	assignees: 'GET /repos/{owner}/{repo}/assignees',
+	labels: 'GET /repos/{owner}/{repo}/labels',
+	createLabel: 'POST /repos/{owner}/{repo}/labels',
+	addLabels: 'POST /repos/{owner}/{repo}/issues/{issue_number}/labels',
+	removeLabel: 'DELETE /repos/{owner}/{repo}/issues/{issue_number}/labels/{name}',
 };
 
 /** Sample parameters for every placeholder in the table. */
@@ -45,6 +57,8 @@ const SAMPLE: Record<string, string> = {
 	commit_sha: 'c0ffee',
 	tree_sha: 'feed',
 	file_sha: 'b10b',
+	issue_number: '12',
+	name: 'in progress',
 };
 
 const names = Object.keys(GITHUB_ENDPOINTS) as GitHubEndpointName[];
@@ -62,12 +76,20 @@ describe('the endpoint table (7.3)', () => {
 		expect(listed).toEqual(EXPECTED);
 	});
 
-	it('creates with 201, reads and moves the branch with 200, and asks for the head conditionally', () => {
+	it('creates with 201, does all else with 200, and asks for the head conditionally', () => {
 		for (const n of names) {
 			const e = GITHUB_ENDPOINTS[n];
-			expect(e.ok, n).toEqual(e.method === 'POST' ? [201] : [200]);
+			// Putting labels on an issue is a POST that makes nothing.
+			expect(e.ok, n).toEqual(e.method === 'POST' && n !== 'addLabels' ? [201] : [200]);
 			expect(e.conditional, n).toBe(n === 'ref');
 		}
+	});
+
+	it('deletes nothing: the DELETEs take a label or a person off an issue', () => {
+		expect(names.filter((n) => GITHUB_ENDPOINTS[n].method === 'DELETE')).toEqual([
+			'removeAssignees',
+			'removeLabel',
+		]);
 	});
 
 	it('uses the installation calls with the app and the repository list with a token (18.2)', () => {
@@ -122,6 +144,20 @@ describe('githubUrl', () => {
 		expect(matchGitHubRequest('GET', url)?.params).toEqual({ owner: 'a/b', repo: '/r' });
 	});
 
+	it('encodes a label in the path as one segment, whatever is in it', () => {
+		const p = { owner: 'o', repo: 'r', issue_number: '12', name: 'in progress/50% #1?' };
+		const url = githubUrl('removeLabel', p);
+		expect(url).toBe(
+			'https://api.github.com/repos/o/r/issues/12/labels/in%20progress%2F50%25%20%231%3F',
+		);
+		expect(matchGitHubRequest('DELETE', url)).toEqual({
+			name: 'removeLabel',
+			params: p,
+			query: {},
+		});
+		expect(() => githubUrl('removeLabel', { ...p, name: '' })).toThrow(/name/);
+	});
+
 	it('refuses an empty parameter, an empty ref segment and a query the endpoint does not take', () => {
 		expect(() => githubUrl('commit', { owner: 'o', repo: '', commit_sha: 'c' })).toThrow(/repo/);
 		expect(() => githubUrl('ref', { owner: 'o', repo: 'r', ref: 'heads//x' })).toThrow(/ref/);
@@ -160,6 +196,15 @@ describe('matchGitHubRequest', () => {
 		expect(matchGitHubRequest('POST', trees)?.name).toBe('createTree');
 		expect(matchGitHubRequest('GET', trees)).toBeNull();
 		expect(matchGitHubRequest('GET', `${trees}/abc`)?.name).toBe('tree');
+		const repo = `${GITHUB_API_ORIGIN}/repos/o/r`;
+		expect(matchGitHubRequest('GET', repo)?.name).toBe('repo');
+		expect(matchGitHubRequest('DELETE', repo)).toBeNull();
+		expect(matchGitHubRequest('GET', `${repo}/issues`)?.name).toBe('issues');
+		expect(matchGitHubRequest('POST', `${repo}/issues`)?.name).toBe('createIssue');
+		expect(matchGitHubRequest('POST', `${repo}/issues/1/labels`)?.name).toBe('addLabels');
+		// Not asked for anywhere: replacing or clearing an issue's labels.
+		expect(matchGitHubRequest('PUT', `${repo}/issues/1/labels`)).toBeNull();
+		expect(matchGitHubRequest('DELETE', `${repo}/issues/1/labels`)).toBeNull();
 	});
 
 	it('refuses other hosts, methods, paths and malformed escapes', () => {
