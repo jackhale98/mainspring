@@ -53,15 +53,30 @@ test('fedora-res: every person and week cell equals the hours of the result book
 	) as GoldenLike;
 	// One input differs by design: the app schedules as of the wall clock (`project.now`, which the
 	// worker reads and a page cannot pin), the golden as of 2013-09-02 12:00 UTC. It is the clock, not
-	// an engine result, and nothing else in the result depends on it for this plan; it is set to the
-	// golden's before the comparison, and any other difference fails.
+	// an engine result. For this plan only what the plan expected by that day depends on it
+	// (`expectedComplete` and `gauge`); those and the day are set to the golden's before the
+	// comparison, and any other difference fails. The golden suite checks them on a pinned clock.
 	const liveNow = result.project?.now;
-	const parity = compareWithGolden(
-		golden,
-		result.project
-			? { ...result, project: { ...result.project, now: golden.result.project?.now ?? '' } }
-			: result,
-	);
+	const asOf = golden.result.tasks;
+	const parity = compareWithGolden(golden, {
+		...result,
+		project: result.project && {
+			...result.project,
+			now: golden.result.project?.now ?? '',
+		},
+		tasks: result.tasks.map((t, i) => ({
+			...t,
+			scenarios: Object.fromEntries(
+				Object.entries(t.scenarios).map(([id, s]) => {
+					const g = asOf[i]?.scenarios[id];
+					return [
+						id,
+						{ ...s, expectedComplete: g?.expectedComplete ?? null, gauge: g?.gauge ?? s.gauge },
+					];
+				}),
+			),
+		})),
+	});
 	expect(parity.diffs, 'the live result differs from the committed golden').toEqual([]);
 
 	// Every resource of the result is a row, and nothing else is.
