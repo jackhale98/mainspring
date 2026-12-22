@@ -76,9 +76,23 @@ Done when:
    the status date.
 3. A booking that TaskJuggler would refuse is refused before it is written, with a sentence.
 
+### Release 4d: The desktop layout
+
+Added by the user on 2026-12-22, right after Tracking and before Ask for updates (ADR-0025).
+
+- Step 1: the bar on the left, the one top bar without a footer, the panel that opens with a selection, the Gantt's narrower table.
+- Step 2: Settings in one panel, shorter details, People as one table with the timelines, one row of tools in every view.
+
+Done when:
+
+1. At 1440 x 900 with nothing selected the Gantt chart has at least 850 px, and the whole sample plan of five people shows.
+2. Every control of the desktop before it is still there, by a list, and none is reached with more presses than before.
+3. Each view and each setting has a visible name. No text is cut at 1024, 1280, 1440 and 1920 px, in light and dark.
+4. The phone's screens are unchanged, by their pictures and tests.
+
 ### Release 4a: Ask for updates
 
-Added by the user on 2026-12-22, right after Tracking (ADR-0024).
+Added by the user on 2026-12-22, after Tracking and the desktop layout (ADR-0024).
 
 - "Ask for updates" lists the people with work that is late, running or due soon, each with Email and Copy link.
 - The link opens a small page with that person's tasks. It works without an account, and its reply is a link too.
@@ -116,8 +130,8 @@ that matches native output.
 
 ### 3.1 In
 
-The six releases and 4a, and ADR-0022 (board and My work), ADR-0023 (tracking, scenarios, schema v4) and ADR-0024 (ask for updates). ADR-0021 is accepted
-with the details of 5.2. The next free ADR number is 0025.
+The six releases and 4a, and ADR-0022 (board and My work), ADR-0023 (tracking, scenarios, schema v4) and ADR-0024 (ask for updates) and ADR-0025 (the desktop layout). ADR-0021 is accepted
+with the details of 5.2. The next free ADR number is 0026.
 
 ### 3.2 Already there, so not built again
 
@@ -465,6 +479,8 @@ Every UI task ships unit tests, an e2e spec and phone screenshots with it.
 | T11 | ADR-0023; schema v4 contract, serializer, new golden plans, one recording | `engine-specialist`; `fixture-maker`; **user** approves the recording | `src/engine/protocol.ts`, `engine/bridge/serialize.rb`, `engine/golden/` | Decisions 7 to 9 |
 | T12 | `addBooking`, `removeBooking` | `grammar-specialist`; `reviewer` | `src/lib/tjp/edit/bookings*.ts`, `index/types.ts` | T11 contract |
 | T13 | Badges, status date control, Record work on the lanes | `ui-builder` | `src/lib/work/items.ts`, `lib/gantt/paint/bars.ts`, `components/resources/Lanes.svelte` | T11, T12 |
+| T26 | Desktop step 1: the left bar, the top bar, the panel with a selection, the Gantt's table | Main session; one review | `src/components/App.svelte`, `app/`, `people/`, `gantt/` | T13 |
+| T27 | Desktop step 2: Settings, details, People as one table, one row of tools | Main session; one review | `src/components/inspector/`, `resources/`, `calendar/`, `workload/` | T26 |
 | T23 | Interface PR: the link's format, `ask`, `reply` and the round's store; limits and a fuzz test; several intents as one edit | Main session; `reviewer` | `src/lib/updates/{types,codec,round}.ts`, `src/lib/state/edits*.ts` | T12, T13 |
 | T24 | The page `/update/`: the tasks, the answers kept, Send back | `ui-builder` | `src/pages/update/`, `src/components/updates/` | T23 |
 | T25 | Ask for updates, the review of a reply, one edit | `ui-builder`; `reviewer` | `src/components/updates/`, `src/lib/updates/apply.ts` | T23 |
@@ -488,6 +504,7 @@ At most three tracks. An interface is merged before its consumers start.
 | 2 | T7 | T9 | T8 finished | **Release 2** after T7 |
 | 3 | T10 | T11 contract, then serializer | T12 once the contract is merged | **Release 3** after T10 |
 | 4 | T13 | T11 recorded | T15 | **Release 4** after T13 |
+| 4d | T26, then T27 | | T13 finished | **Release 4d**, after each step |
 | 4a | T23, then T24 and T25 | | T15 finished | **Release 4a** after T25 |
 | 5 | T14, T16 | | T17 | **Release 5** after T16 |
 | 6 | T18 | | fixes | **Release 6** after T18, then the gate |
