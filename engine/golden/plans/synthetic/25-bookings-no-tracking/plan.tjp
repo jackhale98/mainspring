@@ -1,0 +1,64 @@
+# Feature: bookings on running tasks without a trackingscenario; sloppy; two people on one task; bookings
+# written in the task, in the person, and for one scenario only
+# Binding: now is Wednesday 2026-01-14 09:00. A task with a booking gets no other work before now: "build" and
+# "pair" plan their rest from 2026-01-14 on. "plain" has no booking and is planned from its start, before now.
+# sloppy 2 lets one line span nights, a weekend and cy's leave on 2026-01-07, which stay unbooked. The lines of
+# "build" are out of order, and one has two intervals that touch. A booking without a prefix is for "plan" alone:
+# "actual" has only what its own lines record ("build" on one day), and plans the other tasks from their start.
+# SPDX-License-Identifier: GPL-2.0-or-later
+project booked25 "Bookings without tracking" 2026-01-05 - 2026-03-27 {
+  now 2026-01-14-09:00
+  scenario plan "Plan" {
+    scenario actual "Actual"
+  }
+}
+
+resource ana "Ana"
+resource team "Team" {
+  resource ben "Ben"
+  resource cy "Cy" {
+    leaves annual 2026-01-07 +1d
+  }
+}
+resource dee "Dee"
+
+task work "Work" {
+  task build "Build" {
+    start 2026-01-05
+    effort 8d
+    allocate ana
+    complete 40
+    booking ana 2026-01-08-09:00 +4h, 2026-01-08-13:00 +4h
+    booking ana 2026-01-05 - 2026-01-07 { sloppy 2 }
+    actual:booking ana 2026-01-06 - 2026-01-07 { sloppy 1 }
+  }
+  task pair "Pair" {
+    start 2026-01-05
+    effort 14d
+    allocate ben, cy
+    complete 45
+    booking cy 2026-01-05 - 2026-01-10 { sloppy 2 }
+    booking ben 2026-01-08 - 2026-01-13 { sloppy 2 }
+  }
+  task done "Done by its bookings" {
+    start 2026-01-05
+    effort 2d
+    allocate dee
+    complete 100
+  }
+  task span "A length with a booking" {
+    start 2026-01-08
+    length 6d
+    allocate dee
+  }
+  task plain "No booking" {
+    start 2026-01-08
+    effort 5d
+    allocate ana, dee
+  }
+}
+
+supplement resource dee {
+  booking work.done 2026-01-05 - 2026-01-07 { sloppy 1 }
+  booking work.span 2026-01-08-09:00 - 2026-01-08-12:00
+}

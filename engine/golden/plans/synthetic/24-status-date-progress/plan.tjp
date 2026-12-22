@@ -1,0 +1,138 @@
+# Feature: expected progress and gauge at a status date: recorded (complete) and unrecorded progress, ahead,
+# on and behind; effort, length and duration tasks; milestones; groups; a derived scenario
+# Binding: now is Wednesday 2026-01-14 13:00, so an effort task that began on 2026-01-05 has 7.5 working days
+# behind it. running.on records exactly the calculated 75 %; running.hair is behind by a fraction of a percent.
+# "mixed" records 20 % for the group itself, which its gauge ignores (it is ahead, from its children) and its
+# parent's average uses. Scenario "actual" takes the plan's values but for later.slip (own complete),
+# running.ahead (own effort) and quiet.later (starts later).
+# SPDX-License-Identifier: GPL-2.0-or-later
+project progress24 "Progress at a status date" 2026-01-05 - 2026-03-27 {
+  now 2026-01-14-13:00
+  scenario plan "Plan" {
+    scenario actual "Actual"
+  }
+}
+
+resource ana "Ana"
+resource ben "Ben"
+resource cy "Cy"
+resource dee "Dee"
+resource eli "Eli"
+resource half "Half speed" {
+  efficiency 0.5
+}
+resource fay "Fay"
+resource gus "Gus"
+
+task running "Running" {
+  task ahead "Ahead" {
+    start 2026-01-05
+    effort 10d
+    allocate ana
+    complete 90
+    actual:effort 12d
+  }
+  task on "On schedule to the digit" {
+    start 2026-01-05
+    effort 10d
+    allocate ben
+    complete 75
+  }
+  task behind "Behind" {
+    start 2026-01-05
+    effort 10d
+    allocate cy
+    complete 40
+  }
+  task hair "Behind by a hair" {
+    start 2026-01-12
+    effort 7d
+    allocate dee
+    complete 35.7
+  }
+  task pair "Two people, one at half speed" {
+    start 2026-01-08
+    effort 12d
+    allocate eli, half
+    complete 50
+  }
+}
+
+task quiet "Nothing recorded" {
+  task past "Past" {
+    start 2026-01-05
+    effort 3d
+    allocate fay
+  }
+  task current "Under way" {
+    start 2026-01-08
+    effort 11d
+    allocate fay
+  }
+  task later "Later" {
+    start 2026-02-02
+    effort 5d
+    allocate fay
+    actual:start 2026-02-09
+  }
+  task gate_past "Gate passed" {
+    milestone
+    start 2026-01-09
+  }
+  task gate_later "Gate to come" {
+    milestone
+    start 2026-02-20
+  }
+}
+
+task clock "By the calendar" {
+  task length_run "Length" {
+    start 2026-01-07
+    length 9d
+    complete 60
+  }
+  task duration_run "Duration" {
+    start 2026-01-06
+    duration 21d
+    complete 30
+  }
+  task mixed "Group with a value of its own" {
+    complete 20
+    task done "Done" {
+      start 2026-01-05
+      effort 2d
+      allocate gus
+      complete 100
+    }
+    task early "Started early" {
+      start 2026-02-02
+      effort 4d
+      allocate gus
+      complete 10
+    }
+  }
+}
+
+task later "Dates against the record" {
+  task slip "Past, not finished" {
+    start 2026-01-05
+    duration 4d
+    complete 60
+    actual:complete 85
+  }
+  task gate_missed "Gate not reached" {
+    milestone
+    start 2026-01-12
+    complete 0
+  }
+  task gate_early "Gate reached early" {
+    milestone
+    start 2026-02-10
+    complete 100
+  }
+  task idle "Recorded as not begun" {
+    start 2026-02-16
+    duration 5d
+    complete 0
+  }
+}

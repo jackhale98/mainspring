@@ -392,6 +392,75 @@
     ]
   },
   {
+    "id": "syn-24-status-date-progress",
+    "kind": "synthetic",
+    "root": "engine/golden/plans/synthetic/24-status-date-progress",
+    "entry": "plan.tjp",
+    "now": null,
+    "features": [
+      "tracking",
+      "complete",
+      "gauge",
+      "now",
+      "scenarios",
+      "containers",
+      "milestone",
+      "length",
+      "duration",
+      "efficiency"
+    ]
+  },
+  {
+    "id": "syn-25-bookings-no-tracking",
+    "kind": "synthetic",
+    "root": "engine/golden/plans/synthetic/25-bookings-no-tracking",
+    "entry": "plan.tjp",
+    "now": null,
+    "features": [
+      "tracking",
+      "bookings",
+      "sloppy",
+      "scenarios",
+      "complete",
+      "leaves",
+      "supplement"
+    ]
+  },
+  {
+    "id": "syn-26-bookings-tracking",
+    "kind": "synthetic",
+    "root": "engine/golden/plans/synthetic/26-bookings-tracking",
+    "entry": "plan.tjp",
+    "now": null,
+    "features": [
+      "tracking",
+      "trackingscenario",
+      "bookings",
+      "sloppy",
+      "scenarios",
+      "complete"
+    ]
+  },
+  {
+    "id": "syn-27-limits-allocation-options",
+    "kind": "synthetic",
+    "root": "engine/golden/plans/synthetic/27-limits-allocation-options",
+    "entry": "plan.tjp",
+    "now": null,
+    "features": [
+      "limits",
+      "allocate",
+      "alternatives",
+      "persistent",
+      "mandatory",
+      "select",
+      "scenarios",
+      "weekstartssunday",
+      "timingresolution",
+      "leaves"
+    ]
+  },
+  {
     "id": "bridge-header-only",
     "kind": "bridge",
     "root": "engine/golden/plans/bridge/header-only",

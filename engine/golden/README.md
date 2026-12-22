@@ -4,8 +4,8 @@ Plans whose native TaskJuggler outputs the browser engine must reproduce exactly
 (`docs/phases/phase-0.md`, section 6). `manifest.json` lists them; `expected/<id>.json`
 holds each plan's recorded output.
 
-The manifest holds 72 plans: the five upstream examples (read in place from
-`engine/tj/examples/`), the PoC sample, the 23 synthetic plans below, the 9 bridge fixtures
+The manifest holds 76 plans: the five upstream examples (read in place from
+`engine/tj/examples/`), the PoC sample, the 27 synthetic plans below, the 9 bridge fixtures
 (see "Bridge fixtures" further down), the three Gantt plans (see "Gantt fixtures" below),
 `fedora-res` (Fedora 20 plus a generated resource pool, `generators/fedora-res.mjs`; phase-3
 18.1), the 12 workload fixtures in `tests/fixtures/workload/` (kind `workload`) and the 18 health
@@ -122,8 +122,12 @@ ruby -I /ABS/WORKTREE/poc/stubs -I /ABS/WORKTREE/engine/tj/lib /ABS/WORKTREE/eng
 | syn-21-tz-dst-edges-newyork | `plans/synthetic/21-tz-dst-edges-newyork/plan.tjp` | America/New_York (west of UTC); task starts and ends, leaves, working hours and `now` at the exact edges of the 2025-11-02 overlap and the 2026-03-08 gap (see "Time-zone edge cases") | ok (exit 0); overlap 01:00 is 06:00Z, gap 02:00 is 07:00Z; the gap leave ends at 07:30Z |
 | syn-22-tz-kathmandu-resolution | `plans/synthetic/22-tz-kathmandu-resolution/plan.tjp` | Asia/Kathmandu (+05:45) then `timingresolution 30min`: the cap TaskJuggler reads with `Time#getlocal` (see "Time-zone edge cases") | error (exit 1): `plan.tjp:9` too_large_timing_res "The maximum allowed timing resolution for the timezone is 15 minutes." |
 | syn-23-unused-resources | `plans/synthetic/23-unused-resources/plan.tjp` | 37 people, 35 of them used by no task (no scoreboard: the bridge computes their working time and leaves, `serialize.rb` `#unused_scan`); shared and part-time hours, own leaves of every type over global ones, overlapping global leaves, leaves across the frame's ends, a resource with shifts; weekstartssunday; 15-minute slots in Europe/Berlin; a person used only in scenario `late` | ok (exit 0); also the cost case of the T6 review (many unused resources) |
+| syn-24-status-date-progress | `plans/synthetic/24-status-date-progress/plan.tjp` | expected progress and gauge at a status date (schema 4): recorded and unrecorded progress; ahead, on and behind; effort, length and duration tasks, one with a half-speed person; milestones; groups, one with a `complete` of its own; a derived scenario | ok (exit 0); `running.on` records exactly the calculated 75 %; `running.hair` is behind by 0.014 points (35.7 against 35.714) |
+| syn-25-bookings-no-tracking | `plans/synthetic/25-bookings-no-tracking/plan.tjp` | bookings on running tasks without `trackingscenario`: `sloppy` across nights, a weekend and a leave; two people; lines out of order, in the task, in the person and for one scenario | ok (exit 0); a booked task gets no other work before `now`, `plain` (no booking) starts before it |
+| syn-26-bookings-tracking | `plans/synthetic/26-bookings-tracking/plan.tjp` | bookings with a `trackingscenario`, a scenario below it that inherits them and one outside it; two people; tasks without bookings | ok (exit 0); `silent` starts 01-05 in `plan` and 01-14 (`now`) in `actual` and `forecast` |
+| syn-27-limits-allocation-options | `plans/synthetic/27-limits-allocation-options/plan.tjp` | limits with `period`, `start` and `end`, and for some people only; `maximum` and `minimum`; limits from the project, a group and a parent task; limits in one scenario; persistent and mandatory with alternatives; `select random` with one candidate; weekstartssunday; 30-minute slots | ok (exit 0); the limits of ana, dee and eli start on Sunday 01-04, before the frame |
 
-Expected task counts (lines starting with `task`, including included files): 5, 5, 6, 8, 5, 5, 9, 9, 5, 5, 6, 4, 6, 6, 15, 4, 9, 4, 2 (plan 19 fails to parse at the include), 1,225 for plan 20, 14 for plan 21, 1 for plan 22 (never parsed: the header fails), and 3 for plan 23.
+Expected task counts (lines starting with `task`, including included files): 5, 5, 6, 8, 5, 5, 9, 9, 5, 5, 6, 4, 6, 6, 15, 4, 9, 4, 2 (plan 19 fails to parse at the include), 1,225 for plan 20, 14 for plan 21, 1 for plan 22 (never parsed: the header fails), 3 for plan 23, and 23, 6, 5 and 7 for plans 24 to 27.
 
 ## Regenerating plan 20
 

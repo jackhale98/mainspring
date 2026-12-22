@@ -1,0 +1,81 @@
+# Feature: limits with a period, start and end, and per person; maximum and minimum; limits inherited from the
+# project, a group and a parent task; a limit in one scenario; persistent and mandatory with alternatives
+# Binding: the frame starts on Wednesday 2026-01-07, so weekly and monthly limits begin before it (weeks start on
+# Sunday here). weeklymax 30h comes from the project; team's own limits replace it for ben and cy, and cy's own
+# replace the team's. "parts" caps its two children at 5h a day together. "capped" is held to 2h a day only from
+# 2026-02-02 to 2026-02-16. "stick" keeps the one person it first picks and works only when dee is free too;
+# dee is on leave 2026-01-20 to 2026-01-22. select random has a single candidate, so the plan has one result.
+# SPDX-License-Identifier: GPL-2.0-or-later
+project limits27 "Limits and allocation options" 2026-01-07 - 2026-04-24 {
+  timingresolution 30min
+  now 2026-02-02-09:00
+  weekstartssunday
+  scenario plan "Plan" {
+    scenario tight "Tight"
+  }
+}
+
+limits { weeklymax 30h }
+
+resource ana "Ana"
+resource team "Team" {
+  limits { dailymax 6h }
+  resource ben "Ben"
+  resource cy "Cy" {
+    limits {
+      dailymax 7h
+      monthlymax 60h
+    }
+    tight:limits { dailymax 4h }
+  }
+}
+resource dee "Dee" {
+  leaves annual 2026-01-20 - 2026-01-22
+}
+resource eli "Eli"
+
+task work "Work" {
+  task capped "Capped for two weeks" {
+    start 2026-01-26
+    effort 8d
+    allocate ana
+    limits { dailymax 2h { period 2026-02-02 - 2026-02-16 } }
+  }
+  task parts "Parts" {
+    limits {
+      dailymax 5h
+      maximum 90h
+    }
+    task one "One" {
+      start 2026-01-07
+      effort 5d
+      allocate ben
+    }
+    task two "Two" {
+      start 2026-01-07
+      effort 5d
+      allocate cy
+      limits {
+        minimum 1d
+        weeklymax 14h { start 2026-01-14 end 2026-02-11 resources cy, eli }
+      }
+    }
+  }
+  task stick "Persistent and mandatory" {
+    start 2026-01-14
+    effort 12d
+    allocate ben {
+      alternative eli, cy
+      select minloaded
+      persistent
+      mandatory
+    }
+    allocate dee { mandatory }
+  }
+  task any "Any of the team, then one at random" {
+    start 2026-03-02
+    effort 6d
+    allocate team { select maxloaded persistent }
+    allocate eli { select random }
+  }
+}

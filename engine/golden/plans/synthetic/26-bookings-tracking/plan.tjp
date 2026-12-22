@@ -1,0 +1,53 @@
+# Feature: bookings with a trackingscenario: projection mode in it and in the scenario below it, which
+# inherits the bookings; sloppy; two people; running tasks with and without recorded work
+# Binding: now is Wednesday 2026-01-14 09:00. In "actual" and "forecast" nobody works before now but for the
+# bookings, so "silent" (no booking, complete 100) and "current" (no booking) start on 2026-01-14 there, and on
+# 2026-01-05 and 2026-01-08 in "plan". "forecast" has the bookings of "actual" and a larger effort for "build".
+# "plan" has none. "what_if" is outside the tracking scenario and has a booking of its own.
+# SPDX-License-Identifier: GPL-2.0-or-later
+project booked26 "Bookings with tracking" 2026-01-05 - 2026-04-24 {
+  now 2026-01-14-09:00
+  scenario plan "Plan" {
+    scenario actual "Actual" {
+      scenario forecast "Forecast"
+    }
+    scenario what_if "What if"
+  }
+  trackingscenario actual
+}
+
+resource ana "Ana"
+resource ben "Ben"
+resource cy "Cy"
+resource dee "Dee"
+
+task work "Work" {
+  task build "Build" {
+    start 2026-01-05
+    effort 10d
+    allocate ana, ben
+    complete 50
+    forecast:effort 14d
+    actual:booking ben 2026-01-06 - 2026-01-09 { sloppy 2 }
+    actual:booking ana 2026-01-05 - 2026-01-08 { sloppy 2 }
+    actual:booking ana 2026-01-12-09:00 - 2026-01-12-13:00
+    what_if:booking ana 2026-01-05 - 2026-01-06 { sloppy 1 }
+  }
+  task silent "Done, no booking" {
+    start 2026-01-05
+    effort 3d
+    allocate cy
+    complete 100
+  }
+  task current "Under way, no booking" {
+    start 2026-01-08
+    effort 8d
+    allocate dee
+    complete 20
+  }
+  task next "Next" {
+    depends !build
+    effort 4d
+    allocate ben
+  }
+}
