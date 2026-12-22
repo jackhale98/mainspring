@@ -13,11 +13,87 @@ batch, before the push. Paused by the user on 2026-11-24 after T14 part one, T5 
 | Done and on main, section 39 to 42 | T34 and T41 (short details of a task and a person, side panels on a desktop), T38 (add a task in place), T39 (a person is named first), T40 (no people yet is a hint), T35 (plan health within reach), T31 (filters on the Plan tab), T43 (dragging on the Plan tab): spec sections 39 to 42 |
 | Done and on main | T10 (GitHub sign-in through the relay, live), T36, T37, the goldens on Ruby 3.4, T29 (editor text size), T30 (jump to definition), T32 and T33 (dates, effort, progress, moving and deleting on the Plan tab), T28 (the last-schedule cache, evidence below), T23 (perf and a11y audit specs), polish 23 and 29 to 37, T21 (13.1 and 8.1 audited; gaps filled; 8.1 #8 asserted end to end), polish 20 (the Gantt toolbar fits at every width; the legend follows the selection) and 21 (the edge scroll follows the dragging pointer), T22 (13.2, 16.1 and 16.2 audited against the specs; the one gap, a rate-limited commit, added), T25 help page in the app (`help/where-your-plans-live/`, linked from Settings and the landing FAQ), T20 (two-device fixtures, checked with the real merge), T25 docs part (help page `docs/help/where-your-plans-live.md` fact-checked against the code, README, CHANGELOG, landing copy: the schedule diff replaces save, sync and offline as coming), T17 (Settings, the install hint with the iOS steps, Save to the folder automatically, Reload from Settings), T19 (the CSP as a meta tag on every page and as `dist/_headers`, inline-script hashes, csp-check, the secret scan, the bridge patch that loads the js gem without eval), T1 (ADR-0019, ADR-0020 and amendments), T3 (interfaces), T4 (plans kept in the browser), T5 (folder provider, import, export), T8 (GitHub provider and its fake), T15a (plan chooser, folder controls), T15 GitHub part (sign-in, repository pick, Save to GitHub, Reconnect), T27a and T27b (New file), T7 (sync controller), T11 (service worker, offline, update flow), T14 part two (Commit sheet, queue, needs review, Ctrl/Cmd+S), T12 (wasm code cache; uncompressed on Chromium only), T16 (conflict view), the merge follow-ups (moves, resources at two levels, declarations, the oracle; round 6: no final newline, overlapping pairs, step size), T6 (merge), T13 (the app ships the pinned OpenSSL-free ruby.wasm; no licence exception), T14 part one (sync status control and panel; polish 22), T18 (export of the Gantt as PNG and of tasks as CSV) |
 | Also in progress | T13 hardening (attestation, pin checks; reviewed, waiting on the user's check of the attest action's commit) |
-| Not started | T26 |
+| T26, gate evidence | Written below; the user's smoke and approval are open |
 | Waiting on the user | the decisions below; the real-device smoke (18.15) |
-| First-load bytes | Visual-first 345,875 of 360,000; Text-first 454,327 of 470,000; the `schedule-cache` chunk 1,975 of 2,000 (local build, 2026-12-17) |
+| First-load bytes | Visual-first 346,834 of 360,000; Text-first 459,976 of 470,000 (local build, 2026-12-22) |
 | iPhone 14 skips | None outside the allowlist (6 of 6 entries used); the four folder tests skip by capability (no `showDirectoryPicker` in WebKit) |
 | CI wall time | About 20 min; the target stays waived (18.19) |
+
+## Gate criteria and evidence (2026-12-22)
+
+The release under test is `ec4df41`, live at `https://jackhale98.github.io/mainspring/`. GitHub Pages is the staging origin
+for now (18.14). Its CI run is 51068516938: 41 checks passed, 1 skipped (the timing tier, which does not block). End to
+end, passed / skipped by design / failed: desktop 744 / 370 / 0, Pixel 7 686 / 427 / 0 (one more passed on its second try), iPhone 14 668 / 446 / 0.
+The timings and hashes below are from a local run on 2026-12-22 of the next build, which adds T42.
+
+**1. "End-to-end tests edit the same plan on two simulated devices, merge, and produce a valid schedule": met.**
+`sync-two-devices.spec.ts`, three cases on desktop, Pixel 7 and iPhone 14. In each one both devices and the remote
+hold the same bytes, the plan schedules without errors, and the result equals the independent schedule of the expected text.
+
+| Case | SHA-256 of the merged files, the same on all three projects |
+| --- | --- |
+| Clean: two attributes of one task, and a new task | `04fae3f3b60f3d82727f992dd0ecf5d35a0d865a870ff3384e1902c424f8c5e0` |
+| Conflict: one attribute, Take theirs | `5cf483671d0ed8d816509d5caa40abaf9803a3e617a19d921a9a9afc5e473314` |
+| Blocked: a dependency on a deleted task, fixed in the text | `b702f449d16319f736557fcd63027f5283b22130e814ba11abf4a1bc570b1831` |
+
+Pictures: `phase-4/t16-*` (the conflict view), `phase-4/t14b-review-error-*` (the blocked state).
+
+**2. "The app opens and schedules offline after one visit": met**, with one step not covered by a test on iPhone.
+`offline.spec.ts` on the production build. A commit made offline and sent later (step 5) runs on desktop and Pixel 7;
+on iPhone it is the allowlist's `webkit-sw` entry, so it is part of the real-device smoke. Milliseconds from
+navigation, on a shared 4-core machine with two browsers at once:
+
+| Offline, from the cache | Desktop | Pixel 7 | iPhone 14 |
+| --- | --- | --- | --- |
+| The app shows | 235 | 371 | 701 |
+| First schedule on screen (the phones show the kept one first) | 3,369 | 757 | 2,375 |
+| Engine ready | 3,335 | 2,672 | 6,849 |
+
+The quiet-machine figures are in the T23 audit below (engine ready in 2.0 s; iPhone 5.8 s, decision 10). In this run the
+iPhone's engine took 24.7 s after an offline reload; WebKit has no wasm code cache and shared the machine with a
+second browser. The smoke on a real iPhone should look at it. Pictures: `phase-4/offline-*`.
+
+**3. "MVP release deployed to the staging origin": deployed; the checklist has open items.**
+
+| Checklist item | State |
+| --- | --- |
+| Deployed, `version.json` names the build | Done: `ec4df41a-202612221347` |
+| ruby.wasm without OpenSSL, golden parity on it | Done: 72 of 72 (T13) |
+| No licence exception, notices updated, no Apache-2.0 runtime dependency | Done: `licenses.mjs` in CI |
+| Policy and headers | The policy is live as a `meta` tag. Pages cannot send headers, so `_headers` waits for a host that can |
+| Secret scan | Clean, in CI |
+| GitHub App and relay | Live. Sign-in with a code works; sign-in on GitHub's page waits for the user's callback URL and client secret |
+| Goldens on Ruby 3.4 | Done |
+| Real-device smoke (18.15) | **Open: the user** |
+| T13 hardening: the attest action's commit | **Open: the user** |
+
+### Phase deliverables (16.4)
+
+- Folders, files and GitHub, the conflict view, the schedule check before a commit and generated messages: `folder`,
+  `files-fallback`, `github-provider`, `sync-commit` and `sync-conflict` specs, green on all three projects (folders skip by
+  capability on iPhone). OneDrive and Dropbox come later (18.1).
+- Service worker, install prompt, offline queue: `offline`, `pwa-update`, `settings` and `sync-queue` specs.
+- Asked for during the phase, all with specs: sections 36 to 46.
+
+### T42, branches and past versions (section 44)
+
+- `sync-versions.spec.ts`, four tests on desktop, Pixel 7 and iPhone 14, with axe. 21 unit tests on the fake GitHub.
+- Reviewed with reproduction: two serious findings (restoring a version could revert another plan of the folder; a second
+  tab taking the plan while a branch was made left a duplicate) and nine smaller ones. All are fixed; those in the logic have a test each.
+- Pictures: `phase-4/t42-*`.
+
+### Sizes (gzip, local build, 2026-12-22)
+
+| What | Bytes | Limit |
+| --- | --- | --- |
+| Visual-first load | 346,834 | 360,000 |
+| Text-first load | 459,976 | 470,000 |
+| The whole app's JS | 801,965 | 810,000 (raised from 800,000 for T42) |
+
+### CI time
+
+The longest test job took 12.3 minutes against a plan of 8, because the split used times from November. It now uses the
+times of run 51068516938, with 7 desktop and 6 Pixel 7 jobs (5 and 7 before). Planned longest job: 7.8 minutes.
 
 ## Decisions taken on 2026-12-22 (user)
 
@@ -127,7 +203,8 @@ Pixel 7 and iPhone 14 with axe in light and dark. Pictures: `phase-4/landing-cop
     driver, mergetool and schedule check outside the app. Suggested path when it is taken up: after
     the Phase 4 gate, an internal package (grammar, index, workspace, merge) with a one-file
     `git-merge-tjp` command and an ADR; a repo of its own only once it has an outside user.
-13. **Settled 2026-12-22 (user): the sign-in relay has no client secret** (ADR-0019 #2, amended).
+13. **Settled 2026-12-22 (user): the sign-in relay holds the client secret,** for sign-in on GitHub's own page (ADR-0019,
+    amendment of 2026-12-22; spec section 45).
 14. **Settled 2026-12-22 (user): the goldens are recorded on Ruby 3.4** (above).
 
 ## Open items and watch list

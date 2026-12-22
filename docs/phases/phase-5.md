@@ -1,0 +1,612 @@
+# Phase 5: Tasks, tracking, scenarios and depth (v1)
+
+Status: **draft for the user's approval**, 2026-12-22. Nothing here is built.
+Sources: `docs/BUILD_PLAN.md` ("Phase 5" and the v1 column of "Product scope"), `docs/phases/phase-4.md` sections 36, 37
+and 44, `docs/phases/phase-4-gate.md`, polish 28, ADR-0008, 0010, 0014, 0015, 0019 and 0021. TaskJuggler facts were
+read in `engine/tj` at `3b36c79`; file and line are given where a rule rests on one. They were **read, not run**,
+unless this document says otherwise (section 14).
+
+Work starts only after the Phase 4 gate is approved (CLAUDE.md). That gate still waits for T26 and the user's
+real-device smoke. ADR-0019 #1 also puts OneDrive and Dropbox before this phase: see decision 1.
+
+## 1. Goal
+
+Today Mainspring is a planner: it says when work should happen. After this phase it also helps to do the work. A person
+sees their own tasks, moves them along on a board, and keeps small jobs as issues in the repository, where GitHub tells
+the person who was assigned. A small job that grows becomes a real task in the plan. The plan can then be compared with
+what really happened, and the remaining TaskJuggler settings of v1 get controls.
+
+The text stays the only source of truth, and TaskJuggler in the browser stays the only scheduler.
+
+## 2. What the user gets, in order of value
+
+Each release goes live by itself and is useful without the next one.
+
+### Release 1: Board and My work
+
+- **Board.** Three columns: Not started, In progress, Done. A card is a task without subtasks.
+- **My work.** One person's tasks: Late, Now, Next, then Later and Done, both closed at first.
+- Both read the schedule and write only `complete`.
+
+Done when:
+
+1. On a golden plan with every kind of progress, each leaf task is in exactly one column, by the rule in 5.1.
+2. Moving a card writes one `complete` statement, changes nothing else in the text, and one Undo reverts it.
+3. No task's dates change when a card moves (an engine test compares both results).
+4. My work lists exactly the tasks the engine booked the person on, each in the group that 5.1 gives.
+5. Everything works by keyboard and without a drag, on desktop, Pixel 7 and iPhone 14, with axe clean.
+
+### Release 2: Issues
+
+- For a plan on GitHub: the repository's open issues beside My work. Create, assign, rename, close and reopen.
+- GitHub sends the notifications. Mainspring sends none.
+
+Done when:
+
+1. With the fake GitHub: list, create, assign and close work, and pull requests never show as issues.
+2. No issue request is made before the person opens Issues.
+3. Offline, the last list shows with its date, and the buttons that need a connection say so.
+4. Without the Issues permission, the list says what to do, and opening and saving plans still works.
+5. If GitHub drops an assignee (it does so silently without push access), the app says the person was not assigned.
+
+### Release 3: Add to plan
+
+- "Add to plan" turns an issue into a task with a size, a place and a person. The task keeps a link to the issue.
+- When the linked task reaches 100 %, the Commit sheet offers "Closes #12".
+
+Done when:
+
+1. The result is one edit and one Undo, native `tj3` accepts the text, and the plan schedules without new errors.
+2. An issue already linked from the plan shows "In plan" and opens its task; it cannot be added twice.
+3. A schedule run of a plan with a link costs at most 10 % more than without one (4.4 says why this needs work).
+
+### Release 4: Tracking
+
+- The status date is visible and settable where progress is shown.
+- Ahead and behind badges, from TaskJuggler's own calculation.
+- Recording work that was done ("bookings") on the people's lanes. This does move the remaining work.
+
+Done when:
+
+1. Expected progress and gauge equal native output on every golden plan.
+2. Recording two days of work writes one `booking` line; the engine books exactly those days and plans the rest after
+   the status date.
+3. A booking that TaskJuggler would refuse is refused before it is written, with a sentence.
+
+### Release 5: Scenarios and baseline
+
+- "Start tracking against this plan" keeps today's plan as the baseline and adds a scenario "Actual".
+- A scenario switcher, ghost bars of the baseline in the Gantt, and a list of every task that moved.
+
+Done when:
+
+1. The compare list has every task whose start or end differs between two scenarios, and no other (the gate).
+2. An edit made while Actual is shown leaves every date of the baseline as it was.
+3. A plan with one scenario looks as it does today: no switcher.
+
+### Release 6: Depth
+
+- Alternatives, the way to choose among them, persistent and mandatory people; limits, also as caps in the workload;
+  shifts; start-to-start and finish-to-finish links; custom attributes as fields; placeholder people with a swap.
+
+Done when: each control writes a minimal patch that native `tj3` accepts, has a fidelity family, and has a golden plan
+that matches native output.
+
+## 3. Scope
+
+### 3.1 In
+
+The six releases, and ADR-0022 (board and My work) and ADR-0023 (tracking, scenarios, schema v4). ADR-0021 is accepted
+with the details of 5.2. The next free ADR number is 0022.
+
+### 3.2 Already there, so not built again
+
+- The status date line, and `now` in the project sheet (`ProjectSheet.svelte`, intent `setProjectAttr`).
+- The progress handle, its keys and the progress fill on bars (Phase 2, action `progress`, R9).
+- Dates, size and progress on the Plan tab's rows (T32). The filter shared by the Gantt and the Plan tab (T31).
+
+### 3.3 Out
+
+- Freeze, journal, alerts and costs (v1.x or Later in the plan).
+- Two-way sync between an issue and a task. Issue comments, labels, milestones and projects.
+- GitLab, Forgejo and Bitbucket adapters. The interface allows them; GitLab storage does not exist yet, and Atlassian
+  removed Bitbucket's issues (ADR-0021).
+- Issues for a plan that is not on GitHub. Notifications of our own.
+- Schedule difference between branches, or against a past version (Later in the plan).
+- Custom columns, and work-in-progress limits on the board.
+- Allocations, dependencies and tree changes per scenario. They stay text only (5.4).
+- The grid view and other backlog items.
+
+### 3.4 In v1 in the feature matrix, but in no phase's bullets
+
+Renaming an id across files, iCalendar and PDF export, the shortcuts sheet, recent workspaces and the full plan picker.
+They are **not** in this spec. They need a home in Phase 6 or their own decision; this spec does not move them.
+
+## 4. TaskJuggler facts the design rests on
+
+### 4.1 Progress
+
+- `complete` is a number from 0 to 100 and "has no impact on the scheduler" (`TjpSyntaxRules.rb:6323-6341`). It is not
+  inherited from a parent task (`Project.rb:257`). A derived scenario takes the value of its parent scenario unless it
+  sets its own (`PropertyTreeNode.rb:455-477`).
+- With no `complete`, TaskJuggler works one out **from the dates** (`TaskScenario.rb:2439-2474`): 100 when the task ended
+  before `now`, 0 when it has not started, else the share done by then. So its reports call an unrecorded past task done.
+- `gauge` compares the recorded value with that calculated one by exact equality (`TaskScenario.rb:2500-2531`). Nearly
+  every running task is therefore "ahead" or "behind", even by a fraction of a percent.
+- `now` is the plan's `now`, else the clock, on the hour (`Project.rb:90`). The engine returns it as `project.now`.
+
+### 4.2 Bookings and projection
+
+- A task with at least one booking gets no other work before `now`: its rest is planned from `now` on
+  (`TaskScenario.rb:2137-2141`). This holds without a tracking scenario.
+- `trackingscenario` puts that scenario **and all below it** in projection mode (`TjpSyntaxRules.rb:3364-3371`). Then no
+  person is booked before `now` on any task, except through bookings (`TaskScenario.rb:1824-1827`, `944-950`). Writing it
+  into a running plan without bookings moves all unrecorded past work to after today. `complete 100` does not prevent it.
+- Scenarios below the tracking scenario may not have bookings of their own (`TjpSyntaxRules.rb:3423-3434`, `5989-5999`).
+- A booking needs a leaf task that is no milestone and a person, not a group (`ProjectFileParser.rb:153-166`), and a
+  forward-scheduled task (`TaskScenario.rb:2055-2058`). Two bookings of one person in one slot are an error.
+- `sloppy` lets a booking span nights, weekends and leave without booking them (`TjpSyntaxRules.rb:530-555`).
+
+### 4.3 Scenarios
+
+- There is one top scenario, `plan` by default (`Project.rb:475`). The first `scenario` statement replaces it
+  (`TjpSyntaxRules.rb:5173-5196`). Scenarios must be declared before `trackingscenario`.
+- A value set in a scenario is copied to all below it **at that moment** (`PropertyTreeNode.rb:459-477`). A plain
+  `effort` read after `actual:effort` overwrites it. So a prefixed statement must come after the last plain one. The
+  edit API already keeps the mirror of this rule for plain values (`task-attrs.ts`).
+- List attributes add up: `actual:depends` adds to the plan's dependencies and cannot remove one.
+- All scenarios share the same tasks and people. A task added later is also in the baseline.
+
+### 4.4 Custom attributes
+
+- `extend task { reference Issue "Issue" }` in the project header declares an attribute. Its id must start with a capital
+  letter, and declaring one twice is an error (`TjpSyntaxRules.rb:1297-1381`, `ProjectFileParser.rb:175-179`).
+- A value is a string with an optional label: `Issue "https://…/issues/12" { label "#12" }`.
+- **Each `extend` statement makes TaskJuggler rebuild its parser tables** (`TjpSyntaxRules.rb:3243-3245`). Our parser
+  cache returns to the plain tables after each run (`engine/bridge/wasm/tj_parser_cache.rb`), so a plan with `extend`
+  pays on every run. The Tutorial, a small plan with one `extend`, spent 550 to 800 ms of a 650 to 950 ms run on
+  parsing (ADR-0010), and one build took 2.4 to 3.2 s on a cold WebKit worker (`tj_progress.rb`). That is too much for
+  a link, so the bridge first learns to keep the tables of the last `extend` set (T9).
+
+## 5. Interfaces
+
+Each block is merged as types with a short contract before anything uses it.
+
+### 5.1 Progress, columns and My work (`src/lib/work/`, ADR-0022)
+
+```ts
+export type BoardColumn = 'todo' | 'doing' | 'done';
+export type LateMark = 'should-have-started' | 'overdue' | 'behind';
+
+export interface WorkItem {
+	readonly task: TaskId;
+	readonly name: string;
+	/** Names of the groups it is in, outermost first. */
+	readonly path: readonly string[];
+	readonly milestone: boolean;
+	readonly start: Minutes | null;
+	readonly end: Minutes | null;
+	/** `complete` as recorded; null when the plan says nothing. */
+	readonly recorded: number | null;
+	readonly column: BoardColumn;
+	readonly late: LateMark | null;
+	/** People the engine booked, in resource order. */
+	readonly people: readonly ResourceId[];
+}
+export type MineGroup = 'late' | 'now' | 'next' | 'later' | 'done';
+
+/** Pure, over one result; leaf tasks only, in plan order. */
+export function workItems(r: ScheduleResult, scenario: string): readonly WorkItem[];
+export function columnOf(recorded: number | null): BoardColumn;
+export function mine(
+	items: readonly WorkItem[], person: ResourceId, now: Minutes, wt: WorkingTime,
+): ReadonlyMap<MineGroup, readonly WorkItem[]>;
+/** What a move writes; null when the card is already there. */
+export function percentFor(to: BoardColumn, item: WorkItem): number | null;
+```
+
+**Columns.** Recorded progress picks the column; the status date marks what is late.
+
+| Recorded `complete` | Column |
+| --- | --- |
+| none, or 0 | Not started |
+| above 0 and below 100 | In progress |
+| 100 | Done |
+
+- **Why not use TaskJuggler's calculated value for tasks without `complete`:** time passing would move cards to Done with
+  nobody having said so. Such a card stays in Not started and says "No progress recorded" (decision 2).
+- **Late marks:** Not started and `start < now`: should have started. Not done and `end <= now`: overdue, which wins.
+  `behind` arrives with release 4 (5.3).
+- **`now` is the result's `project.now`,** never the browser's clock, so the board and the schedule agree. The heading
+  says "As of 22 Dec", with "set in the plan" when it is. A plan without `now` is scheduled again when the app is
+  looked at on a later day.
+
+**What a move writes** (action `progress`, intent `setAttr complete`):
+
+| To | Writes | Why |
+| --- | --- | --- |
+| Done | 100 | |
+| In progress, from Not started | 5 | The smallest step the app has; the card opens on its progress so the real number is one tap away (decision 3) |
+| In progress, from Done | 95 | The nearest value of that column, as the Gantt's keys do |
+| Not started | 0 | Not a removal: without `complete`, TaskJuggler's reports would guess from the dates |
+
+A milestone has only Not started and Done. R9 refuses milestones today, so `planProgress` gets 0 and 100 for them; In
+progress is refused with a sentence. A task that is text only is refused as everywhere, with "Show in text".
+
+**My work groups,** first match wins: done; late (any mark); now (`start <= now < end`, or In progress); next (starts
+within ten working days); later. A task counts as a person's when the engine booked them on it. A task they are only
+`responsible` for is not listed in this phase, and the empty state says what is counted.
+
+**View state.** `View` gains `'work'`, `PhoneTab` gains `'work'`, and `WorkSegment = 'mine' | 'board' | 'issues'`. The
+person of My work and the segment are remembered per plan in this browser (`lib/work/prefs.ts`, ADR-0008 #3). The filter
+is the shared `app.ganttFilter`.
+
+### 5.2 Issues (`src/lib/issues/`, ADR-0021)
+
+```ts
+/** What names an issue, on any host. */
+export interface IssueRef { readonly host: IssueHostId; readonly repo: string; readonly number: number }
+export type IssueHostId = 'github';
+export interface HostPerson { readonly login: string }
+export interface Issue {
+	readonly ref: IssueRef;
+	readonly url: string;
+	readonly title: string;
+	/** Plain text as the host sent it; never rendered as HTML. */
+	readonly body: string;
+	readonly open: boolean;
+	readonly assignees: readonly HostPerson[];
+	readonly updatedAt: string;
+}
+export interface IssueHostCaps {
+	readonly assignees: 'many' | 'one' | 'none';
+	readonly closesFromCommit: boolean;
+}
+export interface IssueQuery { readonly assignee?: string; readonly open?: boolean; readonly cursor?: string }
+export interface IssueHost {
+	readonly id: IssueHostId;
+	readonly caps: IssueHostCaps;
+	list(q: IssueQuery, s?: AbortSignal): Promise<{ items: readonly Issue[]; next: string | null }>;
+	create(i: { title: string; body?: string; assignees?: readonly string[] }): Promise<Issue>;
+	update(r: IssueRef, p: { title?: string; open?: boolean; assignees?: readonly string[] }): Promise<Issue>;
+	assignable(s?: AbortSignal): Promise<readonly HostPerson[]>;
+	/** The signed-in person. */
+	me(): Promise<HostPerson>;
+	link(r: IssueRef): string;
+	parse(url: string): IssueRef | null;
+	/** The words that close it from a commit message, or null. */
+	closing(r: IssueRef): string | null;
+}
+```
+
+- Failures are the storage layer's `StorageFailure` kinds (`offline`, `auth`, `permission`, `rate-limited`, …), so the
+  existing words and Reconnect are used.
+- It is **not** part of `StorageProvider` (ADR-0021 #5). The repository is the one the plan is in.
+- **GitHub adapter** (`src/lib/issues/github.ts`): over `createGitHubApi`, `net.ts`, `auth.ts` and the credential store,
+  as they are. New rows in `GITHUB_ENDPOINTS`: `GET` and `POST /repos/{owner}/{repo}/issues`,
+  `PATCH /repos/{owner}/{repo}/issues/{issue_number}` and `GET /repos/{owner}/{repo}/assignees`, each with its shape in
+  `schemas.ts` and `fits`, in the fake and in the drift test. `list` drops items with a `pull_request` key.
+- A create is sent once and never retried: GitHub may have made the issue before the answer was lost.
+- After a create or an assign, the answer's assignees are compared with what was asked (release 2, criterion 5).
+
+**The link in the text.** Recommended: TaskJuggler's own custom attribute.
+
+```text
+project acme "Acme" 2026-01-05 +6m {
+  extend task { reference Issue "Issue" }
+}
+task login "Fix the login page" {
+  Issue "https://github.com/acme/app/issues/12" { label "#12" }
+  effort 2d
+  allocate ana
+}
+```
+
+| Way | For | Against |
+| --- | --- | --- |
+| **`reference` attribute (recommended)** | Typed, one per task, moves with the task, merges as one statement, usable as a column in `tj3` reports | One line in the project header, and the parser cost of 4.4 |
+| Inside `note` | No declaration | A person's own words; editing one would mean editing prose, and finding it a guess |
+| A comment | No cost at all | TaskJuggler and its reports never see it, and nothing ties it to the task |
+| `ticket` | | TaskJuggler 3.8.4 has no such keyword (none in `TjpSyntaxRules.rb`) |
+
+**Reading:** any `reference` attribute on a task whose URL `parse` accepts for the plan's repository is a link, whatever
+the attribute's id. **Writing:** uses a declared `reference Issue`; declares it when there is none; when `Issue` is
+declared as another type, Add to plan is refused with a sentence.
+
+**Issue to task:** title becomes the name, and the id follows as for any new task. The person is asked for a size, a
+place and people. Without a size TaskJuggler would make it a milestone or refuse it, so the size is required. The body,
+labels and dates are not copied. Afterwards the plan owns dates and progress, and the issue owns discussion and
+assignment. When they disagree ("Issue #12 is closed; the task is at 60 %") the app says so and changes neither.
+
+**People.** A resource gets a login only when someone picks one:
+`extend resource { text GitHub "GitHub" }`, then `GitHub "ana-dev"` on the person (decision 6). An assignee with a match is
+proposed as the task's person. The signed-in login preselects "My work".
+
+### 5.3 Engine result, schema v4 (ADR-0023)
+
+One schema change for releases 4 to 6, so that the goldens are recorded once. Fields are only added.
+
+```ts
+interface TaskScenarioResult {
+	/** TaskJuggler's calcTaskCompletion at `now`, in percent; null when it cannot say. */
+	expectedComplete: number | null;
+	gauge: 'ahead' | 'on' | 'behind' | 'unknown';
+	/** Work the plan records (`booking`), apart from what the scheduler booked. */
+	recorded: Array<{ resource: string; intervals: Array<[Minutes, Minutes]> }>;
+	limits: LimitResult[];
+}
+interface AllocateItem {
+	select: 'maxloaded' | 'minloaded' | 'minallocated' | 'order' | 'random';
+	persistent: boolean;
+	mandatory: boolean;
+}
+interface ResourceScenarioResult { limits: LimitResult[] }
+interface LimitResult {
+	kind: string; // 'dailymax', 'weeklymax', …
+	minutes: number;
+	interval: [Minutes, Minutes];
+	resource: string | null;
+}
+interface ProjectInfo { trackingScenario: string | null }
+```
+
+- **Two passes in `serialize.rb`.** `calcCompletion` stores its result in `complete`, also on a group's children. Every
+  `complete` is read before the first call, or tasks without one would gain one.
+- **The badge** appears only on a task with a recorded value, and only when it is 5 points or more from the expected one
+  (the step of the handle), because of the exact comparison in 4.1. It shows both numbers: "40 %, expected 55 %".
+- The same change keeps golden parity: native and browser runs use the same serializer.
+
+### 5.4 Edit intents (`src/lib/tjp/edit/types.ts`)
+
+```ts
+export type CustomValue =
+	| { type: 'text' | 'richtext'; text: string }
+	| { type: 'number' | 'date'; text: string }
+	| { type: 'reference'; url: string; label?: string };
+export interface CustomDecl { id: string; name: string; type: CustomValue['type'] }
+
+// Release 3. `declare` writes the `extend` line in the same edit when it is missing.
+| { type: 'setCustomAttr'; kind: PropertyKind; id: string; attr: string; value: CustomValue | null; declare?: CustomDecl }
+// Release 3: `addTask` gains `people?: readonly ResourceId[]` and `custom?: readonly { decl: CustomDecl; value: CustomValue }[]`.
+
+// Release 4
+| { type: 'addBooking'; task: TaskId; resource: ResourceId; start: string; end: string; scenario: string | null }
+| { type: 'removeBooking'; task: TaskId; booking: SourceRange; basedOn: number }
+
+// Release 5: `setAttr` and `removeAttr` gain `scenario?: string` for effort, length, duration, start, end, complete, priority.
+| { type: 'addScenario'; id: string; name: string; parent: string }
+
+// Release 6
+| { type: 'setAllocation'; task: TaskId; resource: ResourceId; alternatives: readonly ResourceId[]; select: string | null; persistent: boolean; mandatory: boolean }
+| { type: 'setLimit'; of: PropertyKind; id: string; limit: string; value: string | null }
+| { type: 'addShift'; id: string; name: string; hours: ReadonlyArray<readonly [Weekday, ReadonlyArray<readonly [string, string]>]> }
+| { type: 'assignShift' | 'removeShift'; resource: ResourceId; shift: string; start: string; end: string }
+| { type: 'setLinkEnds'; task: TaskId; target: TaskId; from: 'start' | 'end' }
+```
+
+- **Refusals** reuse today's reasons, plus `inherits-bookings` (a scenario below the tracking scenario) and
+  `not-in-scenario` (an edit this phase does not write per scenario).
+- **Bookings** are written in the task, as the manual advises, one line for a run of days:
+  `booking ana 2026-02-02 - 2026-02-04 { sloppy 2 }`. A booking after `now` is refused, as is an overlap with another one.
+- **Prefixed values** go after the last plain statement of the same family, supplements included (4.3).
+- **`addScenario`** on a plan without scenarios writes both, keeping the id `plan`:
+  `scenario plan "Plan" { scenario actual "Actual" }`, before any `trackingscenario`.
+- The app **never writes `trackingscenario`** (4.2, decision 8). A plan that has one is respected: bookings go to it.
+
+### 5.5 Scenario data for the views (`src/lib/schedule/scenarios.ts`)
+
+```ts
+/** The scenario on screen: the person's choice when it is active in this result, else `finishScenario`. */
+export function shownScenario(r: ScheduleResult, chosen: string | null): string | null;
+
+export interface TaskDiff {
+	readonly task: TaskId;
+	readonly a: { readonly start: Minutes | null; readonly end: Minutes | null };
+	readonly b: { readonly start: Minutes | null; readonly end: Minutes | null };
+}
+/** Every task, groups included, whose start or end is not the same minute; plan order. */
+export function compareScenarios(r: ScheduleResult, a: string, b: string): readonly TaskDiff[];
+```
+
+- About a dozen modules call `finishScenario` today (the Gantt's model, inspector, people, health, calendar and
+  others). The views move to `shownScenario` in one PR with no visible change, before the switcher.
+- The commit message keeps `finishScenario`: a choice in one browser must not change what others read.
+- `ActionContext` gains `scenario`. While a derived scenario is shown, size, dates and progress are written with its
+  prefix. Moves write `start`, not a gap. Links, people and tree changes say "This changes every scenario" and go to the
+  plain text; the ones TaskJuggler cannot undo per scenario are refused.
+- The baseline is the **parent** of the shown scenario. Ghost bars and the compare list use it by default.
+
+## 6. Layouts
+
+| Piece | Phone | Desktop |
+| --- | --- | --- |
+| Entry | A fifth tab, "Work", with the segments My work, Board, Issues (decision 4) | "Work" in the view switcher, same segments; the Text and Split modes stay |
+| Row or card | One line: name, then date or late mark. A tap opens it in place, with its group, people, progress and actions right under the finger | A card with name, group, people's initials and date |
+| Board | One list with three headings that stay at the top and carry their counts; Done is closed at first. Buttons: Start, Done, Not started, and a progress stepper | Three columns side by side; drag a card, or use its keys and menu |
+| Task details | "Open details" in the opened row opens the existing sheet | The existing side panel beside the board: fields open, label beside value |
+| New issue | The title in the list, in place, as adding a task on the Plan tab; assign and text after it | The same, with the fields in the side panel |
+| Add to plan | A sheet with Size, Where and People, one row each | The side panel |
+| Compare | A list: name and the shift in days; a tap opens both dates | The list in the side panel, ghosts in the chart |
+
+- Space between outlined things, no groups of pills, 44 px targets, fields at 16 px or more (polish 18).
+- No drag on the phone's board: the columns are not side by side, and the buttons do the same.
+- People are shown by initials (`gantt/avatar.ts`), not host pictures: those would need another host in the page's policy.
+- Progress controls say once: "Progress is recorded. It does not move dates; recording work does."
+- No existing control is removed.
+
+## 7. Storage and permissions
+
+- **GitHub App:** no change. Issues read and write is asked for since 2026-12-22. An installation without it (an earlier
+  approval) shows in `permissions` of `/user/installations`; the list links to GitHub's page to approve.
+- **A pasted token** needs Issues read and write as well. The sign-in copy says so, as optional.
+- **The relay and the page's policy** do not change: issue calls go from the page to `api.github.com`.
+- **Cache:** a separate IndexedDB database, `mainspring-issues`, per account and repository: at most 500 issues, bodies
+  cut at 2,000 characters. It is deleted at sign-out, and never committed. The plan database keeps its version.
+- **Preferences** in this browser, per plan: segment, person of My work, shown scenario.
+- **The last-schedule cache** (ADR-0015) is keyed by engine build, so schema v4 needs no migration there.
+- **Public repositories:** issues are public. The first create on one says so.
+- **Text from issues is untrusted.** It is shown as plain text. A title goes into the plan only through the edit API,
+  which refuses `${`, `$(` and line breaks (`unsafe-text`); the form then asks for another name.
+
+## 8. Tasks
+
+Owners as in ADR-0019 #17: issue host and engine to `engine-specialist`, edit API and sync to `grammar-specialist`.
+Every UI task ships unit tests, an e2e spec and phone screenshots with it.
+
+| # | Task | Owner | Files | Depends on |
+| --- | --- | --- | --- | --- |
+| T1 | ADR-0022, ADR-0021 accepted, ADR-0019 amended if decision 1 says so | `docs-writer` from the answers | `docs/decisions/` | Decisions 1 to 6 |
+| T2 | Interface PR: 5.1 types and contract, `View`, `PhoneTab`, prefs | `ui-builder` | `src/lib/work/types.ts`, `src/lib/work/prefs.ts`, `state/selection.svelte.ts`, `state/app.svelte.ts` | T1 |
+| T3 | Columns, late marks, My work groups; milestones in `planProgress` | `ui-builder` | `src/lib/work/{columns,items,mine}.ts`, `lib/gantt/intents-time.ts` | T2 |
+| T4 | The Work view: shell, My work, Board, entry on every layout | `ui-builder` | `src/components/work/{WorkView,MyWork,Board,WorkRow}.svelte`, `strings-work.ts`, `TabBar.svelte`, `ViewSwitcher.svelte`, `App.svelte` | T3 |
+| T5 | Interface PR: 5.2 types, endpoints and shapes | `engine-specialist` | `src/lib/issues/types.ts`, `storage/github/{endpoints,schemas,api}.ts` | T1 |
+| T6 | GitHub adapter, cache; the fake and drift test alongside | `engine-specialist`; `test-writer` | `src/lib/issues/{github,cache}.ts`, `tests/fakes/github/` | T5 |
+| T7 | Issues: list, new, assign, close, and the states without permission or connection | `ui-builder` | `src/components/work/Issue*.svelte`, `strings-issues.ts`, `strings-github.ts` | T4, T6 |
+| T8 | `setCustomAttr`, `addTask` with people and custom values | `grammar-specialist`; `reviewer` with native `tj3` | `src/lib/tjp/edit/custom-attr*.ts`, `task-tree.ts`, `types.ts` | T1 |
+| T9 | Keep parser tables per `extend` set in the bridge; timings before and after | `engine-specialist`; `reviewer` | `engine/bridge/wasm/tj_parser_cache.rb` | None |
+| T10 | Links: reading, "In plan", Add to plan, a person's login, the link in task details, "Closes #12" | `ui-builder`; `grammar-specialist` for the message | `src/lib/issues/links.ts`, `components/work/AddToPlan.svelte`, `lib/inspector/rows.ts`, `lib/sync/commit-message.ts`, `CommitSheet.svelte` | T7, T8, T9 |
+| T11 | ADR-0023; schema v4 contract, serializer, new golden plans, one recording | `engine-specialist`; `fixture-maker`; **user** approves the recording | `src/engine/protocol.ts`, `engine/bridge/serialize.rb`, `engine/golden/` | Decisions 7 to 9 |
+| T12 | `addBooking`, `removeBooking` | `grammar-specialist`; `reviewer` | `src/lib/tjp/edit/bookings*.ts`, `index/types.ts` | T11 contract |
+| T13 | Badges, status date control, Record work on the lanes | `ui-builder` | `src/lib/work/items.ts`, `lib/gantt/paint/bars.ts`, `components/resources/Lanes.svelte` | T11, T12 |
+| T14 | `shownScenario` in every view, no visible change | `ui-builder` | the callers of `finishScenario` | T11 |
+| T15 | `addScenario`, `scenario` on `setAttr` and `removeAttr` | `grammar-specialist`; `reviewer` | `src/lib/tjp/edit/{scenarios,task-attrs,task-attrs-timing}.ts` | T11 contract |
+| T16 | Switcher, Start tracking, ghosts, compare list | `ui-builder` | `src/lib/schedule/scenarios.ts`, `components/scenarios/`, `lib/gantt/{model,preview}.ts` | T14, T15 |
+| T17 | Allocation, limit, shift and link-end intents | `grammar-specialist`; `reviewer` | `src/lib/tjp/edit/{allocation-options,limits,shifts,deps-links}.ts` | T11 contract |
+| T18 | Their controls, caps in the workload, custom fields, placeholders | `ui-builder` | `components/inspector/`, `components/workload/`, `lib/inspector/rows.ts` | T17, T8 |
+| T19 | E2E, fidelity families, two-device case with links | `test-writer` | `tests/` | With each release |
+| T20 | Performance and accessibility pass | `perf-a11y-auditor` | specs and fixes | Each release's UI |
+| T21 | Help pages, changelog, landing copy ("Progress board" leaves "coming") | `docs-writer` | `docs/help/`, `src/lib/landing-copy*.ts` | Each release |
+| T22 | Gate evidence | Main session, `test-runner` | `docs/phases/phase-5-gate.md` | All |
+
+## 9. Order of work
+
+At most three tracks. An interface is merged before its consumers start.
+
+| Step | Track A (UI) | Track B (engine and hosts) | Track C (edit API) | Goes live |
+| --- | --- | --- | --- | --- |
+| 1 | T2, T3, T4 | T5, T6 | T8 | **Release 1** after T4 |
+| 2 | T7 | T9 | T8 finished | **Release 2** after T7 |
+| 3 | T10 | T11 contract, then serializer | T12 once the contract is merged | **Release 3** after T10 |
+| 4 | T13 | T11 recorded | T15 | **Release 4** after T13 |
+| 5 | T14, T16 | | T17 | **Release 5** after T16 |
+| 6 | T18 | | fixes | **Release 6** after T18, then the gate |
+
+- The board and issues come first because they need no engine change: `complete`, dates and `now` are in schema v3.
+- After release 1 the user tries the board on a phone before T7's layout is fixed.
+- Each release records its evidence in the gate file. There is one gate, at the end.
+
+## 10. Tests
+
+- **Unit:** the column rule at 0, 0.5, 99.9, 100 and none; late marks one minute either side of `now`; each My work group;
+  every issue call against the fake with 401, 403, 404, 410, 422, 429 and no network; `parse` against look-alike URLs.
+- **Property (fidelity families):** `setCustomAttr`, `addTask` with a link, bookings, prefixed attributes, `addScenario`,
+  allocation options, limits, shifts, link ends. For each: only the target changes, the file still parses, and no new
+  engine errors. For a prefixed edit also: **the baseline's dates are identical before and after.**
+- **Engine:** a moved card leaves all dates as they were; a booking gives exactly its days; the parser-table cache runs
+  all goldens shuffled with plans that have different `extend` sets in between, since it must never leak one into another.
+- **Golden plans, new:** `reference` and other custom attributes on tasks; progress with and without `complete`, on
+  groups and milestones; prefixed values before and after plain ones; persistent and mandatory with alternatives;
+  limits with a period. Shifts, limits, scenarios, tracking and select modes have plans already (01 to 06, 15).
+- **Merge:** two devices each add a first link: one `extend` line remains. Two different links on one task: a conflict.
+- **End to end** on desktop, Pixel 7 and iPhone 14: one spec per release, axe in light and dark, keyboard only. The
+  WebKit allowlist is full (6 of 6), so no new skips. CI never reaches the real GitHub.
+
+## 11. Budgets
+
+- **First load:** the caps stay, Visual-first 360,000 and Text-first 470,000 bytes gzip (345,768 and 459,003 on
+  2026-12-22). Only the new tab, the view's entry and `shownScenario` may join it.
+- **Lazy chunks,** each with a cap in `scripts/js-sizes.mjs`, to be set from the first measurement: `work`, `issues`,
+  `add-to-plan`, `scenarios`, and the depth controls apart from `task-details` (cap 12,500, 11,483 used).
+- **Whole app:** 801,097 of 810,000 is used, so the guard must rise (decision 10).
+- **Board and My work:** no task over 50 ms at 4x CPU on `gantt-500`; long lists draw only what is on screen.
+- **Engine:** v4 adds at most 10 % to the engine's time on the two large goldens (the target ADR-0014 used). A second
+  scenario is a second schedule; its cost is measured and told to the user before release 5 goes live.
+- **No new runtime dependency** is planned.
+
+## 12. Risks
+
+| Risk | Effect | What we do |
+| --- | --- | --- |
+| People expect "Done" to move dates | They lose trust in the plan | The sentence in section 6; recording work is offered beside it |
+| `extend` slows every run | A link makes the plan feel slow | T9 comes before T10, with a measured criterion. If T9 fails, the user decides between the cost and a comment |
+| The table cache leaks one plan's attributes into another | Wrong parse | Key on the whole `extend` set, shuffled goldens, `reviewer` with reproduction |
+| A plain edit after a prefixed one overwrites it | The Actual scenario changes silently | One placement rule in the edit API, both ways, with property tests |
+| People edit the baseline by mistake | The comparison means nothing | The shown scenario is named beside the Gantt and in each undo label |
+| New tasks appear in the baseline too | The comparison is incomplete | Said in Start tracking; TaskJuggler shares tasks among scenarios |
+| Assignees dropped, or issues on a public repository | A person is not told, or text is public | Compare the answer; warn on the first create |
+| A fifth phone tab is tight at 320 px | Cut labels | Tested at 320 px in T4 before anything builds on it |
+| The phase is large | Late value | Six releases; the first three do not wait for the schema |
+
+## 13. Gate acceptance criteria
+
+Copied word for word from the build plan:
+
+> Gate: golden plans for each feature schedule identically to native; scenario compare lists every task whose dates differ.
+
+| Criterion | How it is shown |
+| --- | --- |
+| "golden plans for each feature schedule identically to native" | `npm run test:golden` in CI on the gate commit, with a table in the gate file naming the golden plan of each feature: status date, `complete`, bookings, scenarios, alternatives, select modes, mandatory, limits, shifts, custom attributes |
+| "scenario compare lists every task whose dates differ" | A test over every golden plan with two or more scenarios: the list equals an independent comparison of the committed **native** outputs. An e2e run shows the same list on desktop and both phones |
+
+The plan's bullets, word for word:
+
+| Bullet | Release |
+| --- | --- |
+| "Status date, `complete` handles, bookings on the resource timeline, ahead/behind badges." | 4 (handles since Phase 2) |
+| "Scenario switcher and compare overlay; baseline ghost bars." | 5 |
+| "Allocation alternatives, select modes, mandatory, limits, shifts, custom attributes from `extend`." | 6 |
+
+The gate file also has the criteria of section 2, screenshots on desktop and phones, sizes and timings.
+
+## 14. Conflicts, and what is not verified
+
+**Conflicts with the plan, flagged and not settled here**
+
+1. **Issues, My work and the board are not in the build plan.** They come from the user (2026-12-17 and 2026-12-22). The
+   release table is "the contract", so ADR-0021 and ADR-0022 must be accepted first.
+2. **OneDrive and Dropbox** are to land before Phase 5 (ADR-0019 #1). Not started (decision 1).
+3. **`docs/backlog.md`** lists the board after v1 and lets each plan choose its columns. The user's later decision
+   (Phase 5, columns from progress) replaces it; that row should be removed.
+4. **"TaskJuggler scenarios as baselines"** works only if later edits go to a child scenario. A copy of all dates as a
+   scenario would need `start` and `end` beside `effort`, which TaskJuggler refuses (`task_overspecified`,
+   `TaskScenario.rb:373-380`). Decision 7 follows the plan in the form TaskJuggler supports.
+5. **Placeholders, limits as caps and link ends** are in the v1 matrix, and Phase 3 left the first two to this phase, but
+   none is in its bullets. They are in release 6.
+
+**Not verified**
+
+- **Checked on 2026-12-22 with native TaskJuggler 3.8.4** (main session): one plan with the `reference` link, the login on
+  a person, a nested "Actual" scenario with a prefixed effort, `complete 0` and a `booking` with `sloppy 2` schedules
+  without a message, and the two scenarios end on different days. Nothing else was run for this draft. T8, T11, T12, T15 and T17 each check their text form with native `tj3`
+  first. ADR-0021 records that the `reference` form was checked on 2026-12-22.
+- How much T9 saves, and what the second scenario and v4 cost.
+- The permission for listing assignees: GitHub's pages name Issues or Pull requests, read. Tried on the real site in T6.
+- What ADR-0021 says about GitLab, Forgejo and Bitbucket was not checked again.
+- Which token permissions GitHub reports for an app installed before a permission was added.
+
+Sources for GitHub: [issues](https://docs.github.com/en/rest/issues/issues),
+[assignees](https://docs.github.com/en/rest/issues/assignees),
+[app permissions](https://docs.github.com/en/rest/authentication/permissions-required-for-github-apps).
+
+## 15. Open decisions for the user
+
+1. **OneDrive and Dropbox: before this phase, as ADR-0019 says, or later?** Recommended: after release 3, as their own
+   short phase. You asked for task management first, and it does not depend on them.
+2. **A task with no recorded progress whose dates have passed: which column?** Recommended: Not started, marked overdue
+   and "No progress recorded". TaskJuggler's own reports would call it done, but nobody has said so.
+3. **What does moving a card to In progress write?** Recommended: 5 %, the smallest step, with the progress control open
+   for the real number. Any higher figure would claim something nobody entered.
+4. **Where do My work, Board and Issues live?** Recommended: a fifth phone tab, "Work", and "Work" in the desktop's view
+   switcher. Inside the Plan tab they would be a second tap away each time.
+5. **May "Add to plan" add one line to the project header** (`extend task { reference Issue "Issue" }`) so that the link is
+   real TaskJuggler data? Recommended: yes, once T9 has removed most of its cost to each run.
+6. **May a person's GitHub login be written in the plan's text** when someone matches them? Recommended: yes, only when
+   asked. Everyone who can read the repository can read it, but the match then works for the whole team.
+7. **Is the baseline the plan as it stands, with later changes going to a scenario "Actual"?** Recommended: yes. It is
+   how TaskJuggler does it and adds one statement, but tasks added later appear in both.
+8. **Should the app ever write `trackingscenario`?** Recommended: no. It would move all past work without bookings to
+   after today; recording work does not need it, and plans that have it keep it.
+9. **May the golden files be recorded again, once, for schema v4?** Recommended: yes, on Ruby 3.4.1 as on 2026-12-22,
+   after a check that every existing field is unchanged.
+10. **May the whole-app size guard rise from 810,000 bytes with each release's measured size?** Recommended: yes, with the
+    reason written beside it as before. The two first-load caps stay as they are.
