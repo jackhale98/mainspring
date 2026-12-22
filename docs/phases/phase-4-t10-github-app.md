@@ -41,32 +41,23 @@ GitHub's two sign-in addresses do not answer a web page directly, so a small wor
 calls on. It never sees a plan: the app reads and writes repositories at `api.github.com` itself.
 
 The worker is in this repository: `relay/worker.ts`, with its settings in `relay/wrangler.jsonc` and its
-tests in `relay/worker.test.ts`. It keeps no secret, stores nothing and logs nothing. Cloudflare builds
-it from the repository, so a later change to it deploys itself.
+tests in `relay/worker.test.ts`. It keeps no secret, stores nothing and logs nothing.
 
-First, `CLIENT_ID` in `relay/wrangler.jsonc` on `main` must be the app's Client ID (public). Then, in the
-Cloudflare dashboard: Workers & Pages, **Create application**, **GitHub**, and choose `mainspring`.
+- [x] Deployed on 2026-12-22 as `mainspring-sign-in`, at `https://mainspring-sign-in.fonur.workers.dev`.
+- [x] Checked live: GitHub answers with a device code for the app's Client ID, and another site or another
+      client id is refused.
 
-| Setting | Value |
-| --- | --- |
-| Project name | `mainspring-sign-in` (it must match `relay/wrangler.jsonc`) |
-| Production branch | `main` |
-| Root directory | `relay` |
-| Build command | Leave empty |
-| Deploy command | `npx wrangler deploy` (the default) |
-| Build watch paths, if offered | `relay/*` |
+It was deployed once, from the repository's code: a change to `relay/` does not deploy itself. Run
+`npx wrangler deploy` in `relay/`, or connect the repository in Cloudflare (the worker's Settings, Builds;
+root directory `relay`, no build command), and then each change on `main` is deployed. Change the two
+values in `relay/wrangler.jsonc`, not in the dashboard: a deploy writes the file's values again.
 
-- [ ] Save and Deploy, and copy the address, for example `https://mainspring-sign-in.<you>.workers.dev`.
-
-`ALLOWED_ORIGINS` in the same file is `https://jackhale98.github.io` (no path and no final slash). Change
-both values in the file, not in the dashboard: each deploy writes the file's values again.
-
-- [ ] Check that it answers, with your address and Client ID filled in:
+To check it again:
 
 ```sh
-curl -s -X POST https://mainspring-sign-in.<you>.workers.dev/github/login/device/code \
+curl -s -X POST https://mainspring-sign-in.fonur.workers.dev/github/login/device/code \
   -H 'Origin: https://jackhale98.github.io' -H 'Content-Type: application/json' \
-  -d '{"client_id":"<Client ID>"}'
+  -d '{"client_id":"Iv23livCqB5LLtk1TS0U"}'
 ```
 
 It should print a `device_code` and a `user_code`. `device_flow_disabled` means the Device Flow box in
@@ -77,8 +68,8 @@ step 1 is off. An empty answer means the origin or the Client ID does not match 
 In the Mainspring repository: Settings, Secrets and variables, Actions, the **Variables** tab (not
 Secrets: both values are public).
 
-- [ ] `PUBLIC_GITHUB_RELAY_ORIGIN`: the worker's address, `https://`, with no path and no final slash.
-- [ ] `PUBLIC_GITHUB_APP_CLIENT_ID`: the Client ID.
+- [ ] `PUBLIC_GITHUB_RELAY_ORIGIN`: `https://mainspring-sign-in.fonur.workers.dev` (no path, no final slash)
+- [ ] `PUBLIC_GITHUB_APP_CLIENT_ID`: `Iv23livCqB5LLtk1TS0U`
 - [ ] Run the "Pages preview" workflow again (Actions, Pages preview, Run workflow).
 
 `pages.yml` hands both to the build, which also adds the relay to the page's security policy. If either
