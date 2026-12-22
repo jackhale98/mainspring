@@ -9,7 +9,7 @@
  * apart (`describeRowParts`) so that the toolbar can cut a long line and still show the note.
  */
 import { unitMinutes } from '../schedule/duration-text';
-import { strings } from '../strings';
+import { strings, progressStrings } from '../strings';
 import type { GanttModel, GanttRow } from './model';
 import { formatMinutes } from './ticks';
 
@@ -55,7 +55,11 @@ export function describeRowParts(model: GanttModel, index: number | null): RowLi
 					formatMinutes(model.calendar, Math.max(r.start, r.end - 1)),
 				);
 	const line = r.people.length > 0 ? strings.gantt.withPeople(text, r.people.join(', ')) : text;
-	return { text: line, note: note(r, model) };
+	const progress =
+		r.complete !== null && r.expected !== null
+			? `. ${progressStrings.beside(r.complete, r.expected)}`
+			: '';
+	return { text: line + progress, note: note(r, model) };
 }
 
 /** The whole line, note included: what a screen reader hears. */

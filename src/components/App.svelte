@@ -289,6 +289,8 @@
 	$effect(() => {
 		// The side panel beside the board reads what the Gantt draws, so it is made then too, hidden.
 		if (showGantt || (showWork && !phone)) ganttSeen = true;
+		// So do the details of a task beside the lanes.
+		if (showDetails && !phone && app.selectedTask !== null) ganttSeen = true;
 	});
 	/** The People views are mounted when first shown and then kept, as the Gantt is (scroll, zoom). */
 	let peopleSeen = $state(false);

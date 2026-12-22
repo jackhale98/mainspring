@@ -5,9 +5,11 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import type { ScheduleResult } from '../../src/engine/protocol';
 import { progressStrings as P } from '../../src/lib/strings';
+import { lanesStrings as L } from '../../src/lib/strings-lanes';
 import { trackingStrings as T } from '../../src/lib/strings-tracking';
 import { workStrings as W } from '../../src/lib/strings-work';
 import { Rig } from './lib/gantt-rig';
+import { LanesRig } from './lib/lanes-rig';
 import { READY_TIMEOUT_MS, phone, press, text } from './lib/new-file-rig';
 
 const R = T.record;
@@ -132,5 +134,51 @@ test.describe('tracking', () => {
 
 		await press(info, form.getByRole('button', { name: R.remove('Dee', 'Mar 3 – Mar 4') }));
 		await expect.poll(() => text(page)).toBe(before);
+	});
+
+	test('a person’s lane records their work, and the bar shows it', async ({ page }, info) => {
+		const rig = await LanesRig.openLanes(page, info, 'ui-people');
+		const bar = await rig.barPoint('dee', 'discover.survey');
+		await rig.tap(bar);
+		// A finger's first tap selects.
+		if (rig.touch) await rig.tap(bar);
+		const details = rig.root.getByTestId('cell-details');
+		await expect(details).toBeVisible();
+		// Opened straight on this view, the side panel shows the task as well (it waited for the Gantt).
+		if (!rig.touch) await expect(page.locator('body')).toContainText('discover.survey');
+		await press(info, details.getByRole('button', { name: `${W.record}, Survey` }));
+		const form = details.getByTestId('record-work');
+		await expect(form.getByLabel(R.from, { exact: true })).toHaveValue('2026-03-02');
+		// The lane is the person: there is nobody else to pick.
+		await expect(form.getByLabel(R.person, { exact: true })).toHaveCount(0);
+		await form.scrollIntoViewIfNeeded();
+		await shot(page, info, 'lane-form');
+		await axe(page, '[data-testid="cell-details"]');
+		await form.getByLabel(R.to, { exact: true }).fill('2026-03-03');
+		await press(info, form.getByRole('button', { name: R.record, exact: true }));
+		await expect
+			.poll(() => text(page))
+			.toContain('booking dee 2026-03-02 - 2026-03-04 { sloppy 2 }');
+		await expect(form.getByRole('list', { name: R.recorded })).toContainText('Mar 2 – Mar 3');
+		await press(info, details.getByRole('button', { name: 'Close', exact: true }));
+		await rig.barPoint('dee', 'discover.survey');
+		await shot(page, info, 'lane');
+		if (rig.touch) return;
+		// The legend shows where there is room for it.
+		await page.setViewportSize({ width: 2400, height: 900 });
+		await expect(page.getByText(L.legend.recorded, { exact: true })).toBeVisible();
+		await shot(page, info, 'lane-wide');
+	});
+
+	test('the Gantt says both numbers for a task off its expected progress', async ({
+		page,
+	}, info) => {
+		await page.goto(`/app?sample=ui-people${phone(info) ? '' : '&mode=visual&view=gantt'}`);
+		if (phone(info)) await page.locator('#tab-gantt').tap();
+		const row = page.getByRole('row', { name: /Survey/ });
+		await expect(row).toBeVisible({ timeout: READY_TIMEOUT_MS });
+		await press(info, row);
+		await expect(page.locator('body')).toContainText(P.beside(60, 100));
+		await shot(page, info, 'gantt');
 	});
 });

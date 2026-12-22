@@ -8,7 +8,7 @@ import { at } from '../schedule/testing';
 import { DEFAULT_THRESHOLDS } from '../workload/types';
 import { barAt, type LaneBar } from './lane-model';
 import { laneCellTasks } from './lane-text';
-import { lanesOf, macroText, rowOf } from './testing';
+import { lanesOf, macroText, rowOf, slots } from './testing';
 
 describe('LanesModel', () => {
 	const lanes = lanesOf();
@@ -66,6 +66,17 @@ describe('LanesModel', () => {
 		expect(leaves).toEqual([{ type: 'annual', runs: [{ from: at(14, 9), to: at(15, 17) }] }]);
 		expect(lanes.leaves(rowOf(lanes, 'a'))).toEqual([]);
 		expect(lanes.leaveTypes()).toEqual(['annual']);
+	});
+
+	it("has a person's recorded work over all their tasks, by start", () => {
+		const l = lanesOf(undefined, undefined, undefined, [
+			{ task: 'pair', resource: 'a', intervals: slots([2]) },
+			{ task: 'parent.child', resource: 'a', intervals: slots([0, 1]) },
+		]);
+		expect(l.recorded(rowOf(l, 'a')).map((r) => [r.from, r.to])).toEqual(slots([0, 1, 2]));
+		expect(l.recorded(rowOf(l, 'c'))).toEqual([]);
+		expect(l.recorded(rowOf(l, 'team'))).toEqual([]);
+		expect([l.hasRecorded(), lanes.hasRecorded()]).toEqual([true, false]);
 	});
 
 	it("says each period's tasks in words (names from the result: the test plan names tasks by id), with hours, for a person and not for a group", () => {

@@ -31,6 +31,11 @@ export function lanesOf(
 	text = INLINE_TEXT,
 	kind: BucketKind = 'week',
 	taskSource?: { task: string; line: number },
+	recorded: ReadonlyArray<{
+		task: string;
+		resource: string;
+		intervals: Array<[number, number]>;
+	}> = [],
 ): LanesModel {
 	const base = inlinePlan();
 	const leave: Array<[number, number]> = [
@@ -56,6 +61,16 @@ export function lanesOf(
 			),
 		};
 	}
+	result = {
+		...result,
+		tasks: result.tasks.map((t) => {
+			const plan = t.scenarios['plan'];
+			const own = recorded.filter((r) => r.task === t.id);
+			return plan && own.length > 0
+				? { ...t, scenarios: { ...t.scenarios, plan: { ...plan, recorded: own } } }
+				: t;
+		}),
+	};
 	const p = planFrom({ 'plan.tjp': text }, 'plan.tjp', result);
 	const availability = availabilityOf(result, 'plan');
 	const load = buildLoad({
