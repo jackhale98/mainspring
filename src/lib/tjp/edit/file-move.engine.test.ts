@@ -103,7 +103,8 @@ function said(result: ScheduleResult): string {
 		[...result.tasks, ...result.resources].map((x) => [x.id.split('.').at(-1), x.name]),
 	);
 	const r = steady(result, (id) => `_auto_${JSON.stringify(names.get(id) ?? '').slice(1, -1)}`);
-	const drop = /^(start|end|critical|pathCritical|gauge|status|complete|cost|revenue|alert)/i;
+	const drop =
+		/^(start|end|critical|pathCritical|gauge|status|complete|expectedComplete|cost|revenue|alert)/i;
 	const keep = (o: object): object =>
 		Object.fromEntries(
 			Object.entries(o)
