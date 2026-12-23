@@ -140,6 +140,21 @@ Done when:
    native `tj3` accepts both.
 6. A plan with neither looks as it did, and a plan from release 5 with "Actual" works as it did.
 
+### Release 5c: Desktop sizes, and the details of People and Workload
+
+Added by the user on 2026-12-23: "the desktop ui has items that are very large, like the status updates", and the People,
+Workload and heatmap details revamped for phone and desktop as the task details and the settings were.
+
+- Step 1: on a desktop, what opens as a sheet at the foot is a dialog in the middle, as small as what is in it; toasts are one
+  low line; Ask for updates has one line per person.
+- Step 2: People, Workload and the heatmap's cell details. A mock-up first; the user approves it before it is built.
+
+Done when:
+
+1. No dialog on a desktop is wider or higher than its content needs, and none lost a control.
+2. The phone's sheets are unchanged by step 1, by their tests.
+3. Step 2 is as the approved mock-up, with every action of before still there, on phone and desktop.
+
 ### Release 6: Depth
 
 - Alternatives, the way to choose among them, persistent and mandatory people; limits, also as caps in the workload;

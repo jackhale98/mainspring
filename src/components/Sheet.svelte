@@ -7,7 +7,8 @@
 	outline drawer (sheet-states, phone-bugfixes, inspector, calendar-sheet, picker-phone, shell).
 
 	A sheet on the native <dialog>. It slides in from the start edge (the outline drawer on tablets)
-	or the bottom (the docs, project and source sheets, and the task details on tablets and phones).
+	or the bottom (the docs, project and source sheets, and the task details on tablets and phones). On a
+	desktop a modal one is a dialog in the middle of the window, as high as what is in it.
 
 	Modal (the default): the browser traps focus, makes the page behind inert, closes on Escape and
 	returns focus to what opened it. Clicking the backdrop closes it.
@@ -432,7 +433,7 @@
 				<h2 id={titleId}>{title}</h2>
 				{@render actions?.()}
 				<button type="button" class="close" onclick={dismiss}>
-					<Icon name="close" size={15} />{closeLabel}
+					<Icon name="close" size={15} /><span class="word">{closeLabel}</span>
 				</button>
 			</header>
 			<!--
@@ -553,6 +554,49 @@
 	@media (max-width: 599px) {
 		.sheet[data-side='bottom'][data-modal='true'][data-large] .inner {
 			block-size: calc(100% - var(--size-topbar) - env(safe-area-inset-top));
+		}
+	}
+	/*
+	   With a mouse on a wide window it is a dialog in the middle, as small as what is in it: a sheet at the
+	   foot is for a thumb. The close button is its cross alone.
+	*/
+	@media (min-width: 1024px) and (pointer: fine) {
+		.sheet[data-side='bottom'][data-modal='true'][open] {
+			justify-content: center;
+		}
+		.sheet[data-side='bottom'][data-modal='true'] .inner {
+			inline-size: min(34rem, 100%);
+			border-block-end: 1px solid var(--color-border);
+			border-radius: var(--radius-panel);
+			font-size: var(--text-sm);
+			animation-name: rise;
+		}
+		.sheet[data-side='bottom'][data-modal='true'] header {
+			padding-block: var(--space-1);
+			padding-inline-end: var(--space-2);
+		}
+		.sheet[data-side='bottom'][data-modal='true'] .content {
+			padding-block-end: var(--space-4);
+		}
+		.sheet[data-side='bottom'][data-modal='true'] .close {
+			justify-content: center;
+			inline-size: var(--size-control);
+			min-block-size: var(--size-control);
+			padding: 0;
+			border-color: transparent;
+			border-radius: var(--radius-md);
+			background: transparent;
+		}
+		.sheet[data-side='bottom'][data-modal='true'] .close:hover {
+			background: var(--color-row-hover);
+		}
+		.sheet[data-side='bottom'][data-modal='true'] .close .word {
+			position: absolute;
+			inline-size: 1px;
+			block-size: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
 		}
 	}
 	/* On a phone the sheet ends above the floating tab bar (the margin, not a padding, so that the
@@ -687,6 +731,18 @@
 			transform: translateY(calc(100% + var(--rest, 0px)));
 		}
 	}
+	@keyframes rise {
+		from {
+			opacity: 0;
+			transform: translateY(var(--space-3));
+		}
+	}
+	@keyframes sink {
+		to {
+			opacity: 0;
+			transform: translateY(var(--space-3));
+		}
+	}
 	@keyframes fade-in {
 		from {
 			opacity: 0;
@@ -706,6 +762,11 @@
 	}
 	.sheet[data-side='start'][data-closing] {
 		animation: leave-start calc(var(--sheet-out-ms) * 1ms) ease-in forwards;
+	}
+	@media (min-width: 1024px) and (pointer: fine) {
+		.sheet[data-side='bottom'][data-modal='true'][data-closing] .inner {
+			animation-name: sink;
+		}
 	}
 	@keyframes leave-bottom {
 		from {

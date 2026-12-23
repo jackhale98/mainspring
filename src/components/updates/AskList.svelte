@@ -361,6 +361,39 @@
 		outline: 3px solid var(--color-focus);
 		outline-offset: 2px;
 	}
+	/* With a mouse: a person is one line. */
+	@media (min-width: 1024px) and (pointer: fine) {
+		.ask {
+			gap: var(--space-3);
+		}
+		li {
+			padding-block: var(--space-1);
+			padding-inline-end: var(--space-2);
+		}
+		.name {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: baseline;
+			column-gap: var(--space-2);
+		}
+		.ways {
+			gap: 0;
+		}
+		.ask > .field:has(input) {
+			grid-template-columns: auto minmax(0, 1fr);
+			align-items: center;
+			column-gap: var(--space-3);
+		}
+		.ask > .field > .hint {
+			grid-column: 2;
+		}
+		.way {
+			min-block-size: 1.875rem;
+			border-color: transparent;
+			background: none;
+			color: var(--color-accent);
+		}
+	}
 	@media (pointer: coarse) {
 		button,
 		.way,

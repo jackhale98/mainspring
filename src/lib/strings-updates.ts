@@ -32,7 +32,7 @@ export const updatesStrings = {
 	title: 'Ask for updates',
 	titleFrom: (name: string) => (name ? `Update from ${name}` : 'An update'),
 	intro:
-		'Everyone with work that is late, running or due soon gets a link with their own tasks. They need no account.',
+		'Send each person a link to their tasks that are late, running or due soon. No account needed.',
 	asOf: (day: string) => `As of ${day}`,
 	waiting: 'Waiting for the schedule…',
 	noSchedule: 'This plan does not schedule yet. Plan health says what to fix.',
@@ -50,10 +50,9 @@ export const updatesStrings = {
 	linkText: (name: string) => `The link for ${name}`,
 	choose: (name: string) => `Tasks ${name} is asked about`,
 	left: (names: readonly string[]) => `Too long for one link, so left out: ${names.join(', ')}.`,
-	replyTo: 'Your mail address, for the answers',
-	replyToHint:
-		'It goes into the links. Without it, people copy their answer and choose where to send it.',
-	who: 'Anyone who has a link can see its tasks and answer it.',
+	replyTo: 'Send answers to',
+	replyToHint: 'Optional. Without it, people choose where to send their answer.',
+	who: 'Anyone with a link can see its tasks and answer.',
 	subject: (plan: string) => `Update for ${plan}`,
 	body: (name: string, plan: string, link: string) =>
 		`Hello ${name},\n\nHow are your tasks in ${plan} going? Open this link and tell me. It takes a minute, and you need no account.\n\n${link}\n`,

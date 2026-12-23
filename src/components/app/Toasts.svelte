@@ -242,6 +242,34 @@
 		outline: 3px solid var(--color-toast-accent);
 		outline-offset: 1px;
 	}
+	/* With a mouse it is one low line, as wide as what it says. */
+	@media (min-width: 1024px) and (pointer: fine) {
+		.toasts {
+			inline-size: min(24rem, calc(100vw - 2 * var(--gutter)));
+		}
+		.stack {
+			align-items: flex-end;
+			gap: 6px;
+		}
+		.toast {
+			max-inline-size: 100%;
+			padding: 3px 4px 3px 12px;
+			border-radius: var(--radius-md);
+			box-shadow: var(--shadow-chip);
+		}
+		.toast .body {
+			padding-block: 3px;
+		}
+		button {
+			min-block-size: 1.75rem;
+		}
+		.action {
+			padding-inline: var(--space-2);
+		}
+		.dismiss {
+			min-inline-size: 1.75rem;
+		}
+	}
 	@keyframes rise {
 		from {
 			opacity: 0;

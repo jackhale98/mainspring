@@ -44,6 +44,8 @@ All notable changes to Mainspring are recorded here. The format follows
 - "Compare with" in the top bar's card: pick a baseline or a scenario. The Gantt draws its dates under each bar and says how
   far the task moved, and Variance lists every task that moved, was added or was removed.
 - Fixed: on an iPhone, cards of the board could stay empty and not take a press. A big plan's board also opens faster.
+- On a desktop, what opened as a sheet at the foot of the window is a compact dialog in the middle, and messages are one low
+  line. "Ask for updates" has one line per person.
 - Fixed: on a smaller desktop window the Workload view's Day, Week, Month and % buttons lost their words.
 - Project settings are a dropdown on a desktop, with everything in view, and short rows on a phone. Its dates use the date
   picker, and the end can be a date or a length.
@@ -59,7 +61,8 @@ All notable changes to Mainspring are recorded here. The format follows
 - A task's dates open the device's own date picker, with an optional time of day.
 - The Commit sheet can show the text changes of each file, line by line.
 - Branches: the Sync panel lists the repository's branches, opens the plan on another one, and makes a new one. Each branch
-  keeps its own changes on the device.
+  keeps its own changes on the device. A branch with uncommitted changes is marked in the list, and before
+  you switch away from one the app says that they stay there.
 - Past versions: the Sync panel lists the commits that changed the plan. One opens read only, with its own schedule and
   its text changes, and can be brought back as one undo step.
 - Sign in to GitHub on GitHub's own page and come back to where you were, where the site is set up for it. A code still works.

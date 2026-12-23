@@ -4,7 +4,7 @@
 // 2 s) so that the shape of the motion is seen on every browser (ADR-0016 section 1); the speed itself
 // is the timing tier's (sheet-states, phone-bugfixes).
 // - half and full heights, and the grabber (a press or Enter) toggles them;
-// - motion: only `transform` moves, the edge travels in many steps and the right way, no gap opens
+// - motion: only `transform` moves (on a desktop a modal sheet is a dialog in the middle that fades too), the edge travels in many steps and the right way, no gap opens
 //   between a sheet that shrinks and the tab bar;
 // - every way to close it: the button, Escape, the backdrop, a drag down, the owner's `open`; each tells
 //   the owner, and the focus returns to the button that opened it;
@@ -36,6 +36,11 @@ async function restingBottom(page: Page): Promise<number> {
 	if (vp.width > 599) return vp.height;
 	return (await box(page.getByTestId('mock-tabbar'))).y;
 }
+
+/** On a desktop a modal sheet is a dialog in the middle, which also fades. */
+const dialog = (page: Page): boolean => (page.viewportSize()?.width ?? 0) >= 1024;
+const moves = (page: Page): readonly string[] =>
+	dialog(page) ? ['transform', 'opacity'] : ['transform'];
 
 async function closed(page: Page, sel: string): Promise<void> {
 	await expect.poll(() => page.locator(sel).evaluate((d: HTMLDialogElement) => d.open)).toBe(false);
@@ -126,15 +131,15 @@ test.describe('motion', () => {
 		const tops = await stopRecording(page);
 		const vp = await viewport(page);
 		expect(
-			rec.props.filter((p) => p !== 'transform'),
-			'only transform animates',
+			rec.props.filter((p) => !moves(page).includes(p)),
+			'nothing else animates',
 		).toEqual([]);
 		expect(steps(tops), 'the edge travels in many steps').toBeGreaterThan(4);
 		expect(nonIncreasing(tops), 'upwards, never back').toBe(true);
 		const last = tops[tops.length - 1] ?? 0;
-		expect(rec.bottoms[rec.bottoms.length - 1], 'the panel ends at the foot').toBeLessThanOrEqual(
-			vp.height + 1,
-		);
+		const foot = vp.height - (rec.bottoms[rec.bottoms.length - 1] ?? 0);
+		if (dialog(page)) expect(Math.abs(foot - last), 'in the middle').toBeLessThanOrEqual(2);
+		else expect(foot, 'the panel ends at the foot').toBeGreaterThanOrEqual(-1);
 		expect(last).toBeLessThan(vp.height);
 		expect(
 			await page.evaluate(() => (window as unknown as { __scroll: number }).__scroll),
@@ -156,7 +161,7 @@ test.describe('motion', () => {
 		await animationsDone(page);
 		const rec = await recorded(page);
 		const tops = await stopRecording(page);
-		expect(rec.props.filter((p) => p !== 'transform')).toEqual([]);
+		expect(rec.props.filter((p) => !moves(page).includes(p))).toEqual([]);
 		expect(steps(tops)).toBeGreaterThan(4);
 		expect(nonDecreasing(tops), 'downwards, never back').toBe(true);
 	});
