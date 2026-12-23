@@ -217,7 +217,8 @@ export const CHUNK_CAPS = [
 	{ name: 'sync-review', pattern: /^ReviewList\./, cap: 2_100, lazy: true },
 	// Ctrl or Cmd+S (save-key.ts): which of Save, Commit or the panel the key is for, and a folder's Save
 	// with its question; fetched by the first press of the key (1,668 bytes on 2026-12-01).
-	{ name: 'sync-save-key', pattern: /^save-key\./, cap: 1_900, lazy: true },
+	// Raised from 1,900 (2026-12-23): what a place does and the cloud's words in the panel (ADR-0028), 2,028 bytes.
+	{ name: 'sync-save-key', pattern: /^save-key\./, cap: 2_200, lazy: true },
 	// The panel's and the controller's copy (strings-sync.ts), shared by their chunks (2,220 bytes on
 	// 2026-12-01 with the buttons, the queue and the review's words).
 	// 2,556 on 2026-12-22 with the commit message's own words for progress, sizes and people.
