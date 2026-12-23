@@ -177,6 +177,8 @@ test.describe('tracking', () => {
 		if ((await from.count()) === 0) await form.getByRole('button', { name: R.other }).click();
 		await from.fill('2026-03-12');
 		await rig.tap(await rig.barPoint('dee', 'discover.findings'));
+		await expect(form).toHaveCount(0);
+		await findings.click();
 		await expect(form.getByRole('heading')).toHaveText(R.titleFor('Dee'));
 		const days = form.locator('input[type="date"]');
 		expect(
