@@ -46,6 +46,15 @@ All notable changes to Mainspring are recorded here. The format follows
 - Fixed: on an iPhone, cards of the board could stay empty and not take a press. A big plan's board also opens faster.
 - People: on a phone each name has a strip of the next weeks' load, and one tap opens this week's hours, the next
   leave and what can be done. A person's details begin with their hours, tasks and next leave; a booked task opens it.
+- Link types: finish to start, start to start or finish to finish, in the options of a link.
+- A person's options on a task open from their name: alternatives and how to choose among them, the same person
+  throughout, and required.
+- Limits: the most hours per day, week or month for a task or a person, and in total for a task. The Workload marks the
+  weeks where a person has reached theirs, and counts what is free up to it.
+- Shifts: put a person on a shift for some days, and make a new shift with its own hours.
+- The plan's own custom fields can be edited in the details of a task or a person.
+- Placeholders: mark a person as not staffed yet; their initials have a dashed outline. "Replace with" puts somebody else
+  on all of their tasks at once.
 - Workload: a cell's details are in the side panel on a desktop, and open under the row on a phone with one tap.
   A task there has its person and week as fields. The thresholds are in the legend.
 - On a desktop, what opened as a sheet at the foot of the window is a compact dialog in the middle, and messages are one low

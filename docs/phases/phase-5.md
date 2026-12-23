@@ -184,7 +184,7 @@ ones of project management, and what is not set takes no room on a phone (it is 
   (`persistent`), Required (`mandatory`). The chip says "or Ben" when there is an alternative.
 - **Link type.** A select in the link's options and in its own details: Finish to start, Start to start, Finish to finish.
   Start to finish is shown and cannot be chosen: TaskJuggler has none. After a change the schedule is awaited; when the engine
-  reports an error for it, the message has Undo.
+  reports an error for it, the message has Undo on a desktop; on a phone Undo is in the top bar.
 - **Limits.** One row for a task and for a person: Per day, Per week, Per month, In total (a task only), each an amount of
   hours or empty. Limits from a group say where from; the first own one keeps the others (the edit does it). A minimum in the
   text is shown and left to the text: TaskJuggler does not enforce it. For a group the row says that it holds for each member.
@@ -194,7 +194,7 @@ ones of project management, and what is not set takes no room on a phone (it is 
   to it; Full and Over are measured by the working time as before. A cell where the limit is reached has a short line at its top ("At
   limit" in the legend). The amounts are the engine's own, with TaskJuggler's periods (a "month" is 30 days).
 - **Custom fields.** The attributes that the plan's `extend` declares for tasks or people are rows with a field of their kind (text,
-  number, date, link, a list of values), with the plan's own names. The app's own Issue and GitHub fields stay as they are.
+  note, number, date, link: TaskJuggler has no others), with the plan's own names. The app's own Issue and GitHub fields stay as they are.
 - **Placeholders.** A person can be marked "Placeholder" (the flag `placeholder`, declared on first use). Their initials have a
   dashed outline in People, the Workload and Work. "Replace with…" in their details puts someone else on every task they are on, as one edit
   and one Undo; the placeholder stays in the plan.
