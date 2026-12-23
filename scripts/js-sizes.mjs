@@ -67,10 +67,11 @@ import zlib from 'node:zlib';
  * 922,040 (their file, the edits that rename and delete a scenario, their lists in the settings).
  * Raised from 930,000 to 935,000 (2026-12-23; phase-5.md decision 10): the details of People and Workload measured
  * 930,759 (the Team list's row, the cell details in the grid, the legend with the thresholds).
- * Raised from 935,000 to 945,000 (2026-12-23; phase-5.md decision 10): release 6's controls measured 939,134
- * (the details' depth chunk and the edits it sends: link ends, allocation options, limits, shifts).
+ * Raised from 935,000 to 960,000 (2026-12-23; phase-5.md decision 10): release 6 measured 956,911 (the details'
+ * depth chunk with custom fields and placeholders, the edits it sends, limits in the Workload); nothing of the
+ * controls is in a first load, whose caps stay.
  */
-export const TOTAL_CAP = 945_000;
+export const TOTAL_CAP = 960_000;
 /**
  * Raised from 360,000 and 470,000 by the user (2026-12-23): scenarios measured 363,219 and 476,463. The edits per
  * scenario and the scenario on screen are part of every edit and every view, so they are in the first load.
@@ -86,10 +87,10 @@ export const TEXT_FIRST_CAP = 480_000;
  * open and the Work view shares. Raised to 110,000 (2026-12-23): 107,256 with the details' own copy, which the
  * first load had before, and the table of people that shares its rows with the lanes. Raised to 111,000
  * (2026-12-23): 110,269 with the cell details in the panel or under their row. Raised to 116,000 (2026-12-23):
- * 114,840 with the phone's Team list, the weeks beside a name and the new person's details. Raised to 135,000
- * (2026-12-23): 132,832 with release 6, as a person's details reach the depth chunk and its edits.
+ * 114,840 with the phone's Team list, the weeks beside a name and the new person's details. Raised to 146,000
+ * (2026-12-23): 142,449 with release 6, as a person's details reach the depth chunk and its edits.
  */
-export const PEOPLE_VIEWS_CAP = 135_000;
+export const PEOPLE_VIEWS_CAP = 146_000;
 /**
  * Lazy chunks with their own cap, by file name (Rollup names a chunk after its entry module, and
  * a chunk two views share after one of its modules). `lazy: true` marks a chunk no first load may
@@ -235,9 +236,9 @@ export const CHUNK_CAPS = [
 	// Raised from 12,500 to 13,700 (2026-12-23): 13,137 with release 6's rows and sections and the person's chip
 	// that opens their options.
 	{ name: 'task-details', pattern: /^TaskDetails\./, cap: 13_700, lazy: true },
-	// What release 6 adds to the details (depth.ts): link type, a person's options, limits, custom fields and
-	// shifts with their edits, fetched when details first show (14,673 bytes on 2026-12-23).
-	{ name: 'depth', pattern: /^depth\.(?!svelte)/, cap: 15_500, lazy: true },
+	// What release 6 adds to the details (depth.ts): link type, a person's options, limits, custom fields,
+	// shifts and placeholders with their edits, fetched when details first show (18,881 bytes on 2026-12-23).
+	{ name: 'depth', pattern: /^depth\.(?!svelte)/, cap: 19_500, lazy: true },
 	{ name: 'plan-tab', pattern: /^PlanTab\./, cap: 4_800, lazy: true },
 	// "Which plan?" and the question about bytes that are not UTF-8 (T15): fetched when one is asked
 	// (976 bytes on 2026-11-30).
