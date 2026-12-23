@@ -24,8 +24,8 @@ describe('lane theme', () => {
 		expect(t).toEqual(FALLBACK_LANE_THEME);
 	});
 
-	it('has the row of Phase 2 (40 px: the exemption of 10) and the Gantt zoom presets', () => {
-		expect(FALLBACK_LANE_THEME.rowHeight).toBe(40);
+	it('has the Gantt’s 36 px row (release 5c) and the Gantt zoom presets', () => {
+		expect(FALLBACK_LANE_THEME.rowHeight).toBe(36);
 		expect(FALLBACK_LANE_THEME.colDay).toBe(56);
 		expect(FALLBACK_LANE_THEME.colWeek).toBe(112);
 	});

@@ -94,12 +94,17 @@ describe('paintLanes', () => {
 		expect(f.ops('stroke').length).toBeGreaterThan(0);
 	});
 
-	it('writes a name on a bar wide enough for it, and none on a narrow one', () => {
+	it('writes a name on a bar wide enough for it, and never on a narrow one', () => {
 		// At day zoom a bar is wide; at month zoom it is a few pixels.
 		const wide = frameAt('day', 56);
 		const narrow = frameAt('month', 20);
-		expect(wide.ops('fillText').map((c) => c.args[0])).toContain('pair');
-		expect(narrow.ops('fillText').map((c) => c.args[0])).not.toContain('pair');
+		const inBar = (f: typeof wide) =>
+			f
+				.ops('fillText')
+				.filter((c) => c.fill === FALLBACK_THEME.barInk)
+				.map((c) => c.args[0]);
+		expect(inBar(wide)).toContain('pair');
+		expect(inBar(narrow)).not.toContain('pair');
 	});
 
 	it('draws the over strip under the lane over the periods that are over, and nowhere else', () => {
@@ -168,6 +173,66 @@ describe('paintLanes', () => {
 
 	it('stays within the fill budget on this plan', () => {
 		expect(frame().stats.fillRects).toBeLessThanOrEqual(600);
+	});
+});
+
+describe('a name beside a short bar', () => {
+	// One person's lane by hand: 100 px a week, so a day of this axis is 100 / 7 px.
+	const DAY = 1440;
+	const bar = (task: string, from: number, to: number) => ({
+		task,
+		from: from * DAY,
+		to: to * DAY,
+		minutes: 60,
+		textOnly: false,
+		movable: true,
+	});
+	function names(runs: ReturnType<typeof bar>[], leave: Array<[number, number]> = []) {
+		const base = lanesOf();
+		const lanes = {
+			...base,
+			load: { ...base.load, rows: [base.load.rows[rowOf(base, 'a')]], band: () => 'spare' },
+			runs: () => runs,
+			leaves: () =>
+				leave.length === 0
+					? []
+					: [{ type: 'annual', runs: leave.map(([f, t]) => ({ from: f * DAY, to: t * DAY })) }],
+			recorded: () => [],
+			taskName: (task: string) => task,
+		} as unknown as ReturnType<typeof lanesOf>;
+		const layout = heatLayout(1, lanes.load.axis.count, {
+			rowHeight: LANE.rowHeight,
+			colWidth: 100,
+		});
+		const r = recorder();
+		paintLanes({
+			ctx: r.ctx,
+			win: { x: 0, y: 0, w: layout.width, h: layout.height },
+			dpr: 1,
+			layout,
+			lanes,
+			thresholds: T,
+			heat: HEAT,
+			lane: LANE,
+			theme: FALLBACK_THEME,
+		});
+		return r.ops('fillText').map((c) => [c.args[0], c.args[1] as number] as const);
+	}
+
+	it('is written after the bar where nothing is', () => {
+		const [name] = names([bar('Interviews', 0, 1)]);
+		expect(name?.[0]).toBe('Interviews');
+		expect(name?.[1]).toBeGreaterThan(100 / 7);
+	});
+
+	it('is left out where the next bar or a leave would be under it', () => {
+		expect(names([bar('Interviews', 0, 1), bar('B', 2, 3)]).map((n) => n[0])).toEqual(['B']);
+		expect(names([bar('Interviews', 0, 1)], [[2, 3]])).toEqual([]);
+	});
+
+	it('is written once for a task in pieces', () => {
+		const texts = names([bar('Web', 0, 1), bar('Web', 14, 15)]);
+		expect(texts).toHaveLength(1);
 	});
 });
 

@@ -4,8 +4,8 @@
  * the content that moves with it, as the heatmap's layers are (heat-paint.ts):
  *
  * - `paintLanes`: the lanes. Per row in the window: a leaf person's lane has its leave as hatched
- *   blocks (a pattern per type, lane-patterns.ts), then its bars, each with the task's name where
- *   the name fits, the part that is recorded work ruled with a dark line at the bar's foot, a text-only task's bar dashed and faint with the "T" badge, then the over strip:
+ *   blocks (a pattern per type, lane-patterns.ts), then its bars, each with the task's name in it
+ *   where it fits, else beside it where nothing else is (no next bar, no leave), else no name, the part that is recorded work ruled with a dark line at the bar's foot, a text-only task's bar dashed and faint with the "T" badge, then the over strip:
  *   a hatched red band at the foot of the lane over the periods that are over (never colour alone,
  *   WCAG 1.4.1). A group's row has the roll-up as a thin band in the band colours. One hairline per
  *   column and per row separates them. The count of fills is returned: the budget of 8.1 is 600
@@ -47,6 +47,8 @@ const BAND_FILL = { off: 'off', spare: 'spare', full: 'full', over: 'over' } as 
 
 const PAD = 6;
 const BADGE = 13;
+/** Between a bar and the name beside it, and between that name and what comes next. */
+const BESIDE = 4;
 /** The height of the line that marks recorded work. */
 const RECORDED = 4;
 
@@ -88,8 +90,28 @@ function paintGroupBand(f: LanesFrame, row: number, c0: number, c1: number): num
 	return fills;
 }
 
-/** A bar's badge and name, drawn where they fit (9.4: "with the task's name when it fits"). */
-function paintBarText(f: LanesFrame, bar: LaneBar, b: Box, name: string): number {
+/** Where the free lane after a bar ends: the next bar, a leave, or the last period. */
+function freeUntil(f: LanesFrame, row: number, bar: LaneBar, next: LaneBar | undefined): number {
+	const { layout, lanes, lane } = f;
+	const axis = lanes.load.axis;
+	let end = next ? barBox(layout, axis, lane, row, next).x : layout.width;
+	for (const l of lanes.leaves(row))
+		for (const run of l.runs)
+			if (run.to > bar.to) end = Math.min(end, leaveBox(layout, axis, lane, row, run).x);
+	return end;
+}
+
+/**
+ * A bar's badge and name: the name in the bar where it fits, else beside it up to `until` (9.4;
+ * phase-5.md release 5c: a short bar does not cut its name).
+ */
+function paintBarText(
+	f: LanesFrame,
+	bar: LaneBar,
+	b: Box,
+	name: string,
+	until: (() => number) | null,
+): number {
 	const { ctx, theme } = f;
 	let texts = 0;
 	const badge = bar.textOnly && b.w >= BADGE + 2 * PAD;
@@ -104,10 +126,16 @@ function paintBarText(f: LanesFrame, bar: LaneBar, b: Box, name: string): number
 		ctx.fillText(L.badge, x + BADGE / 2, b.y + b.h / 2 + 0.5);
 		texts++;
 	}
-	if (room > 0 && textWidth(ctx, name) <= room) {
+	const width = textWidth(ctx, name);
+	if (room > 0 && width <= room) {
 		ctx.fillStyle = bar.textOnly ? theme.text : theme.barInk;
 		ctx.textAlign = 'left';
 		ctx.fillText(name, b.x + PAD, b.y + b.h / 2 + 0.5);
+		texts++;
+	} else if (until && width <= until() - (b.x + b.w) - 2 * BESIDE) {
+		ctx.fillStyle = theme.text;
+		ctx.textAlign = 'left';
+		ctx.fillText(name, b.x + b.w + BESIDE, b.y + b.h / 2 + 0.5);
 		texts++;
 	}
 	ctx.textAlign = 'left';
@@ -219,13 +247,16 @@ export function paintLanes(f: LanesFrame): PaintStats {
 		// Bars, with their names where they fit.
 		const runs = lanes.runs(r);
 		const [a, z] = visibleRuns(runs, lo, hi);
-		for (let k = a; k < z; k++) {
+		// One bar before the window too: its name beside it can reach in.
+		for (let k = Math.max(0, a - 1); k < z; k++) {
 			const bar = runs[k] as LaneBar;
 			const b = barBox(layout, axis, lane, r, bar);
 			paintBar(f, bar, b);
 			fills++;
 			fills += paintRecorded(f, r, bar, b);
-			if (b.w >= BADGE + 2 * PAD) texts += paintBarText(f, bar, b, lanes.taskName(bar.task));
+			// A task's pieces are named once beside them: at the first.
+			const until = runs[k - 1]?.task === bar.task ? null : () => freeUntil(f, r, bar, runs[k + 1]);
+			texts += paintBarText(f, bar, b, lanes.taskName(bar.task), until);
 		}
 		// The over strip: a red band at the foot of the lane, hatched, over the periods that are over.
 		let start = -1;

@@ -26,12 +26,12 @@ describe('lane geometry', () => {
 
 	it('centres a bar in the bar zone, the row less the over strip', () => {
 		const zone = barZone(layout, T, 1);
-		expect(zone).toEqual({ x: 0, y: 40, w: 336, h: 34 });
+		expect(zone).toEqual({ x: 0, y: 36, w: 336, h: 30 });
 		const b = barBox(layout, axis, T, 1, { from: 2520, to: 7560 });
 		expect(b.x).toBe(28);
 		expect(b.w).toBe(56);
 		expect(b.h).toBe(T.barHeight);
-		expect(b.y).toBe(40 + (34 - T.barHeight) / 2);
+		expect(b.y).toBe(36 + (30 - T.barHeight) / 2);
 	});
 
 	it('keeps a very short bar at the minimum width so that it can be seen and hit', () => {
@@ -40,13 +40,13 @@ describe('lane geometry', () => {
 
 	it('puts the over strip at the foot of the lane over the columns asked', () => {
 		const o = overBox(layout, T, 2, 1, 3);
-		expect(o).toEqual({ x: 112, y: 80 + 40 - T.overHeight, w: 224, h: T.overHeight });
+		expect(o).toEqual({ x: 112, y: 72 + 36 - T.overHeight, w: 224, h: T.overHeight });
 	});
 
 	it('draws a group roll-up thin and centred in its row', () => {
 		const g = groupBox(layout, T, 0, 0, 2);
 		expect(g.h).toBe(T.groupHeight);
-		expect(g.y).toBe((40 - T.groupHeight) / 2);
+		expect(g.y).toBe((36 - T.groupHeight) / 2);
 		expect(g.w).toBe(224);
 	});
 
@@ -54,7 +54,7 @@ describe('lane geometry', () => {
 		const b = leaveBox(layout, axis, T, 0, { from: 0, to: 5040 });
 		expect(b.x).toBe(0);
 		expect(b.w).toBe(56);
-		expect(b.y + b.h).toBeLessThanOrEqual(40 - T.overHeight);
+		expect(b.y + b.h).toBeLessThanOrEqual(36 - T.overHeight);
 	});
 
 	it('finds the bars a window of minutes touches', () => {
