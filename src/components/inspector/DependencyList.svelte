@@ -2,8 +2,9 @@
 <!--
 	A task's links (phase-2.md 9.3 "Dependencies"; phase-4.md 46): "Dependencies" lists what the task depends
 	on, "Successors" the tasks that wait for it. A row is the other task: its name, which opens it, when
-	it runs, its id, and the gap when the link has one. The arrow at its end opens what can be done with
-	the link: the gap (`setDependsGap`), its own details and Remove (R4, `unlink`). The links are the schedule's (the engine says
+	it runs, its id, and the type and the gap when the link has one. The arrow at its end opens what can
+	be done with the link: the type (phase-5.md release 6), the gap (`setDependsGap`), its own details
+	and Remove (R4, `unlink`). The links are the schedule's (the engine says
 	which exist and their gaps) joined with the text's sites (which say where they are written and
 	whether the editor can change them). A link written with a macro is shown and left to the text.
 	Each list ends with a button that adds one with the dependency picker (polish item 11).
@@ -24,6 +25,7 @@
 	import LazyMount from '../app/LazyMount.svelte';
 	import CommitInput from './CommitInput.svelte';
 	import { getInspector } from './context';
+	import { depth } from './depth.svelte';
 
 	interface Props {
 		/** The task whose links these are. */
@@ -112,6 +114,7 @@
 					>{#if dates}<span class="dates">{dates}</span>{/if}<code class="id">{otherId}</code></span
 				>
 			</button>
+			{#if l.type !== 'finish-start'}<span class="tag">{T.dependency.type[l.type]}</span>{/if}
 			{#if l.state === 'pending'}<span class="tag">{T.dependency.pending}</span>
 			{:else if l.gap}<span class="tag gap">{T.dependency.gapTag(l.gap.text)}</span>{/if}
 			<button
@@ -127,6 +130,8 @@
 		{#if shown === key}
 			<div class="tools">
 				{#if l.editable}
+					{@const Type = depth()?.LinkType}
+					{#if Type}<Type link={l} inline />{/if}
 					<label class="field">
 						<span aria-hidden="true">{S.field.gap}</span>
 						<CommitInput
@@ -351,6 +356,9 @@
 		gap: var(--space-3);
 		color: var(--color-text-muted);
 		font-size: var(--text-sm);
+	}
+	.field > span:first-child {
+		min-inline-size: 2.25rem;
 	}
 	.tool {
 		flex: 1 1 auto;

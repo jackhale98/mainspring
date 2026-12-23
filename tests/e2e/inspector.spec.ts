@@ -200,7 +200,7 @@ test.describe('the inspector', () => {
 			.click();
 		const link = details(page, info);
 		await expect(link.getByText('Sketch waits for Study')).toBeVisible();
-		await expect(link.getByText('Finish to start')).toBeVisible();
+		await expect(link.getByTestId('link-type')).toHaveValue('finish-start');
 		const linkGap = link.getByLabel('Gap', { exact: true });
 		await expect(linkGap).toHaveValue('3d');
 		await linkGap.fill('1d');

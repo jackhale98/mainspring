@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
 	The link inspector (phase-2.md 9.3 "Link"): the task that waits and the task it waits for, the
-	gap (working time or calendar time, `setDependsGap`) and Remove (R4). The type (`onstart` or
-	`onend`) is read-only in v1. A link written with a macro is shown and left to the text.
+	type (phase-5.md release 6, depth/LinkType.svelte), the gap (working time or calendar time,
+	`setDependsGap`) and Remove (R4). A link written with a macro is shown and left to the text.
 -->
 <script lang="ts">
 	import { gapEdit } from '../../lib/inspector/edit';
@@ -11,6 +11,7 @@
 	import { fieldStrings as T } from '../../lib/strings-details';
 	import CommitInput from './CommitInput.svelte';
 	import { getInspector } from './context';
+	import { depth } from './depth.svelte';
 	import Field from './Field.svelte';
 	import Select from '../ui/Select.svelte';
 
@@ -27,6 +28,7 @@
 	const ok = async (p: Promise<{ status: string }>): Promise<boolean> =>
 		(await p).status === 'applied';
 	const at = $derived(link.ref.sites[0]?.statement ?? null);
+	const Type = $derived(link.editable ? (depth()?.LinkType ?? null) : null);
 
 	async function remove(): Promise<void> {
 		const o = await actions.action({ type: 'unlink', link: link.ref });
@@ -47,8 +49,11 @@
 			{link.succName}
 		</button>
 	</div>
-	<p class="type"><span class="k">{S.field.type}</span> {T.dependency.type[link.type]}</p>
-	<p class="note">{T.dependency.typeNote}</p>
+	{#if Type}
+		<Type {link} />
+	{:else}
+		<p class="type"><span class="k">{S.field.type}</span> {T.dependency.type[link.type]}</p>
+	{/if}
 
 	{#if !link.editable}
 		<p class="note">{T.dependency.engineOnly}</p>

@@ -130,7 +130,7 @@ export const fieldStrings = {
 			'finish-finish': 'Finish to finish',
 			'start-finish': 'Start to finish',
 		},
-		typeNote: 'The type is read-only for now.',
+		typeSet: (pred: string, succ: string, type: string) => `Link from ${pred} to ${succ}: ${type}`,
 		removeLink: 'Remove',
 		/** The Add buttons of "Waits for" and "Followed by" (the picker's own copy is strings-depends.ts). */
 		addWaitsFor: 'Add a dependency',

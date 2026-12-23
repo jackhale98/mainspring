@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The controls of release 6 (phase-5.md "Release 6: Depth") on the desktop, the Pixel 7 and the
+// iPhone 14: one change of each kind from the details, the text it writes, that the plan then
+// schedules without an error, and one undo back to the bytes. The plan is tests/fixtures/depth,
+// opened as a file. With DEPTH_SHOTS=<folder> it writes the pictures.
+import path from 'node:path';
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import type { ScheduleResult } from '../../src/engine/protocol';
+import { fieldStrings as T } from '../../src/lib/strings-details';
+import { REPO } from '../golden/corpus';
+import { openSettings } from './lib/details-rig';
+import { openFilesVia, openWithHooks } from './lib/folder-rig';
+import { Rig } from './lib/gantt-rig';
+import { asProjectDevice, currentPlan } from './lib/plan-chooser';
+import { engineIdle, resultAfter, resultRevision } from './lib/settle';
+import { kept } from './lib/stored';
+import { READY_TIMEOUT_MS, strip } from './lib/text-mode';
+
+const FIXTURE = path.join(REPO, 'tests/fixtures/depth/plan.tjp');
+const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
+
+test.setTimeout(READY_TIMEOUT_MS * 2);
+
+const phone = (info: TestInfo): boolean => info.project.name !== 'desktop';
+
+interface Hooks {
+	text(path?: string): string | null;
+	result(): ScheduleResult | null;
+}
+const hook = <R>(page: Page, read: (h: Hooks) => R): Promise<R> =>
+	page.evaluate(
+		(src) =>
+			(0, eval)(`(${src})`)(
+				(window as unknown as { __mainspringEdits: Hooks }).__mainspringEdits,
+			) as R,
+		read.toString(),
+	);
+const text = (page: Page): Promise<string> => hook(page, (h) => h.text() ?? '');
+
+async function shot(page: Page, info: TestInfo, name: string): Promise<void> {
+	const dir = process.env['DEPTH_SHOTS'];
+	if (dir) await page.screenshot({ path: `${dir}/${name}-${info.project.name}.png` });
+}
+
+async function axe(page: Page): Promise<void> {
+	const r = await new AxeBuilder({ page })
+		.include('[data-testid="inspector"], dialog[open]')
+		.withTags(TAGS)
+		.analyze();
+	expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' ')}`)).toEqual([]);
+}
+
+/** The fixture opened from a file, then the app in Visual mode on the plan it kept. */
+async function open(page: Page, info: TestInfo): Promise<void> {
+	await asProjectDevice(page, info);
+	if (!phone(info)) await page.setViewportSize({ width: 1440, height: 900 });
+	await openWithHooks(page);
+	await openFilesVia(page, [FIXTURE]);
+	await expect(currentPlan(page)).toHaveText('plan');
+	await expect(strip(page)).toContainText('Scheduled', { timeout: READY_TIMEOUT_MS });
+	await kept(page, 'project depth');
+	await page.goto(`/app?mode=visual&hooks=edits`);
+	await expect(page.locator('[role="row"][data-key]').first()).toBeVisible({
+		timeout: READY_TIMEOUT_MS,
+	});
+	await expect.poll(() => text(page)).toContain('project depth');
+	await engineIdle(page);
+}
+
+/** The details: the side panel on a desktop, the bottom sheet on a phone. */
+const details = (page: Page, info: TestInfo): Locator =>
+	phone(info)
+		? page.getByRole('dialog', { name: /Task details|Link details|Person details/ })
+		: page.getByRole('complementary', { name: 'Details' });
+
+/** Selects a task by its row, and waits for its details. */
+async function select(page: Page, info: TestInfo, name: string): Promise<Locator> {
+	const cell = page
+		.locator('[role="treegrid"] [role="row"][data-key] [data-col="name"]')
+		.filter({ has: page.locator('.label', { hasText: name }) })
+		.first();
+	await cell.click();
+	const panel = details(page, info);
+	if (phone(info) && (await panel.count()) === 0) await cell.click();
+	await expect(panel.getByLabel('Name', { exact: true })).toHaveValue(name);
+	return panel;
+}
+
+/** The text changed as `want` says, the plan schedules again without an error, and Undo gives the bytes back. */
+async function written(
+	page: Page,
+	info: TestInfo,
+	before: { text: string; revision: number },
+	want: (now: string) => void,
+): Promise<void> {
+	await expect.poll(() => text(page)).not.toBe(before.text);
+	want(await text(page));
+	// The schedule of the changed text, not the one before it.
+	await resultAfter(page, before.revision);
+	await engineIdle(page);
+	expect(
+		await hook(page, (h) => {
+			const r = h.result();
+			return r ? [r.ok, ...r.messages.filter((m) => m.level === 'error').map((m) => m.text)] : null;
+		}),
+	).toEqual([true]);
+	await new Rig(page, info).undoNewest();
+	await expect.poll(() => text(page)).toBe(before.text);
+	await engineIdle(page);
+}
+
+/** The text and its schedule's revision, read before a change. */
+const state = async (page: Page): Promise<{ text: string; revision: number }> => ({
+	text: await text(page),
+	revision: await resultRevision(page),
+});
+
+test('the type of a link is chosen in the link and written where TaskJuggler reads it', async ({
+	page,
+}, info) => {
+	await open(page, info);
+	const panel = await select(page, info, 'API');
+	await openSettings(panel, 'waitsFor');
+	await panel.getByRole('button', { name: T.dependency.options('Design') }).click();
+	const type = panel.getByTestId('link-type');
+	await expect(type).toHaveValue('finish-start');
+	await expect(type.locator('option[value="start-finish"]')).toHaveAttribute('disabled', '');
+	await shot(page, info, 'link-type');
+	const before = await state(page);
+	await type.selectOption('start-start');
+	await expect(panel.getByTestId('link-type')).toHaveValue('start-start');
+	await shot(page, info, 'link-type-changed');
+	await axe(page);
+	await written(page, info, before, (now) => expect(now).toContain('depends !design { onstart }'));
+});

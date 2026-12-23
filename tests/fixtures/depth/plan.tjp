@@ -1,0 +1,40 @@
+# Feature: depth - the controls of release 6 (tests/e2e/depth.spec.ts): a group with a limit, custom
+# fields of each type for tasks and one for people, and a chain of tasks with people on them.
+# SPDX-License-Identifier: GPL-2.0-or-later
+project depth "Depth" 2026-03-02 +4m {
+  timezone "UTC"
+  now 2026-03-02
+  extend task {
+    text Customer "Customer"
+    number Points "Story points"
+    date Review "Review date"
+    reference Spec "Specification"
+  }
+  extend resource {
+    text Phone "Phone"
+  }
+}
+
+resource team "Team" {
+  limits { weeklymax 30h }
+  resource ana "Ana"
+  resource ben "Ben"
+}
+resource cy "Cy"
+
+task build "Build" {
+  task design "Design" {
+    effort 3d
+    allocate ana
+  }
+  task api "API" {
+    effort 5d
+    allocate ben
+    depends !design
+  }
+  task docs "Docs" {
+    effort 2d
+    allocate cy
+    depends !api
+  }
+}
