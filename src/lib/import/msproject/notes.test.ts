@@ -272,11 +272,22 @@ describe('notes', () => {
 });
 
 it('keeps text TaskJuggler would read as its own from being that', () => {
+	const leave = planOf(
+		importText(
+			file([task('A')], {
+				head: [['CalendarUID', 1]],
+				calendars: [[...usual, exception(at(9), at(9), off)]],
+				people: [person(1, [['EmailAddress', '$(X)@example.org']])],
+			}).replace('>Change<', '>Off ${sum} \\\\<'),
+		),
+	);
 	const text = planOf(
 		importText(
 			file([task('Pay ${sum} "now" \\', [['Notes', 'a </nowiki> [b] $(HOME)\r\n\r\n* c\u0000']])]),
 		),
 	);
 	expect(text).toContain('task pay_sum_now "Pay $ {sum} \\"now\\" \\ " {');
+	expect(leave).toContain('leaves holiday "Off $ {sum} \\\\ " 2026-03-09');
+	expect(leave).toContain('email "$ (X)@example.org"');
 	expect(text).toContain('note "<nowiki>a < /nowiki> [b] $ (HOME)\n\n* c</nowiki>"');
 });

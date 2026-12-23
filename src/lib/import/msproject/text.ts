@@ -18,9 +18,11 @@ const harmless = (s: string): string =>
 /** A name: one line, as new-plan.ts `cleanPlanName` makes it. */
 export const clean = (s: string): string => harmless(s).replace(/\s+/g, ' ').trim();
 
-/** A string literal. A backslash at the end would hide the closing quote, so a space follows it. */
+/** A name as a value that prints: a backslash at the end would hide the closing quote, so a space follows. */
+export const printable = (s: string): string => harmless(s.endsWith('\\') ? `${s} ` : s);
+
 export function quoted(s: string): string {
-	const r = printString(s.endsWith('\\') ? `${s} ` : s);
+	const r = printString(printable(s));
 	if (!r.ok) throw new Error(`import: ${r.error.code}`);
 	return r.value;
 }

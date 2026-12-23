@@ -7,6 +7,7 @@
 import { minutesOf, without, type WorkCalendar } from './calendar';
 import { DAY } from './fields';
 import type { Notes } from './notes';
+import { clean } from './text';
 import { weekdayOf } from './repeats';
 import type { MspException, Wall } from './types';
 
@@ -60,15 +61,16 @@ export function leavesOf(
 	for (const e of exceptionsOf(calendar, all)) {
 		const [from, to] = [Math.max(first, e.from), Math.min(last, e.to)];
 		if (from > to) continue;
+		const name = clean(e.name);
 		const usual = (day: number) => calendar.week[weekdayOf(day)] ?? [];
 		const short = to - from < 14;
 		if (e.hours.length === 0) {
 			let used = !short;
 			for (let d = from; short && d <= to; d++) used ||= usual(d).length > 0 && !isOff(d);
-			if (used) add(e.name, from * DAY, (to + 1) * DAY);
+			if (used) add(name, from * DAY, (to + 1) * DAY);
 			continue;
 		}
-		const label = [calendar.name, e.name].filter((s) => s !== '').join(': ');
+		const label = [clean(calendar.name), name].filter((s) => s !== '').join(': ');
 		if (to - from >= MAX_CHANGED) {
 			notes.add('changed-hours', label);
 			continue;
@@ -76,7 +78,7 @@ export function leavesOf(
 		let more = false;
 		for (let d = from; d <= to; d++) {
 			const off = isOff(d) ? [] : without(usual(d), e.hours);
-			for (const [a, b] of off) add(e.name, d * DAY + a, d * DAY + b);
+			for (const [a, b] of off) add(name, d * DAY + a, d * DAY + b);
 			more ||= minutesOf(without(e.hours, usual(d))) > 0;
 		}
 		if (more) notes.add('extra-working-time', label);

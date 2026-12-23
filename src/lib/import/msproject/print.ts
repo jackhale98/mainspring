@@ -14,7 +14,7 @@ import { sameHours } from './calendar';
 import { DAY, dayOf } from './fields';
 import type { Item, Link, Person } from './model';
 import type { Off } from './leaves';
-import { noteText, quoted } from './text';
+import { clean, noteText, printable, quoted } from './text';
 import type { Hours, Wall } from './types';
 
 export interface Head {
@@ -68,7 +68,7 @@ const leaveList = (type: Leave['type'], list: readonly Off[]): string =>
 		printLeaves(
 			list.map(({ name, from, to }) => ({
 				type,
-				name: name === '' ? null : sureName(name),
+				name: name === '' ? null : printable(name),
 				interval: {
 					start: { kind: 'date', date: tjDate(from) },
 					end:
@@ -79,8 +79,6 @@ const leaveList = (type: Leave['type'], list: readonly Off[]): string =>
 			})),
 		),
 	);
-/** `printLeaves` quotes it. */
-const sureName = (name: string): string => (name.endsWith('\\') ? `${name} ` : name);
 
 /** Ids that would read as a word of the language where they stand are none: TaskJuggler tells them apart. */
 const block = (head: string, body: readonly string[], indent = ''): string[] =>
@@ -121,7 +119,7 @@ export function personText(p: Person, t: Texts): string[] {
 	const leaves = t.leaves(p);
 	const own = p.calendar.week.some((h, d) => !sameHours(h, t.week[d] ?? []));
 	return block(`resource ${p.id} ${quoted(p.name)}`, [
-		...(from.email === '' ? [] : [`email ${quoted(from.email.replace(/\s+/g, ' '))}`]),
+		...(from.email === '' ? [] : [`email ${quoted(clean(from.email))}`]),
 		...(p.efficiency === 1 ? [] : [`efficiency ${plainDecimal(p.efficiency)}`]),
 		...(from.rate === null || from.rate <= 0 || from.rate > 1e9
 			? []
