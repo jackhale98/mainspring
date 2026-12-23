@@ -65,8 +65,10 @@ import zlib from 'node:zlib';
  * (edits per scenario, the switcher, the variance).
  * Raised from 915,000 to 930,000 (2026-12-23; phase-5.md decision 10): named baselines and what-if scenarios measured
  * 922,040 (their file, the edits that rename and delete a scenario, their lists in the settings).
+ * Raised from 930,000 to 935,000 (2026-12-23; phase-5.md decision 10): the details of People and Workload measured
+ * 930,759 (the Team list's row, the cell details in the grid, the legend with the thresholds).
  */
-export const TOTAL_CAP = 930_000;
+export const TOTAL_CAP = 935_000;
 /**
  * Raised from 360,000 and 470,000 by the user (2026-12-23): scenarios measured 363,219 and 476,463. The edits per
  * scenario and the scenario on screen are part of every edit and every view, so they are in the first load.
@@ -81,9 +83,10 @@ export const TEXT_FIRST_CAP = 480_000;
  * from growing unseen. Raised to 104,000 (2026-12-22): 101,474 with the record of work, which the lanes
  * open and the Work view shares. Raised to 110,000 (2026-12-23): 107,256 with the details' own copy, which the
  * first load had before, and the table of people that shares its rows with the lanes. Raised to 111,000
- * (2026-12-23): 110,269 with the cell details in the panel or under their row.
+ * (2026-12-23): 110,269 with the cell details in the panel or under their row. Raised to 116,000 (2026-12-23):
+ * 114,840 with the phone's Team list, the weeks beside a name and the new person's details.
  */
-export const PEOPLE_VIEWS_CAP = 111_000;
+export const PEOPLE_VIEWS_CAP = 116_000;
 /**
  * Lazy chunks with their own cap, by file name (Rollup names a chunk after its entry module, and
  * a chunk two views share after one of its modules). `lazy: true` marks a chunk no first load may
