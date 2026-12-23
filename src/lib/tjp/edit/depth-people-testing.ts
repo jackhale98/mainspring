@@ -14,6 +14,8 @@ const on = (list: string, id = 'a'): string =>
 	`task ${id} "T" {\n  effort 3d\n  allocate ${list}\n}\n`;
 const item = (name: string, was: string, want: string): Edited =>
 	edit(name, PLAN + on(was), swap(), [[`allocate ${was}`, `allocate ${want}`]]);
+const CAPPED =
+	'task a "A" {\n  effort 12h\n  limits { dailymax 4h { resources ana } }\n  allocate ana\n}\n';
 const TEAM = 'resource team "Team" {\n  resource di "Di"\n}\n';
 
 export const SWAPS: readonly Edited[] = [
@@ -103,10 +105,47 @@ export const SWAPS: readonly Edited[] = [
 	),
 	edit(
 		'what names them otherwise stays',
-		`${PLAN}task a "A" {\n  responsible ana\n  effort 3d\n  limits { dailymax 4h { resources ana } }\n  allocate ana\n}\n`,
+		`${PLAN}task a "A" {\n  responsible ana\n  effort 3d\n  allocate ana\n}\n`,
 		swap(),
 		[['  allocate ana', '  allocate bo']],
 	),
+	edit(
+		'their share of the task goes with it',
+		PLAN + CAPPED,
+		swap(),
+		[
+			['resources ana', 'resources bo'],
+			['allocate ana', 'allocate bo'],
+		],
+		{
+			a: '01-05 09:00 > 01-07 13:00 | bo 01-05 4h, bo 01-06 4h, bo 01-07 4h',
+		},
+	),
+	edit(
+		'a limit of the group, for two people',
+		`${PLAN}task g "G" {\n  limits { weeklymax 20h { resources ana, cy } dailymax 6h { resources cy, ana, bo } }\n  ${TASK}}\n`,
+		swap(),
+		[
+			['20h { resources ana, cy', '20h { resources bo, cy'],
+			['resources cy, ana, bo', 'resources cy, bo'],
+			['allocate ana', 'allocate bo'],
+		],
+	),
+	edit(
+		'a limit of a task where the other was already',
+		PLAN + CAPPED.replace('allocate ana', 'allocate ana, bo'),
+		swap(),
+		[['allocate ana, bo', 'allocate bo']],
+	),
+	edit(
+		'a limit of another task',
+		`${PLAN}${TASK}task b "B" { limits { dailymax 4h { resources ana } } }\n`,
+		swap(),
+		[['  allocate ana', '  allocate bo']],
+	),
+	edit('a group, which a limit cannot name', PLAN + TEAM + CAPPED, swap('ana', 'team'), [
+		['allocate ana', 'allocate team'],
+	]),
 	edit('a group in their place', PLAN + TEAM + TASK, swap('ana', 'team'), [
 		['  allocate ana', '  allocate team'],
 	]),
