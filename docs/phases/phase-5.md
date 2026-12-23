@@ -121,6 +121,25 @@ Done when:
 2. An edit made while Actual is shown leaves every date of the baseline as it was.
 3. A plan with one scenario looks as it does today: no switcher.
 
+### Release 5b: Named baselines and what-if (ADR-0026)
+
+Added on 2026-12-23 at the user's request, before release 6's controls.
+
+- Any number of baselines, each with a name. A baseline is a snapshot of every task's dates and effort, kept beside the plan in
+  `plan.baselines.tji`. Nothing done later moves it, and it costs no scheduling time.
+- Scenarios for what-if: new, with a name, below the one on screen; rename; delete.
+- "Compare with" a baseline or another scenario: thin bars under the tasks, the days each task moved beside its bar, and the Variance.
+
+Done when:
+
+1. After any edit, and after a new task, link or assignment, every date of a baseline is as it was. Setting one starts no run.
+2. The Variance has every task whose dates differ from what is compared with, the tasks added and removed since, and no other.
+3. A task that the app moves or whose id it changes is still found in every baseline; one Undo takes back both.
+4. A baseline comes along through a reload, a folder, a commit and a pull, and an export.
+5. A new scenario starts with the dates of the one it is made from; deleting it leaves the plan's text as it was before, and
+   native `tj3` accepts both.
+6. A plan with neither looks as it did, and a plan from release 5 with "Actual" works as it did.
+
 ### Release 6: Depth
 
 - Alternatives, the way to choose among them, persistent and mandatory people; limits, also as caps in the workload;
@@ -134,7 +153,7 @@ that matches native output.
 ### 3.1 In
 
 The six releases and 4a, and ADR-0022 (board and My work), ADR-0023 (tracking, scenarios, schema v4) and ADR-0024 (ask for updates) and ADR-0025 (the desktop layout). ADR-0021 is accepted
-with the details of 5.2. The next free ADR number is 0026.
+with the details of 5.2. The next free ADR number is 0027.
 
 ### 3.2 Already there, so not built again
 
@@ -497,6 +516,9 @@ Every UI task ships unit tests, an e2e spec and phone screenshots with it.
 | T14 | `shownScenario` in every view, no visible change | `ui-builder` | the callers of `finishScenario` | T11 |
 | T15 | `addScenario`, `scenario` on `setAttr` and `removeAttr` | `grammar-specialist`; `reviewer` | `src/lib/tjp/edit/{scenarios,task-attrs,task-attrs-timing}.ts` | T11 contract |
 | T16 | Switcher, Start tracking, ghosts, compare list | `ui-builder` | `src/lib/schedule/scenarios.ts`, `components/scenarios/`, `lib/gantt/{model,preview}.ts` | T14, T15 |
+| T28 | `deleteScenario`, `renameScenario` | `grammar-specialist`; `reviewer` | `src/lib/tjp/edit/scenarios-manage.ts` | T15 |
+| T29 | Baselines: the file's format, snapshot, compare, intents, ids that follow a move | Main session; `reviewer` | `src/lib/baselines/`, `src/lib/tjp/edit/baselines.ts` | T16 |
+| T30 | Compare with, set and manage baselines and scenarios, days on the bars | Main session; `reviewer` | `src/components/scenarios/`, `src/lib/state/`, `src/lib/gantt/` | T28, T29 |
 | T17 | Allocation, limit, shift and link-end intents | `grammar-specialist`; `reviewer` | `src/lib/tjp/edit/{allocation-options,limits,shifts,deps-links}.ts` | T11 contract |
 | T18 | Their controls, caps in the workload, custom fields, placeholders | `ui-builder` | `components/inspector/`, `components/workload/`, `lib/inspector/rows.ts` | T17, T8 |
 | T19 | E2E, fidelity families, two-device case with links | `test-writer` | `tests/` | With each release |
@@ -517,6 +539,7 @@ At most three tracks. An interface is merged before its consumers start.
 | 4d | T26, then T27 | | T13 finished | **Release 4d**, after each step |
 | 4a | T23, then T24 and T25 | | T27 finished | **Release 4a** after T25 |
 | 5 | T14, T16 | | T17 | **Release 5** after T16 |
+| 5b | T29, then T30 | | T28 (T17 goes on beside it) | **Release 5b** after T30 |
 | 6 | T18 | | fixes | **Release 6** after T18, then the gate |
 
 - The board and issues come first because they need no engine change: `complete`, dates and `now` are in schema v3.

@@ -27,7 +27,7 @@ Extends ADR-0002, ADR-0007 and ADR-0014. Related: ADR-0022.
    Of the scenarios below the tracking scenario, only those with none below them inherit bookings, each from the one above it.
 5. **A limit has the interval TaskJuggler counts in,** moved to midnight, the week's start or the first of the month. It may
    start before the plan. A cap drawn from it then starts over when the scheduler's does.
-6. **The baseline is the plan as it stands** (decision 7). Later changes go to a scenario "Actual" below it.
+6. (Replaced by ADR-0026: baselines are snapshots.) **The baseline is the plan as it stands** (decision 7). Later changes go to a scenario "Actual" below it.
 7. **The app never writes `trackingscenario`** (decision 8). It would move all past work without bookings to after today.
    A plan that has one is respected.
 8. **The goldens are recorded once for v4** (decision 9), on Ruby 3.4.1, after a script has shown that every v3 field,
