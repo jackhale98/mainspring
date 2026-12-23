@@ -81,9 +81,7 @@ describe('release 6: any edit of a random plan', () => {
 					expect(asked(after, intent)).toEqual({ alternatives, select, persistent, mandatory });
 				}
 				const again = applyIntent(after.snap, after.index, intent);
-				// A person on the team's shift for the same days, which TaskJuggler refuses, still is.
-				const left = again.status === 'refused' && again.reason === 'inherited';
-				if (intent.type !== 'addShift' && !left) expect(again.status).toBe('noop');
+				if (intent.type !== 'addShift') expect(again.status).toBe('noop');
 			}),
 			{
 				numRuns: Number(process.env['FC_RUNS'] ?? 2000),

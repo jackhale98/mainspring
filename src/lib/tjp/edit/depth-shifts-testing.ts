@@ -237,6 +237,18 @@ export const SHIFTS_REFUSED: readonly Refusal[] = [
 	),
 	no("off the team's", 'inherited', TEAMS, off('early', '2026-01-05', '2026-01-07')),
 	no(
+		"off the team's and an own one",
+		'inherited',
+		TEAMS.replace('"Ana"', '"Ana" { shifts early 2026-02-02 +1w }'),
+		off('early', '2026-01-05', '2026-02-09'),
+	),
+	no(
+		"off a list that overwrote a scenario's above it",
+		'conflicting-attribute',
+		`${SCENARIOS}${EARLY}${LATE}resource ana "Ana" {\n  act:shifts late 2026-01-05 +1d\n  shifts early 2026-01-07 +1d\n}\n${WORK}`,
+		off('early', '2026-01-07', '2026-01-08'),
+	),
+	no(
 		"off a scenario's",
 		'conflicting-attribute',
 		on('late 2026-01-05 - 2026-01-07', '  act:shifts early 2026-01-12 +1w\n').replace(

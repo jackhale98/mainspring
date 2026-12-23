@@ -15,8 +15,8 @@
  *   `unknown-target` for a shift that is not declared above the list.
  * - **`removeShift`** takes the person off that shift from `start` to `end`: an assignment inside goes,
  *   one over an edge is trimmed, one around it becomes two, in one list or in a statement each.
- *   `inherited` when it is the group's,
- *   `conflicting-attribute` when it is only another scenario's.
+ *   `inherited` when some of that time is the group's, `conflicting-attribute` when it is only another
+ *   scenario's, or when a statement that goes had overwritten another scenario's above it.
  * - Dates may lie outside the project: TaskJuggler takes them, and they do nothing.
  * - `shift` for `shifts` in a resource is TaskJuggler's old spelling, read and extended as it is.
  *
@@ -50,7 +50,7 @@ import {
 	type Placement,
 } from './layout';
 import { checkBodyMacros } from './lists';
-import { hasComment, insertOwn, reading } from './opaque-body';
+import { hasComment, insertOwn, reading, uncovered } from './opaque-body';
 import { projectOf } from './project';
 import {
 	fileOf,
@@ -270,7 +270,12 @@ export function planRemoveShift(ctx: EditContext, intent: IntentOf<'removeShift'
 	const { sym, start, end } = a;
 	const { index } = ctx;
 	const over = (i: Item): boolean => i.shift === intent.shift && i.start < end && start < i.end;
+	const team = allItems(ctx, fromGroups(ctx, sym));
+	if (isRefused(team)) return team;
+	const theirs = team.filter(over).map((i) => i.at);
+	if (theirs.length > 0) return refused('inherited', theirs);
 	const sites = ownSites(index, sym.attrs, KEYWORDS);
+	const removed: SourceRange[] = [];
 	const ops: EditOp[] = [];
 	/** The same with a statement for each shift. */
 	const apart: EditOp[] = [];
@@ -291,6 +296,7 @@ export function planRemoveShift(ctx: EditContext, intent: IntentOf<'removeShift'
 			if (parts.length === 0) gone.push(n);
 			else if (over(i)) ops.push(replaceSpan(file, i.at, parts.join(', ')));
 		}
+		if (left.length === 0) removed.push(statement);
 		const comment = hasComment(ctx, statement);
 		commented ||= comment;
 		const head = text.slice(statement.from, items[0]?.at.from);
@@ -315,20 +321,20 @@ export function planRemoveShift(ctx: EditContext, intent: IntentOf<'removeShift'
 		);
 	}
 	const statements = sites.map((s) => s.statement);
-	if (ops.length > 0)
+	const others = otherScenarioSites(index, sym.attrs, KEYWORDS);
+	if (ops.length > 0) {
+		const left = statements.filter((s) => !removed.includes(s));
+		const shown = uncovered(ctx, others, removed, left);
+		if (shown.length > 0) return refused('conflicting-attribute', shown);
 		return inOrder(ctx, subtree(index, 'resource', sym.id), [
 			reading(ops, statements),
 			...(commented ? [] : [reading(apart, statements)]),
 		]);
-	for (const [reason, list] of [
-		['inherited', fromGroups(ctx, sym)],
-		['conflicting-attribute', otherScenarioSites(index, sym.attrs, KEYWORDS)],
-	] as const) {
-		const items = allItems(ctx, list);
-		if (isRefused(items)) return items;
-		const at = items.filter(over).map((i) => i.at);
-		if (at.length > 0) return refused(reason, at);
 	}
+	const items = allItems(ctx, others);
+	if (isRefused(items)) return items;
+	const at = items.filter(over).map((i) => i.at);
+	if (at.length > 0) return refused('conflicting-attribute', at);
 	return noop('not-present');
 }
 

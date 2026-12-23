@@ -138,6 +138,12 @@ export const LIMITED: readonly Edited[] = [
 		},
 	),
 	limited(
+		"the last gone above a scenario's, which held already",
+		`${SCENARIOS}resource ana "Ana" {\n  limits { dailymax 4h }\n  act:limits { dailymax 2h }\n}\n${TASK}`,
+		limit('ana', 'dailymax', null),
+		['  limits { dailymax 4h }\n', ''],
+	),
+	limited(
 		'one of two gone',
 		person('  limits { dailymax 4h weeklymax 10h }\n'),
 		limit('ana', 'dailymax', null),
@@ -229,6 +235,24 @@ export const LIMITS_REFUSED: readonly Refusal[] = [
 		'unsupported-form',
 		TEAM(' {\n    limits {\n      # mornings\n      weeklymax 10h\n    }\n  }'),
 		limit('ana', 'weeklymax', null),
+	),
+	no(
+		'a comment inside the value to change',
+		'unsupported-form',
+		person('  limits { dailymax /* mornings */ 4h }\n'),
+		limit('ana', 'dailymax', '6h'),
+	),
+	no(
+		'a comment inside one of two to remove',
+		'unsupported-form',
+		person('  limits { dailymax /* mornings */ 4h weeklymax 20h }\n'),
+		limit('ana', 'dailymax', null),
+	),
+	no(
+		"the last one, which overwrote a scenario's above it",
+		'conflicting-attribute',
+		`${SCENARIOS}resource ana "Ana" {\n  act:limits { dailymax 2h }\n${FOUR}}\n${TASK}`,
+		limit('ana', 'dailymax', null),
 	),
 	no(
 		'a macro in the limits',

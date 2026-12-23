@@ -11,15 +11,20 @@
  *   `precedes` makes it.
  *
  * So finish-to-start and start-to-start are `depends`, and finish-to-finish is written in the
- * **predecessor**, which TaskJuggler then plans backwards from the successor's end: as late as
- * possible, and never moving the successor. When it does not fit before that end, the plan does not
- * schedule; only the schedule can tell. Start-to-finish does not exist: `unsupported-form`.
+ * **predecessor**, which TaskJuggler then plans backwards from the successor's end, as late as
+ * possible. The successor no longer waits for it: without its `depends` it moves to its next anchor, a
+ * date or another link, or else to the project start. Where the predecessor then does not fit before
+ * the successor's end, the plan does not schedule; mostly only the schedule can tell. Start-to-finish
+ * does not exist: `unsupported-form`.
  *
  * - The same statement keeps its item, and only `onstart` or `onend` changes. Between start and
  *   finish-to-finish the item moves to the other task, with its gap. A `precedes b` that is
  *   finish-to-start already stays.
- * - `conflicting-attribute` for a predecessor with an `end` or `scheduling asap` of its own, which would
- *   win over the link; and where the result is an error TaskJuggler gives for the text alone: a
+ * - `conflicting-attribute` for a finish-to-finish from a predecessor with an `end` or `scheduling asap`
+ *   of its own, or fixed by its own `start` (a milestone, or no size), which would win over the link; a
+ *   `start` of its group does not. Also to a successor without a length that keeps no anchor: it would
+ *   end at the project start, before which nothing fits.
+ * - `conflicting-attribute` where the result is an error TaskJuggler gives for the text alone: a
  *   direction, a link twice, a task with a start, an end and a size, or with recorded work planned
  *   backwards, one that waits on itself (dep-anchors.ts). `cycle` for a new loop, also of tasks that
  *   each wait for the other's dates (dep-waits.ts).
@@ -34,7 +39,7 @@
  */
 import type { SyntaxNode } from '@lezer/common';
 import type { TjpFile } from '../document';
-import { lastSite, type DependencySite, type TaskId } from '../index';
+import { lastSite, type DependencySite, type SymbolIndex, type TaskId } from '../index';
 import { statementsIn } from '../tree';
 import { addHandlers } from './apply';
 import { planned } from './bookings-direction';
@@ -140,6 +145,9 @@ function move(ctx: EditContext, { dep, file, node }: Item, end: 'onstart' | 'one
 	return isRefused(gone) ? gone : [...gone, ...added.ops];
 }
 
+const scenariosOf = ({ index }: EditContext): string[] =>
+	index.scenarios.length > 0 ? index.scenarios.map((s) => s.id) : [topScenario(index)];
+
 const twice = (list: TaskState['depends']): boolean =>
 	new Set(list.map((d) => d.target)).size < list.length;
 
@@ -161,12 +169,24 @@ function wrong(ctx: EditContext, id: TaskId, scenario: string, st: TaskState): b
 	);
 }
 
+type States = ReturnType<typeof stateReader>;
+
+/** Whether a task and all below it have no length and nothing to wait for (module comment). */
+function endsAtProjectStart(index: SymbolIndex, state: States, id: TaskId): boolean {
+	const sym = index.tasks.get(id);
+	const st = state(id).state;
+	if (!sym || !st.forward || st.start || st.end || st.booking) return false;
+	if (st.depends.length > 0 || st.precedes.length > 0 || (st.sizing && !st.milestone)) return false;
+	return sym.children.every((c) => endsAtProjectStart(index, state, c));
+}
+
 /** The errors of the module comment that the edit brings in. */
 function check(
 	ctx: EditContext,
 	ops: readonly EditOp[],
-	ends: readonly TaskId[],
+	ends: readonly [succ: TaskId, pred: TaskId],
 	at: readonly SourceRange[],
+	finish: boolean,
 ): Refused | null {
 	const edited = afterEdit(ctx, ops, (id) => id);
 	const now: EditContext = { ws: edited.snap, index: edited.index, opts: ctx.opts };
@@ -175,8 +195,7 @@ function check(
 		if ((l.loop && !was.get(sc)?.loop) || (l.cycle && !was.get(sc)?.cycle))
 			return refused('cycle', at);
 	const ids = [...new Set(ends.flatMap((id) => subtree(ctx.index, 'task', id)))];
-	const { scenarios } = ctx.index;
-	for (const sc of scenarios.length > 0 ? scenarios.map((s) => s.id) : [topScenario(ctx.index)]) {
+	for (const sc of scenariosOf(ctx)) {
 		if (waitsForItself(now, sc, ends) && !waitsForItself(ctx, sc, ends))
 			return refused('cycle', at);
 		const before = stateReader(ctx.ws, ctx.index, sc);
@@ -184,6 +203,14 @@ function check(
 		for (const id of ids)
 			if (wrong(now, id, sc, after(id).state) && !wrong(ctx, id, sc, before(id).state))
 				return refused('conflicting-attribute', [ctx.index.tasks.get(id)?.decl.header ?? at[0]!]);
+		// A `start` of a group holds for what is in it.
+		const groups = [...now.index.tasks.keys()].filter((id) => isAncestor(now.index, id, ends[0]));
+		if (
+			finish &&
+			endsAtProjectStart(now.index, after, ends[0]) &&
+			!groups.some((id) => after(id).state.start)
+		)
+			return refused('conflicting-attribute', at.slice(0, 1));
 	}
 	return checkAnchors(
 		ctx,
@@ -232,9 +259,14 @@ export function planSetLinkEnds(ctx: EditContext, intent: IntentOf<'setLinkEnds'
 	const from = depends && !onEnd ? 'start' : 'end';
 	if (from === intent.from && finish === (!depends && onEnd)) return noop('already-set');
 	if (finish) {
+		const byStart = scenariosOf(ctx).some((sc) => {
+			const st = stateReader(ws, index, sc)(pred.id).state;
+			return st.start && pred.children.length === 0 && (st.milestone || !st.sizing);
+		});
 		const fixed = pred.attrs.filter(
 			(a) =>
 				a.keyword === 'end' ||
+				(byStart && a.keyword === 'start') ||
 				(a.keyword === 'scheduling' &&
 					a.parsed?.kind === 'scheduling' &&
 					a.parsed.value === 'asap'),
@@ -258,7 +290,7 @@ export function planSetLinkEnds(ctx: EditContext, intent: IntentOf<'setLinkEnds'
 	} else if (finish) ops = bind(item, 'onend', false);
 	else ops = bind(item, intent.from === 'start' ? 'onstart' : 'onend', intent.from === 'end');
 	if (isRefused(ops)) return ops;
-	return check(ctx, ops, [succ.id, pred.id], heads) ?? ops;
+	return check(ctx, ops, [succ.id, pred.id], heads, finish) ?? ops;
 }
 
 addHandlers({ setLinkEnds: { plan: planSetLinkEnds } });

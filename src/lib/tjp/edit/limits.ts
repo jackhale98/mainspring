@@ -19,7 +19,9 @@
  * - The value is a working duration, at least one time step (`1d` is the plan's daily hours):
  *   `invalid-value` otherwise, and for a name that is no limit.
  * - `inherited` to remove a limit that comes from the group or the plan; `conflicting-attribute` where
- *   a group has limits for another scenario, which a first own statement would overwrite.
+ *   a group has limits for another scenario, which a first own statement would overwrite, and where the
+ *   statement that goes had overwritten another scenario's above it, which would then hold.
+ * - `unsupported-form` for a comment inside what is replaced or removed.
  *
  * `limitsOf` reads them for a view. Lazy: importing this module registers the intent.
  */
@@ -31,7 +33,7 @@ import { printValue, type TypedValue } from '../values';
 import { addHandlers } from './apply';
 import { fileText, insertStatement, removeStatements, replaceValue } from './layout';
 import { checkBodyMacros } from './lists';
-import { childBefore, hasComment, insertOwn, readable, reading } from './opaque-body';
+import { childBefore, hasComment, insertOwn, readable, reading, uncovered } from './opaque-body';
 import {
 	fileOf,
 	inheritedSites,
@@ -196,6 +198,8 @@ function remove(
 	if (gone.length < list.length || (comment && !up && all.length === 1)) {
 		const file = fileOf(ctx, last);
 		if (isRefused(file)) return file;
+		const lost = gone.map((e) => e.at).filter((r) => hasComment(ctx, r));
+		if (lost.length > 0) return refused('unsupported-form', lost);
 		return reading(
 			removeStatements(
 				file,
@@ -206,6 +210,8 @@ function remove(
 	}
 	// An empty block would still say "no limits", so a comment in it cannot stay.
 	if (comment) return refused('unsupported-form', all);
+	const others = uncovered(ctx, otherScenarioSites(ctx.index, sym.attrs, 'limits'), all, []);
+	if (others.length > 0) return refused('conflicting-attribute', others);
 	const ops = removeSites(ctx, own);
 	return isRefused(ops) ? ops : reading(ops, all);
 }
@@ -260,6 +266,7 @@ export function planSetLimit(ctx: EditContext, intent: IntentOf<'setLimit'>): In
 	const named = list.filter((e) => e.limit === limit);
 	const set = named.filter((e) => !e.options).pop();
 	if (set) {
+		if (hasComment(ctx, set.valueAt)) return refused('unsupported-form', [set.at]);
 		const op = replaceValue(file, set.valueAt, v);
 		return 'status' in op ? op : reading([op], [last]);
 	}

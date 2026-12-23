@@ -9,6 +9,7 @@
  *   neither once a task has subtasks, nor `shifts` once a resource has members (`checkContainer`), and
  *   a member takes its group's when it is declared; so it goes above the first child. It also goes
  *   above the first statement of another scenario, which a plain one read later would overwrite.
+ * - `uncovered`: taking that later plain one away makes the other scenario's hold.
  */
 import type { SyntaxNode } from '@lezer/common';
 import type { AttrSite, PropertyKind, ResourceSymbol, SourceRange, TaskSymbol } from '../index';
@@ -45,6 +46,19 @@ export const reading = (ops: readonly EditOp[], sites: readonly SourceRange[]): 
 /** Whether a range of text holds a comment. */
 export const hasComment = (ctx: EditContext, at: SourceRange): boolean =>
 	/#|\/[/*]/.test(ctx.ws.files.get(at.file)?.text.sliceString(at.from, at.to) ?? '');
+
+/** The statements of another scenario that would hold once `gone` go and `left` stay. */
+export const uncovered = (
+	ctx: EditContext,
+	others: readonly AttrSite[],
+	gone: readonly SourceRange[],
+	left: readonly SourceRange[],
+): SourceRange[] =>
+	others
+		.map((s) => s.statement)
+		.filter(
+			(s) => gone.some((g) => readBefore(ctx, s, g)) && !left.some((l) => readBefore(ctx, s, l)),
+		);
 
 /** The first of `sym`'s children read before `at`, or null. */
 export function childBefore(

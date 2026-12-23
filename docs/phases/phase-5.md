@@ -507,7 +507,7 @@ export interface CustomDecl { id: string; name: string; type: CustomValue['type'
 | { type: 'setLimit'; of: PropertyKind; id: string; limit: string; value: string | null }
 | { type: 'addShift'; id: string; name: string; hours: ReadonlyArray<readonly [Weekday, ReadonlyArray<readonly [string, string]>]> }
 | { type: 'assignShift' | 'removeShift'; resource: ResourceId; shift: string; start: string; end: string }
-| { type: 'setLinkEnds'; task: TaskId; target: TaskId; from: 'start' | 'end' }
+| { type: 'setLinkEnds'; task: TaskId; target: TaskId; from: 'start' | 'end'; to?: 'start' | 'end' }
 ```
 
 - **Refusals** reuse today's reasons, plus `inherits-bookings` (a scenario below the tracking scenario) and

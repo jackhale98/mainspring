@@ -13,6 +13,9 @@ const ends = (
 	task = 'b',
 	target = 'a',
 ): IntentOf<'setLinkEnds'> => ({ type: 'setLinkEnds', task, target, from, ...(to ? { to } : {}) });
+const WORKING = 'task a "A" {\n  effort 3d\n  allocate ana\n}\n';
+/** `a`, then `b` without a length. */
+const point = (y: string): string => `${HEADER}${RES}${WORKING}task b "B" {${y}\n  depends !a\n}\n`;
 const D = '\n  depends !a';
 const LATER = '\n  start 2026-01-19';
 const FF = '\n  precedes !b { onend gapduration 1d }';
@@ -56,6 +59,32 @@ export const LINKS: readonly Edited[] = [
 		{
 			a: '01-15 09:00 > 01-19 17:00 | ana 01-15 8h, ana 01-16 8h, ana 01-19 8h',
 			b: '01-19 09:00 > 01-20 17:00 | bo 01-19 8h, bo 01-20 8h',
+		},
+	),
+	edit(
+		"finish to finish, with a milestone that has its group's start",
+		`${HEADER}${RES}${WORKING}task g "G" {\n  start 2026-01-19\n  task b "B" {\n    milestone\n    depends a\n  }\n}\n`,
+		ends('end', 'end', 'g.b'),
+		[
+			['allocate ana', 'precedes g.b { onend }\n  allocate ana'],
+			['    depends a\n', ''],
+		],
+		{
+			a: '01-14 09:00 > 01-16 17:00 | ana 01-14 8h, ana 01-15 8h, ana 01-16 8h',
+			'g.b': '01-19 00:00 > 01-19 00:00 | ',
+		},
+	),
+	edit(
+		'finish to finish, from a milestone in a group with a start',
+		`${HEADER}${RES}task g "G" {\n  start 2026-01-06\n  task a "A" {\n    milestone\n  }\n}\ntask b "B" {\n  effort 3d\n  allocate bo\n  depends g.a\n}\n`,
+		ends('end', 'end', 'b', 'g.a'),
+		[
+			['milestone\n', 'milestone\n    precedes b { onend }\n'],
+			['  depends g.a\n', ''],
+		],
+		{
+			'g.a': '01-07 17:00 > 01-07 17:00 | ',
+			b: '01-05 09:00 > 01-07 17:00 | bo 01-05 8h, bo 01-06 8h, bo 01-07 8h',
 		},
 	),
 	edit(
@@ -124,6 +153,35 @@ export const LINKS_REFUSED: readonly Refusal[] = [
 			'\n  start 2026-01-07',
 			'\n  start 2026-01-07\n  precedes !b { onend }',
 		),
+	),
+	...(
+		[
+			['a milestone', point('\n  milestone')],
+			['one without a size', point('')],
+			['a group of milestones', point('').replace('!a\n', '!a\n  task m "M" { milestone }\n')],
+		] as const
+	).map(([what, plan]) =>
+		no(
+			`a finish to finish with ${what} that waits for nothing else`,
+			'conflicting-attribute',
+			plan,
+			ends('end', 'end'),
+			by('sched_runaway', '  allocate ana', '  precedes !b { onend }\n  allocate ana', [D, '']),
+		),
+	),
+	no(
+		'a finish to finish from a milestone with a start',
+		'conflicting-attribute',
+		pair('', D).replace('effort 3d\n  allocate ana', 'milestone\n  start 2026-01-07'),
+		ends('end', 'end'),
+		by('task_succ_after', '2026-01-07', '2026-01-07\n  precedes !b { onend }', [D, '']),
+	),
+	no(
+		'a finish to finish from one with a start and no size',
+		'conflicting-attribute',
+		pair('', D).replace('effort 3d\n  allocate ana', 'start 2026-01-07'),
+		ends('end', 'end'),
+		by('impossible_end_dep', '2026-01-07', '2026-01-07\n  precedes !b { onend }', [D, '']),
 	),
 	no(
 		'a finish to finish on one the successor waits for, by another task',

@@ -6,7 +6,8 @@
  *
  * - `alternative` adds up over statements, so the last list asked for goes into the first of them and
  *   the others go. Of several `select`s the last counts. `null` is none, TaskJuggler's `minallocated`.
- * - What else the body holds stays: `shifts` and comments. A body with nothing left in it goes.
+ * - What else the body holds stays: `shifts` and comments. A body with nothing left in it goes. A
+ *   comment inside a statement that would go or be rewritten cannot stay: `unsupported-form`.
  * - TaskJuggler takes an alternative only when it is declared above the task (`resource_id_expected`):
  *   `unknown-target`. A person who is their own alternative, or one listed twice, is `invalid-value`,
  *   as is a `select` it does not know. A group is fine, for the person and as an alternative.
@@ -26,7 +27,7 @@ import { addToBody, dropFromBody } from './deps-gap';
 import { rangeKey, unprefixed } from './deps-links';
 import { fileText, replaceSpan } from './layout';
 import { checkBodyMacros } from './lists';
-import { readable, reading } from './opaque-body';
+import { hasComment, readable, reading } from './opaque-body';
 import { fileOf } from './props';
 import { errorInside } from './refuse';
 import { taskOf } from './task-attrs-checks';
@@ -166,12 +167,15 @@ export function planSetAllocation(ctx: EditContext, intent: IntentOf<'setAllocat
 
 	const { options: was, of } = body;
 	const gone: SyntaxNode[] = [];
+	const rewritten: SyntaxNode[] = [];
 	const added: string[] = [];
 	const ops: EditOp[] = [];
 	/** `keep` says `text` now; the other statements of its kind go. */
 	const settle = (stmts: readonly SyntaxNode[], keep: SyntaxNode | undefined, text: string) => {
-		if (keep) ops.push(replaceSpan(file, keep, text));
-		else added.push(text);
+		if (keep) {
+			rewritten.push(keep);
+			ops.push(replaceSpan(file, keep, text));
+		} else added.push(text);
 		gone.push(...stmts.filter((s) => s !== keep));
 	};
 	const alternatives = of('alternative');
@@ -185,6 +189,10 @@ export function planSetAllocation(ctx: EditContext, intent: IntentOf<'setAllocat
 		if (!intent[flag]) gone.push(...of(flag));
 		else if (!was[flag]) added.push(flag);
 	}
+	const comments = [...gone, ...rewritten]
+		.map(({ from, to }): SourceRange => ({ file: file.path, from, to }))
+		.filter((r) => hasComment(ctx, r));
+	if (comments.length > 0) return refused('unsupported-form', comments);
 	if (gone.length > 0) {
 		// With something to add the body stays, so a line of its own is all that goes.
 		gone.sort((a, b) => a.from - b.from);

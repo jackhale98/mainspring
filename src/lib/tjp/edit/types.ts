@@ -251,6 +251,8 @@ export type EditIntent =
 	/**
 	 * The options of a person's `allocate` item on a task, all four of them (allocation-options.ts).
 	 * `select`: how one is chosen among the person and the alternatives; null for none written.
+	 * A view must build it from the text as it is when the edit is planned (`allocationOptions`), not
+	 * from what it drew: with all four in it, the second of two quick edits would undo the first.
 	 */
 	| {
 			type: 'setAllocation';

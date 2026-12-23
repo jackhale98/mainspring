@@ -140,6 +140,20 @@ export const ALLOCATIONS_REFUSED: readonly Refusal[] = [
 		{ persistent: true },
 	),
 	refusedItem(
+		'a comment inside a list to rewrite',
+		'unsupported-form',
+		HEADER +
+			PEOPLE +
+			allocated('ana {\n    alternative bo, # knows the API\n      cy\n    select order\n  }'),
+		{ alternatives: ['bo'], select: 'order' },
+	),
+	refusedItem(
+		'a comment inside an option to remove',
+		'unsupported-form',
+		HEADER + PEOPLE + allocated('ana { alternative bo select /* fair */ order }'),
+		{ alternatives: ['bo'] },
+	),
+	refusedItem(
 		'a macro in the options',
 		'text-only',
 		`${HEADER}macro opt [persistent]\n${PEOPLE}${allocated('ana { ${opt} }')}`,
