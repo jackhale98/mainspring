@@ -8,10 +8,12 @@
 	whichever view made them.
 -->
 <script lang="ts">
-	import { assignable, type PersonFact, type TaskDetails } from '../../lib/inspector/task';
+	import type { PersonChip } from '../../lib/inspector/person-options';
+	import { assignable, type TaskDetails } from '../../lib/inspector/task';
 	import { inspectorStrings as S } from '../../lib/strings';
 	import { fieldStrings as T } from '../../lib/strings-details';
 	import { getInspector } from './context';
+	import { depth } from './depth.svelte';
 	import Icon from '../Icon.svelte';
 	import Select from '../ui/Select.svelte';
 
@@ -21,15 +23,27 @@
 	const uid = $props.id();
 
 	const everyone = $derived(app.index ? assignable(app.index) : []);
-	const here = $derived(new Set(d.people.map((p) => p.id)));
-	const others = (p: PersonFact) => everyone.filter((r) => r.id !== p.id && !here.has(r.id));
+	// The chips with their options; the last ones read stay while the index catches up with an edit.
+	const Depth = $derived(depth());
+	let kept: readonly PersonChip[] | null = null;
+	const chips = $derived(
+		(kept = Depth?.peopleChips(app, d) ?? kept) ?? d.people.map((p) => ({ ...p, options: null })),
+	);
+	/** Whose options are open. */
+	let shown = $state<string | null>(null);
+	const opened = $derived(chips.find((p) => p.id === shown && p.options !== null) ?? null);
+	const here = $derived(new Set(chips.map((p) => p.id)));
+	const others = (p: PersonChip) =>
+		everyone.filter(
+			(r) => r.id !== p.id && !here.has(r.id) && !p.options?.alternatives.includes(r.id),
+		);
 	const free = $derived(everyone.filter((r) => !here.has(r.id)));
 
 	const ok = async (p: Promise<{ status: string }>): Promise<boolean> =>
 		(await p).status === 'applied';
-	const remove = (p: PersonFact) =>
+	const remove = (p: PersonChip) =>
 		ok(actions.action({ type: 'unassign', task: d.id, resource: p.id }));
-	const replace = (p: PersonFact, to: string) =>
+	const replace = (p: PersonChip, to: string) =>
 		to === '' ? false : ok(actions.action({ type: 'replace-person', task: d.id, from: p.id, to }));
 	const add = (id: string) =>
 		id === '' ? false : ok(actions.action({ type: 'assign', task: d.id, resource: id }));
@@ -59,13 +73,27 @@
 		<p class="needed" role="status" data-testid="people-needed">
 			{everyone.length === 0 ? S.peopleNoneYet : T.peopleNeeded}
 		</p>
-	{:else if d.people.length === 0}
+	{:else if chips.length === 0}
 		<p class="none">{T.peopleNone}</p>
 	{:else}
 		<ul class="chips">
-			{#each d.people as p (p.id)}
-				<li class="chip" class:inherited={!p.own}>
-					<span class="name">{p.name}</span>
+			{#each chips as p (p.id)}
+				<li class="chip" class:inherited={!p.own} class:open={opened?.id === p.id}>
+					{#if Depth && p.options && app.index}
+						{@const text = Depth.chipText(app.index, p)}
+						<button
+							type="button"
+							class="name"
+							aria-expanded={opened?.id === p.id}
+							aria-controls={opened?.id === p.id ? `${uid}-options` : undefined}
+							aria-label={T.person.open(text)}
+							onclick={() => (shown = shown === p.id ? null : p.id)}
+						>
+							{text}<span class="caret" aria-hidden="true">▾</span>
+						</button>
+					{:else}
+						<span>{p.name}</span>
+					{/if}
 					{#if p.own}
 						{#if others(p).length > 0}
 							<span class="replace">
@@ -99,6 +127,12 @@
 				</li>
 			{/each}
 		</ul>
+		{#if Depth && opened}
+			<!-- One panel for each person: nothing of the last one's stays in its fields. -->
+			{#key opened.id}
+				<Depth.PersonOptions id="{uid}-options" task={d.id} person={opened} />
+			{/key}
+		{/if}
 	{/if}
 	{#if free.length > 0}
 		{#if ctx.short}
@@ -143,6 +177,43 @@
 		padding-inline: var(--space-3);
 		border: 1px dashed var(--color-border-strong);
 		background: transparent;
+	}
+	.chip.open {
+		background: var(--color-row-selected);
+		font-weight: 600;
+	}
+	/* The name opens the options: as tall as the chip, so the finger's target is the chip's. */
+	.chip:has(> button.name) {
+		padding-inline-start: 0;
+	}
+	button.name {
+		display: inline-flex;
+		align-items: center;
+		align-self: stretch;
+		gap: var(--space-1);
+		padding: 0;
+		padding-inline-start: var(--space-3);
+		border: 0;
+		border-radius: var(--radius-sm);
+		background: none;
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
+	}
+	button.name:hover {
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+	.caret {
+		color: var(--color-text-muted);
+		font-size: 0.75em;
+	}
+	button.name[aria-expanded='true'] .caret {
+		transform: rotate(180deg);
+	}
+	button.name:focus-visible {
+		outline: 2px solid var(--color-focus);
+		outline-offset: 1px;
 	}
 	.from,
 	.none {
@@ -223,6 +294,9 @@
 		}
 		.chip {
 			min-block-size: var(--size-tap);
+		}
+		button.name {
+			min-inline-size: var(--size-tap);
 		}
 	}
 </style>

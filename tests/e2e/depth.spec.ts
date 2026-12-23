@@ -134,3 +134,41 @@ test('the type of a link is chosen in the link and written where TaskJuggler rea
 	await axe(page);
 	await written(page, info, before, (now) => expect(now).toContain('depends !design { onstart }'));
 });
+
+test("a person's options open from their chip, and each change keeps the ones before it", async ({
+	page,
+}, info) => {
+	await open(page, info);
+	const panel = await select(page, info, 'API');
+	await openSettings(panel, 'people');
+	const name = (chip: string) => panel.getByRole('button', { name: T.person.open(chip) });
+	await name('Ben').click();
+	const options = panel.getByRole('group', { name: T.person.options('Ben') });
+	await expect(options).toBeVisible();
+	await expect(options.getByTestId('choose-by')).toHaveCount(0);
+
+	const first = await state(page);
+	await options.getByTestId('add-alternative').selectOption('ana');
+	await expect(name('Ben or Ana')).toBeVisible();
+	await options.getByTestId('choose-by').selectOption('order');
+	await expect.poll(() => text(page)).toContain('select order');
+	// Two quick ones: the second is planned on the text with the first in it.
+	await options.getByRole('checkbox', { name: T.person.persistent }).check();
+	await options.getByRole('checkbox', { name: T.person.mandatory }).check();
+	await expect.poll(() => text(page)).toContain('mandatory');
+	const all = await text(page);
+	for (const word of ['alternative ana', 'select order', 'persistent', 'mandatory'])
+		expect(all).toContain(word);
+	await shot(page, info, 'person-options');
+	await axe(page);
+	await resultAfter(page, first.revision);
+	await engineIdle(page);
+	expect(await hook(page, (h) => h.result()?.ok)).toBe(true);
+	// One undo step each.
+	for (let i = 0; i < 4; i++) {
+		const now = await text(page);
+		await page.getByTestId('undo').click();
+		await expect.poll(() => text(page)).not.toBe(now);
+	}
+	await expect.poll(() => text(page)).toBe(first.text);
+});

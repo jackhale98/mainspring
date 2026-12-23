@@ -22,6 +22,7 @@
 	import LazyMount from '../app/LazyMount.svelte';
 	import CommitInput from './CommitInput.svelte';
 	import { getInspector } from './context';
+	import { depth } from './depth.svelte';
 	import DatesSection from './DatesSection.svelte';
 	import DependencyList from './DependencyList.svelte';
 	import DetailRow from './DetailRow.svelte';
@@ -93,9 +94,20 @@
 		}
 		return names;
 	});
+	/** The people as their chips say them, "Ana or Ben" (depth). */
+	let chips: TaskDetails['people'] | null = null;
+	const people = $derived.by(() => {
+		const Depth = depth();
+		const read = Depth && app.index ? Depth.peopleChips(app, d) : null;
+		if (Depth && app.index && read) {
+			const index = app.index;
+			chips = read.map((p) => ({ ...p, name: Depth.chipText(index, p) }));
+		}
+		return chips ?? d.people;
+	});
 	const rows = $derived(
 		taskRows({
-			d,
+			d: { ...d, people },
 			waitsFor: waitsFor.map((l) => l.predName),
 			followedBy: followedBy.map((l) => l.succName),
 			dates,

@@ -106,6 +106,19 @@ describe('fields', () => {
 		expect(read('g')?.priority).toMatchObject({ kind: 'own', text: '800' });
 	});
 
+	it('keeps a person with options as written on the task', () => {
+		const f = fixtureFrom(
+			{
+				'plan.tjp':
+					'project p "P" 2026-01-05 +8w\nresource ana "Ana"\ntask a "A" {\n  effort 2d\n  allocate ana { persistent }\n}\n',
+			},
+			'plan.tjp',
+			plan([['a', { start: at(0, 9), end: at(1, 17) }]]),
+		);
+		const d = taskDetails({ index: f.index, result: f.result, analysis: null }, 'a');
+		expect(d?.people).toEqual([{ id: 'ana', name: 'Ana', own: true }]);
+	});
+
 	it('lists the people a task writes and the ones it inherits', () => {
 		expect(details('design.research').people).toEqual([{ id: 'dev1', name: 'Dev 1', own: true }]);
 		const hotfix = details('support.hotfix').people;

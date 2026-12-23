@@ -84,6 +84,33 @@ export const fieldStrings = {
 	personReplace: (name: string) => `Replace ${name} with…`,
 	personAdd: 'Add a person',
 	personFromParent: 'from a parent task',
+	/** A person's options on a task (depth/PersonOptions.svelte). */
+	person: {
+		or: (name: string, other: string) => `${name} or ${other}`,
+		orOthers: (name: string, n: number) => `${name} or ${n} others`,
+		options: (name: string) => `Options of ${name}`,
+		open: (chip: string) => `${chip}: options`,
+		alternatives: 'Alternatives',
+		addAlternative: 'Add an alternative',
+		removeAlternative: (name: string) => `Remove alternative ${name}`,
+		chooseBy: 'Choose by',
+		select: {
+			minallocated: 'Least allocated',
+			minloaded: 'Least loaded',
+			maxloaded: 'Most loaded',
+			order: 'In this order',
+			random: 'Random',
+		},
+		persistent: 'Same person throughout',
+		mandatory: 'Required',
+		added: (name: string, other: string) => `${other} added as an alternative to ${name}`,
+		removed: (name: string, other: string) => `${other} no longer an alternative to ${name}`,
+		chosen: (name: string, how: string) => `Alternative to ${name}: ${how}`,
+		persistentOn: (name: string) => `${name}: same person throughout`,
+		persistentOff: (name: string) => `${name}: the person may change`,
+		mandatoryOn: (name: string) => `${name} is required`,
+		mandatoryOff: (name: string) => `${name} is no longer required`,
+	},
 	/** The engine's side of a task: what TaskJuggler scheduled. */
 	engine: {
 		start: 'Starts',

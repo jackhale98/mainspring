@@ -229,7 +229,8 @@ function peopleOf(
 	for (const a of index.allocations) {
 		if (a.task !== id || (a.scenario !== null && a.scenario !== top)) continue;
 		const r = a.resource ?? a.written;
-		if (a.textOnly === null) own.add(r);
+		// An item with options (`{ … }`) is opaque to the index and still the task's own.
+		if (a.textOnly === null || a.textOnly.reason === 'opaque') own.add(r);
 		if (!written.includes(r)) written.push(r);
 	}
 	const ids = engine && engine.allocated.length > 0 ? engine.allocated : written;
