@@ -89,6 +89,12 @@
 		'milestone',
 	] as const satisfies readonly RowKey[];
 	const MORE = ['note', 'responsible', 'flags', 'issue'] as const satisfies readonly RowKey[];
+	/** The custom fields the plan sets, by name, for their closed section. */
+	const setNames = (list: Extras['custom']): string =>
+		list
+			.filter((f) => f.summary !== '')
+			.map((f) => f.name)
+			.join(', ');
 	const successors = $derived(followedBy.map((l) => l.succName).join(', '));
 
 	// What the app asks of a closed section opens it first; the section takes the request once it is there.
@@ -177,6 +183,13 @@
 			<DetailSection name="limits" label={T.limits.title} value={extras.limits.summary}>
 				<Depth.Limits facts={extras.limits} />
 			</DetailSection>
+			{#if extras.custom.length > 0}
+				<DetailSection name="fields" label={T.custom.title} value={setNames(extras.custom)}>
+					{#each extras.custom as field (field.attr)}
+						<Depth.CustomField {field} />
+					{/each}
+				</DetailSection>
+			{/if}
 		{/if}
 	{/if}
 	<DetailSection name="text" label={D.idAndText} value={d.id}>

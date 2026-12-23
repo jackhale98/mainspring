@@ -219,3 +219,35 @@ test("a task's limit and a person's are written, and a group's are kept", async 
 		expect(now).toMatch(/limits \{\s+weeklymax 30h\s+dailymax 4h\s+\}/),
 	);
 });
+
+test("the plan's own fields are written for a task and for a person", async ({ page }, info) => {
+	await open(page, info);
+	const task = await select(page, info, 'API');
+	await openSettings(task, 'custom:Customer', 'custom:Review');
+	const customer = task.getByLabel('Customer', { exact: true });
+	let before = await state(page);
+	await customer.fill('Acme');
+	await customer.press('Enter');
+	await written(page, info, before, (now) => expect(now).toContain('Customer "Acme"'));
+
+	const review = task.getByLabel('Review date', { exact: true });
+	await expect(review).toHaveAttribute('type', 'date');
+	before = await state(page);
+	await review.fill('2026-03-10');
+	await review.press('Enter');
+	await expect(review).toHaveValue('2026-03-10');
+	await shot(page, info, 'fields-task');
+	await axe(page);
+	await written(page, info, before, (now) => expect(now).toContain('Review 2026-03-10'));
+
+	const ana = await person(page, info, 'ana');
+	await openSettings(ana, 'custom:Phone');
+	const tel = ana.getByLabel('Phone', { exact: true });
+	before = await state(page);
+	await tel.fill('555 0100');
+	await tel.press('Enter');
+	await expect(tel).toHaveValue('555 0100');
+	await shot(page, info, 'fields-person');
+	await axe(page);
+	await written(page, info, before, (now) => expect(now).toContain('Phone "555 0100"'));
+});

@@ -7,6 +7,7 @@
 import { detailStrings as D, fieldStrings as T } from '../strings-details';
 import type { PropertyKind, SymbolIndex } from '../tjp/index';
 import type { WorkspaceSnapshot } from '../workspace/workspace';
+import { customFields, type CustomField } from './custom-rows';
 import { limitFacts, type LimitFacts } from './limit-rows';
 import type { ExtraRow, RowFact } from './rows';
 
@@ -14,15 +15,20 @@ export interface Extras {
 	/** Whose they are: what was read last is shown only for the same one. */
 	readonly id: string;
 	readonly limits: LimitFacts;
+	readonly custom: readonly CustomField[];
 }
+
+/** What the details already have a field for (custom-rows.ts). */
+export type Shown = NonNullable<Parameters<typeof customFields>[3]>;
 
 export function extrasOf(
 	read: { readonly ws: WorkspaceSnapshot; readonly index: SymbolIndex },
 	of: PropertyKind,
 	id: string,
+	shown: Shown = {},
 ): Extras | null {
 	const limits = limitFacts(read, of, id);
-	return limits && { id, limits };
+	return limits && { id, limits, custom: customFields(read.index, of, id, shown) };
 }
 
 export function extraRows(x: Extras): RowFact<ExtraRow>[] {
@@ -32,5 +38,8 @@ export function extraRows(x: Extras): RowFact<ExtraRow>[] {
 		value: value || D.notSet,
 		unset: value === '',
 	});
-	return [row('limits', T.limits.title, x.limits.summary)];
+	return [
+		row('limits', T.limits.title, x.limits.summary),
+		...x.custom.map((f) => row(`custom:${f.attr}`, f.name, f.summary)),
+	];
 }

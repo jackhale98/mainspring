@@ -143,6 +143,15 @@ export const fieldStrings = {
 		set: (who: string, per: string, value: string) => `${who}: ${value} ${per.toLowerCase()}`,
 		cleared: (who: string, per: string) => `${who}: no limit ${per.toLowerCase()}`,
 	},
+	/** The plan's custom fields (depth/CustomField.svelte). */
+	custom: {
+		title: 'Custom fields',
+		perScenario: 'Written for each scenario. Edit it in the text.',
+		written: 'Written in the text',
+		open: 'Open link',
+		set: (who: string, field: string) => `${who}: ${field} changed`,
+		cleared: (who: string, field: string) => `${who}: ${field} cleared`,
+	},
 	/** The engine's side of a task: what TaskJuggler scheduled. */
 	engine: {
 		start: 'Starts',

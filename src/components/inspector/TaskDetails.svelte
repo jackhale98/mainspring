@@ -19,7 +19,7 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import { tick, untrack } from 'svelte';
 	import { formatMinutes } from '../../lib/gantt/ticks';
-	import { taskRows, type RowKey } from '../../lib/inspector/rows';
+	import { isCustom, taskRows, type RowKey } from '../../lib/inspector/rows';
 	import { issueOf } from '../../lib/issues/links';
 	import LazyMount from '../app/LazyMount.svelte';
 	import CommitInput from './CommitInput.svelte';
@@ -118,7 +118,7 @@
 		}),
 	);
 	const readExtras = keptExtras(app);
-	const extras = $derived(readExtras('task', d.id));
+	const extras = $derived(readExtras('task', d.id, { issue: issue !== undefined }));
 	const allRows = $derived({
 		main: rows.main,
 		other: [...rows.other, ...(extras ? (depth()?.extraRows(extras) ?? []) : [])],
@@ -193,6 +193,10 @@
 	{:else if key === 'limits'}
 		{@const Depth = depth()}
 		{#if Depth && extras}<Depth.Limits facts={extras.limits} />{/if}
+	{:else if isCustom(key)}
+		{@const Depth = depth()}
+		{@const field = extras?.custom.find((f) => `custom:${f.attr}` === key)}
+		{#if Depth && field}<Depth.CustomField {field} />{/if}
 	{:else}
 		<OptionsSection {d} only={key} />
 	{/if}

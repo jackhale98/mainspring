@@ -10,6 +10,7 @@ export const SECTIONS = [
 	'scheduling',
 	'more',
 	'limits',
+	'fields',
 	'text',
 	// A person's.
 	'hours',

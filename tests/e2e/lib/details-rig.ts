@@ -92,8 +92,8 @@ export async function openSettings(
 		timeout: 30_000,
 	});
 	if ((await panel.locator('[data-detail]').count()) === 0) {
-		for (const name of new Set(keys.map((k) => SECTION_OF[k])))
-			if (name) await openSection(panel, name);
+		const section = (k: string) => (k.startsWith('custom:') ? 'fields' : SECTION_OF[k]);
+		for (const name of new Set(keys.map(section))) if (name) await openSection(panel, name);
 		return;
 	}
 	const rows = (await panel.locator('[data-detail="format"]').count()) > 0 ? ROW_OF : {};

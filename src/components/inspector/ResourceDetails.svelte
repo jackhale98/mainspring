@@ -29,7 +29,7 @@
 		rateEdit,
 		renameEdit,
 	} from '../../lib/resources/person-edit';
-	import type { RowFact } from '../../lib/inspector/rows';
+	import { isCustom, type RowFact } from '../../lib/inspector/rows';
 	import type { PersonDetails } from '../../lib/resources/person';
 	import { personRows, type PersonRow } from '../../lib/resources/person-rows';
 	import { resourceOrder } from '../../lib/gantt/resource-order';
@@ -39,7 +39,7 @@
 	import { hoursText } from '../../lib/resources/rows';
 	import { dayText, nextLeave } from '../../lib/resources/upcoming';
 	import { inspectorStrings as S } from '../../lib/strings';
-	import { detailStrings as D } from '../../lib/strings-details';
+	import { detailStrings as D, fieldStrings as T } from '../../lib/strings-details';
 	import { resourceStrings as R } from '../../lib/strings-resources';
 	import CommitInput from './CommitInput.svelte';
 	import { getInspector } from './context';
@@ -191,7 +191,7 @@
 		}),
 	);
 	const readExtras = keptExtras(app);
-	const extras = $derived(readExtras('resource', d.id));
+	const extras = $derived(readExtras('resource', d.id, { login: login !== undefined }));
 	/** Release 6's rows follow the leaves; in a sheet they are offered until the plan sets them. */
 	const extraRows = $derived<readonly RowFact<PersonRow>[]>(
 		extras ? (depth()?.extraRows(extras) ?? []) : [],
@@ -201,7 +201,12 @@
 		main: rows.filter((r) => r.key !== 'text'),
 		other: [...extraRows, ...rows.filter((r) => r.key === 'text')],
 	});
-	const panelRows = $derived([...rows.slice(0, after), ...extraRows, ...rows.slice(after)]);
+	/** The panel has the custom fields in one section; a sheet has a row for each. */
+	const panelRows = $derived([
+		...rows.slice(0, after),
+		...extraRows.filter((r) => !isCustom(r.key)),
+		...rows.slice(after),
+	]);
 	const open = new SvelteSet<PersonRow>();
 	const added = new SvelteSet<PersonRow>();
 </script>
@@ -269,6 +274,10 @@
 	{:else if key === 'limits'}
 		{@const Depth = depth()}
 		{#if Depth && extras}<Depth.Limits facts={extras.limits} />{/if}
+	{:else if isCustom(key)}
+		{@const Depth = depth()}
+		{@const field = extras?.custom.find((f) => `custom:${f.attr}` === key)}
+		{#if Depth && field}<Depth.CustomField {field} />{/if}
 	{:else}
 		<p class="id"><span class="k">{F.id}</span> <code>{d.id}</code></p>
 		<div class="source">
@@ -366,13 +375,30 @@
 	{:else}
 		<div class="sections">
 			{#each panelRows as r (r.key)}
-				<DetailSection
-					name={r.key}
-					label={r.label}
-					value={r.unset && extraRows.includes(r) ? '' : r.value}
-				>
-					{@render editor(r.key)}
-				</DetailSection>
+				{#if !isCustom(r.key)}
+					<DetailSection
+						name={r.key}
+						label={r.label}
+						value={r.unset && extraRows.includes(r) ? '' : r.value}
+					>
+						{@render editor(r.key)}
+					</DetailSection>
+				{/if}
+				{#if r.key === 'limits' && extras && extras.custom.length > 0}
+					{@const Depth = depth()}
+					<DetailSection
+						name="fields"
+						label={T.custom.title}
+						value={extras.custom
+							.filter((f) => f.summary !== '')
+							.map((f) => f.name)
+							.join(', ')}
+					>
+						{#if Depth}
+							{#each extras.custom as field (field.attr)}<Depth.CustomField {field} />{/each}
+						{/if}
+					</DetailSection>
+				{/if}
 			{/each}
 		</div>
 	{/if}

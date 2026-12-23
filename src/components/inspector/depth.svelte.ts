@@ -25,16 +25,16 @@ export function depth(): Depth | null {
 	return loaded;
 }
 
+type Of = [of: PropertyKind, id: string, shown?: Parameters<Depth['extras']>[3]];
+
 /**
  * What release 6 adds for one task or person, to call in a `$derived`: the last read stays while the
  * index catches up with an edit, so nothing blinks or closes.
  */
-export function keptExtras(
-	app: AppState,
-): (of: PropertyKind, id: string) => ReturnType<Depth['extras']> {
+export function keptExtras(app: AppState): (...of: Of) => ReturnType<Depth['extras']> {
 	let kept: ReturnType<Depth['extras']> = null;
-	return (of, id) => {
-		const now = depth()?.extras(app, of, id) ?? null;
+	return (of, id, shown) => {
+		const now = depth()?.extras(app, of, id, shown) ?? null;
 		if (now) kept = now;
 		else if (kept?.id !== id) kept = null;
 		return kept;
