@@ -272,4 +272,9 @@ places share), and a scenario's size written by hand before the plan's is shown 
 Also fixed: a test of "Move to file" that failed now and then. It took a task read later in its new file for one read in the same
 order; TaskJuggler plans two equally critical tasks in reading order, so their dates may differ.
 
-Sizes: the whole app's guard rose from 905,000 to 915,000 (910,804 measured, decision 10).
+Sizes: the whole app's guard rose from 905,000 to 915,000 (910,804 measured, decision 10). First loads: 363,219 and 476,463
+bytes; the user raised their limits from 360,000 to 365,000 and from 470,000 to 480,000 (2026-12-23), as the edits per scenario
+are part of every edit.
+
+The full run in CI found two more, both fixed: an empty Variance sheet was always on the page of a phone, and the scenario's
+button cut long plan names there; it now stands over its finish date.

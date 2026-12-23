@@ -365,7 +365,7 @@ jobs:
         env:
           MAINSPRING_DEV_PAGES: '1'
       # JS budget (phase-2 11.3, 13.4, 18.11; amended 2026-11-16, raised 2026-11-17), on this build:
-      # a Visual-first load at most 360,000 bytes gzip and a Text-first load at most 470,000 (fail; raised 2026-12-17),
+      # a Visual-first load at most 365,000 bytes gzip and a Text-first load at most 480,000 (fail; raised 2026-12-23),
       # the total of dist/_astro under a 650,000 guard, named lazy chunks under their caps, and a
       # Visual-first load must not fetch the CodeMirror chunk (fails). The last-schedule cache's
       # chunk is left out of the first-load totals, as sw.js is, and fails if a first load starts

@@ -541,7 +541,8 @@ At most three tracks. An interface is merged before its consumers start.
 
 ## 11. Budgets
 
-- **First load:** the caps stay, Visual-first 360,000 and Text-first 470,000 bytes gzip (345,768 and 459,003 on
+- **First load:** the caps, Visual-first 365,000 and Text-first 480,000 bytes gzip (360,000 and 470,000 until release 5;
+  user, 2026-12-23) (345,768 and 459,003 on
   2026-12-22). Only the new tab, the view's entry and `shownScenario` may join it.
 - **Lazy chunks,** each with a cap in `scripts/js-sizes.mjs`, to be set from the first measurement: `work`, `issues`,
   `add-to-plan`, `scenarios`, and the depth controls apart from `task-details` (cap 12,500, 11,483 used).
