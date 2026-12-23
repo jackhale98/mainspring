@@ -1,0 +1,70 @@
+project constraints "Constraints" 2026-03-02 +1y {
+  currency "EUR"
+  workinghours mon - fri 8:00 - 12:00, 13:00 - 17:00
+  workinghours sat, sun off
+}
+
+task first "First" {
+  length 2d
+}
+task must_start "Must start" {
+  start 2026-03-09-08:00
+  length 1d
+}
+task not_before "Not before" {
+  start 2026-03-10-08:00
+  length 1d
+}
+task linked_not_before_earliest_start "Linked, not before: earliest start" {
+  start 2026-03-11-08:00
+  milestone
+}
+task linked_not_before "Linked, not before" {
+  length 1d
+  depends !first, !linked_not_before_earliest_start
+}
+task linked_date_is_met "Linked, date is met" {
+  length 1d
+  depends !first
+}
+task by_hand "By hand" {
+  start 2026-03-05-08:00
+  length 2d
+}
+task must_finish "Must finish" {
+  end 2026-03-13-17:00
+  length 2d
+}
+task not_finished_later "Not finished later" {
+  maxend 2026-03-06-17:00
+  length 1d
+}
+task not_started_later "Not started later" {
+  maxstart 2026-03-04-08:00
+  length 1d
+}
+task not_finished_before "Not finished before" {
+  minend 2026-03-05-17:00
+  length 1d
+}
+task deadline "Deadline" {
+  maxend 2026-03-20-17:00
+  length 1d
+}
+task late "Late" {
+  length 1d
+  precedes !holds_late
+}
+task holds_late "Holds late" {
+  length 1d
+  depends !linked_not_before
+}
+task late_for_nobody "Late for nobody" {
+  length 1d
+}
+task group_with_a_date "Group with a date" {
+  start 2026-03-16-08:00
+  task in_it "In it" {
+    length 2d
+  }
+}

@@ -1,0 +1,64 @@
+project links "Links" 2026-03-02 +1y {
+  currency "EUR"
+  workinghours mon - fri 8:00 - 12:00, 13:00 - 17:00
+  workinghours sat, sun off
+}
+
+task a "A" {
+  length 2d
+}
+task after_a "After A" {
+  length 1d
+  depends !a
+}
+task two_days_after_a "Two days after A" {
+  length 1d
+  depends !a { gaplength 2d }
+}
+task elapsed_day_after_a "Elapsed day after A" {
+  length 1d
+  depends !a { gapduration 1d }
+}
+task with_a "With A" {
+  length 1d
+  depends !a { onstart }
+}
+task a_day_into_a "A day into A" {
+  length 1d
+  depends !a { onstart gaplength 1d }
+}
+task half_of_a_later "Half of A later" {
+  length 1d
+  depends !a { gaplength 1d }
+}
+task overlaps_a "Overlaps A" {
+  length 1d
+  depends !a
+}
+task short "Short" {
+  length 1d
+  precedes !ends_with_short { onend }
+}
+task ends_with_short "Ends with short" {
+  length 2d
+  depends !a
+}
+task starts_to_finish "Starts to finish" {
+  length 1d
+}
+task group "Group" {
+  depends !a
+  task in_group "In group" {
+    length 1d
+  }
+  task next_in_group "Next in group" {
+    length 1d
+    depends !in_group
+  }
+  task on_its_group "On its group" {
+    length 1d
+  }
+}
+task lost "Lost" {
+  length 1d
+}

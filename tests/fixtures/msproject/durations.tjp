@@ -1,0 +1,31 @@
+project durations "Durations" 2026-03-02 +1y {
+  currency "EUR"
+  timingresolution 15min
+  workinghours mon - fri 8:00 - 12:00, 13:00 - 17:00
+  workinghours sat, sun off
+}
+
+resource ana_alves "Ana Alves"
+
+task nobody "Nobody" {
+  length 2d
+}
+task workshop "Workshop" {
+  length 1d
+  allocate ana_alves
+}
+task paint_dries "Paint dries" {
+  duration 2d
+  depends !nobody
+}
+task handover "Handover" {
+  milestone
+  depends !paint_dries
+}
+task marked_as_milestone "Marked as milestone" {
+  length 1d
+  depends !handover
+}
+task long_lunch "Long lunch" {
+  length 45min
+}

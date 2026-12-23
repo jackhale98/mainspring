@@ -1,0 +1,36 @@
+project work "Work" 2026-03-02 +1y {
+  currency "EUR"
+  workinghours mon - fri 8:00 - 12:00, 13:00 - 17:00
+  workinghours sat, sun off
+}
+
+resource ana_alves "Ana Alves"
+resource bo_berg "Bo Berg"
+resource print_team "Print team" {
+  efficiency 3
+}
+
+task write "Write" {
+  effort 3d
+  allocate ana_alves
+}
+task half_days "Half days" {
+  effort 2d
+  allocate bo_berg
+  limits { dailymax 4h }
+}
+task together "Together" {
+  effort 4d
+  depends !write, !half_days
+  allocate ana_alves, bo_berg
+}
+task print "Print" {
+  effort 3d
+  depends !together
+  allocate print_team
+}
+task not_even "Not even" {
+  effort 4d
+  depends !print
+  allocate ana_alves, bo_berg
+}

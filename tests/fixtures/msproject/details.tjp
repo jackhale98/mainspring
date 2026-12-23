@@ -1,0 +1,30 @@
+project details "Details" 2026-03-02 +1y {
+  currency "EUR"
+  now 2026-03-04-08:00
+  workinghours mon - fri 8:00 - 12:00, 13:00 - 17:00
+  workinghours sat, sun off
+}
+
+task important "Important" {
+  note "<nowiki>Call first.
+
+* not a list
+See [[plan]] and $ {HOME}.</nowiki>"
+  priority 900
+  length 1d
+  complete 100
+}
+task started_x "Started $ {x} \ " {
+  note "Two lines,
+no markup."
+  length 4d
+  complete 25
+}
+task not_started "Not started" {
+  length 3d
+  complete 0
+}
+task later "Later" {
+  start 2026-03-09-08:00
+  length 1d
+}

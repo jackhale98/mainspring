@@ -1,0 +1,37 @@
+project people "People" 2026-03-02 +1y {
+  currency "EUR"
+  workinghours mon - fri 8:00 - 12:00, 13:00 - 17:00
+  workinghours sat, sun off
+}
+
+resource ana_alves "Ana Alves" {
+  email "ana@example.org"
+  rate 400
+  leaves annual "Holiday in Faro" 2026-03-04 - 2026-03-06, annual "Dentist" 2026-03-06-08:00 - 2026-03-06-12:00
+}
+resource bo_berg "Bo Berg" {
+  limits { dailymax 4h }
+}
+resource cy_night "Cy Night" {
+  workinghours mon - sun 0:00 - 6:00, 22:00 - 24:00
+}
+resource nobody_yet "Nobody yet"
+
+task letters "Letters" {
+  effort 2d
+  allocate ana_alves
+}
+task books "Books" {
+  effort 2d
+  allocate bo_berg
+}
+task night_watch "Night watch" {
+  start 2026-03-02-08:00
+  effort 2d
+  allocate cy_night
+}
+task after_leave "After leave" {
+  effort 2d
+  depends !letters
+  allocate ana_alves
+}

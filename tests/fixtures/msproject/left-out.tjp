@@ -1,0 +1,24 @@
+project left_out "Left-out" 2026-03-02 +1y {
+  currency "EUR"
+  workinghours mon - fri 8:00 - 12:00, 13:00 - 17:00
+  workinghours sat, sun off
+}
+
+resource ana_alves "Ana Alves"
+
+task pour_concrete "Pour concrete" {
+  effort 1d
+  allocate ana_alves
+}
+task interrupted "Interrupted" {
+  effort 2d
+  allocate ana_alves
+}
+task waits_for_another_file "Waits for another file" {
+  length 1d
+}
+task overtime "Overtime" {
+  effort 10h
+  depends !interrupted
+  allocate ana_alves
+}

@@ -1,0 +1,39 @@
+project start_to_start "Start-to-start" 2026-03-02 +1y {
+  currency "EUR"
+  workinghours mon - fri 8:00 - 12:00, 13:00 - 17:00
+  workinghours sat, sun off
+}
+
+resource ana_alves "Ana Alves"
+resource bo_berg "Bo Berg"
+
+task start "Start" {
+  milestone
+}
+task dig "Dig" {
+  effort 3d
+  depends !start
+  allocate ana_alves
+}
+task lay_pipes "Lay pipes" {
+  effort 2d
+  depends !dig { onstart gaplength 1d }
+  allocate bo_berg
+}
+task fixed_dig_earliest_start "Fixed dig: earliest start" {
+  start 2026-03-09-08:00
+  milestone
+}
+task fixed_dig "Fixed dig" {
+  effort 2d
+  depends !fixed_dig_earliest_start
+  allocate ana_alves
+}
+task fixed_dig_start "Fixed dig: start" {
+  milestone
+  depends !fixed_dig { onstart }
+}
+task watch "Watch" {
+  length 1d
+  depends !fixed_dig_start, !dig
+}

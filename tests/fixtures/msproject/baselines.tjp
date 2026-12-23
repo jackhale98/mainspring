@@ -1,0 +1,13 @@
+project baselines "Baselines" 2026-03-02 +1y {
+  currency "EUR"
+  workinghours mon - fri 8:00 - 12:00, 13:00 - 17:00
+  workinghours sat, sun off
+}
+
+task draft "Draft" {
+  start 2026-03-03-08:00
+  length 1d
+}
+task added_later "Added later" {
+  length 1d
+}

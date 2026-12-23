@@ -1,0 +1,54 @@
+project exact "Exact" 2026-03-02 +1y {
+  currency "EUR"
+  workinghours mon - fri 8:00 - 12:00, 13:00 - 17:00
+  workinghours sat, sun off
+}
+
+leaves holiday "Company day" 2026-03-06
+
+resource ana_alves "Ana Alves"
+resource bo_berg "Bo Berg" {
+  limits { dailymax 4h }
+}
+resource cy_cole "Cy Cole"
+resource dee_dahl "Dee Dahl" {
+  leaves annual "Leave" 2026-03-02 - 2026-03-05
+}
+
+task survey "Survey" {
+  effort 3d
+  allocate ana_alves
+}
+task design "Design" {
+  effort 3d
+  depends !survey
+  allocate ana_alves
+}
+task review "Review" {
+  effort 1d
+  depends !design { gaplength 2d }
+  allocate ana_alves
+}
+task half_time "Half-time" {
+  effort 20h
+  allocate cy_cole
+  limits { dailymax 4h }
+}
+task part_timer "Part-timer" {
+  effort 2d
+  depends !half_time
+  allocate bo_berg
+}
+task curing "Curing" {
+  duration 2d
+  depends !review
+}
+task opening "Opening" {
+  milestone
+  depends !curing
+}
+task clean_up "Clean up" {
+  effort 4h
+  depends !opening
+  allocate dee_dahl
+}

@@ -1,0 +1,22 @@
+project office_north_more "Office \"North\" & more" 2026-03-02 +1y {
+  currency "CHF"
+  timingresolution 30min
+  now 2026-03-05-17:00
+  dailyworkinghours 7.5
+  workinghours mon - fri 8:30 - 12:00, 13:00 - 17:00
+  workinghours sat, sun off
+}
+
+leaves holiday "Founders day" 2026-03-03
+leaves holiday "Early close" 2026-03-06-13:00 - 2026-03-06-17:00
+leaves holiday "Easter" 2026-04-03 - 2026-04-07
+
+task plan_the_move "Plan the move" {
+  length 1d
+  complete 0
+}
+task move "Move" {
+  length 2d
+  depends !plan_the_move
+  complete 0
+}

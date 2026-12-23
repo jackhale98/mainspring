@@ -1,0 +1,25 @@
+project outline "Outline" 2026-03-02 +1y {
+  currency "EUR"
+  workinghours mon - fri 8:00 - 12:00, 13:00 - 17:00
+  workinghours sat, sun off
+}
+
+task phase_a "Phase A" {
+  task draft "Draft" {
+    length 1d
+  }
+  task draft_2 "Draft" {
+    length 1d
+  }
+  task details "Details" {
+    task _2nd_draft "2nd draft" {
+      length 3d
+    }
+  }
+}
+task task_7 "Task 7" {
+  length 1d
+}
+task ubergabe "Übergabe" {
+  length 1d
+}
