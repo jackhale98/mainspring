@@ -1,0 +1,68 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta
+			http-equiv="Content-Security-Policy"
+			content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src https:; base-uri 'none'; form-action 'none'"
+		/>
+		<meta name="referrer" content="no-referrer" />
+		<meta name="robots" content="noindex" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Mainspring: OneDrive and Dropbox check</title>
+		<style>
+			:root {
+				color-scheme: light dark;
+			}
+			body {
+				box-sizing: border-box;
+				margin: 0 auto;
+				max-width: 40rem;
+				padding: 1.5rem;
+				font:
+					1rem/1.5 system-ui,
+					sans-serif;
+			}
+			h1 {
+				font-size: 1.25rem;
+			}
+			button,
+			input {
+				box-sizing: border-box;
+				width: 100%;
+				min-height: 2.75rem;
+				margin-block: 0.25rem;
+				padding-inline: 0.75rem;
+				font: inherit;
+			}
+			label {
+				display: block;
+				margin-block: 1rem 0.75rem;
+			}
+			pre {
+				white-space: pre-wrap;
+				overflow-wrap: anywhere;
+				font-size: 0.8125rem;
+			}
+		</style>
+		<script type="module" src="./page.js"></script>
+	</head>
+	<body>
+		<h1>OneDrive and Dropbox check</h1>
+		<p>
+			Sign in, and this page tries what Mainspring needs in a new folder, “Mainspring check”. It
+			changes nothing else, and you can delete the folder afterwards.
+		</p>
+		<button id="microsoft" type="button">Check OneDrive</button>
+		<button id="dropbox" type="button">Check Dropbox</button>
+		<label>
+			Link of a folder someone shared with you in OneDrive or Teams (optional, only read)
+			<input id="link" type="url" autocomplete="off" />
+		</label>
+		<button id="shared" type="button">Check OneDrive with shared files</button>
+		<p id="status" role="status"></p>
+		<pre id="report"></pre>
+		<button id="copy" type="button" hidden>Copy the report</button>
+	</body>
+</html>

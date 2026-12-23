@@ -52,6 +52,12 @@ jobs:
       # engine/ruby-wasm/release/ (SHA-256 and version), never a test build (--ruby-wasm, as
       # ruby-wasm.yml does, labelled "+<build>") or the stock binary (phase-4 T13).
       - run: node scripts/ci/engine-release.mjs dist/engine/manifest.json
+      # The trial of OneDrive and Dropbox (ADR-0028 #9), after the checks of the app's own pages: no page
+      # links to it. Both ids are public; without them its buttons are off.
+      - run: node scripts/cloud-check/build.mjs dist/cloud-check
+        env:
+          PUBLIC_MICROSOFT_CLIENT_ID: ${{ vars.PUBLIC_MICROSOFT_CLIENT_ID }}
+          PUBLIC_DROPBOX_APP_KEY: ${{ vars.PUBLIC_DROPBOX_APP_KEY }}
       # No .nojekyll: a Pages site deployed from an Actions artifact is published as is, without
       # Jekyll, so _astro/ is served; upload-pages-artifact also leaves dotfiles out. The engine's
       # .gz files are served as plain application/gzip; the worker gunzips them (manifest.ts).
