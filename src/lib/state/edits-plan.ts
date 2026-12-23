@@ -292,6 +292,12 @@ export const ID_CHANGES = {
 	setBaseline: 0,
 	renameBaseline: 0,
 	deleteBaseline: 0,
+	setAllocation: 0,
+	setLimit: 0,
+	addShift: 0,
+	assignShift: 0,
+	removeShift: 0,
+	setLinkEnds: 0,
 	batch: 0,
 	format: 0,
 } as const satisfies Record<HistoryIntent['type'], 0 | 1>;

@@ -223,15 +223,13 @@ describe('link intents on golden plans', () => {
 		expect(textsAfter(s.snap, p)['plan.tjp']).not.toContain('precedes !gamma');
 	});
 
-	it('15: refuses allocation items with alternatives', () => {
+	it('15: adds a person beside one with alternatives', () => {
 		const { s } = fixture(`${G}/15-allocate-select`);
-		const bodied = s.index.allocations.find((a) => a.body !== null);
-		expect(bodied?.task).toBeTruthy();
 		const r = applyIntent(s.snap, s.index, {
 			type: 'addAllocation',
-			task: bodied?.task ?? '',
-			resource: [...s.index.resources.keys()][0] ?? '',
+			task: 'alloc.mina',
+			resource: 'p1',
 		});
-		expect(r).toMatchObject({ status: 'refused', reason: 'unsupported-form' });
+		expect(textsAfter(s.snap, r)['plan.tjp']).toContain('      select minallocated\n    }, p1\n');
 	});
 });

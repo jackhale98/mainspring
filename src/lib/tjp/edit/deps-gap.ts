@@ -62,10 +62,14 @@ const span = (n: { from: number; to: number }): { from: number; to: number } => 
 	to: n.to,
 });
 
-/** A statement added to an item body, or a new body after the reference (module comment). */
-function addToBody(file: TjpFile, item: SyntaxNode, body: SyntaxNode | null, stmt: string): EditOp {
+/**
+ * Statements added to an item body, or a new body after the reference (module comment); also for the
+ * bodies of links (link-ends.ts) and of allocated people (allocation-options.ts).
+ */
+export function addToBody(file: TjpFile, item: SyntaxNode, ...stmts: readonly string[]): EditOp {
 	const text = fileText(file);
-	const op = (at: number, before: string, after: string): EditOp => ({
+	const body = item.getChild('Body');
+	const op = (at: number, before: string, after: string, stmt = stmts.join(' ')): EditOp => ({
 		file: file.path,
 		from: at,
 		to: at,
@@ -82,7 +86,39 @@ function addToBody(file: TjpFile, item: SyntaxNode, body: SyntaxNode | null, stm
 	}
 	const own = statementsIn(body).find((s) => startsLine(text, s.from));
 	const indent = own ? lineIndent(text, own.from) : lineIndent(text, close.from) + indentUnit(file);
-	return op(lineStart(text, close.from), indent, lineBreakNear(text, close.from));
+	const eol = lineBreakNear(text, close.from);
+	return op(lineStart(text, close.from), indent, eol, stmts.join(eol + indent));
+}
+
+/**
+ * Removes statements of an item body (in text order), and the body with them when nothing else is
+ * left in it, unless the edit adds something there (`stays`).
+ */
+export function dropFromBody(
+	file: TjpFile,
+	item: SyntaxNode,
+	gone: readonly SyntaxNode[],
+	stays = false,
+): EditOp[] {
+	const text = fileText(file);
+	const body = item.getChild('Body');
+	const open = body?.firstChild;
+	const close = body?.lastChild;
+	if (body && open && close && !stays) {
+		let rest = text.slice(open.to, close.from);
+		for (const s of [...gone].reverse()) {
+			rest = rest.slice(0, s.from - open.to) + rest.slice(s.to - open.to);
+		}
+		if (isBlank(rest.replace(/[\r\n]/g, ''))) {
+			let from = body.from;
+			while (from > item.from && isBlankChar(text[from - 1])) from--;
+			return [{ file: file.path, from, to: body.to, insert: '', element: span(item) }];
+		}
+	}
+	return removeStatements(
+		file,
+		gone.map((s) => ({ stmt: span(s) })),
+	);
 }
 
 /** The ops that give one item exactly the gap `gap` (module comment); gap-task.ts clears with it. */
@@ -106,30 +142,9 @@ export function itemOps(
 				if (r.status === 'refused') return r;
 			} else ops.push(r);
 		} else ops.push(replaceSpan(file, span(keep), `${gap.kind} ${gap.text}`));
-	} else if (gap) ops.push(addToBody(file, item, body, `${gap.kind} ${gap.text}`));
+	} else if (gap) ops.push(addToBody(file, item, `${gap.kind} ${gap.text}`));
 	const gone = gaps.filter((s) => s !== keep);
-	if (gone.length === 0) return ops;
-	const text = fileText(file);
-	const open = body?.firstChild;
-	const close = body?.lastChild;
-	if (!gap && body && open && close) {
-		let rest = text.slice(open.to, close.from);
-		for (const s of [...gone].reverse()) {
-			rest = rest.slice(0, s.from - open.to) + rest.slice(s.to - open.to);
-		}
-		if (isBlank(rest.replace(/[\r\n]/g, ''))) {
-			let from = body.from;
-			while (from > item.from && isBlankChar(text[from - 1])) from--;
-			return [{ file: file.path, from, to: body.to, insert: '', element: span(item) }];
-		}
-	}
-	return [
-		...ops,
-		...removeStatements(
-			file,
-			gone.map((s) => ({ stmt: span(s) })),
-		),
-	];
+	return gone.length === 0 ? ops : [...ops, ...dropFromBody(file, item, gone)];
 }
 
 export function setDependsGapPlan(ctx: EditContext, intent: IntentOf<'setDependsGap'>): IntentPlan {

@@ -46,6 +46,7 @@ const QUIET: ReadonlySet<EditIntent['type']> = new Set([
 	'setBaseline',
 	'renameBaseline',
 	'deleteBaseline',
+	'addShift',
 	'format',
 ]);
 

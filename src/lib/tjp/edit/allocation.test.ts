@@ -99,17 +99,45 @@ describe('addAllocation', () => {
 		expect(run(both, addA('m', 'bo'))).toMatchObject({ status: 'edit' });
 	});
 
-	it('refuses items with a body (alternatives, select)', () => {
-		const plan = HEAD + 'task t "T" { effort 1d allocate ana { alternative bo } }\n';
-		expect(run(plan, addA('t', 'cy'))).toMatchObject({ reason: 'unsupported-form' });
-	});
-
 	it('never inserts after a child task', () => {
 		const plan = HEAD + 'task g "G" {\n  task t "T" { effort 1d allocate ana }\n  note "n"\n}\n';
 		expect(after(plan, addA('g', 'bo'))).toBe(
 			HEAD +
 				'task g "G" {\n  allocate bo\n  task t "T" { effort 1d allocate ana }\n  note "n"\n}\n',
 		);
+	});
+});
+
+describe('items with options', () => {
+	const plan = (list: string): string =>
+		`${HEAD}resource dee "Dee"\ntask t "T" {\n  effort 1d\n  allocate ${list}\n}\n`;
+	const list = 'ana { alternative bo select order }, cy { persistent }';
+	const swap = (from: string, to: string): EditIntent => ({
+		type: 'replaceAllocation',
+		task: 't',
+		from,
+		to,
+	});
+	it.each([
+		['one more person', addA('t', 'dee'), `${list}, dee`],
+		['one less', remA('t', 'cy'), 'ana { alternative bo select order }'],
+		['one less, with the options', remA('t', 'ana'), 'cy { persistent }'],
+		['others', alloc('t', ['ana', 'dee']), 'ana { alternative bo select order }, dee'],
+		[
+			'someone in the place of a placeholder',
+			swap('ana', 'dee'),
+			'dee { alternative bo select order }, cy { persistent }',
+		],
+	])('keep them: %s', (_name, intent, want) => {
+		expect(after(plan(list), intent)).toBe(plan(want));
+	});
+	it.each([
+		['takes no one off who is only an alternative', remA('t', 'bo')],
+		['nor swaps one', swap('bo', 'dee')],
+		['swaps no one for their own alternative', swap('ana', 'bo')],
+		['nor for someone on the task: the options would go', swap('ana', 'cy')],
+	])('%s', (_name, intent) => {
+		expect(run(plan(list), intent)).toMatchObject({ reason: 'unsupported-form' });
 	});
 });
 

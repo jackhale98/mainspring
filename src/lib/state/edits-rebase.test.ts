@@ -359,6 +359,20 @@ describe('subject ids', () => {
 		const custom = { type: 'setCustomAttr', attr: 'Issue', value: null } as const;
 		expect(subjectsOf({ ...custom, kind: 'task', id: 't' })).toEqual([['t'], []]);
 		expect(subjectsOf({ ...custom, kind: 'resource', id: 'r' })).toEqual([[], ['r']]);
+		const options = { alternatives: ['b'], select: null, persistent: true, mandatory: false };
+		expect(subjectsOf({ type: 'setAllocation', task: 't', resource: 'a', ...options })).toEqual([
+			['t'],
+			['a', 'b'],
+		]);
+		const limit = { type: 'setLimit', limit: 'dailymax', value: '6h' } as const;
+		expect(subjectsOf({ ...limit, of: 'task', id: 't' })).toEqual([['t'], []]);
+		expect(subjectsOf({ ...limit, of: 'resource', id: 'r' })).toEqual([[], ['r']]);
+		for (const type of ['assignShift', 'removeShift'] as const)
+			expect(subjectsOf({ type, resource: 'r', shift: 's', ...days })).toEqual([[], ['r']]);
+		expect(subjectsOf({ type: 'setLinkEnds', task: 's', target: 'p', from: 'end' })).toEqual([
+			['s', 'p'],
+			[],
+		]);
 		expect(subjectsOf({ type: 'moveResource', resource: 'r', parent: 'g', index: 0 })).toEqual([
 			[],
 			['r'],
@@ -483,7 +497,7 @@ describe('what can change ids', () => {
 		]);
 		const types = Object.keys(ID_CHANGES);
 		// Every EditIntent type and `text` (the table's type checks that none is missing).
-		expect(types).toHaveLength(43);
+		expect(types).toHaveLength(49);
 		for (const type of types) {
 			const plain = type === 'moveTask' || type === 'renameTask' ? false : ids.has(type);
 			const i = type === 'moveTask' ? { type, task: 'g.x', parent: 'g' } : { type };

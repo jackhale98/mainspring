@@ -207,6 +207,7 @@ export function subjectsOf(i: EditIntent): Subjects {
 		case 'addDepends':
 		case 'removeDepends':
 		case 'setDependsGap':
+		case 'setLinkEnds':
 		case 'gapToTask':
 			return [[i.task, i.target], []];
 		case 'allocate':
@@ -215,6 +216,10 @@ export function subjectsOf(i: EditIntent): Subjects {
 		case 'removeAllocation':
 		case 'addBooking':
 			return [[i.task], [i.resource]];
+		case 'setAllocation':
+			return [[i.task], [i.resource, ...i.alternatives]];
+		case 'setLimit':
+			return i.of === 'task' ? [[i.id], []] : [[], [i.id]];
 		case 'replaceAllocation':
 			return [[i.task], [i.from, i.to]];
 		case 'deleteResource':
@@ -222,6 +227,8 @@ export function subjectsOf(i: EditIntent): Subjects {
 		case 'renameResource':
 		case 'setResourceAttr':
 		case 'removeResourceAttr':
+		case 'assignShift':
+		case 'removeShift':
 			return [[], [i.resource]];
 		case 'moveToFile':
 		case 'setCustomAttr':
@@ -253,6 +260,7 @@ export function subjectsOf(i: EditIntent): Subjects {
 				| 'setBaseline'
 				| 'renameBaseline'
 				| 'deleteBaseline'
+				| 'addShift'
 				| 'format'
 			>;
 			return [[], []];

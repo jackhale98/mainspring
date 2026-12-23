@@ -20,10 +20,13 @@
  * `moveToFile` (user, 2026-12-22) moves a declaration to another file, and adds the refusal
  * `reading-order`.
  *
+ * Over 400 lines because of the list of intents, which is one type.
+ *
  * Phase 5 (phase-5.md 5.4) adds `setCustomAttr`, `addTask`'s `people` and `custom`, `EditOp.opaque`,
  * the refusals `undeclared-attribute` and `declared-otherwise`; `addBooking`, `removeBooking`, the refusals
  * from `inherits-bookings` on (bookings-checks.ts); `scenario`, `addScenario` and `not-in-scenario`;
- * `renameScenario` and `deleteScenario` (ADR-0026).
+ * `renameScenario` and `deleteScenario` (ADR-0026);
+ * and the intents of release 6: `setAllocation`, `setLimit`, the three of shifts, and `setLinkEnds`.
  */
 import type { ChangeSet } from '@codemirror/state';
 import type { BaselineTask } from '../../baselines/file';
@@ -245,6 +248,42 @@ export type EditIntent =
 	 * in workspace version `basedOn` (ADR-0018).
 	 */
 	| { type: 'removeBooking'; task: TaskId; booking: SourceRange; basedOn: number }
+	/**
+	 * The options of a person's `allocate` item on a task, all four of them (allocation-options.ts).
+	 * `select`: how one is chosen among the person and the alternatives; null for none written.
+	 */
+	| {
+			type: 'setAllocation';
+			task: TaskId;
+			resource: ResourceId;
+			alternatives: readonly ResourceId[];
+			select: string | null;
+			persistent: boolean;
+			mandatory: boolean;
+	  }
+	/** One limit of a task or a person (`dailymax`, `6h`), or null to remove it (limits.ts). */
+	| { type: 'setLimit'; of: PropertyKind; id: string; limit: string; value: string | null }
+	/** Declares a shift; a day with no hours is a day off, one left out keeps the plan's (shifts.ts). */
+	| {
+			type: 'addShift';
+			id: string;
+			name: string;
+			hours: ReadonlyArray<readonly [Weekday, ReadonlyArray<readonly [string, string]>]>;
+	  }
+	/** Puts a person on a shift from `start` to `end` (exclusive), or takes them off it (shifts.ts). */
+	| { type: 'assignShift'; resource: ResourceId; shift: string; start: string; end: string }
+	| { type: 'removeShift'; resource: ResourceId; shift: string; start: string; end: string }
+	/**
+	 * Which ends the link from `target` (predecessor) to `task` binds: `from` the predecessor's, `to`
+	 * the successor's (default its start). Its gap stays (link-ends.ts).
+	 */
+	| {
+			type: 'setLinkEnds';
+			task: TaskId;
+			target: TaskId;
+			from: 'start' | 'end';
+			to?: 'start' | 'end';
+	  }
 	/** Several intents as one edit and one undo step, in this order (batch.ts). */
 	| { type: 'batch'; intents: readonly BatchIntent[] }
 	/** Produced by formatFile only. */
