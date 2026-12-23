@@ -31,8 +31,10 @@
 		reading: WeekReading;
 		/** Where the hours start from when the scope writes none: a group's name, or null for the project. */
 		from?: string | null;
+		/** Hours of something not in the plan yet (a new shift): kept by the caller, not sent. */
+		draft?: ((day: Weekday, ranges: ReadonlyArray<readonly [number, number]>) => void) | undefined;
 	}
-	let { scope, who, reading, from = null }: Props = $props();
+	let { scope, who, reading, from = null, draft }: Props = $props();
 	const { actions, showInText } = getInspector();
 	const uid = $props.id();
 
@@ -49,6 +51,10 @@
 			return false;
 		}
 		problem = null;
+		if (draft) {
+			draft(day, ranges);
+			return true;
+		}
 		return (await actions.edit({ intent: c.intent, label: c.label })).status === 'applied';
 	}
 
@@ -96,13 +102,15 @@
 		<button type="button" class="link" onclick={() => showInText(reading.at)}>{S.showInText}</button
 		>
 	{:else}
-		<p class="note" id="{uid}-note">
-			{#if !reading.own}{scope.kind === 'project'
-					? H.standard
-					: from === null
-						? H.fromProject
-						: H.fromGroup(from)}{:else}{H.hint}{/if}
-		</p>
+		{#if !draft}
+			<p class="note" id="{uid}-note">
+				{#if !reading.own}{scope.kind === 'project'
+						? H.standard
+						: from === null
+							? H.fromProject
+							: H.fromGroup(from)}{:else}{H.hint}{/if}
+			</p>
+		{/if}
 		{#each reading.days as d (d.day)}
 			<div class="day" data-day={d.day}>
 				<span class="name">

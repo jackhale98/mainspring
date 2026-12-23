@@ -197,7 +197,7 @@
 		{@const Depth = depth()}
 		{@const field = extras?.custom.find((f) => `custom:${f.attr}` === key)}
 		{#if Depth && field}<Depth.CustomField {field} />{/if}
-	{:else}
+	{:else if key !== 'shifts'}
 		<OptionsSection {d} only={key} />
 	{/if}
 {/snippet}

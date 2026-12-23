@@ -35,6 +35,7 @@ const SECTION_OF: Partial<Record<string, Section>> = {
 	contact: 'contact',
 	managers: 'managers',
 	limits: 'limits',
+	shifts: 'shifts',
 	text: 'text',
 };
 

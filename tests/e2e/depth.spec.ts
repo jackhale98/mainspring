@@ -8,6 +8,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import type { ScheduleResult } from '../../src/engine/protocol';
 import { fieldStrings as T } from '../../src/lib/strings-details';
+import { hoursStrings, shiftStrings } from '../../src/lib/strings-resources';
 import { REPO } from '../golden/corpus';
 import { openSettings } from './lib/details-rig';
 import { openFilesVia, openWithHooks } from './lib/folder-rig';
@@ -250,4 +251,53 @@ test("the plan's own fields are written for a task and for a person", async ({ p
 	await shot(page, info, 'fields-person');
 	await axe(page);
 	await written(page, info, before, (now) => expect(now).toContain('Phone "555 0100"'));
+});
+
+test('a person gets a new shift for some days, and is taken off it', async ({ page }, info) => {
+	await open(page, info);
+	const ana = await person(page, info, 'ana');
+	await openSettings(ana, 'shifts');
+	await ana.getByRole('button', { name: shiftStrings.add }).click();
+	await expect(ana.getByRole('button', { name: shiftStrings.put, exact: true })).toBeDisabled();
+	await ana.getByTestId('shift-choice').selectOption({ label: shiftStrings.newShift });
+	const form = ana.getByRole('group', { name: shiftStrings.add });
+	await form.getByLabel(shiftStrings.name, { exact: true }).fill('Early');
+	const from = ana.getByLabel(hoursStrings.start(hoursStrings.day.mon, 1), { exact: true });
+	await from.fill('6:00');
+	await from.press('Enter');
+	await expect(from).toHaveValue('6:00');
+	await shot(page, info, 'shift-new');
+	await axe(page);
+	const before = await state(page);
+	await ana.getByRole('button', { name: shiftStrings.create }).click();
+	await expect.poll(() => text(page)).toContain('shift early "Early"');
+	await expect(ana.getByTestId('shift-choice')).toHaveValue('early');
+
+	const day = (label: string) => ana.getByLabel(label, { exact: true });
+	await day(shiftStrings.first).fill('2026-03-09');
+	await day(shiftStrings.first).press('Enter');
+	await day(shiftStrings.last).fill('2026-03-13');
+	await day(shiftStrings.last).press('Enter');
+	const declared = await state(page);
+	await ana.getByRole('button', { name: shiftStrings.put, exact: true }).click();
+	await expect.poll(() => text(page)).toContain('shifts early 2026-03-09 - 2026-03-14');
+	const remove = ana.getByRole('button', { name: /^Remove Early/ });
+	await expect(remove).toBeVisible();
+	await shot(page, info, 'shift-person');
+	await axe(page);
+	await resultAfter(page, declared.revision);
+	await engineIdle(page);
+	expect(await hook(page, (h) => h.result()?.ok)).toBe(true);
+
+	const assigned = await state(page);
+	await remove.click();
+	await expect.poll(() => text(page)).not.toContain('shifts early');
+	await resultAfter(page, assigned.revision);
+	await engineIdle(page);
+	expect(await hook(page, (h) => h.result()?.ok)).toBe(true);
+	// One undo step each: the removal, the assignment, the new shift.
+	for (const want of [assigned.text, declared.text, before.text]) {
+		await page.getByTestId('undo').click();
+		await expect.poll(() => text(page)).toBe(want);
+	}
 });

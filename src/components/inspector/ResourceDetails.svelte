@@ -274,6 +274,12 @@
 	{:else if key === 'limits'}
 		{@const Depth = depth()}
 		{#if Depth && extras}<Depth.Limits facts={extras.limits} />{/if}
+	{:else if key === 'shifts'}
+		{@const Depth = depth()}
+		{#if Depth && extras?.shifts}
+			<!-- One form for each person: nothing typed for the last one stays. -->
+			{#key d.id}<Depth.Shifts facts={extras.shifts} Hours={WorkingHoursEditor} />{/key}
+		{/if}
 	{:else if isCustom(key)}
 		{@const Depth = depth()}
 		{@const field = extras?.custom.find((f) => `custom:${f.attr}` === key)}
@@ -371,7 +377,13 @@
 		</Field>
 	</div>
 	{#if ctx.short}
-		<ShortRows rows={sheetRows} {open} {added} {editor} multi={(k) => k === 'limits'} />
+		<ShortRows
+			rows={sheetRows}
+			{open}
+			{added}
+			{editor}
+			multi={(k) => k === 'limits' || k === 'shifts'}
+		/>
 	{:else}
 		<div class="sections">
 			{#each panelRows as r (r.key)}
@@ -384,7 +396,7 @@
 						{@render editor(r.key)}
 					</DetailSection>
 				{/if}
-				{#if r.key === 'limits' && extras && extras.custom.length > 0}
+				{#if r.key === (extras?.shifts ? 'shifts' : 'limits') && extras && extras.custom.length > 0}
 					{@const Depth = depth()}
 					<DetailSection
 						name="fields"

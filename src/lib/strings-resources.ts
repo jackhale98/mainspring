@@ -134,6 +134,29 @@ export const resourceStrings = {
 	},
 } as const;
 
+/** A person's shifts (depth/Shifts.svelte). */
+export const shiftStrings = {
+	title: 'Shifts',
+	add: 'Add a shift',
+	shift: 'Shift',
+	choose: 'Choose a shift',
+	newShift: 'New shift…',
+	name: 'Name',
+	first: 'First day',
+	last: 'Last day',
+	put: 'Add',
+	create: 'Create shift',
+	cancel: 'Cancel',
+	order: 'The last day is before the first.',
+	written: 'Written with a macro',
+	wholeProject: 'Whole project',
+	from: (name: string) => `From ${name}`,
+	remove: (name: string, dates: string) => `Remove ${name}, ${dates}`,
+	added: (who: string, shift: string) => `${who} is on ${shift}`,
+	removed: (who: string, shift: string) => `${who} is off ${shift}`,
+	declared: (shift: string) => `New shift ${shift}`,
+};
+
 /** The working-hours editor, shared by a person's details and the project sheet. */
 export const hoursStrings = {
 	title: 'Working hours',

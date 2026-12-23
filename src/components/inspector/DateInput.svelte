@@ -25,6 +25,8 @@
 		disabled?: boolean;
 		/** The plan needs this date (the project's frame): there is no cross, and the time is beside it. */
 		required?: boolean;
+		/** A day without a time of day. */
+		dateOnly?: boolean;
 		describedby?: string | undefined;
 	}
 	let {
@@ -34,6 +36,7 @@
 		oncommit,
 		disabled = false,
 		required = false,
+		dateOnly = false,
 		describedby,
 	}: Props = $props();
 
@@ -126,7 +129,7 @@
 			onkeydown={(e) => key(e, 'date')}
 			onclick={pick}
 		/>
-		{#if shown.date !== '' && !disabled}
+		{#if shown.date !== '' && !disabled && !dateOnly}
 			{#if !required}
 				<button
 					type="button"

@@ -30,7 +30,7 @@ export const OTHER_ROWS = [
 export type MainRow = (typeof MAIN_ROWS)[number];
 export type OtherRow = (typeof OTHER_ROWS)[number];
 /** A setting of release 6, read in the details' depth chunk (extra-rows.ts). */
-export type ExtraRow = 'limits' | `custom:${string}`;
+export type ExtraRow = 'limits' | 'shifts' | `custom:${string}`;
 export type RowKey = MainRow | OtherRow | ExtraRow;
 export const isCustom = (key: string): key is `custom:${string}` => key.startsWith('custom:');
 /** A row read here. */
