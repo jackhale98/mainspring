@@ -2,7 +2,7 @@
 /**
  * What TaskJuggler has read for a task's dates, size, progress and priority in every scenario, before a
  * change and after it, and whether the change does more than asked (phase-5.md 4.3, 5.4). Each rule was
- * checked against the engine (task-attrs-scenario.engine.test.ts):
+ * checked against the engine (scenarios.engine.test.ts):
  *
  * - A value is copied to every scenario below its own when it is read; one that a scenario had of its
  *   own is lost (`PropertyTreeNode#[]=`, only a warning: `attr_overwrite`).

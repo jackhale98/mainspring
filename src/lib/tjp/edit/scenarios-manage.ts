@@ -12,7 +12,7 @@
  * writes a body, and one in `task a "A" { }` reads the same after it, so a body that has nothing else
  * goes with its braces where the file writes its other empty declarations without (as TaskJuggler takes
  * both for the same, the wrong guess costs a pair of braces). Comments stay, as for every statement that
- * is removed (remove.ts).
+ * is removed (remove.ts); those within a removed statement go with it.
  *
  * The top declaration stays, also when `addScenario` wrote it: `scenario plan "Plan"`. The text does not
  * say who did, and TaskJuggler's own top scenario is called "Plan Scenario", which reports show.
@@ -28,7 +28,8 @@
  *   and refuses its own (`no_own_task_booking`). `addScenario` refuses the way there for the same reason.
  * - `reading-order`: a value of it is read before a plain one, or one of a scenario above. TaskJuggler
  *   stops at such an overwrite, without the direction or the size the later statement gives, so without
- *   the first value the other scenarios would get other dates.
+ *   the first value the other scenarios would get other dates. `macro-in-body` where a macro called after
+ *   such a value may hold the later statement.
  * - `unfixable-reference`: a report names it where no other name could stand in for it.
  * - `text-only`, `macro-in-body`: a macro writes its name or may declare a scenario, or an include whose
  *   file is not known. `syntax-error`: a line with an error has its name.
@@ -57,6 +58,8 @@ import { projectOf } from './project';
 import { fileOf } from './props';
 import { checkOps, checkSafeText } from './refuse';
 import { READ, readTask, SLOTS, type Values } from './scenario-reads';
+import { macroInBody } from './task-attrs-checks';
+import { readBefore } from './task-attrs-value';
 import { scenarioUses, type ScenarioUses } from './scenario-uses';
 import { hasBookings, hidden } from './scenarios';
 import {
@@ -216,6 +219,26 @@ function affects(ctx: EditContext, sym: TaskSymbol, id: string, gone: TaskSymbol
 	});
 }
 
+/** The values whose overwriting TaskJuggler stops at, leaving out what the later statement does besides. */
+const STOPS: ReadonlySet<string> = new Set([
+	'milestone',
+	'duration',
+	'length',
+	'effort',
+	'start',
+	'end',
+	'period',
+]);
+
+/** A macro called after one of the statements `own` that may hold a value they stopped. */
+function stoppedMacro(ctx: EditContext, sym: TaskSymbol, own: TaskSymbol['attrs']): Refused | null {
+	const stops = own.filter((a) => STOPS.has(a.keyword));
+	const later = sym.bodyMacroCalls.filter((c) =>
+		stops.some((a) => readBefore(ctx, a.statement, c)),
+	);
+	return later.length > 0 ? macroInBody(ctx, { ...sym, bodyMacroCalls: later }, STOPS) : null;
+}
+
 /** Tasks where another scenario would read something else without the statements that go. */
 function readOtherwise(ctx: EditContext, id: string, uses: ScenarioUses): Refused | null {
 	const gone = new Set(uses.own.map(({ file, stmt }) => `${file.path}:${stmt.from}`));
@@ -224,7 +247,10 @@ function readOtherwise(ctx: EditContext, id: string, uses: ScenarioUses): Refuse
 		const own = sym.attrs.filter(
 			(a) => READ.has(a.keyword) && gone.has(`${a.statement.file}:${a.statement.from}`),
 		);
-		if (own.length > 0 && affects(ctx, sym, id, own)) at.push(...own.map((a) => a.statement));
+		if (own.length === 0) continue;
+		const macros = stoppedMacro(ctx, sym, own);
+		if (macros) return macros;
+		if (affects(ctx, sym, id, own)) at.push(...own.map((a) => a.statement));
 	}
 	return at.length > 0 ? refused('reading-order', at) : null;
 }

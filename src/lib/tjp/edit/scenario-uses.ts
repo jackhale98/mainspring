@@ -99,7 +99,10 @@ export function scenarioUses(ctx: EditContext, id: string): ScenarioUses {
 			const items: SyntaxNode[] = [];
 			for (let c = n.parent?.firstChild?.nextSibling; c; c = c.nextSibling)
 				if (c.name === 'Identifier' || MACRO_TOKENS.has(c.name)) items.push(c);
-			const ops = removeListItems(file, items, [items.findIndex((i) => i.from === n.from)]);
+			// Named twice, it goes in one step, at the first.
+			const at = items.flatMap((x, i) => (said(x) === id ? [i] : []));
+			if (items[at[0] ?? 0]?.from !== n.from) return;
+			const ops = removeListItems(file, items, at);
 			if (ops) lists.push(...ops);
 			else other.push(around(n));
 		};

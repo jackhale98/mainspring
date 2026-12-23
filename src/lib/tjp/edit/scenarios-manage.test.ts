@@ -226,6 +226,25 @@ taskreport "late" { taskroot late.sub hidetask late | (late & isdependencyof(lat
 		expect(at('effort 2d late:effort 3d allocate r')).toEqual(['edit']);
 	});
 
+	it('is refused where a macro may hold what a value of it stopped', () => {
+		const at = (macro: string, body: string, more = ''): string[] =>
+			why(`macro x [ ${macro} ]\n${head(TWO)}${R}task a "A" {\n${body}\n}\n${more}`);
+		const late = '  late:duration 3d\n';
+		expect(at('duration 2d priority 600', `${late}  \${x}`)).toEqual(['macro-in-body', '${x}']);
+		expect(at('duration 2d', late, 'supplement task a {\n  ${x}\n}\n')[0]).toBe('macro-in-body');
+		// Read before it, or with nothing that a size or a date stops.
+		expect(at('duration 2d', `  \${x}\n${late}`)).toEqual(['edit']);
+		expect(at('priority 600', `${late}  \${x}`)).toEqual(['edit']);
+		expect(at('duration 2d', '  late:priority 300\n  ${x}')).toEqual(['edit']);
+	});
+
+	it('takes it out of a list that names it twice', () => {
+		const plan = `${head(TWO)}task a "A" { duration 1d }\n`;
+		const report = (list: string): string => `${plan}taskreport q "q" { scenarios ${list} }\n`;
+		expect(text(report('plan, late, late'))).toContain('scenarios plan }');
+		expect(text(report('late, plan, late'))).toContain('scenarios plan }');
+	});
+
 	it.each([
 		['the prefix', 'macro x [late]\n', '${x}:effort 5d'],
 		['the prefix with its colon', 'macro x [late:]\n', '${x}effort 5d'],
