@@ -10,10 +10,12 @@ import type { ScheduleResult } from '../../src/engine/protocol';
 import { fieldStrings as T } from '../../src/lib/strings-details';
 import { placeholderStrings as P } from '../../src/lib/strings-placeholder';
 import { hoursStrings, shiftStrings } from '../../src/lib/strings-resources';
+import { workloadStrings as W } from '../../src/lib/strings-workload';
 import { REPO } from '../golden/corpus';
 import { openSettings } from './lib/details-rig';
 import { openFilesVia, openWithHooks } from './lib/folder-rig';
 import { Rig } from './lib/gantt-rig';
+import { openCell } from './lib/rebalance-rig';
 import { openPerson } from './lib/resources-rig';
 import { asProjectDevice, currentPlan } from './lib/plan-chooser';
 import { engineIdle, resultAfter, resultRevision } from './lib/settle';
@@ -46,11 +48,8 @@ async function shot(page: Page, info: TestInfo, name: string): Promise<void> {
 	if (dir) await page.screenshot({ path: `${dir}/${name}-${info.project.name}.png` });
 }
 
-async function axe(page: Page): Promise<void> {
-	const r = await new AxeBuilder({ page })
-		.include('[data-testid="inspector"], dialog[open]')
-		.withTags(TAGS)
-		.analyze();
+async function axe(page: Page, where = '[data-testid="inspector"], dialog[open]'): Promise<void> {
+	const r = await new AxeBuilder({ page }).include(where).withTags(TAGS).analyze();
 	expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(' ')}`)).toEqual([]);
 }
 
@@ -329,4 +328,31 @@ test('a placeholder is marked, and replaced on their tasks in one step', async (
 		await page.getByTestId('undo').click();
 		await expect.poll(() => text(page)).toBe(want);
 	}
+});
+
+test("a person's limit shows in the Workload", async ({ page }, info) => {
+	await open(page, info);
+	const ana = await person(page, info, 'ana');
+	await openSettings(ana, 'limits');
+	const before = await state(page);
+	const day = ana.getByLabel(T.limits.per.dailymax, { exact: true });
+	await day.fill('4');
+	await day.press('Enter');
+	await resultAfter(page, before.revision);
+	await kept(page, 'dailymax 4h');
+	await engineIdle(page);
+
+	await page.goto('/app?mode=visual&view=workload&hooks=edits,workload');
+	if (phone(info)) {
+		await page.getByRole('tablist', { name: 'Panels' }).getByRole('tab', { name: 'People' }).tap();
+		await page.getByRole('tab', { name: 'Load', exact: true }).tap();
+	}
+	await expect(page.getByTestId('heat-cell').first()).toBeAttached({ timeout: READY_TIMEOUT_MS });
+	await engineIdle(page);
+	// Three days of work at 4 hours a day: the week is full with 20 of its 40 hours.
+	const week = await openCell(page, info, 'ana', 0);
+	await expect(week).toContainText(W.details.limit('20'));
+	await expect(week).toContainText(W.details.atLimit);
+	await shot(page, info, 'limit-workload');
+	await axe(page, '[data-testid="cell-details"]');
 });
