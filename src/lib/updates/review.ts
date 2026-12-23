@@ -14,57 +14,34 @@
  */
 import type { TaskScenarioResult } from '../../engine/protocol';
 import { factsOf, type TaskFacts } from '../gantt/intents-facts';
-import { planAction, type ActionContext, type GanttAction } from '../gantt/intents';
 import { refusalMessage } from '../gantt/intents-check';
-import { formatMinutes, midnightOf } from '../gantt/ticks';
+import { dayOf, formatMinutes, midnightOf } from '../gantt/ticks';
 import { readField } from '../inspector/field';
 import { trackingStrings } from '../strings-tracking';
-import { applyIntent } from '../tjp/edit/apply';
-import '../tjp/edit/batch';
-import '../tjp/edit/bookings';
 import { bookingScenario, inScenario } from '../tjp/edit/bookings-checks';
 import { topScenario } from '../tjp/edit/dep-graph';
-import type { BatchIntent, EditIntent } from '../tjp/edit/types';
+import type { BatchIntent } from '../tjp/edit/types';
 import type { ResourceId, TaskId } from '../tjp/index';
-import type { ZoneOffsets } from '../tjp/values/civil';
 import { printStringPreferring } from '../tjp/values/string-literal';
 import { recordLines, recordScenario } from '../tracking/lines';
-import type { WorkspaceSnapshot } from '../workspace/workspace';
-import { byRef, type AskSource } from './ask';
+import { byRef } from './ask';
 import { refOf } from './bytes';
 import { dayText } from './form';
+import {
+	draft,
+	endAt,
+	offer,
+	planned,
+	type Offer,
+	type OfferKind,
+	type ReviewSource,
+	type Words,
+} from './review-offer';
 import { bookedDays, effortFor, workingOf, type Span } from './review-size';
 import { standing, type AskedPerson, type Round, type Standing } from './round';
-import type { Answer, Reply, Status } from './types';
+import type { Answer, Reply } from './types';
 
-export interface ReviewSource extends AskSource {
-	/** The text `index` was built from. */
-	readonly snap: WorkspaceSnapshot;
-	readonly zones: ZoneOffsets;
-}
-
-export type OfferKind = 'progress' | 'days' | 'size' | 'note';
-
-export interface Offer {
-	readonly kind: OfferKind;
-	readonly intents: readonly BatchIntent[];
-	/** What the plan has, where it is one value. */
-	readonly from: string | null;
-	readonly to: string;
-	/** The attribute a size writes. */
-	readonly attr?: string;
-	/** Why it cannot be written; null when it can. */
-	readonly refused: string | null;
-	/** What is left out of it, in words. */
-	readonly note?: string;
-	/** The other copies the text is shared with (a file included more than once). */
-	readonly affects: readonly string[];
-	readonly ticked: boolean;
-	/** `days`: what is recorded, for two tasks on the same day. */
-	readonly spans?: readonly Span[];
-	/** `size`: the offer when the days are recorded with it; null: none is needed then. */
-	readonly withDays?: Offer | null;
-}
+export type { Offer, OfferKind, ReviewSource } from './review-offer';
 
 export interface TaskReview {
 	readonly ref: number;
@@ -90,73 +67,33 @@ export interface Review {
 	readonly tasks: readonly TaskReview[];
 }
 
-/** Dry-runs `intents` as one edit. Null: it would change nothing. */
-function tried(
-	s: ReviewSource,
-	intents: readonly BatchIntent[],
-): { readonly refused: string | null; readonly affects: readonly string[] } | null {
-	const batch: EditIntent = { type: 'batch', intents };
-	const r = applyIntent(s.snap, s.index, batch);
-	if (r.status === 'noop') return null;
-	if (r.status === 'edit') return { refused: null, affects: [] };
-	const affects = r.reason === 'shared-declaration' ? (r.affects ?? []) : [];
-	if (affects.length > 0) {
-		const all = applyIntent(s.snap, s.index, batch, { confirmShared: true });
-		if (all.status === 'edit') return { refused: null, affects };
-	}
-	return { refused: refusalMessage(r.reason), affects: [] };
-}
-
-type Draft = Pick<Offer, 'kind' | 'intents' | 'from' | 'to'> & Partial<Offer>;
-
-/** `sure`: it may start ticked. */
-function offer(s: ReviewSource, d: Draft, sure: boolean): Offer | null {
-	const t = d.refused ? { refused: d.refused, affects: [] } : tried(s, d.intents);
-	if (!t) return null;
-	const ticked = sure && t.refused === null && t.affects.length === 0;
-	return { ...d, ...t, ticked };
-}
-
-const isBatch = (i: EditIntent): i is BatchIntent =>
-	i.type === 'setAttr' || i.type === 'removeAttr' || i.type === 'addBooking';
-
-/** A Gantt action as an offer's intents, or why it is none. */
-function planned(s: ReviewSource, a: GanttAction): BatchIntent | string {
-	const ctx: ActionContext = {
-		index: s.index,
-		result: s.result,
-		analysis: null,
-		wt: s.wt,
-		zones: s.zones,
-		move: null,
-	};
-	const p = planAction(a, ctx);
-	if (p.status === 'intent' && isBatch(p.intent)) return p.intent;
-	return refusalMessage(p.status === 'not-possible' ? p.reason : 'invalid-value');
-}
-
-const draft = (d: Omit<Draft, 'intents'>, i: BatchIntent | string): Draft =>
-	typeof i === 'string' ? { ...d, intents: [], refused: i } : { ...d, intents: [i] };
-
 /** Text TaskJuggler would read as markup is put in `<nowiki>`: somebody's bracket is no link. */
 function plain(text: string): string {
-	const line = text.replace(/\s+/g, ' ').trim();
-	return /[[<]|''|==/.test(line) ? `<nowiki>${line.replaceAll('</nowiki>', '')}</nowiki>` : line;
+	let line = text.replace(/\s+/g, ' ').trim();
+	// Until none is left: taking one out can make another.
+	while (line.includes('</nowiki>')) line = line.replaceAll('</nowiki>', '');
+	return /[[<]|''|==/.test(line) ? `<nowiki>${line}</nowiki>` : line;
 }
 
-export type Words = Readonly<Record<Status, string>>;
+interface Who {
+	readonly id: ResourceId | null;
+	readonly name: string;
+	/** When they answered, in minutes of the plan. */
+	readonly at: number;
+}
 
-function noteOffer(
-	s: ReviewSource,
-	f: TaskFacts,
-	a: Answer,
-	who: string,
-	at: number,
-	words: Words,
-): Offer | null {
+/** Where work is recorded: in the scenario the plan has records in, else in the one TaskJuggler tracks. */
+const recordsIn = (s: ReviewSource): string | null =>
+	recordScenario(
+		bookingScenario(s.snap, s.index),
+		topScenario(s.index),
+		s.result.project?.trackingScenario ?? null,
+	);
+
+function noteOffer(s: ReviewSource, f: TaskFacts, a: Answer, who: Who, words: Words): Offer | null {
 	const said = [a.status === 'on-track' ? '' : words[a.status], a.note].filter((x) => x !== '');
 	if (said.length === 0) return null;
-	const line = `${dayText(Math.floor(at / 1440))} ${plain(`${who}: ${said.join('. ')}`)}`;
+	const line = `${dayText(dayOf(s.cal, who.at))} ${plain(`${who.name}: ${said.join('. ')}`)}`;
 	const own = readField(s.index, f.sym, 'note');
 	const d = { kind: 'note', from: null, to: line } as const;
 	if (own.kind === 'text-only') {
@@ -170,13 +107,6 @@ function noteOffer(
 		? ({ type: 'setAttr', task: f.id, attr: 'note', value: printed.value } as const)
 		: refusalMessage('invalid-value');
 	return offer(s, draft(d, i), false);
-}
-
-interface Who {
-	readonly id: ResourceId | null;
-	readonly name: string;
-	/** When they answered, in minutes of the plan. */
-	readonly at: number;
 }
 
 function daysOffer(
@@ -194,11 +124,7 @@ function daysOffer(
 		return offer(s, { ...none, refused: refusalMessage('unknown-target') }, sure);
 	const person = who.id;
 	const top = topScenario(s.index);
-	const scenario = recordScenario(
-		bookingScenario(s.snap, s.index),
-		top,
-		s.result.project?.trackingScenario ?? null,
-	);
+	const scenario = recordsIn(s);
 	const recorded = recordLines(
 		s.index.bookings.filter(
 			(b) => b.resource === person && inScenario(s.index, b, scenario ?? top),
@@ -233,6 +159,7 @@ function sizeOffer(
 	a: Answer,
 	who: Who,
 	days: Offer | null,
+	words: Words,
 ): Offer | null {
 	const z = f.sizing;
 	const from = z && z.amount !== null && z.unit !== null ? `${z.amount}${z.unit}` : null;
@@ -245,7 +172,7 @@ function sizeOffer(
 			s.wt.snap(at, 'end') === s.wt.snap(f.s.end, 'end')
 		)
 			return null;
-		const i = planned(s, { type: 'resize', task: f.id, at });
+		const i = endAt(s, f, at, words);
 		const attr = typeof i === 'string' || i.type === 'addBooking' ? 'end' : i.attr;
 		const to = typeof i !== 'string' && i.type === 'setAttr' ? String(i.value) : dayText(a.end);
 		return offer(
@@ -257,9 +184,19 @@ function sizeOffer(
 	if (!a.left || !hasDates(f)) return null;
 	const { left } = a;
 	const { at } = who;
+	const kept = recordsIn(s) ?? topScenario(s.index);
+	const recorded =
+		s.result.tasks.find((t) => t.id === f.id)?.scenarios[kept]?.recorded ?? f.s.recorded;
 	const make = (spans: readonly Span[] | null): Offer | null => {
 		const person = who.id;
-		const to = effortFor(s, f, left, at, spans && person !== null ? { person, spans } : null);
+		const to = effortFor(
+			s,
+			f,
+			left,
+			at,
+			recorded,
+			spans && person !== null ? { person, spans } : null,
+		);
 		if (to === null) return null;
 		const i = { type: 'setAttr', task: f.id, attr: 'effort', value: to } as const;
 		return offer(s, draft({ kind: 'size', from, to, attr: 'effort' }, i), false);
@@ -305,8 +242,8 @@ function taskReview(
 					sure,
 				);
 	const days = daysOffer(s, f, a, who, sure);
-	const size = sizeOffer(s, f, a, who, days);
-	const note = noteOffer(s, f, a, who.name, o.reply.at, o.words);
+	const size = sizeOffer(s, f, a, who, days, o.words);
+	const note = noteOffer(s, f, a, who, o.words);
 	return {
 		...base,
 		task: id,

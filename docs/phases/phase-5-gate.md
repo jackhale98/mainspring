@@ -226,3 +226,12 @@ Both specs run on the desktop, Pixel 7 and iPhone 14, with axe on every state. P
 
 Sizes: first loads 355,356 and 468,592 bytes, under their limits (400 bytes for the way in); the page people answer on is its own 31 KB;
 the whole app's guard rose from 885,000 to 905,000 (897,435 measured, decision 10). Two more iPhone jobs in CI keep each near 8 minutes.
+
+**The independent review** (engine, state and app reproductions) found 14 points; 13 are fixed, each main one with a test
+against TaskJuggler or the real state: a new effort now counts what was booked, so leave, limits and overtime come out
+right, and records are read from the scenario they are kept in; a size too fine for months or years is written in days; a
+finish never moves the start of a task planned backwards; a note cannot leave its `<nowiki>`; a round's number belongs to
+one plan and one status date; nothing is written to a plan that changed since the review; a reply link opened by itself
+finds its plan; days after the status date say why they are left out; whoever is ahead is not offered "As planned". Left
+as it is: two notes for copies of one included file, both ticked by hand, keep only the second (each says the text is
+shared).

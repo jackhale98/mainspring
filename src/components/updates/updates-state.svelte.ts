@@ -66,23 +66,34 @@ export class UpdatesState {
 	/** Tasks taken out of a person's link. */
 	readonly #out = new SvelteSet<string>();
 	readonly links = new SvelteMap<string, Made>();
-	#rounds = $state.raw<readonly Round[]>([]);
-	#fresh = newRound();
+	/** Counts up when rounds were written: storage does not say so. */
+	#written = $state(0);
+	readonly #rounds = $derived.by((): readonly Round[] => {
+		void this.#written;
+		return readRounds(storage, this.#app.planKey);
+	});
+	/** The number of a round nobody was asked in yet: of one plan and one status date. */
+	#fresh = { of: '', round: 0 };
 
 	reply = $state.raw<Reply | null>(null);
 	problem = $state.raw<LinkProblem | null>(null);
-	/** The plan in this browser that asked, when it is not the one open. */
-	elsewhere = $state<string | null>(null);
+	/** The plan in this browser that asked, when it is not the one open. Until a plan is open nobody knows. */
+	readonly elsewhere = $derived.by((): string | null => {
+		const open = this.#app.planKey;
+		if (!this.reply || open === '') return null;
+		void this.#written;
+		const plan = planOf(storage, this.reply.round, open);
+		return plan === open ? null : plan;
+	});
 	review = $state.raw<Review | null>(null);
+	/** The plan `review` was made from: nothing is written to a later one unseen. */
+	#reviewed: ReviewSource | null = null;
 	/** Ticked or unticked by hand, over what the review starts with. */
 	readonly #hand = new SvelteMap<string, boolean>();
-	failed = $state(false);
+	failed = $state<'changed' | 'refused' | null>(null);
 
 	constructor(app: AppState) {
 		this.#app = app;
-		$effect(() => {
-			this.#rounds = readRounds(storage, app.planKey);
-		});
 		$effect(() => this.#makeLinks());
 		$effect(() => this.#check());
 	}
@@ -104,9 +115,13 @@ export class UpdatesState {
 	});
 
 	readonly day = $derived.by(() => (this.source ? statusDay(this.source) : 0));
-	readonly #round = $derived.by(() =>
-		this.#rounds[0]?.day === this.day ? this.#rounds[0].round : this.#fresh,
-	);
+	readonly #round = $derived.by((): number => {
+		const last = this.#rounds[0];
+		if (last?.day === this.day) return last.round;
+		const of = `${this.#app.planKey} ${this.day}`;
+		if (this.#fresh.of !== of) this.#fresh = { of, round: newRound() };
+		return this.#fresh.round;
+	});
 	#last(id: string): { round: Round; person: AskedPerson } | null {
 		for (const round of this.#rounds) {
 			const person = round.people.find((p) => p.id === id);
@@ -156,7 +171,8 @@ export class UpdatesState {
 	}
 
 	#makeLinks(): (() => void) | void {
-		if (this.reply || !this.source) return;
+		// Not while the sheet is closed: every edit would make them all again.
+		if (this.reply || !this.source || !this.#app.updatesAsk) return;
 		const round = {
 			round: this.#round,
 			day: this.day,
@@ -187,7 +203,7 @@ export class UpdatesState {
 		const tasks = made.tasks.map((t) => [t.id, t.name] as const);
 		const who = { id: p.id, name: p.name, tasks };
 		keepAsked(storage, this.#app.planKey, { round: this.#round, day: this.day }, who);
-		this.#rounds = readRounds(storage, this.#app.planKey);
+		this.#written++;
 	}
 
 	/** Reads what someone sent back, as a link or as the text of a mail. */
@@ -198,8 +214,6 @@ export class UpdatesState {
 			this.problem = r.problem;
 			return;
 		}
-		const plan = planOf(storage, r.value.round, this.#app.planKey);
-		this.elsewhere = plan !== null && plan !== this.#app.planKey ? plan : null;
 		this.reply = r.value;
 	}
 	/** Back to the people. */
@@ -207,25 +221,23 @@ export class UpdatesState {
 		this.reply = null;
 		this.review = null;
 		this.problem = null;
-		this.elsewhere = null;
-		this.failed = false;
+		this.failed = null;
 		this.#hand.clear();
 	}
 	async openPlan(): Promise<void> {
 		const key = this.elsewhere;
 		if (key === null) return;
-		const open = key.startsWith('ws:')
-			? this.#app.openStored(key.slice(3))
-			: this.#app.openSample(key);
-		if (await open) this.elsewhere = null;
+		await (key.startsWith('ws:') ? this.#app.openStored(key.slice(3)) : this.#app.openSample(key));
 	}
 
 	#check(): (() => void) | void {
 		const { reply, source } = this;
 		if (!reply || !source || this.elsewhere !== null) return;
 		let stopped = false;
-		void reviewReply(source, reply, this.#rounds, S.status, () => stopped).then((r) => {
-			if (!stopped && r) this.review = r;
+		void reviewReply(source, reply, this.#rounds, S.words, () => stopped).then((r) => {
+			if (stopped || !r) return;
+			this.#reviewed = source;
+			this.review = r;
 		});
 		return () => (stopped = true);
 	}
@@ -268,6 +280,7 @@ export class UpdatesState {
 		return null;
 	}
 	tick(t: TaskReview, o: Offer, on: boolean): void {
+		this.failed = null;
 		this.#hand.set(offerKey(t, o), on);
 		if (!on || !o.spans) return;
 		// One day is recorded for one task: the one just ticked.
@@ -280,7 +293,13 @@ export class UpdatesState {
 	/** Writes what is ticked, as one edit. True when the answer is dealt with. */
 	async take(): Promise<boolean> {
 		const { review, source } = this;
-		if (!review || !source || this.#app.readOnly) return false;
+		if (!review || this.#app.readOnly) return false;
+		this.failed = null;
+		// The review of the text as it is now is on its way.
+		if (!source || source !== this.#reviewed) {
+			this.failed = 'changed';
+			return false;
+		}
 		const { intents, shared, given } = intentsOf(review, this.ticked);
 		const name = review.person?.name ?? '';
 		if (intents.length > 0) {
@@ -293,13 +312,13 @@ export class UpdatesState {
 				},
 			);
 			if (o?.status !== 'applied' && o?.status !== 'noop') {
-				this.failed = true;
+				this.failed = 'refused';
 				return false;
 			}
 		}
 		if (review.person) {
 			keepTaken(storage, this.#app.planKey, review.reply, review.person.id, given);
-			this.#rounds = readRounds(storage, this.#app.planKey);
+			this.#written++;
 		}
 		this.close();
 		return true;

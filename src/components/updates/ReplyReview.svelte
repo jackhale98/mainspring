@@ -114,7 +114,7 @@
 		</ul>
 
 		<div class="buttons foot">
-			{#if u.failed}<p class="wrong" role="alert">{S.failed}</p>{/if}
+			{#if u.failed}<p class="wrong" role="alert">{S.failed[u.failed]}</p>{/if}
 			<button type="button" onclick={back}>{S.back}</button>
 			{#if !app.readOnly}
 				<button

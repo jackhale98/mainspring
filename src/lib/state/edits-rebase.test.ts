@@ -458,7 +458,7 @@ describe('what can change ids', () => {
 		]);
 		const types = Object.keys(ID_CHANGES);
 		// Every EditIntent type and `text` (the table's type checks that none is missing).
-		expect(types).toHaveLength(36);
+		expect(types).toHaveLength(37);
 		for (const type of types) {
 			const plain = type === 'moveTask' || type === 'renameTask' ? false : ids.has(type);
 			const i = type === 'moveTask' ? { type, task: 'g.x', parent: 'g' } : { type };

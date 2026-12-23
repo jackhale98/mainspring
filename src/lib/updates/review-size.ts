@@ -4,7 +4,7 @@
  * worked as dates of a `booking`. The app writes a size and the engine schedules it; nothing here does.
  *
  * **Work left** counts from the day of the reply. A task without records is planned as if everything went
- * to plan until then, so its effort is the part planned up to that day, also past its end, plus what is
+ * to plan until then, so its effort is the part booked up to that day, also past its end, plus what is
  * left. A task with records counts those: TaskJuggler plans the rest after the status date.
  */
 import type { Minutes, TaskScenarioResult } from '../../engine/protocol';
@@ -32,23 +32,46 @@ export const workingOf = (s: AskSource, person: string): readonly Span[] =>
 	s.result.project?.workingTime ??
 	[];
 
-/** The work in `spans`, as effort in minutes. */
-function workIn(s: AskSource, person: string, spans: readonly Span[]): number {
-	const r = s.result.resources.find((x) => x.id === person)?.scenarios[s.scenario];
-	return overlap(spans, workingOf(s, person)) * (r?.efficiency ?? 1);
-}
+const efficiencyOf = (s: AskSource, person: string): number =>
+	s.result.resources.find((x) => x.id === person)?.scenarios[s.scenario]?.efficiency ?? 1;
+
+/** The work a person can do in `spans`, as effort in minutes. */
+const workIn = (s: AskSource, person: string, spans: readonly Span[]): number =>
+	overlap(spans, workingOf(s, person)) * efficiencyOf(s, person);
 
 const MIN_CHANGE = 0.02;
 
 /**
+ * The part of a task's work the schedule has before `at`, from what is booked: leave and limits count.
+ * More than 1 past its end: until then the task has to go on, as fast as it did.
+ */
+function partBefore(s: AskSource, f: TaskFacts, at: Minutes): number | null {
+	const [start, end] = [f.s?.start ?? 0, f.s?.end ?? 0];
+	let [before, all] = [0, 0];
+	for (const b of s.result.bookings) {
+		if (b.task !== f.id || b.scenario !== s.scenario) continue;
+		const of = efficiencyOf(s, b.resource);
+		const booked = overlap(b.intervals, [[start, end]]) * of;
+		all += booked;
+		before += overlap(b.intervals, [[start, at]]) * of;
+		const could = at > end ? workIn(s, b.resource, [[start, end]]) : 0;
+		if (could > 0) before += (booked * workIn(s, b.resource, [[end, at]])) / could;
+	}
+	return all > 0 ? before / all : null;
+}
+
+type Records = TaskScenarioResult['recorded'];
+
+/**
  * The effort for `left` more work at `at`, as text; null when it is the task's own, or none can be given.
- * `days`: recorded in the same edit.
+ * `recorded` are the task's records in the scenario they are kept in; `days`: recorded in the same edit.
  */
 export function effortFor(
 	s: AskSource,
 	f: TaskFacts & { readonly s: TaskScenarioResult },
 	left: Amount,
 	at: Minutes,
+	recorded: Records,
 	days: { readonly person: string; readonly spans: readonly Span[] } | null,
 ): string | null {
 	const p = s.result.project;
@@ -58,21 +81,30 @@ export function effortFor(
 	const old = durationMinutes(z.amount, z.unit, p, 'effort');
 	const more = durationMinutes(left.amount, left.unit, p, 'effort');
 	const per = unitMinutes(z.unit, p, 'effort');
-	if (!old || more === null || !per || start === null || end === null) return null;
+	const day = unitMinutes('d', p, 'effort');
+	if (!old || more === null || !per || !day || start === null || end === null) return null;
 	let done = 0;
-	if (days || f.s.recorded.length > 0) {
-		for (const r of f.s.recorded) done += workIn(s, r.resource, r.intervals);
+	if (days || recorded.length > 0) {
+		for (const r of recorded) {
+			// Work out of hours counts too.
+			for (const [from, to] of r.intervals) done += (to - from) * efficiencyOf(s, r.resource);
+		}
 		if (days) done += workIn(s, days.person, days.spans);
 	} else if (at > start) {
-		const span = s.wt.workingBetween(start, end);
-		if (span <= 0) return null;
-		done = (old * s.wt.workingBetween(start, Math.min(at, nowOf(p)))) / span;
+		const part = partBefore(s, f, Math.min(at, nowOf(p)));
+		if (part === null) return null;
+		done = old * part;
 	}
 	const total = done + more;
 	if (total <= 0 || Math.abs(total - old) < old * MIN_CHANGE) return null;
 	const n = total / per;
 	const amount = z.unit === 'min' ? Math.round(n) : Math.round(n * 10) / 10;
-	return amount > 0 && amount !== z.amount ? `${amount}${z.unit}` : null;
+	// A tenth of a month is two days: what the unit is too coarse for is written in days.
+	const [n2, unit] =
+		Math.abs(amount * per - total) > day / 10
+			? [Math.round((total / day) * 10) / 10, 'd']
+			: [amount, z.unit];
+	return n2 > 0 && !(n2 === z.amount && unit === z.unit) ? `${n2}${unit}` : null;
 }
 
 export interface Booked {
@@ -104,6 +136,7 @@ export function bookedDays(
 	const [begin, finish] = [dayOf(s.cal, 0), dayOf(s.cal, last)];
 	for (const [from, to] of days) {
 		if (from < begin) left ??= 'before-plan';
+		if (to > finish) left ??= 'after-status';
 		// A reply can say any day: only those of the plan are looked at.
 		for (let d = Math.max(from, begin); d <= Math.min(to, finish + 1); d++) {
 			const [a, b] = [midnightOf(s.cal, d), midnightOf(s.cal, d + 1)];

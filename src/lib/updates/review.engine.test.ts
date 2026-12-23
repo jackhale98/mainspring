@@ -70,7 +70,12 @@ include "twice.tji" { taskprefix two }
 `,
 };
 const day = (iso: string): number => Date.parse(`${iso}T00:00:00Z`) / 86_400_000;
-const WORDS = { 'on-track': 'On track', 'at-risk': 'At risk', 'need-help': 'Need help' };
+const WORDS = {
+	'on-track': 'On track',
+	'at-risk': 'At risk',
+	'need-help': 'Need help',
+	backwards: 'B',
+};
 
 const answer = (id: string, a: Partial<Answer> = {}): Answer => ({
 	ref: refOf(id),
@@ -248,6 +253,101 @@ describe.skipIf(!REQUIRED && !fs.existsSync(ENGINE))('a reply', () => {
 		expect(task(source(files).result, 'build.dry').end).toBe('2026-03-11T17:00');
 		// The same reply again has nothing left to say.
 		expect(offers(await review(r.reply, [round()], source(files)))).toEqual([]);
+	});
+
+	/** The plan with other tasks in `a.tji`, and more in its header. */
+	const withTasks = (tasks: string, more = '', header = ''): ReviewSource =>
+		source({
+			...PLAN,
+			'plan.tjp': PLAN['plan.tjp']
+				.replace('  now 2026-03-09\n', `  now 2026-03-09\n${header}`)
+				.replace('resource ana "Ana" {}', `resource ana "Ana" {${more}}`),
+			'a.tji': `task build "Build" {\n${tasks}\n}\n`,
+		});
+	const walls = (a: Partial<Answer>, o: Partial<Reply> = {}) =>
+		reply([answer('build.walls', a)], o);
+	const left = (amount: number, unit: 'd' | 'y' = 'd') => ({ left: { amount, unit } }) as const;
+	const sizeOf = (r: Review) => offers(r).find((o) => o.kind === 'size');
+
+	it('counts what was booked, not the days that passed', async () => {
+		const effort = (e: string) => `task walls "Walls" { effort ${e} allocate ana }`;
+		// Two of ten days are booked before the status date: eight left is what the plan says.
+		const ill = withTasks(effort('10d'), ' leaves sick 2026-03-04 +3d ');
+		expect(sizeOf(await review(walls(left(8)), [round()], ill))).toBeUndefined();
+		// Five are, and the leave to come changes nothing about it.
+		const away = withTasks(effort('10d'), ' leaves annual 2026-03-09 +12d ');
+		expect(sizeOf(await review(walls(left(5)), [round()], away))).toBeUndefined();
+		const more = await review(walls(left(8)), [round()], away);
+		expect(sizeOf(more)?.to).toBe('13d');
+		expect(task(source(take(more, all(more), away)).result, 'build.walls').end).toBe(
+			'2026-04-01T17:00',
+		);
+		// An answer from the Wednesday before, taken in on Monday: two days were booked then.
+		const early = await review(walls(left(9), { at: day('2026-03-04') * 1440 }));
+		expect(sizeOf(early)?.to).toBe('11d');
+		// A tenth of a year is a month: the days say it.
+		const long = withTasks(effort('0.2y'));
+		expect(sizeOf(await review(walls(left(0.22, 'y')), [round()], long))?.to).toBe('62.4d');
+	});
+
+	it('counts records kept in the scenario TaskJuggler tracks', async () => {
+		const s = withTasks(
+			`task walls "Walls" { effort 10d allocate ana
+				actual:booking ana 2026-03-02 +2d { overtime 2 } }`,
+			'',
+			'  scenario plan "Plan" { scenario actual "Actual" }\n  trackingscenario actual\n',
+		);
+		const done = s.result.tasks.find((t) => t.id === 'build.walls')?.scenarios['actual']?.recorded;
+		expect(done?.length).toBe(1);
+		const minutes = (done ?? []).flatMap((r) => r.intervals).reduce((n, [a, b]) => n + b - a, 0);
+		const rest = 10 - minutes / 480;
+		expect(sizeOf(await review(walls(left(rest)), [round()], s))).toBeUndefined();
+	});
+
+	it('never moves the start of a task that is planned backwards', async () => {
+		const end = { end: day('2026-03-11') };
+		const fixed = withTasks('task walls "Walls" { start 2026-03-02 end 2026-03-14 }');
+		const r = await review(walls(end), [round()], fixed);
+		expect(sizeOf(r)).toMatchObject({ attr: 'end', refused: null });
+		expect(task(source(take(r, all(r), fixed)).result, 'build.walls')).toMatchObject({
+			start: '2026-03-02T00:00',
+			end: '2026-03-12T00:00',
+		});
+		const later = await review(walls({ end: day('2026-03-18') }), [round()], fixed);
+		expect(sizeOf(later)?.refused).toBeNull();
+		// Its end comes from what follows it.
+		const back = withTasks(`task walls "Walls" { length 5d scheduling alap precedes !gate }
+			task gate "Gate" { start 2026-03-14 }`);
+		expect(sizeOf(await review(walls(end), [round()], back))?.refused).toBe('B');
+	});
+
+	it('keeps a note in its place, whatever it holds', async () => {
+		for (const note of ['</now</nowiki>iki> [[x', '</no</now</nowiki>iki>wiki> [[nope]] <[x]>']) {
+			const r = await review(walls({ note }));
+			source(take(r, all(r)));
+			expect(offers(r)[0]?.to.match(/<\/nowiki>/g)?.length).toBe(1);
+		}
+		// The day it was sent where the project is: 23:30 in New York is the next day in UTC.
+		const files = {
+			...PLAN,
+			'plan.tjp': PLAN['plan.tjp'].replace('"UTC"', '"America/New_York"'),
+		};
+		const at = Date.parse('2026-03-17T03:30:00Z') / 60_000;
+		const r = await review(walls({ note: 'Late' }, { at }), [round()], source(files));
+		expect(offers(r)[0]?.to).toBe('2026-03-16 Ana: Late');
+	});
+
+	it('says why days after the status date are left out', async () => {
+		for (const [from, to] of [
+			['2026-03-11', '2026-03-11'],
+			['2026-03-12', '2026-03-20'],
+		] as const) {
+			const [o] = offers(await review(walls({ days: [[day(from), day(to)]] })));
+			expect(o).toMatchObject({ kind: 'days', ticked: false });
+			expect(o?.refused).toContain('status date');
+		}
+		const some = await review(walls({ days: [[day('2026-03-05'), day('2026-03-20')]] }));
+		expect(offers(some)[0]).toMatchObject({ to: 'Mar 5 – Mar 8', refused: null });
 	});
 
 	it('leaves everything unticked that is not the newest answer to what was asked', async () => {

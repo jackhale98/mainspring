@@ -144,6 +144,12 @@ test.describe('asking for updates', () => {
 		await expect(review).toContainText(S.standing.taken('Dee'));
 		await expect(tick(page, 'Survey', 'progress')).not.toBeChecked();
 		await expect(page.getByTestId('updates-take')).toHaveText(S.take(0));
+
+		// The link by itself, as it comes in a mail: the app opens the plan it had last, which is the one.
+		await page.goto('about:blank');
+		await page.goto(linkIn(mail));
+		await expect(review).toContainText(S.standing.taken('Dee'), { timeout: READY_TIMEOUT_MS });
+		await expect(sheet(page).getByRole('button', { name: S.openPlan })).toHaveCount(0);
 	});
 
 	test('says what is wrong with something that is no reply, and changes nothing', async ({

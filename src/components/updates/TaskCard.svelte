@@ -35,7 +35,9 @@
 	const late = $derived(task.end < ask.day && f.progress < 100);
 	/** What one press says: the progress expected by now. A milestone is reached or it is not. */
 	const usual = $derived(task.milestone ? 100 : task.expected);
-	const other = $derived(usual === null ? U.answer : U.other);
+	/** Who is ahead of the plan does not go back to it with one press. */
+	const ahead = $derived(!task.milestone && (task.complete ?? 0) > (usual ?? 0));
+	const other = $derived(usual === null || ahead ? U.answer : U.other);
 	/** A button's name says which task it is about. */
 	const named = (what: string) => `${what}, ${task.name}`;
 	let opened = $state(false);
@@ -99,7 +101,7 @@
 		</div>
 	{:else}
 		<div class="acts">
-			{#if usual !== null}
+			{#if usual !== null && !ahead}
 				{@const say = usual >= 100 ? U.done : U.asPlanned(usual)}
 				<button type="button" class="act" aria-label={named(say)} onclick={() => void quick(usual)}>
 					{say}

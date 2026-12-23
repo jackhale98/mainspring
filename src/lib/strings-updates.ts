@@ -70,6 +70,10 @@ export const updatesStrings = {
 	noPerson: 'Whoever answered is not in the plan any more, so their work cannot be recorded.',
 	note: (name: string) => (name ? `${name} says` : 'They say'),
 	status: updatePageStrings.statusOf,
+	words: {
+		...updatePageStrings.statusOf,
+		backwards: 'This task is planned backwards from its end, so its finish cannot be set here.',
+	},
 	workLeft: (n: number, unit: Unit) => `${n} ${updatePageStrings.unitOf(n, unit)} left`,
 	end: (day: string) => `Finished by ${day}`,
 	progressIs: (n: number) => `${n}%`,
@@ -95,5 +99,8 @@ export const updatesStrings = {
 	back: 'Back',
 	readOnly: 'This plan is open for reading only here, so nothing can be applied.',
 	label: (name: string) => (name ? `Update from ${name}` : 'Update'),
-	failed: 'The plan changed in the meantime. Look at the answers again.',
+	failed: {
+		changed: 'The plan changed in the meantime. Look at the answers again.',
+		refused: 'This could not be applied. Look at the answers again.',
+	},
 };
