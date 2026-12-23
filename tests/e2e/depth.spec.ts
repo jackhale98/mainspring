@@ -8,6 +8,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import type { ScheduleResult } from '../../src/engine/protocol';
 import { fieldStrings as T } from '../../src/lib/strings-details';
+import { placeholderStrings as P } from '../../src/lib/strings-placeholder';
 import { hoursStrings, shiftStrings } from '../../src/lib/strings-resources';
 import { REPO } from '../golden/corpus';
 import { openSettings } from './lib/details-rig';
@@ -297,6 +298,34 @@ test('a person gets a new shift for some days, and is taken off it', async ({ pa
 	expect(await hook(page, (h) => h.result()?.ok)).toBe(true);
 	// One undo step each: the removal, the assignment, the new shift.
 	for (const want of [assigned.text, declared.text, before.text]) {
+		await page.getByTestId('undo').click();
+		await expect.poll(() => text(page)).toBe(want);
+	}
+});
+
+test('a placeholder is marked, and replaced on their tasks in one step', async ({ page }, info) => {
+	await open(page, info);
+	const ana = await person(page, info, 'ana');
+	const swap = ana.getByTestId('replace-with');
+	await expect(swap).toHaveCount(0);
+	const before = await state(page);
+	await openSettings(ana, 'placeholder');
+	await ana.getByLabel(P.mark, { exact: true }).check();
+	await expect.poll(() => text(page)).toContain('flags placeholder');
+	// Now among the first fields, and only there.
+	await expect(swap).toHaveCount(1);
+	await expect(ana.locator('.avatar.open')).toBeVisible();
+	await shot(page, info, 'placeholder');
+	await axe(page);
+
+	const marked = await state(page);
+	await swap.selectOption({ label: 'Cy' });
+	await expect.poll(() => text(page)).toMatch(/task design "Design" \{\s+effort 3d\s+allocate cy/);
+	await expect(swap).toHaveCount(0);
+	await resultAfter(page, marked.revision);
+	await engineIdle(page);
+	expect(await hook(page, (h) => h.result()?.ok)).toBe(true);
+	for (const want of [marked.text, before.text]) {
 		await page.getByTestId('undo').click();
 		await expect.poll(() => text(page)).toBe(want);
 	}

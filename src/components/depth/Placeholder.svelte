@@ -1,18 +1,14 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
-	A person's "Placeholder" setting (phase-5.md release 6): the mark for somebody not chosen yet, and
-	"Replace with", which puts another person on all of their tasks in one edit; they stay in the plan.
-	It only draws lib/resources/placeholder-edit.ts and sends its edits.
+	A person's "Placeholder" setting (phase-5.md release 6): the mark for somebody not chosen yet. A
+	placeholder has "Replace with" among their first fields; for anybody else it is in here. It only
+	draws lib/resources/placeholder-edit.ts and sends its edits.
 -->
 <script lang="ts">
-	import {
-		markEdit,
-		replaceEdit,
-		type PlaceholderFacts,
-	} from '../../lib/resources/placeholder-edit';
+	import { markEdit, type PlaceholderFacts } from '../../lib/resources/placeholder-edit';
 	import { placeholderStrings as S } from '../../lib/strings-placeholder';
 	import { getInspector } from '../inspector/context';
-	import Select from '../ui/Select.svelte';
+	import ReplaceWith from './ReplaceWith.svelte';
 
 	let { facts }: { facts: PlaceholderFacts } = $props();
 	const { app, actions } = getInspector();
@@ -22,11 +18,6 @@
 		const box = e.currentTarget;
 		if ((await actions.edit(markEdit(facts, box.checked))).status !== 'applied')
 			box.checked = facts.marked;
-	}
-	async function replace(id: string, select: HTMLSelectElement): Promise<void> {
-		const to = facts.others.find((p) => p.id === id);
-		if (to) await actions.edit(replaceEdit(facts, to));
-		select.value = '';
 	}
 </script>
 
@@ -42,43 +33,23 @@
 		{S.mark}
 	</label>
 	{#if facts.from !== null}<p id="{uid}-from">{S.from(facts.from)}</p>{/if}
-	<div class="replace">
-		<label for="{uid}-to">{S.replace}</label>
-		<Select
-			id="{uid}-to"
-			data-testid="replace-with"
-			value=""
-			disabled={facts.tasks === 0 || facts.others.length === 0 || app.readOnly}
-			aria-describedby="{uid}-tasks"
-			options={[
-				{ value: '', label: S.choose },
-				...facts.others.map((p) => ({ value: p.id, label: p.name })),
-			]}
-			onchange={replace}
-		/>
-		<p id="{uid}-tasks">{S.on(facts.tasks)}</p>
-	</div>
+	{#if !facts.marked && facts.canReplace}<ReplaceWith {facts} />{/if}
 </div>
 
 <style>
-	.placeholder,
-	.replace {
+	.placeholder {
 		display: grid;
-		gap: var(--space-3);
-	}
-	.replace {
-		gap: var(--space-1);
-	}
-	.replace label {
-		color: var(--color-text-muted);
-		font-size: var(--text-label);
-		font-weight: 600;
+		gap: var(--space-2);
 	}
 	.check {
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
 		min-block-size: var(--control-h-sm);
+		font-size: var(--text-sm);
+	}
+	.check input {
+		accent-color: var(--color-accent);
 	}
 	p {
 		margin: 0;

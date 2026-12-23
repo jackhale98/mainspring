@@ -26,15 +26,21 @@ describe('placeholderFacts', () => {
 			marked: true,
 			from: 'To hire',
 			tasks: 3,
+			canReplace: true,
 			others: [
 				{ id: 'ana', name: 'Ana' },
 				{ id: 'ben', name: 'Ben' },
 				{ id: 'qa', name: 'Tester' },
 			],
 		});
-		expect(placeholderFacts(read, 'qa')).toMatchObject({ marked: true, from: null, tasks: 0 });
+		expect(placeholderFacts(read, 'qa')).toMatchObject({
+			marked: true,
+			from: null,
+			canReplace: false,
+		});
 		expect(placeholderFacts(read, 'ana')).toMatchObject({ marked: false, from: null, tasks: 2 });
 		expect(placeholderFacts(read, 'nobody')).toBeNull();
+		expect(placeholderFacts(read, 'open')).toBeNull();
 	});
 
 	it('sends one edit for the mark and one for the swap', () => {

@@ -207,6 +207,7 @@
 		...extraRows.filter((r) => !isCustom(r.key)),
 		...rows.slice(after),
 	]);
+	const lastRow = $derived(extraRows.findLast((r) => !isCustom(r.key))?.key);
 	const open = new SvelteSet<PersonRow>();
 	const added = new SvelteSet<PersonRow>();
 </script>
@@ -280,6 +281,9 @@
 			<!-- One form for each person: nothing typed for the last one stays. -->
 			{#key d.id}<Depth.Shifts facts={extras.shifts} Hours={WorkingHoursEditor} />{/key}
 		{/if}
+	{:else if key === 'placeholder'}
+		{@const Depth = depth()}
+		{#if Depth && extras?.placeholder}<Depth.Placeholder facts={extras.placeholder} />{/if}
 	{:else if isCustom(key)}
 		{@const Depth = depth()}
 		{@const field = extras?.custom.find((f) => `custom:${f.attr}` === key)}
@@ -314,6 +318,7 @@
 					id: d.id,
 					name: d.name,
 					index: resourceOrder(result).get(d.id) ?? place,
+					placeholder: extras?.placeholder?.marked ?? false,
 				}}
 			/>
 		{/if}
@@ -356,6 +361,10 @@
 		{/if}
 	</section>
 	<div class="main" data-beside={ctx.short ? 'sheet' : undefined}>
+		{#if extras?.placeholder?.marked && extras.placeholder.canReplace}
+			{@const Depth = depth()}
+			{#if Depth}<Depth.ReplaceWith facts={extras.placeholder} />{/if}
+		{/if}
 		<ResourceMove {app} id={d.id} group={d.group?.id ?? ''} locked={locked || app.readOnly} />
 		<Field label={F.efficiency} state={d.efficiency} onshow={showInText}>
 			{#snippet children({ id, disabled, describedby })}
@@ -396,7 +405,7 @@
 						{@render editor(r.key)}
 					</DetailSection>
 				{/if}
-				{#if r.key === (extras?.shifts ? 'shifts' : 'limits') && extras && extras.custom.length > 0}
+				{#if r.key === lastRow && extras && extras.custom.length > 0}
 					{@const Depth = depth()}
 					<DetailSection
 						name="fields"

@@ -22,17 +22,20 @@ export interface PlaceholderFacts {
 	readonly from: string | null;
 	/** The tasks they are assigned to, also as an alternative. */
 	readonly tasks: number;
+	/** They are on a task, and there is somebody else. */
+	readonly canReplace: boolean;
 	/** Who can take their place: people first, then the other placeholders. */
 	readonly others: readonly { readonly id: ResourceId; readonly name: string }[];
 }
 
+/** Null for a group. */
 export function placeholderFacts(
 	read: { readonly ws: WorkspaceSnapshot; readonly index: SymbolIndex },
 	id: ResourceId,
 ): PlaceholderFacts | null {
 	const { index } = read;
 	const r = index.resources.get(id);
-	if (!r) return null;
+	if (!r || r.children.length > 0) return null;
 	const flag = flagOfResource(index, id, PLACEHOLDER);
 	const open = placeholdersOf(index);
 	let group = r.parent;
@@ -50,6 +53,7 @@ export function placeholderFacts(
 		from:
 			flag === 'inherited' && group !== null ? (index.resources.get(group)?.name ?? group) : null,
 		tasks: tasks.size,
+		canReplace: tasks.size > 0 && others.length > 0,
 		others: [...others.filter((p) => !open.has(p.id)), ...others.filter((p) => open.has(p.id))],
 	};
 }

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * What release 6 adds to the details (phase-5.md 5.4, T18): a link's type, a person's options on a
- * task, limits, shifts and the
- * plan's custom fields. One lazy chunk, fetched when details first show (inspector/depth.svelte.ts), with the
+ * task, limits, shifts, placeholders and the plan's custom fields. One lazy chunk, fetched when details first show (inspector/depth.svelte.ts), with the
  * edits it sends. The readers here give null while the index is behind the text.
  */
 import { extraRows, extrasOf, type Extras, type Shown } from '../../lib/inspector/extra-rows';
@@ -14,8 +13,10 @@ import type { PropertyKind } from '../../lib/tjp/index';
 export { default as CustomField } from './CustomField.svelte';
 export { default as Limits } from './Limits.svelte';
 export { default as LinkType } from './LinkType.svelte';
-export { default as Shifts } from './Shifts.svelte';
 export { default as PersonOptions } from './PersonOptions.svelte';
+export { default as Placeholder } from './Placeholder.svelte';
+export { default as ReplaceWith } from './ReplaceWith.svelte';
+export { default as Shifts } from './Shifts.svelte';
 export { chipText, extraRows };
 
 /** The text and its index, when they agree. */

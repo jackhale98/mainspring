@@ -11,6 +11,7 @@ export const SECTIONS = [
 	'more',
 	'limits',
 	'shifts',
+	'placeholder',
 	'fields',
 	'text',
 	// A person's.

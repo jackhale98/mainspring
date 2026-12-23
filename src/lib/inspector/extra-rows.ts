@@ -10,6 +10,8 @@ import type { WorkspaceSnapshot } from '../workspace/workspace';
 import { customFields, type CustomField } from './custom-rows';
 import { limitFacts, type LimitFacts } from './limit-rows';
 import { shiftFacts, type ShiftFacts } from './shift-rows';
+import { placeholderFacts, type PlaceholderFacts } from '../resources/placeholder-edit';
+import { placeholderStrings } from '../strings-placeholder';
 import { shiftStrings } from '../strings-resources';
 import type { ExtraRow, RowFact } from './rows';
 
@@ -20,6 +22,8 @@ export interface Extras {
 	readonly custom: readonly CustomField[];
 	/** A person's; null for a task. */
 	readonly shifts: ShiftFacts | null;
+	/** A person's; null for a task and a group. */
+	readonly placeholder: PlaceholderFacts | null;
 }
 
 /** What the details already have a field for (custom-rows.ts). */
@@ -32,8 +36,15 @@ export function extrasOf(
 	shown: Shown = {},
 ): Extras | null {
 	const limits = limitFacts(read, of, id);
-	const shifts = of === 'resource' ? shiftFacts(read, id) : null;
-	return limits && { id, limits, shifts, custom: customFields(read.index, of, id, shown) };
+	return (
+		limits && {
+			id,
+			limits,
+			shifts: of === 'resource' ? shiftFacts(read, id) : null,
+			placeholder: of === 'resource' ? placeholderFacts(read, id) : null,
+			custom: customFields(read.index, of, id, shown),
+		}
+	);
 }
 
 export function extraRows(x: Extras): RowFact<ExtraRow>[] {
@@ -46,6 +57,15 @@ export function extraRows(x: Extras): RowFact<ExtraRow>[] {
 	return [
 		row('limits', T.limits.title, x.limits.summary),
 		...(x.shifts ? [row('shifts', shiftStrings.title, x.shifts.summary)] : []),
+		...(x.placeholder
+			? [
+					row(
+						'placeholder',
+						placeholderStrings.title,
+						x.placeholder.marked ? placeholderStrings.yes : '',
+					),
+				]
+			: []),
 		...x.custom.map((f) => row(`custom:${f.attr}`, f.name, f.summary)),
 	];
 }
