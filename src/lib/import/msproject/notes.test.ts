@@ -3,88 +3,8 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_NAMES } from './notes';
 import { importText, notesOf, planOf } from './testing/fixtures';
-import { projectXml, type Xml } from './testing/random';
-
-const day: Xml = [['Duration', 'PT8H0M0S']];
-const at = (d: number, hour = '08:00'): string =>
-	`2026-03-${String(d).padStart(2, '0')}T${hour}:00`;
-const task = (name: string, more: Xml = [], level = 1): Xml => [
-	['Name', name],
-	['OutlineLevel', level],
-	...(more.some(([k]) => k === 'Duration') ? [] : day),
-	...more,
-];
-const link = (uid: number, type = 1, lag = 0): Xml[number] => [
-	'PredecessorLink',
-	[
-		['PredecessorUID', uid],
-		['Type', type],
-		['LinkLag', lag],
-		['LagFormat', 7],
-	],
-];
-const person = (uid: number, more: Xml = []): Xml => [['UID', uid], ['Name', `P${uid}`], ...more];
-const uses = (t: number, r: number, units = 1, more: Xml = []): Xml => [
-	['TaskUID', t],
-	['ResourceUID', r],
-	['Units', units],
-	['Work', 'PT8H0M0S'],
-	...more,
-];
-interface File {
-	readonly head?: Xml;
-	readonly calendars?: readonly Xml[];
-	readonly people?: readonly Xml[];
-	readonly uses?: readonly Xml[];
-}
-const file = (tasks: readonly Xml[], f: File = {}): string =>
-	projectXml([
-		['StartDate', at(2)],
-		...(f.head ?? []),
-		['Calendars', (f.calendars ?? []).map((c) => ['Calendar', c])],
-		['Tasks', tasks.map((t, n) => ['Task', [['UID', n + 1], ['ID', n + 1], ...t]])],
-		['Resources', (f.people ?? []).map((r) => ['Resource', r])],
-		['Assignments', (f.uses ?? []).map((a) => ['Assignment', a])],
-	]);
-const exception = (from: string, to: string, more: Xml): Xml[number] => [
-	'Exceptions',
-	[
-		[
-			'Exception',
-			[
-				[
-					'TimePeriod',
-					[
-						['FromDate', from],
-						['ToDate', to],
-					],
-				],
-				['Name', 'Change'],
-				...more,
-			],
-		],
-	],
-];
-const nine: Xml = [
-	['DayWorking', 1],
-	[
-		'WorkingTimes',
-		[
-			[
-				'WorkingTime',
-				[
-					['FromTime', '09:00:00'],
-					['ToTime', '12:00:00'],
-				],
-			],
-		],
-	],
-];
-const usual: Xml = [
-	['UID', 1],
-	['Name', 'Usual'],
-];
-const off: Xml = [['DayWorking', 0]];
+import { at, exception, file, link, nine, off, person, task, usual, uses } from './testing/build';
+import type { Xml } from './testing/random';
 
 const CASES: readonly (readonly [string, string, Record<string, unknown>])[] = [
 	[
@@ -114,7 +34,7 @@ const CASES: readonly (readonly [string, string, Record<string, unknown>])[] = [
 	[
 		'work of nobody known',
 		file([task('A')], { uses: [uses(1, 7), uses(9, 7)] }),
-		{ 'assignment-lost': ['A'] },
+		{ 'assignment-lost': ['A', 'Person 7'] },
 	],
 	[
 		'one id for two',
@@ -123,6 +43,50 @@ const CASES: readonly (readonly [string, string, Record<string, unknown>])[] = [
 			'',
 		),
 		{ 'duplicate-uid': ['B', 'P1'] },
+	],
+	[
+		'a field used on many tasks, and one without a name',
+		file(
+			[1, 2, 3].map((n) =>
+				task(`T${n}`, [
+					[
+						'ExtendedAttribute',
+						[
+							['FieldID', 7],
+							['Value', n],
+						],
+					],
+					...(n === 1
+						? ([
+								[
+									'ExtendedAttribute',
+									[
+										['FieldID', 8],
+										['Value', n],
+									],
+								],
+							] as Xml)
+						: []),
+				]),
+			),
+			{
+				head: [
+					[
+						'ExtendedAttributes',
+						[
+							[
+								'ExtendedAttribute',
+								[
+									['FieldID', 7],
+									['Alias', 'Region'],
+								],
+							],
+						],
+					],
+				],
+			},
+		),
+		{ 'custom-field': ['Region', 'Field 8'] },
 	],
 	['no duration', file([task('A', [['Duration', '']])]), { 'no-duration': ['A'] }],
 	[
@@ -243,6 +207,109 @@ const CASES: readonly (readonly [string, string, Record<string, unknown>])[] = [
 		}),
 		{ 'works-on-holiday': ['P1'] },
 	],
+	[
+		'times off the step, once for a task with several',
+		file(
+			[
+				task('A'),
+				task('B', [
+					['Duration', 'PT8H7M0S'],
+					['ConstraintType', 4],
+					['ConstraintDate', at(9, '08:10')],
+					link(1, 1, 100),
+				]),
+			],
+			{ people: [person(1)], uses: [uses(1, 1, 0.33)] },
+		),
+		{ rounded: ['A', 'B'] },
+	],
+	[
+		'work done at other times or otherwise than planned; not what is as planned',
+		file([
+			task('Late', [
+				['ActualStart', at(5)],
+				['ActualFinish', at(5, '17:00')],
+				['PercentComplete', 100],
+			]),
+			task('As planned', [
+				['ActualStart', at(2)],
+				['ActualFinish', at(2, '17:00')],
+				['PercentComplete', 100],
+			]),
+			task('More work', [
+				['ActualStart', at(2)],
+				['Work', 'PT8H0M0S'],
+				['ActualWork', 'PT6H0M0S'],
+				['PercentComplete', 50],
+			]),
+		]),
+		{ actuals: ['Late', 'More work'] },
+	],
+	[
+		'work of nobody, and of people on a fixed duration',
+		file(
+			[
+				task('Nobody', [['Work', 'PT40H0M0S']]),
+				task('Fixed', [['Type', 1]]),
+				task('Just so', [['Work', 'PT8H0M0S']]),
+			],
+			{
+				people: [person(1)],
+				uses: [uses(2, 1).map(([k, v]) => [k, k === 'Work' ? 'PT2H0M0S' : v] as const)],
+			},
+		),
+		{ 'unused-work': ['Nobody', 'Fixed'] },
+	],
+	[
+		'nobody at 0 %, and one who leaves',
+		file([task('A')], {
+			people: [
+				person(1, [['MaxUnits', 0]]),
+				person(2, [
+					[
+						'AvailabilityPeriods',
+						[
+							[
+								'AvailabilityPeriod',
+								[
+									['AvailableFrom', '1984-01-01T00:00:00'],
+									['AvailableTo', at(20)],
+								],
+							],
+						],
+					],
+				]),
+			],
+		}),
+		{ 'person-never-works': ['P1'], availability: ['P2'] },
+	],
+	[
+		'a day changed to hours past midnight',
+		file([task('A')], {
+			head: [['CalendarUID', 1]],
+			calendars: [
+				[
+					...usual,
+					exception(at(9), at(9), [
+						['DayWorking', 1],
+						[
+							'WorkingTimes',
+							[
+								[
+									'WorkingTime',
+									[
+										['FromTime', '22:00:00'],
+										['ToTime', '06:00:00'],
+									],
+								],
+							],
+						],
+					]),
+				],
+			],
+		}),
+		{ 'changed-hours': ['Usual: Change'], 'extra-working-time': ['Usual: Change'] },
+	],
 ];
 
 describe('notes', () => {
@@ -262,6 +329,13 @@ describe('notes', () => {
 		const list = all.flatMap(([, v]) => v as Xml);
 		const i = importText(file([task('A')], { calendars: [[...usual, ['Exceptions', list]]] }));
 		expect(i.notes).toMatchObject([{ kind: 'too-many-exceptions' }]);
+	});
+
+	it('counts what it names: fields, not their values', () => {
+		const i = importText(
+			file([1, 2, 3].map((n) => task(`T${n}`, [['ExtendedAttribute', [['FieldID', 7]]]]))),
+		);
+		expect(i.notes).toEqual([{ kind: 'custom-field', count: 1, names: ['Field 7'] }]);
 	});
 
 	it('names the first of many, and counts all', () => {

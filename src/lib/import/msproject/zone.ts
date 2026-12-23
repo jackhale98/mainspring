@@ -39,14 +39,21 @@ export function zoneOf(name: string | null): Zone {
 	};
 	const usable = name !== null && checkZoneName(name, zones).ok;
 	const env: ZoneEnv = { zone: usable ? name : null, zones };
-	const most = maxScheduleGranularity(env);
-	if (most === null) return zoneOf(null);
+	const cap = maxScheduleGranularity(env);
+	if (cap === null) return zoneOf(null);
+	// TaskJuggler looks at one day of the year, but in Lord Howe the clocks change by half an hour.
+	const halves =
+		usable && MONTHS.some((m) => zones.offset(name, YEAR_2026 + m * 30.4 * 86_400) % 3600 !== 0);
+	const most = halves ? Math.min(cap, 1800) : cap;
 	return {
 		name: env.zone,
 		most: most / 60,
 		epoch: (t) => (localToEpoch(fieldsFromUtc(t * 60), env) ?? t * 60) / 60,
 	};
 }
+
+const YEAR_2026 = Date.UTC(2026, 0, 1) / 1000;
+const MONTHS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
 
 const asDate = (t: Wall, zone: number | null): string => {
 	const r = printTjDate({ ...fieldsFromUtc(t * 60), zone });
@@ -59,7 +66,11 @@ const asDate = (t: Wall, zone: number | null): string => {
  * 13:00 in Auckland. Where someone works in the time between, or `first` is in it, the date gets an offset. It
  * has to be on the hour in UTC.
  */
-export function headDate(first: Wall, zone: Zone, calendars: readonly WorkCalendar[]): string {
+export function headDate(
+	first: Wall,
+	zone: Zone,
+	calendars: readonly WorkCalendar[],
+): { readonly text: string; /** On the wall. */ readonly at: Wall } {
 	const day = dayOf(first);
 	const at = day * DAY;
 	const offset = at - zone.epoch(at);
@@ -68,7 +79,8 @@ export function headDate(first: Wall, zone: Zone, calendars: readonly WorkCalend
 		const days = [day - 1, day, day + 1];
 		return days.some((d) => c.hoursOn(d).some(([x, y]) => d * DAY + x < b && d * DAY + y > a));
 	});
-	if (!works && first >= at + offset) return asDate(at, null);
+	if (!works && first >= at + offset) return { text: asDate(at, null), at: at + offset };
 	const hour = at + (((offset % 60) + 60) % 60);
-	return asDate(hour <= first ? hour : hour - 60, offset);
+	const start = hour <= first ? hour : hour - 60;
+	return { text: asDate(start, offset), at: start };
 }

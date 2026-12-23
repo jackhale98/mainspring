@@ -13,6 +13,11 @@ export const WORDS = {
 	begins: (task: string) => `${task}: start`,
 	/** The milestone at the start of the plan (starts.ts). */
 	start: 'Start',
+	field: (id: number) => `Field ${id}`,
+	/** A calendar, when it has no name. */
+	calendar: 'Calendar',
+	/** The time off of a person who joins later. */
+	notYet: 'Not available yet',
 	/** As Project names them. */
 	baseline: (n: number) => (n === 0 ? 'Baseline' : `Baseline ${n}`),
 } as const;

@@ -4,7 +4,7 @@
  * planned by hand. What they become in the plan depends on its links; dates.ts decides that.
  */
 import { DAY, isoWall } from './fields';
-import { isGroup, type Item } from './model';
+import { groupsOf, isGroup, type Item } from './model';
 import type { Notes } from './notes';
 import type { Grid } from './size';
 import type { MspProject, Wall } from './types';
@@ -53,14 +53,23 @@ export function wishesOf(
 		Math.max(FIRST, start - YEARS_BEFORE * 365 * DAY),
 		Math.min(LAST, start + YEARS_AFTER * 365 * DAY),
 	];
+	/** The first start of a task in each group, as Project has it. */
+	const earliest = new Map<Item, Wall>();
+	for (const item of items)
+		if (!isGroup(item) && item.task?.start != null)
+			for (const g of groupsOf(item))
+				earliest.set(g, Math.min(earliest.get(g) ?? Infinity, item.task.start));
 	for (const item of items) {
 		const t = item.task;
 		if (!t) continue;
 		const usable = (at: Wall | null): Wall | null => {
 			if (at === null) return null;
-			if (at >= first && at <= last) return grid.date(at);
-			notes.add('date-range', item.name);
-			return null;
+			if (at < first || at > last) {
+				notes.add('date-range', item.name);
+				return null;
+			}
+			if (grid.isOff(at)) notes.once('rounded', item, item.name);
+			return grid.date(at);
 		};
 		item.maxend = usable(t.deadline);
 		const by = (at: Wall | null): void => {
@@ -70,6 +79,13 @@ export function wishesOf(
 		if (isGroup(item)) {
 			// Its priority would be that of the tasks in it here; in Project they have their own.
 			if ((t.priority ?? 500) !== 500) notes.add('group-priority', item.name);
+			if (t.manual) {
+				notes.add('manual-summary', item.name);
+				const at = usable(t.start);
+				if (at !== null && at <= (earliest.get(item) ?? Infinity))
+					out.set(item, { ...NO_WISH, start: { at, hard: false } });
+				continue;
+			}
 			// Project gives a group two of the constraints; the others follow from the tasks in it.
 			if (t.constraint === 4) {
 				const at = usable(t.constraintDate);

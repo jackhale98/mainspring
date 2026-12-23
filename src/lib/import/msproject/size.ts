@@ -58,7 +58,7 @@ export function gridOf(
 	for (const t of p.tasks) {
 		for (const v of [t.duration, t.work, t.constraintDate, t.deadline]) fit(v, 15);
 		if (t.manual) fit(t.start, 15);
-		for (const l of t.links) if (l.unit !== 'percent') fit(l.lag, 15);
+		for (const l of t.links) if (!l.percent) fit(l.lag, 15);
 	}
 	for (const w of works.values()) {
 		fit(w.minutes, 15);
@@ -91,6 +91,17 @@ const isEven = (w: Work): boolean =>
 		return Math.abs((w.minutes * rateOf(c)) / all - (w.by.get(c.person) ?? 0)) <= w.minutes * 0.05;
 	});
 
+/** Whether the file has other work for a task planned by its duration than its people do in that time. */
+function isUnused(t: MspTask, size: Size, work: Work | undefined, usual: WorkCalendar): boolean {
+	const said = work?.minutes || (t.work ?? 0);
+	if (said === 0) return false;
+	const time = 'minutes' in size ? size.minutes : 0;
+	const days = size.kind === 'duration' ? (time / DAY) * usual.perDay : time;
+	// Without people it is one of them, whoever that will be.
+	const rate = work ? work.crew.reduce((sum, c) => sum + rateOf(c), 0) : 1;
+	return Math.abs(days * rate - said) > said * 0.05;
+}
+
 export function sizesOf(
 	items: readonly Item[],
 	works: ReadonlyMap<number, Work>,
@@ -114,14 +125,16 @@ export function sizesOf(
 				notes.add('milestone-people', `${item.name}: ${c.person.name}`);
 		} else {
 			if (t.milestone) notes.add('long-milestone', item.name);
-			item.crew = (work?.crew ?? []).map((c) => ({
-				...c,
-				limit: c.limit === null ? null : grid.size(c.limit),
-			}));
+			item.crew = (work?.crew ?? []).map((c) => {
+				if (c.limit !== null && grid.isOff(c.limit)) notes.once('rounded', item, item.name);
+				return { ...c, limit: c.limit === null ? null : grid.size(c.limit) };
+			});
 		}
+		if (size.kind !== 'effort' && isUnused(t, size, work, usual))
+			notes.add('unused-work', item.name);
 		if ('minutes' in size) {
-			if (grid.isOff(size.minutes)) notes.add('rounded', item.name);
-			if (size.minutes > MAX_MINUTES) notes.add('too-long', item.name);
+			if (grid.isOff(size.minutes)) notes.once('rounded', item, item.name);
+			if (size.minutes > MAX_MINUTES) notes.once('too-long', item, item.name);
 			size = { ...size, minutes: grid.size(Math.min(size.minutes, MAX_MINUTES)) };
 		}
 		item.size = size;

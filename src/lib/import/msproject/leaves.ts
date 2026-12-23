@@ -43,6 +43,9 @@ function exceptionsOf(calendar: WorkCalendar, stop: WorkCalendar | null): MspExc
 	return out;
 }
 
+export const labelOf = (calendar: string, exception: string): string =>
+	[clean(calendar), clean(exception)].filter((s) => s !== '').join(': ');
+
 /** The days `first` to `last`, of `calendar`; not those that are off for `all` already. */
 export function leavesOf(
 	calendar: WorkCalendar,
@@ -63,14 +66,13 @@ export function leavesOf(
 		if (from > to) continue;
 		const name = clean(e.name);
 		const usual = (day: number) => calendar.week[weekdayOf(day)] ?? [];
-		const short = to - from < 14;
 		if (e.hours.length === 0) {
-			let used = !short;
-			for (let d = from; short && d <= to; d++) used ||= usual(d).length > 0 && !isOff(d);
+			let used = false;
+			for (let d = from; !used && d <= to; d++) used = usual(d).length > 0 && !isOff(d);
 			if (used) add(name, from * DAY, (to + 1) * DAY);
 			continue;
 		}
-		const label = [clean(calendar.name), name].filter((s) => s !== '').join(': ');
+		const label = labelOf(calendar.name, e.name);
 		if (to - from >= MAX_CHANGED) {
 			notes.add('changed-hours', label);
 			continue;

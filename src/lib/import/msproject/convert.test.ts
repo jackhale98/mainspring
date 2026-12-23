@@ -17,6 +17,7 @@ import {
 	notesOf,
 	planOf,
 	planPath,
+	readText,
 } from './testing/fixtures';
 import { projectXml, type Xml } from './testing/random';
 
@@ -53,6 +54,7 @@ const NOTES: Record<string, unknown> = {
 		'percent-lag': ['A > Half of A later'],
 		lead: ['A > Overlaps A'],
 		'start-to-finish': ['A > Starts to finish'],
+		'finish-to-finish': ['Short > Ends with short'],
 		'link-twice': ['A > In group'],
 		'link-group': ['Group > On its group'],
 		'link-lost': ['Lost'],
@@ -211,7 +213,7 @@ describe('what would not schedule', () => {
 			...(n > 0 ? [link(n)] : []),
 		]);
 		const i = importText(file(long));
-		expect(i.notes.map((n) => [n.kind, n.count])).toEqual([['too-long', 14]]);
+		expect(i.notes.map((n) => [n.kind, n.count])).toEqual([['too-long', 15]]);
 	});
 
 	it('gives work to a calendar that has none, and no date outside the years TaskJuggler knows', () => {
@@ -246,6 +248,56 @@ describe('what would not schedule', () => {
 			),
 		);
 		expect(notesOf(i)).toEqual({ 'no-working-time': ['Never'], 'date-range': ['A'] });
+	});
+});
+
+describe('the end of the plan', () => {
+	const years = (finish: string): string | undefined =>
+		/^project .* \+(\d+)y \{$/m.exec(
+			planOf(importText(file([[['Name', 'A'], ...day]], [['FinishDate', finish]]))),
+		)?.[1];
+	it('is the finish of the file, but not one that is decades away', () => {
+		expect(years('2026-03-02T17:00:00')).toBe('1');
+		expect(years('2027-02-15T17:00:00')).toBe('2');
+		expect(years('2049-12-31T23:59:00')).toBe(years('9999-12-31T00:00:00'));
+		expect(Number(years('2049-12-31T23:59:00'))).toBeLessThanOrEqual(2);
+	});
+});
+
+describe('large files', () => {
+	const time = (text: string): number => {
+		const from = performance.now();
+		readText(text);
+		return performance.now() - from;
+	};
+	it('reads a number of 200,000 digits', () => {
+		const digits = '1'.repeat(200_000);
+		expect(time(file([[['Name', 'A'], ['Priority', `${digits}x`], ...day]]))).toBeLessThan(2000);
+	});
+
+	it('looks for loops, and not for ever: a group with thousands of links and tasks', () => {
+		const many = Array.from({ length: 3000 }, (_, n): Xml => [['Name', `T${n}`], ...day]);
+		const more = many.map((t): Xml => [...t, ['OutlineLevel', 2]]);
+		const group: Xml = [['Name', 'G'], ...many.map((_, n) => link(n + 1))];
+		const all = file([...many, group, ...more]).replace(
+			/<OutlineLevel>1(<\/OutlineLevel><Name>T\d+<\/Name><Duration>\w+<\/Duration>)<OutlineLevel>2<\/OutlineLevel>/g,
+			'<OutlineLevel>2$1',
+		);
+		const from = performance.now();
+		expect(planOf(importText(all))).toContain('task g "G" {\n  depends ');
+		expect(performance.now() - from).toBeLessThan(5000);
+	});
+
+	it('takes thousands of tasks that are too long out at once', () => {
+		const many = Array.from({ length: 40_000 }, (_, n): Xml => [
+			['Name', `T${n}`],
+			['Duration', `PT${100_000 + n}H0M0S`],
+			...(n % 400 > 0 ? [link(n)] : []),
+		]);
+		const from = performance.now();
+		const i = importText(file(many));
+		expect(performance.now() - from).toBeLessThan(5000);
+		expect(i.notes.find((n) => n.kind === 'too-long')?.count).toBeGreaterThan(39_000);
 	});
 });
 

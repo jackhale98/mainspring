@@ -64,6 +64,29 @@ describe('a calendar', () => {
 		expect(get(9)).toBeNull();
 	});
 
+	it('has its times on the five minutes, and those past midnight on the next day', () => {
+		const get = calendarsOf(
+			[
+				calendar({ week: [[], [[1320, 1800]], [[480, 726]], [], [], [], []] }),
+				calendar({ uid: 2, baseUid: 1, week: [null, null, [], null, null, null, null] }),
+			],
+			ZERO,
+		);
+		expect(get(1)?.week.slice(0, 4)).toEqual([
+			[],
+			[[1320, 1440]],
+			[
+				[0, 360],
+				[480, 725],
+			],
+			[],
+		]);
+		expect(get(1)?.rounded).toBe(true);
+		// The night of its base goes on into a day off.
+		expect(get(2)?.week[2]).toEqual([[0, 360]]);
+		expect([get(2)?.rounded, get(2)?.scale]).toEqual([false, 1]);
+	});
+
 	it('reads calendars that stand on each other', () => {
 		const get = calendarsOf(
 			[calendar({ baseUid: 2, exceptions: [] }), calendar({ uid: 2, baseUid: 1 })],

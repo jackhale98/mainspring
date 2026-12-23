@@ -7,6 +7,7 @@ import { createWorkspace } from '../../workspace/workspace';
 import { localDiagnostics } from '../../tjp/diagnostics';
 import { buildIndex } from '../../tjp/index';
 import { convertProject } from './convert';
+import { MAX_NAMES } from './notes';
 import { isTaken, readProject } from './read';
 import { FIXTURES, fixtureBytes } from './testing/fixtures';
 import { anyProject } from './testing/random';
@@ -16,12 +17,23 @@ function problems(i: Imported): readonly unknown[] {
 	const ws = createWorkspace({ entry: i.entry, files: Object.fromEntries(i.files) }).snapshot();
 	return localDiagnostics(ws, buildIndex(ws, undefined, { cache: null }));
 }
+/** Kinds with nothing to name. */
+const UNNAMED = new Set<NoteKind>([
+	'project-notes',
+	'scheduled-from-finish',
+	'too-many-exceptions',
+]);
+
 /** Reads and converts; throws only for a mistake of the import. */
 function run(bytes: Uint8Array): Imported | null {
 	const r = readProject(bytes);
 	if (!r.ok) return null;
 	const i = convertProject(r.project, 'Europe/Berlin');
 	const tasks = r.project.tasks.filter(isTaken).length;
+	for (const { kind, count, names } of i.notes) {
+		const named = UNNAMED.has(kind) ? 0 : Math.min(count, MAX_NAMES);
+		expect([kind, names.length, names.includes('')]).toEqual([kind, named, false]);
+	}
 	const text = i.files.get(i.entry) ?? '';
 	expect((text.match(/^ *task /gm) ?? []).length).toBeGreaterThanOrEqual(tasks);
 	return i;
@@ -43,6 +55,10 @@ function linksIn(plan: string): number {
 }
 
 describe('any file', () => {
+	it.each(FIXTURES)('%s has a name for each it counts, or none', (name) => {
+		expect(run(fixtureBytes(name))).not.toBeNull();
+	});
+
 	it('of Project becomes a plan without a mistake in it', () => {
 		fc.assert(
 			fc.property(anyProject, (text) => {
@@ -72,7 +88,7 @@ describe('any file', () => {
 
 				expect(
 					linksIn(plan) +
-						noted('link-lost', 'link-group', 'link-twice', 'link-loop') +
+						noted('link-lost', 'link-group', 'link-twice', 'link-loop', 'group-start') +
 						noted('start-to-finish', 'finish-to-finish'),
 					plan,
 				).toBe(p.tasks.reduce((n, t) => n + t.links.length, 0));

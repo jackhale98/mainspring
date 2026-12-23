@@ -95,9 +95,9 @@ describe('values', () => {
 		const link = (lag: number, format: number): string =>
 			`<PredecessorLink><PredecessorUID>7</PredecessorUID><LinkLag>${lag}</LinkLag><LagFormat>${format}</LagFormat></PredecessorLink>`;
 		expect(only(link(4800, 7) + link(4800, 40) + link(50, 19))?.links).toMatchObject([
-			{ type: 'fs', lag: 480, unit: 'working' },
-			{ type: 'fs', lag: 480, unit: 'elapsed' },
-			{ type: 'fs', lag: 50, unit: 'percent' },
+			{ type: 'fs', lag: 480, percent: false, elapsed: false },
+			{ type: 'fs', lag: 480, percent: false, elapsed: true },
+			{ type: 'fs', lag: 50, percent: true, elapsed: false },
 		]);
 	});
 

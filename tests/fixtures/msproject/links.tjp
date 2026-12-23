@@ -37,7 +37,6 @@ task overlaps_a "Overlaps A" {
 }
 task short "Short" {
   length 1d
-  precedes !ends_with_short { onend }
 }
 task ends_with_short "Ends with short" {
   length 2d

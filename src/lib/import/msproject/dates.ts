@@ -9,14 +9,13 @@
  *   The milestone stands before the task's group at the top: in a group that waits it would wait as well,
  *   and it would be the group's start.
  * - "Must finish on" is `end` when the task surely fits before it, else `maxend`, which only warns.
- * - "As late as possible" and finish to finish are links written in the predecessor (`precedes`), which
- *   TaskJuggler then plans back from the other task; `scheduling alap` alone takes its end from nowhere.
- *   Only where the predecessor waits for nothing, surely fits, and nothing goes in a circle.
+ * - "As late as possible" is links written in the predecessor (`precedes`), which TaskJuggler then plans
+ *   back from the other task; `scheduling alap` alone takes its end from nowhere. Only where the predecessor
+ *   waits for nothing, surely fits, and nothing goes in a circle.
  */
 import type { WorkCalendar } from './calendar';
-import { DAY, dayOf } from './fields';
 import { soonest, fits } from './estimate';
-import { noteLink, order } from './links';
+import { order } from './links';
 import { groupsOf, isBack, isGroup, waits, type Item, type Link } from './model';
 import type { Notes } from './notes';
 import type { Outline } from './outline';
@@ -25,41 +24,41 @@ import type { Wall } from './types';
 import { NO_WISH, type Wish } from './wishes';
 
 export interface Frame {
-	/** Where the project starts, and the first date in the plan. */
+	/** Where the project starts, the first date in the plan, and where its frame opens. */
 	readonly start: Wall;
 	readonly first: Wall;
+	readonly open: Wall;
 }
 
-/** Takes a link that `precedes` wrote back to its successor, or out: `depends` has no finish to finish. */
-function unflip(l: Link, notes: Notes): void {
-	l.back = false;
-	l.from.ahead = l.from.ahead.filter((x) => x !== l);
-	if (l.type !== 'ff') return;
-	l.to.links = l.to.links.filter((x) => x !== l);
-	noteLink(notes, 'finish-to-finish', l);
+/** Takes links that `precedes` wrote back to their successors, which then wait and cannot have any either. */
+function unflip(from: Item): void {
+	const all = [from];
+	for (const item of all) {
+		for (const l of item.ahead) {
+			l.back = false;
+			all.push(l.to);
+		}
+		item.ahead = [];
+	}
 }
 
-/** Turns round the links that `precedes` can write; leaves out finish to finish where it cannot. */
-function flip(tasks: Outline, wishes: ReadonlyMap<Item, Wish>): Link[] {
+/** Turns round the links of tasks that are as late as possible, where `precedes` can write them. */
+function flip(tasks: Outline, wishes: ReadonlyMap<Item, Wish>): Item[] {
 	const after = new Map<Item, Link[]>();
 	for (const item of tasks.items)
 		for (const l of item.links) {
+			if (!wishes.get(l.from)?.late) continue;
 			const list = after.get(l.from);
 			if (list) list.push(l);
 			else after.set(l.from, [l]);
 		}
-	const out: Link[] = [];
+	const out: Item[] = [];
 	for (const [from, links] of after) {
-		const wish = wishes.get(from) ?? NO_WISH;
-		const free = !isGroup(from) && !waits(from) && !wish.start && wish.finish === null;
-		const leaves = links.every((l) => !isGroup(l.to));
-		const late = wish.late && leaves && links.every((l) => l.type !== 'ss');
-		for (const l of links)
-			if (free && (late || (l.type === 'ff' && !isGroup(l.to)))) {
-				l.back = true;
-				from.ahead.push(l);
-				out.push(l);
-			}
+		if (isGroup(from) || waits(from)) continue;
+		if (links.some((l) => l.type === 'ss' || isGroup(l.to))) continue;
+		for (const l of links) l.back = true;
+		from.ahead = links;
+		out.push(from);
 	}
 	return out;
 }
@@ -111,16 +110,10 @@ export function datesOf(
 
 	// 1. Links written in the predecessor: first those that go in no circle, then those that fit.
 	const flipped = flip(tasks, wishes);
-	for (const item of items)
-		for (const l of [...item.links]) if (l.type === 'ff' && !l.back) unflip(l, notes);
 	const unflipStuck = (all: boolean): void => {
 		const { left } = order(items);
 		if (left.size === 0) return;
-		for (const l of flipped)
-			if (l.back && (all || left.has(2 * (at.get(l.from) ?? 0) + 1))) unflipAll(l.from);
-	};
-	const unflipAll = (from: Item): void => {
-		for (const l of [...from.ahead]) unflip(l, notes);
+		for (const from of flipped) if (all || left.has(2 * (at.get(from) ?? 0) + 1)) unflip(from);
 	};
 	if (flipped.length > 0) {
 		unflipStuck(false);
@@ -128,13 +121,13 @@ export function datesOf(
 			const wish = wishes.get(item)?.start;
 			return wish && !(wish.hard && waits(item)) ? Math.max(base, wish.at) : base;
 		});
-		const late = flipped.filter((l) => {
-			const until = soonOf(l.to, l.type === 'ff');
+		const isLate = (l: Link): boolean => {
+			const until = soonOf(l.to, false);
 			const from = floor(l.from);
 			const end = l.elapsed ? until - l.gap : usual.after(from, usual.between(from, until) - l.gap);
 			return end === null || usual.between(from, until) < l.gap || !fits(l.from, from, end, usual);
-		});
-		for (const l of late) if (l.back) unflipAll(l.from);
+		};
+		for (const from of flipped.filter((f) => f.ahead.some(isLate))) unflip(from);
 		unflipStuck(true);
 	}
 
@@ -176,8 +169,7 @@ export function datesOf(
 	/** A task that waits for nothing starts with its group or the project; not before the project does. */
 	function anchor(item: Item, base: Wall): Wall {
 		// One that others are planned back from does not get its group's or the project's start by itself.
-		if (item.links.some((l) => l.back && l.type !== 'ff'))
-			return (item.start = Math.max(base, frame.start));
+		if (item.links.some((l) => l.back)) return (item.start = Math.max(base, frame.start));
 		if (groupsOf(item).some((g) => g.start !== null)) return base;
 		if (isEarly(item)) item.start = frame.start;
 		return Math.max(base, frame.start);
@@ -199,17 +191,16 @@ const bounded = (list: readonly number[]): number[] =>
 
 /**
  * Tells whether a task that waits for nothing would start before the project does: the plan's frame begins
- * at midnight, and the project maybe at 10:00, or later than its first task.
+ * at midnight or somewhat before (zone.ts), and the project maybe at 10:00, or later than its first task.
  */
-function earlyBird(usual: WorkCalendar, { start, first }: Frame): (item: Item) => boolean {
+function earlyBird(usual: WorkCalendar, { start, open }: Frame): (item: Item) => boolean {
 	const known = new Map<WorkCalendar, boolean>();
-	const from = dayOf(first) * DAY;
 	return ({ size, crew }) => {
-		if (size.kind === 'duration' && start > from) return true;
+		if (size.kind === 'duration' && start > open) return true;
 		const all = size.kind === 'effort' ? crew.map((c) => c.person.calendar) : [usual];
 		return all.some((c) => {
 			let is = known.get(c);
-			if (is === undefined) known.set(c, (is = c.between(from, start) > 0));
+			if (is === undefined) known.set(c, (is = c.between(open, start) > 0));
 			return is;
 		});
 	};

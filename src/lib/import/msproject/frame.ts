@@ -19,8 +19,18 @@ import type { Wall } from './types';
 export const MAX_YEARS = 60;
 const ROOM = 90 * DAY;
 
-/** When the last task is done, with people who do one thing after another. Null when that is never. */
-export function lastEnd(items: readonly Item[], first: Wall, usual: WorkCalendar): Wall | null {
+export interface Estimate {
+	readonly last: Wall;
+	/** The start or end of a task. */
+	readonly of: (item: Item, end: boolean) => Wall;
+}
+
+/** When all is done, with people who do one thing after another. Null when that is never. */
+export function estimate(
+	items: readonly Item[],
+	first: Wall,
+	usual: WorkCalendar,
+): Estimate | null {
 	const all = items.flatMap((i) => [...i.before, i]);
 	const at = new Map(all.map((item, n) => [item, n]));
 	const when = new Float64Array(all.length * 2).fill(first);
@@ -81,7 +91,7 @@ export function lastEnd(items: readonly Item[], first: Wall, usual: WorkCalendar
 		late[node] = behind + more;
 		last = Math.max(last, end + behind + more, item.end ?? first);
 	}
-	return last;
+	return { last, of };
 }
 
 /** Whole years from `first` that hold `last` with room to spare, and each of `dates`. */

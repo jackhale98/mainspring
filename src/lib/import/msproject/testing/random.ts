@@ -130,8 +130,65 @@ const person = fc.record({
 	calendar: often<number>(1, fc.constantFrom(2, 3, 99)),
 });
 
+/**
+ * Groups in groups with milestones in them, and many links from start to start, also between groups: what
+ * TaskJuggler's search for loops stumbles over (loops.ts).
+ */
+export const nestedProject: fc.Arbitrary<string> = fc
+	.array(
+		fc.record({
+			deeper: fc.constantFrom(1, 1, 1, 0, -1, -1, -2),
+			milestone: often(true, fc.constant(false), 2),
+			constraint: often(0, fc.constantFrom(1, 1, 1, 2, 3, 4, 5, 6, 7), 3),
+			day: fc.integer({ min: 0, max: 20 }),
+			links: fc.array(
+				fc.record({
+					back: fc.integer({ min: 1, max: 6 }),
+					type: fc.constantFrom(1, 3, 3, 3),
+					lag: often(0, fc.constant(4800), 5),
+				}),
+				{ maxLength: 2 },
+			),
+		}),
+		{ minLength: 3, maxLength: 12 },
+	)
+	.map((rows) => {
+		let level = 1;
+		const tasks = rows.map((t, n): Xml[number] => {
+			// All in one group, in which TaskJuggler comes back.
+			level = n === 0 ? 1 : Math.max(2, level + t.deeper);
+			return [
+				'Task',
+				[
+					['UID', n + 1],
+					['ID', n + 1],
+					['Name', `T${n + 1}`],
+					['OutlineLevel', level],
+					['Duration', span(t.milestone ? 0 : 960)],
+					['ConstraintType', t.constraint],
+					['ConstraintDate', date(t.day, 8)],
+					...t.links
+						.filter((l) => l.back <= n)
+						.map((l): Xml[number] => [
+							'PredecessorLink',
+							[
+								['PredecessorUID', n + 1 - l.back],
+								['Type', l.type],
+								['LinkLag', l.lag],
+								['LagFormat', 7],
+							],
+						]),
+				],
+			];
+		});
+		return projectXml([
+			['StartDate', date(0, 8)],
+			['Tasks', tasks],
+		]);
+	});
+
 /** A whole file. */
-export const anyProject: fc.Arbitrary<string> = fc
+const plainProject: fc.Arbitrary<string> = fc
 	.integer({ min: 1, max: 14 })
 	.chain((count) =>
 		fc.record({
@@ -242,3 +299,8 @@ export const anyProject: fc.Arbitrary<string> = fc
 			['Assignments', assignments.map((a) => ['Assignment', a])],
 		]);
 	});
+
+export const anyProject: fc.Arbitrary<string> = fc.oneof(
+	{ weight: 3, arbitrary: plainProject },
+	{ weight: 1, arbitrary: nestedProject },
+);

@@ -40,7 +40,7 @@ export type Size =
 export interface Link {
 	readonly from: Item;
 	readonly to: Item;
-	type: 'fs' | 'ss' | 'ff';
+	type: 'fs' | 'ss';
 	gap: number;
 	readonly elapsed: boolean;
 	/** Written in the predecessor, with `precedes`: it is then planned back from the other. */

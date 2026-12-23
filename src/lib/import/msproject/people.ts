@@ -11,6 +11,7 @@
  */
 import { slugId } from '../../tjp/values/ids';
 import type { WorkCalendar } from './calendar';
+import { dayOf } from './fields';
 import { Ids, isGroup, type Crew, type Person } from './model';
 import type { Notes } from './notes';
 import type { Outline } from './outline';
@@ -46,18 +47,25 @@ export function peopleOf(
 		const name = clean(r.name);
 		// Blank rows, and the row Project writes for tasks without anyone, have no name.
 		if (r.isNull || (name === '' && !(r.uid !== null && r.uid > 0 && used.has(r.uid)))) continue;
+		const shown = name || WORDS.person(r.id);
 		if (r.kind !== 'work') {
-			notes.add(r.kind === 'cost' ? 'cost-resource' : 'material', name);
-			if (r.uid !== null && !byUid.has(r.uid)) byUid.set(r.uid, name);
+			notes.add(r.kind === 'cost' ? 'cost-resource' : 'material', shown);
+			if (r.uid !== null && !byUid.has(r.uid)) byUid.set(r.uid, shown);
 			continue;
 		}
-		const shown = name || WORDS.person(r.id);
 		if (name === '') notes.add('unnamed', shown);
 		let own = calendar(r.calendarUid) ?? usual;
 		if (!own.isOpen(start)) {
-			notes.add('person-never-works', shown);
+			notes.once('person-never-works', r, shown);
 			own = usual;
 		}
+		if (r.from !== null && r.from > start) {
+			// Not there from the start: time off until then.
+			const until = own.closedUntil(dayOf(r.from), WORDS.notYet);
+			if (until.isOpen(start)) own = until;
+			else notes.once('availability', r, shown);
+		}
+		if (r.maxUnits === 0) notes.once('person-never-works', r, shown);
 		const max = r.maxUnits !== null && r.maxUnits > 0 ? r.maxUnits : 1;
 		const perDay = own.perDay || minutes;
 		const person: Person = {
@@ -71,7 +79,7 @@ export function peopleOf(
 			load: 0,
 		};
 		all.push(person);
-		for (const kind of r.extras) notes.add(kind, shown);
+		for (const kind of r.extras) notes.once(kind, r, shown);
 		if (r.uid === null) continue;
 		if (byUid.has(r.uid)) notes.add('duplicate-uid', shown);
 		else byUid.set(r.uid, person);
@@ -88,9 +96,16 @@ export function workOf(
 	notes: Notes,
 ): ReadonlyMap<number, Work> {
 	const byTask = new Map<number, MspAssignment[]>();
+	/** An assignment to a task that is not in the file goes by its person. */
+	const noTask = ({ resourceUid }: MspAssignment): void => {
+		if (resourceUid === null) return;
+		const who = people.get(resourceUid);
+		const name = typeof who === 'string' ? who : who?.name;
+		notes.add('assignment-lost', name ?? WORDS.person(resourceUid));
+	};
 	for (const a of p.assignments) {
 		if (a.taskUid === null) {
-			if (a.resourceUid !== null) notes.add('assignment-lost');
+			noTask(a);
 			continue;
 		}
 		const list = byTask.get(a.taskUid);
@@ -102,8 +117,7 @@ export function workOf(
 		const item = tasks.byUid.get(uid);
 		if (!item) {
 			// Those of a task that is not in the plan went with it, and its note says so.
-			if (!tasks.gone.has(uid) && list.some((a) => a.resourceUid !== null))
-				notes.add('assignment-lost', '', list.length);
+			if (!tasks.gone.has(uid)) list.forEach(noTask);
 			continue;
 		}
 		const name = item.name;

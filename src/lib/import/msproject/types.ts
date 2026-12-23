@@ -28,7 +28,7 @@ export interface MspCalendar {
 	readonly uid: number | null;
 	readonly name: string;
 	readonly baseUid: number | null;
-	/** By weekday, 0 for Sunday; null for a day it takes from its base. */
+	/** By weekday, 0 for Sunday; null for a day it takes from its base. Hours may go on past 24:00. */
 	readonly week: readonly (Hours | null)[];
 	/** Ascending and disjoint; those that repeat are written out. */
 	readonly exceptions: readonly MspException[];
@@ -43,7 +43,9 @@ export interface MspLink {
 	readonly type: LinkType;
 	/** Minutes, or percent of the predecessor's duration. */
 	readonly lag: number;
-	readonly unit: 'working' | 'elapsed' | 'percent';
+	readonly percent: boolean;
+	/** Counted day and night. */
+	readonly elapsed: boolean;
 	readonly crossProject: boolean;
 }
 
@@ -51,6 +53,12 @@ export interface MspBaseline {
 	readonly number: number;
 	readonly start: Wall | null;
 	readonly finish: Wall | null;
+}
+
+export interface MspActual {
+	readonly start: Wall | null;
+	readonly finish: Wall | null;
+	readonly work: number | null;
 }
 
 export interface MspTask {
@@ -81,6 +89,8 @@ export interface MspTask {
 	readonly deadline: Wall | null;
 	readonly priority: number | null;
 	readonly percent: number | null;
+	/** What was done, for a task that has begun. */
+	readonly actual: MspActual | null;
 	readonly notes: string;
 	/** A calendar of its own (`CalendarUID`), or null. */
 	readonly calendarUid: number | null;
@@ -111,7 +121,10 @@ export interface MspResource {
 	readonly email: string;
 	/** Per hour. */
 	readonly rate: number | null;
+	/** Those of the first time they are there when the file has none for today. */
 	readonly maxUnits: number | null;
+	/** When they are there first, if the file says. */
+	readonly from: Wall | null;
 	readonly calendarUid: number | null;
 	readonly extras: readonly MspExtra[];
 	readonly fields: readonly number[];
@@ -179,6 +192,9 @@ export type NoteKind =
 	| 'milestone-people'
 	| 'group-constraint'
 	| 'group-priority'
+	| 'manual-summary'
+	| 'actuals'
+	| 'unused-work'
 	| 'too-long'
 	| 'rounded'
 	// Dates
@@ -196,6 +212,7 @@ export type NoteKind =
 	| 'start-to-finish'
 	| 'finish-to-finish'
 	| 'link-group'
+	| 'group-start'
 	| 'link-twice'
 	| 'link-loop'
 	| 'long-chain'
@@ -229,7 +246,7 @@ export type NoteKind =
 export interface ImportNote {
 	readonly kind: NoteKind;
 	readonly count: number;
-	/** Of the tasks, people, calendars or fields, the first `MAX_NAMES` of them; `"A > B"` for a link. */
+	/** The first `MAX_NAMES` of those counted: tasks, people, calendars or fields, `"A > B"` for a link. */
 	readonly names: readonly string[];
 }
 
@@ -239,6 +256,8 @@ export interface ImportedDates {
 	/** Project's own, as UTC instants: `2026-03-02T07:00Z`. */
 	readonly start: string;
 	readonly end: string;
+	/** Whose time it takes when not the project's: its people's hours, or all day and night. */
+	readonly by?: 'people' | 'clock';
 }
 
 export interface Imported {

@@ -28,7 +28,7 @@ export class Fields {
 	}
 	number(name: string): number | null {
 		const s = this.text(name).trim();
-		const n = /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s) ? Number(s) : NaN;
+		const n = /^[-+]?(\d+(\.\d*)?|\.\d+)(e[-+]?\d+)?$/i.test(s) ? Number(s) : NaN;
 		return Number.isFinite(n) ? n : null;
 	}
 	int(name: string): number | null {
@@ -71,8 +71,7 @@ export function parseMinutes(s: string): number | null {
 function parseTime(s: string): number | null {
 	const m = /^\s*(?:\d{4}-\d\d-\d\dT)?(\d\d):(\d\d)/.exec(s);
 	const at = m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
-	// TaskJuggler's times are on the five minutes at best.
-	return at <= DAY ? Math.round(at / 5) * 5 : null;
+	return at <= DAY ? at : null;
 }
 
 /** Hours in order, those that touch or overlap as one. */
@@ -93,7 +92,10 @@ export const USUAL: Hours = [
 	[780, 1020],
 ];
 
-/** The hours of a `WeekDay` or an `Exception`. A day ends at 24:00, which the file writes as 00:00. */
+/**
+ * The hours of a `WeekDay` or an `Exception`. A day ends at 24:00, which the file writes as 00:00; from 22:00
+ * to 06:00 is until 30:00, and calendar.ts gives those six hours to the next day.
+ */
 export function hoursOf(f: Fields): Hours {
 	if (!f.flag('DayWorking')) return [];
 	const times = f.all('WorkingTime', 'WorkingTimes');
@@ -102,7 +104,8 @@ export function hoursOf(f: Fields): Hours {
 		times.flatMap((t) => {
 			const of = new Fields(t);
 			const [from, to] = [parseTime(of.text('FromTime')), parseTime(of.text('ToTime'))];
-			return from === null || to === null ? [] : [[from, to === 0 ? DAY : to] as const];
+			if (from === null || to === null) return [];
+			return [[from, to === 0 || to < from ? to + DAY : to] as const];
 		}),
 	);
 }

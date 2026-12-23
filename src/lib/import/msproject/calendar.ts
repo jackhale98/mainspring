@@ -6,8 +6,10 @@
  * `before` and `after` count working minutes. They serve estimates only: how long the plan's frame has to
  * be, and whether something fits before a date (dates.ts). The dates come from TaskJuggler.
  */
-import { DAY, USUAL, dayOf } from './fields';
+import { DAY, USUAL, dayOf, tidy } from './fields';
 import { weekdayOf } from './repeats';
+import { clean } from './text';
+import { WORDS } from './words';
 import type { Hours, MspCalendar, MspException, Wall } from './types';
 
 export const minutesOf = (h: Hours): number => h.reduce((sum, [a, b]) => sum + b - a, 0);
@@ -26,6 +28,22 @@ export function without(hours: Hours, gone: Hours): Hours {
 	return left;
 }
 
+const average = (week: readonly Hours[]): number => {
+	const days = week.map(minutesOf).filter((m) => m > 0);
+	return days.length === 0 ? 0 : days.reduce((a, b) => a + b, 0) / days.length;
+};
+
+/** TaskJuggler's times are on the five minutes at best. */
+const STEP = 5;
+const onStep = (h: Hours): Hours =>
+	tidy(h.map(([a, b]) => [Math.round(a / STEP) * STEP, Math.round(b / STEP) * STEP] as const));
+const isOnStep = (h: Hours): boolean => h.every((x) => x.every((t) => t % STEP === 0));
+/** The hours of a day until midnight, and those after it, on the clock of the next day. */
+const until = (h: Hours): Hours =>
+	h.flatMap(([a, b]) => (a < DAY ? [[a, Math.min(b, DAY)] as const] : []));
+const past = (h: Hours): Hours =>
+	h.flatMap(([a, b]) => (b > DAY ? [[Math.max(a, DAY) - DAY, b - DAY] as const] : []));
+
 /** No estimate looks further than this many days. */
 export const MAX_DAYS = 40 * 366;
 
@@ -40,6 +58,12 @@ export class WorkCalendar {
 		readonly base: WorkCalendar | null,
 		/** The day the counting starts at; nothing before it is asked for. */
 		private readonly first: number,
+		/** Its days as the file has them: to the minute, and past midnight. */
+		readonly exact: readonly Hours[] = week,
+		/** Names of exceptions with hours past midnight, which end there. */
+		readonly cut: readonly string[] = [],
+		/** Some of its times are not on the five minutes. */
+		readonly rounded = false,
 	) {}
 	/** How many calendars it stands on. */
 	get depth(): number {
@@ -48,8 +72,11 @@ export class WorkCalendar {
 
 	/** Working minutes of a usual working day, on average; 0 without one. */
 	get perDay(): number {
-		const days = this.week.map(minutesOf).filter((m) => m > 0);
-		return days.length === 0 ? 0 : days.reduce((a, b) => a + b, 0) / days.length;
+		return average(this.week);
+	}
+	/** What a day in it is worth in the plan for a day in the file: 455 minutes for 7 h 36 min. */
+	get scale(): number {
+		return this.rounded && this.works ? this.perDay / average(this.exact) : 1;
 	}
 	/** Whether it ever has working time. */
 	get works(): boolean {
@@ -71,6 +98,11 @@ export class WorkCalendar {
 	}
 	hoursOn(day: number): Hours {
 		return this.exceptionOn(day)?.hours ?? this.week[weekdayOf(day)] ?? [];
+	}
+	/** The same without working time before `day`. */
+	closedUntil(day: number, name: string): WorkCalendar {
+		const off = [{ name, from: this.first, to: day - 1, hours: [] }];
+		return new WorkCalendar(this.name, this.week, off, this, this.first);
 	}
 	private sum(day: number): number {
 		const n = Math.min(Math.max(0, day - this.first), MAX_DAYS);
@@ -115,6 +147,16 @@ export class WorkCalendar {
 
 const USUAL_WEEK: readonly Hours[] = [0, 1, 2, 3, 4, 5, 6].map((d) => (d % 6 === 0 ? [] : USUAL));
 
+function calendarOf(c: MspCalendar, base: WorkCalendar | null, from: number): WorkCalendar {
+	const exact = c.week.map((h, d) => h ?? base?.exact[d] ?? USUAL_WEEK[d] ?? []);
+	const week = exact.map((h, d) => onStep(tidy([...until(h), ...past(exact[(d + 6) % 7] ?? [])])));
+	const cut = c.exceptions.filter((e) => past(e.hours).length > 0).map((e) => e.name);
+	const rounded = ![...exact, ...c.exceptions.map((e) => e.hours)].every(isOnStep);
+	const exceptions = c.exceptions.map((e) => ({ ...e, hours: onStep(until(e.hours)) }));
+	const name = clean(c.name) || (base?.name ?? WORDS.calendar);
+	return new WorkCalendar(name, week, exceptions, base, from, exact, cut, rounded);
+}
+
 /** The calendars of a file by id. A loop of bases ends at the calendar that closes it. */
 export function calendarsOf(
 	list: readonly MspCalendar[],
@@ -138,13 +180,7 @@ export function calendarsOf(
 			// Project's own calendars stand on one other at most.
 			const base = found && found.depth < 4 ? found : null;
 			const own = c.week.some((h) => h !== null) || c.exceptions.length > 0;
-			const week = c.week.map((h, d) => h ?? base?.week[d] ?? USUAL_WEEK[d] ?? []);
-			made.set(
-				c.uid as number,
-				base && !own
-					? base
-					: new WorkCalendar(c.name || (base?.name ?? ''), week, c.exceptions, base, from),
-			);
+			made.set(c.uid as number, base && !own ? base : calendarOf(c, base, from));
 		}
 		return made.get(uid) ?? null;
 	};

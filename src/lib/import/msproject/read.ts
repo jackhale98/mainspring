@@ -36,22 +36,39 @@ const MAX_EXCEPTIONS = 20_000;
 /** 1970 to 2036: before and after, TaskJuggler reads no date. */
 const LAST_DAY = 24_106;
 
+/** The elements that are read, but for those of `readers`; all others go as soon as they end. */
+const KEPT = new Set(
+	`Active ActualFinish ActualStart ActualWork Alias AvailabilityPeriod AvailabilityPeriods AvailableFrom
+	AvailableTo AvailableUnits BaseCalendarUID Baseline CalendarUID ConstraintDate ConstraintType Contact
+	CostPerUse CreationDate CrossProject CurrencyCode CurrencySymbol DayType DayWorking DaysOfWeek Deadline
+	Delay Duration DurationFormat EmailAddress Exception Exceptions ExtendedAttribute ExternalTask FieldID
+	FieldName Finish FinishDate FixedCost FromDate FromTime Group HyperlinkAddress HyperlinkSubAddress ID
+	IsCostResource IsNull IsSubproject LagFormat LastSaved LevelingDelay LinkLag Manual ManualDuration
+	ManualFinish ManualStart MaxUnits Milestone MinutesPerDay Month MonthDay MonthItem MonthPosition Name
+	Notes Number OutlineCode OutlineLevel OutlineNumber OvertimeWork PercentComplete Period PredecessorLink
+	PredecessorUID Priority Rate Rates RateTable ResourceUID ScheduleFromStart StandardRate Start StartDate
+	StatusDate SubprojectName TaskUID TimePeriod Title ToDate ToTime Type UID Units Value WeekDay WeekDays
+	Work WorkContour WorkWeek WorkWeeks WorkingTime WorkingTimes`.split(/\s+/),
+);
+
 const extras = (list: readonly (readonly [MspExtra, boolean])[]): MspExtra[] =>
 	list.flatMap(([kind, has]) => (has ? [kind] : []));
+
+/** The elapsed formats are the even ones: 4 to 12 and 20, and 36 to 44 and 52 for estimated ones. */
+const isElapsed = (format: number): boolean =>
+	format % 2 === 0 && ((format & 31) === 20 || ((format & 31) >= 4 && (format & 31) <= 12));
 
 function readLink(node: XmlNode): MspLink {
 	const f = new Fields(node);
 	const lag = f.number('LinkLag') ?? 0;
 	const format = f.int('LagFormat') ?? 7;
 	const percent = [19, 20, 51, 52].includes(format);
-	// The elapsed formats are the even ones: 4 to 12, and 36 to 44 for estimated ones.
-	const elapsed =
-		format % 2 === 0 && ((format >= 4 && format <= 12) || (format >= 36 && format <= 44));
 	return {
 		uid: f.int('PredecessorUID'),
 		type: LINKS[f.int('Type') ?? 1] ?? 'fs',
 		lag: percent ? lag : lag / 10,
-		unit: percent ? 'percent' : elapsed ? 'elapsed' : 'working',
+		percent,
+		elapsed: isElapsed(format),
 		crossProject: f.flag('CrossProject'),
 	};
 }
@@ -70,6 +87,7 @@ function readTask(f: Fields): MspTask {
 	const calendar = f.int('CalendarUID');
 	const level = f.int('OutlineLevel') ?? (outline === '0' ? 0 : outline.split('.').length);
 	const uid = f.int('UID');
+	const actual = [f.date('ActualStart'), f.date('ActualFinish')] as const;
 	return {
 		uid,
 		id: f.int('ID'),
@@ -87,13 +105,17 @@ function readTask(f: Fields): MspTask {
 		start: own(f.date('ManualStart'), f.date('Start')),
 		finish: own(f.date('ManualFinish'), f.date('Finish')),
 		duration: own(f.minutes('ManualDuration'), f.minutes('Duration')),
-		elapsed: format % 2 === 0 && ((format >= 4 && format <= 12) || (format >= 36 && format <= 44)),
+		elapsed: isElapsed(format),
 		work: f.minutes('Work'),
 		constraint: f.int('ConstraintType') ?? 0,
 		constraintDate: f.date('ConstraintDate'),
 		deadline: f.date('Deadline'),
 		priority: f.number('Priority'),
 		percent: f.number('PercentComplete'),
+		actual:
+			actual[0] === null && actual[1] === null
+				? null
+				: { start: actual[0], finish: actual[1], work: f.minutes('ActualWork') },
 		notes: f.text('Notes'),
 		calendarUid: calendar !== null && calendar >= 0 ? calendar : null,
 		links: f.all('PredecessorLink').map(readLink),
@@ -111,11 +133,17 @@ function readTask(f: Fields): MspTask {
 	};
 }
 
+const least = (list: readonly number[]): number | null =>
+	list.length === 0 ? null : list.reduce((a, b) => Math.min(a, b));
+
 function readResource(f: Fields): MspResource {
 	const type = f.int('Type') ?? 1;
 	// `Rates` holds the five tables with a line for each change; one line each says nothing more.
 	const rates = f.all('Rate', 'Rates').map((n) => new Fields(n).text('RateTable').trim());
-	const periods = f.all('AvailabilityPeriod', 'AvailabilityPeriods').length;
+	const periods = f.all('AvailabilityPeriod', 'AvailabilityPeriods').map((n) => new Fields(n));
+	const from = periods.map((p) => p.date('AvailableFrom')).filter((t) => t !== null);
+	const until = periods.map((p) => p.date('AvailableTo')).filter((t) => t !== null);
+	const now = f.number('MaxUnits');
 	return {
 		uid: f.int('UID'),
 		id: f.int('ID'),
@@ -124,13 +152,18 @@ function readResource(f: Fields): MspResource {
 		kind: f.flag('IsCostResource') || type === 2 ? 'cost' : type === 0 ? 'material' : 'work',
 		email: f.text('EmailAddress').trim(),
 		rate: f.number('StandardRate'),
-		maxUnits: f.number('MaxUnits'),
+		maxUnits:
+			now !== null && now > 0
+				? now
+				: (periods.map((p) => p.number('AvailableUnits')).find((u) => (u ?? 0) > 0) ?? now),
+		from: from.length === periods.length ? least(from) : null,
 		calendarUid: f.int('CalendarUID'),
 		extras: extras([
 			['person-notes', f.text('Notes').trim() !== ''],
 			['person-group', f.text('Group').trim() !== ''],
 			['rates', new Set(rates).size < rates.length || (f.number('CostPerUse') ?? 0) !== 0],
-			['availability', periods > 1],
+			// Project writes the end of 2049 for no end.
+			['availability', periods.length > 1 || until.some((t) => dayOf(t) < LAST_DAY)],
 		]),
 		fields: fieldIds(f),
 	};
@@ -282,7 +315,7 @@ export function readProject(bytes: Uint8Array): ReadResult {
 			if (!parent) top = new Fields(node);
 			const read = parent && readers[`${parent.name}/${node.name}`];
 			read?.(new Fields(node));
-			return !!read;
+			return !!read || (parent !== null && !KEPT.has(node.name));
 		},
 	});
 	if (end === 'stopped') return { ok: false, reason: 'not-project' };

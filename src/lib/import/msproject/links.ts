@@ -12,17 +12,19 @@
  * - past a chain of about 500 tasks: TaskJuggler follows one by recursion, and in the browser its stack ends
  *   between 1,000 and 1,500 of them. The longest chain in a real plan is far shorter.
  *
- * A milestone starts and ends at once, and links to it are finish to start: with `onstart`, TaskJuggler's
- * search for loops goes on from the milestone's end and may find one that is none (`checkForLoops`).
+ * A milestone starts and ends at once, so start to start from it and finish to finish to it are finish to
+ * start: with `onstart`, TaskJuggler's search for loops may find one that is none (loops.ts).
  *
- * Start to finish does not exist, nor does a lead: the link stays without it. A lag is `gaplength`, which
+ * Start to finish does not exist. Finish to finish would be `precedes x { onend }`, which plans the first
+ * task back from the end of the other: it moves a task that could start at once, and all after it. Both are
+ * left out. There is no lead either: the link stays without it. A lag is `gaplength`, which
  * counts the project's working time, or `gapduration` for elapsed time.
  */
 import { groupsOf, isGroup, type Item, type Link } from './model';
 import type { Notes } from './notes';
 import type { Outline } from './outline';
 import type { Grid } from './size';
-import type { MspLink } from './types';
+import type { LinkType, MspLink } from './types';
 
 const named = (l: Pick<Link, 'from' | 'to'>): string => `${l.from.name} > ${l.to.name}`;
 export const noteLink = (notes: Notes, kind: Parameters<Notes['add']>[0], l: Link): void =>
@@ -30,14 +32,15 @@ export const noteLink = (notes: Notes, kind: Parameters<Notes['add']>[0], l: Lin
 
 /** The lag in minutes; a percentage is of the predecessor's length in the file. */
 function lagOf(l: MspLink, from: Item): number {
-	return l.unit === 'percent' ? ((from.task?.duration ?? 0) * l.lag) / 100 : l.lag;
+	return l.percent ? ((from.task?.duration ?? 0) * l.lag) / 100 : l.lag;
 }
 
-const typeOf = (type: Link['type'], from: Item, to: Item): Link['type'] =>
-	(type === 'ss' && from.size.kind === 'milestone') ||
-	(type === 'ff' && to.size.kind === 'milestone')
-		? 'fs'
-		: type;
+/** The link as the plan has it; null for one it does not have. */
+function typeOf(type: LinkType, from: Item, to: Item): Link['type'] | null {
+	if (type === 'ss') return from.size.kind === 'milestone' ? 'fs' : 'ss';
+	if (type === 'ff') return to.size.kind === 'milestone' ? 'fs' : null;
+	return type === 'fs' ? 'fs' : null;
+}
 
 export function linksOf(tasks: Outline, grid: Grid, notes: Notes): void {
 	for (const to of tasks.items) {
@@ -54,17 +57,22 @@ export function linksOf(tasks: Outline, grid: Grid, notes: Notes): void {
 			} else if (from === to || above.includes(from) || groupsOf(from).includes(to))
 				notes.add('link-group', named({ from, to }));
 			else if (seen.has(from)) notes.add('link-twice', named({ from, to }));
-			else if (l.type === 'sf') notes.add('start-to-finish', named({ from, to }));
 			else {
+				const type = typeOf(l.type, from, to);
+				if (type === null) {
+					notes.add(l.type === 'ff' ? 'finish-to-finish' : 'start-to-finish', named({ from, to }));
+					continue;
+				}
 				seen.add(from);
 				const lag = lagOf(l, from);
 				if (lag < 0) notes.add('lead', named({ from, to }));
-				if (l.unit === 'percent' && lag > 0) notes.add('percent-lag', named({ from, to }));
-				const elapsed = l.unit === 'elapsed' || (l.unit === 'percent' && !!from.task?.elapsed);
+				if (l.percent && lag > 0) notes.add('percent-lag', named({ from, to }));
+				const elapsed = l.elapsed || (l.percent && !!from.task?.elapsed);
+				if (lag > 0 && !l.percent && grid.isOff(lag)) notes.once('rounded', to, to.name);
 				to.links.push({
 					from,
 					to,
-					type: typeOf(l.type, from, to),
+					type,
 					gap: grid.gap(Math.max(0, lag)),
 					elapsed,
 					back: false,
@@ -73,7 +81,6 @@ export function linksOf(tasks: Outline, grid: Grid, notes: Notes): void {
 		}
 	}
 	dropLoops(tasks, notes);
-	dropImplied(tasks.items, notes);
 	cutChains(tasks.items, notes);
 }
 
@@ -82,7 +89,7 @@ export function linksOf(tasks: Outline, grid: Grid, notes: Notes): void {
  * edges `before -> after` (TaskScenario.rb `propagateDate`, `scheduleContainer`). A group's start is known
  * with its end; without `known`, an edge says only what comes before what.
  */
-function edges(items: readonly Item[], known = true): readonly (readonly number[])[] {
+export function edges(items: readonly Item[], known = true): readonly (readonly number[])[] {
 	const at = new Map(items.map((item, n) => [item, n]));
 	const next: number[][] = items.flatMap(() => [[], []]);
 	const edge = (a: number, b: number): void => void next[a]?.push(b);
@@ -98,9 +105,7 @@ function edges(items: readonly Item[], known = true): readonly (readonly number[
 			else edge(2 * n, 2 * n + 1);
 		for (const l of item.links) {
 			const from = at.get(l.from) ?? 0;
-			if (l.type === 'ff') {
-				if (l.back) edge(2 * n + 1, 2 * from + 1);
-			} else if (l.back) edge(2 * n, 2 * from + 1);
+			if (l.back) edge(2 * n, 2 * from + 1);
 			else edge(2 * from + (l.type === 'ss' && !(known && isGroup(l.from)) ? 0 : 1), 2 * n);
 		}
 	}
@@ -137,46 +142,10 @@ function dropLoops({ items }: Outline, notes: Notes): void {
 	};
 	for (const to of items)
 		to.links = to.links.filter((l) => {
-			const keep =
-				l.type === 'ff' ||
-				!stuck(l.from) ||
-				!stuck(to) ||
-				(at.get(l.from) ?? 0) < (at.get(to) ?? 0);
+			const keep = !stuck(l.from) || !stuck(to) || (at.get(l.from) ?? 0) < (at.get(to) ?? 0);
 			if (!keep) noteLink(notes, 'link-loop', l);
 			return keep;
 		});
-}
-
-/** Groups looked at in full, at most; a file with more is none that people wrote. */
-const MAX_LOOKS = 300;
-
-/**
- * Start to start with a group that has a milestone in it, for a task that comes after the milestone anyway:
- * the link says nothing more, and TaskJuggler's search for loops, which goes on from the milestone's end,
- * would find one.
- */
-function dropImplied(items: readonly Item[], notes: Notes): void {
-	const links = items.flatMap((to) => to.links.filter((l) => l.type === 'ss' && isGroup(l.from)));
-	if (links.length === 0) return;
-	const at = new Map(items.map((item, n) => [item, n]));
-	const next = edges(items, false);
-	const after = new Map<Item, ReadonlySet<number> | null>();
-	for (const l of links) {
-		let reached = after.get(l.from);
-		if (reached === undefined) {
-			const first = items.filter(
-				(i) => i.size.kind === 'milestone' && groupsOf(i).includes(l.from),
-			);
-			const found = new Set(first.map((i) => 2 * (at.get(i) ?? 0) + 1));
-			for (const node of found) for (const b of next[node] ?? []) found.add(b);
-			reached = after.size < MAX_LOOKS ? found : null;
-			after.set(l.from, reached);
-		}
-		if (reached?.has(2 * (at.get(l.to) ?? 0)) ?? true) {
-			l.to.links = l.to.links.filter((x) => x !== l);
-			noteLink(notes, 'link-twice', l);
-		}
-	}
 }
 
 /** Starts and ends in a row (`edges`); two for each task. */
@@ -195,7 +164,6 @@ function cutChains(items: readonly Item[], notes: Notes): void {
 			if (item.parent) reach(2 * (at.get(item.parent) ?? 0));
 			item.links = item.links.filter((l) => {
 				const from = 2 * (at.get(l.from) ?? 0) + (l.type === 'ss' && !isGroup(l.from) ? 0 : 1);
-				if (l.type === 'ff') return true;
 				if ((depth[from] ?? 0) >= MAX_CHAIN) {
 					noteLink(notes, 'long-chain', l);
 					return false;

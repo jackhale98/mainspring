@@ -14,6 +14,7 @@ import { sameHours } from './calendar';
 import { DAY, dayOf } from './fields';
 import type { Item, Link, Person } from './model';
 import type { Off } from './leaves';
+import type { Shift, TimeOff } from './timeoff';
 import { clean, noteText, printable, quoted } from './text';
 import type { Hours, Wall } from './types';
 
@@ -47,6 +48,9 @@ const tjDate = (t: Wall): TjDate => ({
 export const dateText = (t: Wall): string => sure(printDate({ kind: 'date', date: tjDate(t) }));
 
 const DAYS: readonly Weekday[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+
+const sameWeek = (a: readonly Hours[], b: readonly Hours[]): boolean =>
+	a.every((h, d) => sameHours(h, b[d] ?? []));
 
 /** A `workinghours` line for each set of days with the same hours, from Monday on. */
 function weekLines(week: readonly Hours[]): string[] {
@@ -92,7 +96,9 @@ export function projectText(h: Head): string[] {
 		...(h.currency === '' ? [] : [`currency ${quoted(h.currency)}`]),
 		...(h.step === 60 ? [] : [`timingresolution ${h.step}min`]),
 		...(h.now === null ? [] : [`now ${dateText(h.now)}`]),
-		...(h.perDay === 480 ? [] : [`dailyworkinghours ${plainDecimal(h.perDay / 60)}`]),
+		...(h.perDay === 480
+			? []
+			: [`dailyworkinghours ${plainDecimal(Number((h.perDay / 60).toFixed(4)))}`]),
 		...weekLines(h.week),
 	]);
 }
@@ -109,22 +115,28 @@ export interface Texts {
 	readonly perDay: number;
 	/** The rate and working time a person has beside those of the plan. */
 	readonly week: readonly Hours[];
-	readonly leaves: (p: Person) => readonly Off[];
+	readonly off: TimeOff['of'];
 	/** Whether `complete 0` has to be said, as the plan's date is after the task's start. */
 	readonly begun: (i: Item) => boolean;
 }
 
+export const shiftText = (s: Shift, week: readonly Hours[]): string[] =>
+	block(`shift ${s.id} ${quoted(s.name)}`, [
+		...(sameWeek(s.week, week) ? [] : weekLines(s.week)),
+		...(s.leaves.length === 0 ? [] : [`leaves ${leaveList('holiday', s.leaves)}`]),
+	]);
+
 export function personText(p: Person, t: Texts): string[] {
 	const { from } = p;
-	const leaves = t.leaves(p);
-	const own = p.calendar.week.some((h, d) => !sameHours(h, t.week[d] ?? []));
+	const { shift, leaves } = t.off(p);
 	return block(`resource ${p.id} ${quoted(p.name)}`, [
 		...(from.email === '' ? [] : [`email ${quoted(clean(from.email))}`]),
 		...(p.efficiency === 1 ? [] : [`efficiency ${plainDecimal(p.efficiency)}`]),
 		...(from.rate === null || from.rate <= 0 || from.rate > 1e9
 			? []
 			: [`rate ${plainDecimal(Number(((from.rate * t.perDay) / 60).toFixed(2)))}`]),
-		...(own ? weekLines(p.calendar.week) : []),
+		...(shift || sameWeek(p.calendar.week, t.week) ? [] : weekLines(p.calendar.week)),
+		...(shift ? [`shifts ${shift.id}`] : []),
 		...(p.limit === null ? [] : [`limits { dailymax ${hoursText(p.limit)} }`]),
 		...(leaves.length === 0 ? [] : [`leaves ${leaveList('annual', leaves)}`]),
 	]);
@@ -134,7 +146,7 @@ function linkText(l: Link, item: Item, perDay: number): string {
 	const other = l.back ? l.to : l.from;
 	const ref = sure(printTaskRef(refFor(item.path, other.path)));
 	const options = [
-		...(l.type === 'ss' ? ['onstart'] : l.type === 'ff' ? ['onend'] : []),
+		...(l.type === 'ss' ? ['onstart'] : []),
 		...(l.gap === 0
 			? []
 			: [l.elapsed ? `gapduration ${long(l.gap, DAY)}` : `gaplength ${long(l.gap, perDay)}`]),
