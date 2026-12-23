@@ -248,6 +248,8 @@ export function subjectsOf(i: EditIntent): Subjects {
 				| 'declareFlag'
 				| 'addInclude'
 				| 'addScenario'
+				| 'renameScenario'
+				| 'deleteScenario'
 				| 'format'
 			>;
 			return [[], []];

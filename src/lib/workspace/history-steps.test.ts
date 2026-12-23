@@ -130,6 +130,8 @@ describe('labelOf', () => {
 		expect(labelOf({ type: 'addScenario', id: 'actual', name: 'Actual', parent: 'plan' })).toBe(
 			'add scenario',
 		);
+		expect(labelOf({ type: 'renameScenario', id: 'late', name: 'Late' })).toBe('rename scenario');
+		expect(labelOf({ type: 'deleteScenario', id: 'late' })).toBe('delete scenario');
 		expect(labelOf({ type: 'removeResourceAttr', resource: 'r', attr: 'rate' })).toBe(
 			'remove rate',
 		);

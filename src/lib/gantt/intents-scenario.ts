@@ -41,6 +41,8 @@ const QUIET: ReadonlySet<EditIntent['type']> = new Set([
 	'addInclude',
 	'moveToFile',
 	'addScenario',
+	'renameScenario',
+	'deleteScenario',
 	'format',
 ]);
 

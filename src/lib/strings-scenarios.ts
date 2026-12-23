@@ -41,6 +41,9 @@ export const scenariosStrings = {
 	note: 'New tasks, links and assignments also change the baseline.',
 	noteTracked: 'New tasks, links, assignments and recorded work also change the baseline.',
 	set: 'Set baseline',
+	/** The labels of the edits, for the toast and Undo. */
+	renamed: 'Rename scenario',
+	deleted: (name: string) => `Delete scenario ${name}`,
 	failed: 'The baseline could not be set.',
 	isSet: 'Set',
 	notSet: 'Not set',

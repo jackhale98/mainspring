@@ -6,13 +6,17 @@
 // - `late:effort 5d` goes after the last statement it takes the place of, or before one of a scenario
 //   below, else by its rank; the scenario's own statement is rewritten where it is. Nothing without the
 //   prefix changes, nor any other scenario's.
+// - renameScenario changes the string in the declaration;
+// - deleteScenario only takes text away: the declaration, the statements with the prefix, blanks around
+//   them and the braces left with nothing between. Comments and everything else stay.
 // attr.ts draws the plain intent and hands it over here (`inScenario`).
-import type { EditIntent, IntentOf, TaskAttr } from '../../../src/lib/tjp/edit/types';
+import type { EditIntent, IntentOf, IntentType, TaskAttr } from '../../../src/lib/tjp/edit/types';
 import {
 	insertZone,
 	lineEndOf,
 	normValue,
 	rg,
+	scenarioSem,
 	SIZING,
 	stmtZone,
 	type Facts,
@@ -22,9 +26,9 @@ import {
 	type TaskF,
 } from '../gen/facts';
 import type { Rng } from '../gen/rng';
-import type { Drawn, Family, Region } from './types';
+import type { Change, Drawn, Family, Region } from './types';
 import { own, task } from './util';
-import '../../../src/lib/tjp/edit/scenarios';
+import '../../../src/lib/tjp/edit/scenarios-manage';
 
 type AttrIntent = IntentOf<'setAttr'> | IntentOf<'removeAttr'>;
 
@@ -123,7 +127,54 @@ function draw(f: Facts, rng: Rng): Drawn | null {
 	return { intent };
 }
 
+function drawManaged(type: IntentType, f: Facts, rng: Rng): Drawn | null {
+	if (f.scenarios.length === 0) return null;
+	const [top] = f.scenarios;
+	// Mostly one that can go.
+	const all = type === 'deleteScenario' && rng.chance(0.9) ? f.scenarios.slice(1) : f.scenarios;
+	const { id } = rng.pick(all.length > 0 ? all : f.scenarios);
+	const refuse = (intent: EditIntent, ...reasons: string[]): Drawn => ({
+		intent,
+		mustRefuse: [...reasons, 'text-only', 'macro-in-body'],
+	});
+	if (rng.chance(0.06)) {
+		const intent = { id: 'nowhere', name: 'X' };
+		return refuse(
+			type === 'renameScenario' ? { type, ...intent } : { type: 'deleteScenario', id: intent.id },
+			'unknown-target',
+		);
+	}
+	if (type === 'renameScenario') {
+		if (rng.chance(0.06)) return refuse({ type, id, name: 'a ${b}' }, 'unsafe-text');
+		return { intent: { type, id, name: rng.pick(['What "if"', 'Late, again', 'B']) } };
+	}
+	if (id === top?.id) return refuse({ type: 'deleteScenario', id }, 'unsupported-form');
+	return { intent: { type: 'deleteScenario', id } };
+}
+
+/** Whether a change takes away only what is of scenario `id`, with blanks and braces around it. */
+function takesOnly(id: string, c: Change, f: Facts): boolean {
+	if (c.insert !== '') return false;
+	const own = [...f.tasks, ...f.resTree]
+		.flatMap((t) => t.stmts.filter((s) => s.scenario === id).map((s) => s.range))
+		.concat(f.scenarios.filter((s) => s.id === id).map((s) => s.range));
+	let rest = '';
+	for (let i = c.from; i < c.to; i++)
+		if (!own.some((r) => r.file === c.file && r.from <= i && i < r.to))
+			rest += f.texts[c.file]?.[i] ?? '';
+	return /^(?:\s*\{?|\s*\{?\s*\}?)$/.test(rest);
+}
+
 function region(intent: EditIntent, f: Facts): Region {
+	if (intent.type === 'renameScenario')
+		return f.scenarios
+			.filter((s) => s.id === intent.id)
+			.map(({ range }) => {
+				const text = f.texts[range.file] ?? '';
+				const from = text.indexOf('"', range.from);
+				return rg(range.file, from, text.indexOf('"', from + 1) + 1);
+			});
+	if (intent.type === 'deleteScenario') return (c) => takesOnly(intent.id, c, f);
 	if (intent.type !== 'addScenario' || !f.project) return [];
 	const up = f.scenarios.find((s) => s.id === intent.parent);
 	if (up) return [after(f, up)];
@@ -137,14 +188,27 @@ function region(intent: EditIntent, f: Facts): Region {
 
 export const scenarioFamily: Family = {
 	name: 'scenario',
-	types: ['addScenario'],
-	draw: (_type, f, _sem, rng, aim) => (aim ? null : draw(f, rng)),
+	types: ['addScenario', 'renameScenario', 'deleteScenario'],
+	draw: (type, f, _sem, rng, aim) =>
+		aim ? null : type === 'addScenario' ? draw(f, rng) : drawManaged(type, f, rng),
 	region,
-	expect(sem, _f, intent) {
+	expect(sem, f, intent) {
 		const out = structuredClone(sem);
+		if (intent.type === 'renameScenario')
+			out.scenarios = f.scenarios.map((s) =>
+				scenarioSem(s.id, s.parent, s.id === intent.id ? intent.name : s.name),
+			);
+		if (intent.type === 'deleteScenario') {
+			const { id } = intent;
+			const others = f.scenarios.filter((s) => s.id !== id);
+			out.scenarios = others.map((s) => scenarioSem(s.id, s.parent, s.name));
+			out.deps = out.deps.filter((d) => !d.includes(`|${id}|`));
+			for (const x of [...out.tasks, ...out.resources])
+				for (const k of Object.keys(x.attrs)) if (k.startsWith(`${id}:`)) delete x.attrs[k];
+		}
 		if (intent.type !== 'addScenario') return out;
-		if (out.scenarios.length === 0) out.scenarios.push(`${intent.parent}<`);
-		out.scenarios.push(`${intent.id}<${intent.parent}`);
+		if (out.scenarios.length === 0) out.scenarios.push(scenarioSem(intent.parent, null, 'Plan'));
+		out.scenarios.push(scenarioSem(intent.id, intent.parent, intent.name));
 		return out;
 	},
 };

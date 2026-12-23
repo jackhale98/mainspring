@@ -142,7 +142,8 @@ function checkP4(c: Case, o: Outcome): string[] {
 	}
 	// What an edit says about one scenario, or adds as one, leaves the baseline alone.
 	const scoped = (intent.type === 'setAttr' || intent.type === 'removeAttr') && intent.scenario;
-	if (scoped || intent.type === 'addScenario') {
+	const managed = ['addScenario', 'renameScenario', 'deleteScenario'].includes(intent.type);
+	if (scoped || managed) {
 		const top = before.project?.scenarios[0]?.id ?? 'plan';
 		if (inTop(before, top) !== inTop(after, top)) bad.push(`the schedule of ${top} changed`);
 	}

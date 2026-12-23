@@ -51,8 +51,8 @@ export function printPlan(plan: MPlan, rng: Rng): Printed {
 			entry.put(`${plan.indent}scenario plan "Plan" { ${late} }${eol}`);
 			const lf = entry.pos - eol.length - 2 - late.length;
 			scenarios.push(
-				{ id: 'plan', parent: null, range: p.rg(entry, sf, entry.pos - eol.length) },
-				{ id: 'late', parent: 'plan', range: p.rg(entry, lf, lf + late.length) },
+				{ id: 'plan', name: 'Plan', parent: null, range: p.rg(entry, sf, entry.pos - eol.length) },
+				{ id: 'late', name: 'Late', parent: 'plan', range: p.rg(entry, lf, lf + late.length) },
 			);
 			body.elems.push({ kind: 'stmt', key: null, from: sf, to: entry.pos - eol.length, start: sf });
 		}

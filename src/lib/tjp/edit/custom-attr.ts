@@ -72,7 +72,7 @@ function firstPlace(file: TjpFile, block: Span): Placement {
 const inside = (outer: Span, r: Span): boolean => outer.from <= r.from && r.to <= outer.to;
 
 /** Rewrites a string token to `next` in its quote style; null when it says so already. */
-function replaceString(file: TjpFile, token: Span, next: string): EditOp | null | Refused {
+export function replaceString(file: TjpFile, token: Span, next: string): EditOp | null | Refused {
 	const at = [{ file: file.path, ...token }];
 	const written = parseString(file.text.sliceString(token.from, token.to));
 	if (!written.ok) return refused('unsupported-form', at);

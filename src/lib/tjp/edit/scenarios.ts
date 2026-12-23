@@ -51,7 +51,7 @@ import {
 const DECLARING = ['scenario', 'trackingscenario', 'include'];
 
 /** Macros in the header that may declare a scenario (module comment). */
-function hidden(ctx: EditContext, block: SourceRange): Refused | null {
+export function hidden(ctx: EditContext, block: SourceRange): Refused | null {
 	const bodies = headerBodies(ctx, block);
 	if (isRefused(bodies)) return bodies;
 	const calls: SourceRange[] = [];
@@ -75,7 +75,7 @@ function hidden(ctx: EditContext, block: SourceRange): Refused | null {
 }
 
 /** Whether the plan has recorded work, or a macro may write some. */
-const hasBookings = ({ index }: EditContext): boolean =>
+export const hasBookings = ({ index }: EditContext): boolean =>
 	index.bookings.length > 0 ||
 	[...index.macros.values()].some((defs) => defs.some((d) => d.words.has('booking')));
 

@@ -38,12 +38,16 @@ export interface ProjSem {
 	frame: [number, number] | null;
 	attrs: Record<string, string[]>;
 }
+/** A scenario as `Sem.scenarios` has it. */
+export const scenarioSem = (id: string, parent: string | null, name: string | null): string =>
+	`${id}<${parent ?? ''} "${name}"`;
+
 export interface Sem {
 	tasks: TaskSem[];
 	resources: ResSem[];
 	project: ProjSem | null;
 	flags: string[];
-	/** `id<parent` for every scenario, `id<` for a top one. */
+	/** `id<parent "name"` for every scenario, `id< "name"` for a top one. */
 	scenarios: string[];
 	/** `succ<-pred|scenario|gap` for every item of every own `depends` and `precedes`. */
 	deps: string[];
@@ -182,7 +186,7 @@ export function semOf(f: Facts): Sem {
 				}
 			: null,
 		flags: [...new Set(flags)].sort(),
-		scenarios: f.scenarios.map((s) => `${s.id}<${s.parent ?? ''}`),
+		scenarios: f.scenarios.map((s) => scenarioSem(s.id, s.parent, s.name)),
 		deps: deps.sort(),
 		leaves: leavesOf(f.globalLeaves),
 	};

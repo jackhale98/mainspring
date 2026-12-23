@@ -22,7 +22,8 @@
  *
  * Phase 5 (phase-5.md 5.4) adds `setCustomAttr`, `addTask`'s `people` and `custom`, `EditOp.opaque`,
  * the refusals `undeclared-attribute` and `declared-otherwise`; `addBooking`, `removeBooking`, the refusals
- * from `inherits-bookings` on (bookings-checks.ts); `scenario`, `addScenario` and `not-in-scenario`.
+ * from `inherits-bookings` on (bookings-checks.ts); `scenario`, `addScenario` and `not-in-scenario`;
+ * `renameScenario` and `deleteScenario` (ADR-0026).
  */
 import type { ChangeSet } from '@codemirror/state';
 import type { WorkspaceEdit, WorkspaceSnapshot } from '../../workspace/workspace';
@@ -106,6 +107,10 @@ export type EditIntent =
 	 * plan's own one, where the header declares none yet; "Plan" without it.
 	 */
 	| { type: 'addScenario'; id: string; name: string; parent: string; top?: string }
+	/** Changes the name in the scenario's declaration; its id stays (scenarios-manage.ts). */
+	| { type: 'renameScenario'; id: string; name: string }
+	/** Removes a scenario with every value written for it. Not the top one (scenarios-manage.ts). */
+	| { type: 'deleteScenario'; id: string }
 	/**
 	 * `id`: also set the task's local id, in the same edit (polish item 15; task-rename-id.ts says
 	 * when that is allowed and `followingId` gives the id that follows the name).

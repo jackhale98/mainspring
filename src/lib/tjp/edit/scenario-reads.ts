@@ -43,14 +43,14 @@ export interface ScenarioChange extends TimingChange {
 
 /** The order `setDurationAttribute` goes through them. */
 const SIZES = ['milestone', 'duration', 'length', 'effort'] as const;
-const SLOTS = [...SIZES, 'start', 'end', 'complete', 'priority'] as const;
+export const SLOTS = [...SIZES, 'start', 'end', 'complete', 'priority'] as const;
 type Slot = (typeof SLOTS)[number];
 
 const isSlot = (k: string): k is Slot => (SLOTS as readonly string[]).includes(k);
 const isSize = (k: string): boolean => (SIZES as readonly string[]).includes(k);
 
 /** The statements `readTask` follows, sizes and dates and what sets a direction. */
-const READ: ReadonlySet<string> = new Set([
+export const READ: ReadonlySet<string> = new Set([
 	...SLOTS,
 	'period',
 	'depends',
@@ -78,7 +78,7 @@ interface Cell {
 }
 
 /** What a task has in one scenario. */
-interface Values {
+export interface Values {
 	readonly cells: Record<Slot, Cell>;
 	forward: boolean;
 	depends: boolean;
@@ -128,7 +128,7 @@ function readsOf(ctx: EditContext, sym: TaskSymbol, change: ScenarioChange | nul
 }
 
 /** What `sym` has in every scenario (module comment), of what is read before `upTo`. */
-function readTask(
+export function readTask(
 	ctx: EditContext,
 	sym: TaskSymbol,
 	change: ScenarioChange | null = null,

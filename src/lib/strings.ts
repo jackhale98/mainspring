@@ -343,6 +343,8 @@ export const historyStrings = {
 		addBooking: 'record work',
 		removeBooking: 'remove recorded work',
 		addScenario: 'add scenario',
+		renameScenario: 'rename scenario',
+		deleteScenario: 'delete scenario',
 		format: 'format',
 	} satisfies Record<Exclude<IntentType, AttrIntent>, string>,
 } as const;

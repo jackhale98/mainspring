@@ -95,6 +95,7 @@ export interface ProjF extends TaskF {
 
 export interface ScenarioF {
 	readonly id: string;
+	readonly name: string | null;
 	readonly parent: string | null;
 	readonly range: Rg;
 }

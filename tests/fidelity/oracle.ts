@@ -393,6 +393,7 @@ export function factsFromIndex(snap: WorkspaceSnapshot, index: SymbolIndex): Fac
 		flagDecls: flagDecls.map(fix),
 		scenarios: index.scenarios.map((s) => ({
 			id: s.id,
+			name: s.name,
 			parent: s.parent,
 			range: rgOf(s.statement),
 		})),
