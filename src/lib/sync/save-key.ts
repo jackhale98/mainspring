@@ -14,6 +14,7 @@ import type { Location } from '../storage/types';
 import { syncStrings } from '../strings-sync';
 import { resultNote } from './panel';
 import { locationOf, statusOf, type Shown } from './shown';
+import { traitsOf } from './traits';
 import type { SyncOutcome } from './types';
 
 export type SaveKeyPlan = 'ignore' | 'panel' | 'save' | 'commit';
@@ -33,12 +34,12 @@ export function planFor(s: Shown, place: Location['kind'], hasController: boolea
 		case 'blocked':
 			return 'panel';
 		case 'failed':
-			return s.where === 'store' ? 'panel' : place === 'github' ? 'commit' : 'save';
+			return s.where === 'store' ? 'panel' : traitsOf(place).commits ? 'commit' : 'save';
 		case 'saved':
 		case 'changes':
 		case 'queued':
 		case 'review':
-			return place === 'github' ? 'commit' : 'save';
+			return traitsOf(place).commits ? 'commit' : 'save';
 	}
 }
 
@@ -65,7 +66,8 @@ export async function saveFolder(app: AppState): Promise<SyncOutcome | null> {
 	const c = app.sync;
 	if (!c) return null;
 	const o = await c.save();
-	if (o.kind !== 'confirm') return o;
+	// Errors are the panel's to show (OneDrive and Dropbox): this question is about bytes only.
+	if (o.kind !== 'confirm' || o.errors.length > 0 || o.lossy.length === 0) return o;
 	const files = o.lossy;
 	const ok = await new Promise<boolean>((resolve) => {
 		app.lossyQuestion = {
@@ -88,7 +90,8 @@ async function saveByKey(app: AppState, host: SaveKeyHost): Promise<void> {
 		if (o.pushed > 0) app.edits?.say(syncStrings.result.saved);
 		return;
 	}
-	if (o.kind === 'conflict' || o.kind === 'needs-access' || o.kind === 'failed') {
+	const panel = ['conflict', 'needs-access', 'failed', 'blocked', 'confirm'];
+	if (panel.includes(o.kind)) {
 		host.openPanel();
 		return;
 	}

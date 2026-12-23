@@ -386,7 +386,8 @@ export interface SyncController {
 	reconnect(): Promise<SyncOutcome>;
 	/**
 	 * Turns "Save to the folder automatically" on or off for a folder plan now (18.6, T17: the
-	 * Settings toggle); `location.autoSave` follows. Nothing for a plan elsewhere. Optional: a
+	 * Settings toggle), or the switch of a plan in OneDrive or Dropbox (ADR-0028 #6);
+	 * `location.autoSave` follows. Nothing for a plan elsewhere. Optional: a
 	 * controller with no such setting (a browser-only plan's) leaves it out.
 	 */
 	setAutoSave?(on: boolean): void;

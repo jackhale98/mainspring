@@ -27,7 +27,8 @@ export interface SettingsHost {
 	/** Bytes used and available; default `navigator.storage.estimate()`. */
 	readonly estimate?: () => Promise<{ usage: number; quota: number } | null>;
 	/** The open plan's controller, when it has one. */
-	readonly sync: () => Pick<SyncController, 'setAutoSave'> | null;
+	readonly sync: () =>
+		(Pick<SyncController, 'setAutoSave'> & Partial<Pick<SyncController, 'location'>>) | null;
 	/** The open editor, when there is one. */
 	readonly editor?: () => { requestMeasure(): void } | null;
 	/** The browser's persistence answer; default `navigator.storage.persisted()`. */
@@ -128,6 +129,8 @@ export class SettingsState {
 	setAutoSave(on: boolean): void {
 		this.autoSave = on;
 		writeFolderAutoSave(this.#host.pwa.prefs, on);
-		this.#host.sync()?.setAutoSave?.(on);
+		const sync = this.#host.sync();
+		// A plan in OneDrive or Dropbox has a switch of its own.
+		if ((sync?.location?.kind ?? 'folder') === 'folder') sync?.setAutoSave?.(on);
 	}
 }

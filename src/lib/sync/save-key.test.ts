@@ -51,7 +51,7 @@ describe('what the key does', () => {
 /** A page's app, as much as the key reads and writes. */
 function fake(o: {
 	status: SyncStatus | null;
-	kind?: 'browser' | 'folder' | 'github';
+	kind?: 'browser' | 'folder' | 'github' | 'onedrive';
 	save?: (o?: SaveOptions) => Promise<SyncOutcome>;
 }) {
 	const say = vi.fn();
@@ -66,7 +66,9 @@ function fake(o: {
 					location:
 						o.kind === 'folder'
 							? { kind: 'folder', handle: 'h', name: 'n' }
-							: { kind: 'github', account: 'a', owner: 'o', repo: 'r', branch: 'b', dir: '' },
+							: o.kind === 'onedrive'
+								? { kind: 'onedrive', account: 'a', drive: 'd', folder: 'f', name: 'n' }
+								: { kind: 'github', account: 'a', owner: 'o', repo: 'r', branch: 'b', dir: '' },
 					save: o.save ?? (() => Promise.resolve({ kind: 'cancelled' } as SyncOutcome)),
 				}
 			: null,
@@ -150,4 +152,30 @@ describe("a folder's Save and files that are not UTF-8 (18.11)", () => {
 		expect(await done).toBeNull();
 		expect(save).toHaveBeenCalledTimes(1);
 	});
+});
+
+describe('a plan in OneDrive or Dropbox (ADR-0028)', () => {
+	const error = { severity: 'error' } as never;
+
+	it('is saved, not committed', () => {
+		for (const name of ['saved', 'changes', 'queued', 'failedProvider'])
+			expect(planFor(S[name]!, 'onedrive', true), name).toBe('save');
+	});
+
+	it.each([
+		{ kind: 'confirm', version: 1, errors: [error], lossy: [] },
+		{ kind: 'confirm', version: 1, errors: [error], lossy: ['a.tji'] },
+		{ kind: 'blocked', errors: [error] },
+	] as SyncOutcome[])(
+		'errors open the panel, and the question about bytes never sends them',
+		async (o) => {
+			const save = vi.fn(() => Promise.resolve(o));
+			const { app } = fake({ status: { kind: 'changes', files: 1 }, kind: 'onedrive', save });
+			const host = { openPanel: vi.fn() };
+			expect(await saveKey(app, host)).toBe('save');
+			expect(host.openPanel).toHaveBeenCalledTimes(1);
+			expect(app.lossyQuestion).toBeNull();
+			expect(save).toHaveBeenCalledTimes(1);
+		},
+	);
 });

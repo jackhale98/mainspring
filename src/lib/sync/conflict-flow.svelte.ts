@@ -37,6 +37,7 @@ import {
 	type Drafts,
 	type Pick,
 } from './conflict-view';
+import { traitsOf } from './traits';
 import type { ConflictState, SyncController, SyncOutcome } from './types';
 
 /** What the view says apart from the groups. */
@@ -237,7 +238,7 @@ export class ConflictFlow {
 	async commit(): Promise<void> {
 		const ctl = this.ctl;
 		if (!ctl) return;
-		if (this.place === 'github') {
+		if (traitsOf(ctl.location.kind).commits) {
 			this.#app.conflictOpen = false;
 			this.#app.commitOpen = true;
 			return;
@@ -248,6 +249,9 @@ export class ConflictFlow {
 		if (o === null) return;
 		if (o.kind === 'synced') {
 			this.#app.edits?.say(S.done.saved);
+			this.#app.conflictOpen = false;
+		} else if (o.kind === 'queued') {
+			// OneDrive and Dropbox: it goes by itself, and the status says that it waits.
 			this.#app.conflictOpen = false;
 		} else if (o.kind === 'conflict') {
 			// The folder moved again before the write: a new conflict, with choices to make.

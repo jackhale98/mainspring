@@ -4,6 +4,7 @@
  * lazy chunk's entry. The provider is the page's one (folder-shared.ts, github/shared.ts), fetched
  * with its own chunk only for a plan that lives there.
  */
+import { readCloudAutoSave } from '../state/cloud-autosave';
 import { readFolderAutoSave } from '../state/folder-autosave';
 import type { GitHubAsk } from '../state/github-ask';
 import type { PrefStorage } from '../state/storage';
@@ -20,6 +21,7 @@ import {
 import type { ZoneOffsets } from '../tjp/values';
 import type { ScheduleRunner } from '../workspace/run-types';
 import type { Workspace } from '../workspace/workspace';
+import type { CloudParts } from './cloud';
 import { Controller } from './controller.svelte';
 
 export interface AttachOptions {
@@ -34,7 +36,7 @@ export interface AttachOptions {
 	readonly zones?: ZoneOffsets;
 	/**
 	 * Where the preferences are: a folder plan starts with "Save to the folder automatically" as it
-	 * is there (18.6, T17).
+	 * is there (18.6, T17), one in OneDrive or Dropbox with its own switch (state/cloud-autosave.ts).
 	 */
 	readonly prefs?: PrefStorage | null;
 	/** Shows the GitHub sheet to sign in again (state/github-ask.ts), when Reconnect finds the sign-in gone. */
@@ -56,13 +58,33 @@ export async function providerOf(
 	return m.folderProvider() as StorageProvider<ProviderLocation>;
 }
 
-export async function attachSync(o: AttachOptions): Promise<Controller> {
+/**
+ * The location with its switch as the preference says (18.6, ADR-0028 #6; a stored plan's own `autoSave`
+ * is not read), and the flows of OneDrive and Dropbox from their own chunk.
+ */
+export async function placeOf(
+	o: Pick<AttachOptions, 'location' | 'prefs'>,
+): Promise<{ readonly loc: ProviderLocation; readonly cloud?: CloudParts }> {
+	const prefs = o.prefs ?? null;
 	const loc = o.location;
+	switch (loc.kind) {
+		case 'github':
+			return { loc };
+		case 'folder':
+			return { loc: { ...loc, autoSave: readFolderAutoSave(prefs) } };
+		default: {
+			const { cloudParts } = await import('./cloud');
+			return { loc: { ...loc, autoSave: readCloudAutoSave(prefs) }, cloud: cloudParts };
+		}
+	}
+}
+
+export async function attachSync(o: AttachOptions): Promise<Controller> {
+	const { loc, cloud } = await placeOf(o);
 	return new Controller({
 		id: o.id,
-		// The preference is the folder's setting (18.6); a stored plan's own `autoSave` is not read.
-		location:
-			loc.kind === 'folder' ? { ...loc, autoSave: readFolderAutoSave(o.prefs ?? null) } : loc,
+		location: loc,
+		...(cloud ? { cloud } : {}),
 		workspace: o.workspace,
 		runner: o.runner,
 		store: o.store,

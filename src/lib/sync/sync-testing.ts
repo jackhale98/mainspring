@@ -4,7 +4,8 @@
  * stored in the real local store on fake-indexeddb, its workspace with autosave into that store,
  * a fake runner that judges each text with a function (or the real engine, in the engine test),
  * and a provider: the fake GitHub (tests/fakes/github, through the real GitHub provider) or an
- * in-memory folder (storage/testing/fake-fsa.ts, through the real folder provider). `reload()`
+ * in-memory folder (storage/testing/fake-fsa.ts, through the real folder provider); a plan in the
+ * cloud has a fake of its own (cloud-testing.ts). `reload()`
  * opens the same plan again from the store, as a new page would. Not imported by application code.
  */
 import 'fake-indexeddb/auto';
@@ -32,6 +33,7 @@ import { checkOf } from '../workspace/run-check';
 import type { RunnerState, RunRecord, ScheduleCheck } from '../workspace/run-types';
 import { result } from '../workspace/testing/fake-engine-client';
 import { createWorkspace, type Workspace } from '../workspace/workspace';
+import { cloudParts } from './cloud';
 import { Controller, type Page } from './controller.svelte';
 import { textsOf } from './queue';
 
@@ -137,6 +139,8 @@ export interface DeviceOptions {
 	readonly autoSaveOn?: boolean;
 	/** What the app does when Reconnect needs the GitHub sheet (T15). */
 	readonly signIn?: (ask: GitHubAsk) => void;
+	/** The controller's clock (default the real one). */
+	readonly now?: () => number;
 }
 
 export interface SyncRig {
@@ -176,20 +180,26 @@ export async function syncRig(
 		loc = (await fp.pick()) as FolderLocation;
 		provider = fp as StorageProvider<ProviderLocation>;
 	}
-	const device = async (o: DeviceOptions = {}) => {
-		const idb = o.idb ?? new IDBFactory();
-		const snap = await provider.read(loc);
-		const base: SyncBase = { ...decodeSnapshot(snap), kept: new Set(), summary: null };
-		const store = createLocalStore({ indexedDB: idb, marker: null });
-		const entry = [...base.files.keys()].find((p) => p.endsWith('.tjp')) ?? 'plan.tjp';
-		const id = await store.create(
-			{ name: 'demo', entry, location: loc, from: { opened: true } },
-			base.files,
-			base,
-		);
-		return open(idb, id, provider, loc, o);
-	};
-	return { provider, loc, gh, fs, device };
+	return { provider, loc, gh, fs, device: (o) => deviceAt(provider, loc, o) };
+}
+
+/** A device that opens the plan at `loc` now, stored in its own browser. */
+export async function deviceAt(
+	provider: StorageProvider<ProviderLocation>,
+	loc: ProviderLocation,
+	o: DeviceOptions = {},
+): Promise<Device> {
+	const idb = o.idb ?? new IDBFactory();
+	const snap = await provider.read(loc);
+	const base: SyncBase = { ...decodeSnapshot(snap), kept: new Set(), summary: null };
+	const store = createLocalStore({ indexedDB: idb, marker: null });
+	const entry = [...base.files.keys()].find((p) => p.endsWith('.tjp')) ?? 'plan.tjp';
+	const id = await store.create(
+		{ name: 'demo', entry, location: loc, from: { opened: true } },
+		base.files,
+		base,
+	);
+	return open(idb, id, provider, loc, o);
 }
 
 async function open(
@@ -234,7 +244,9 @@ async function open(
 		syncAtStart: false,
 		pause: () => Promise.resolve(),
 		...(o.online ? { online: o.online } : {}),
+		...(o.now ? { now: o.now } : {}),
 		...(o.signIn ? { signIn: o.signIn } : {}),
+		...(loc.kind === 'onedrive' || loc.kind === 'dropbox' ? { cloud: cloudParts } : {}),
 	});
 	await c.started;
 	const d: Device = {

@@ -13,7 +13,6 @@
  *   nothing queued, or one that a retry cannot help, is `failed` at the provider.
  */
 import {
-	isStorageFailure,
 	storageError,
 	type StorageError,
 	type WriteRequest,
@@ -100,7 +99,7 @@ export class PushFlow {
 			c.setWorking('pulling');
 			const theirs = await c.merges.readGitHub();
 			c.live();
-			const taken = await c.merges.take(theirs, 'github');
+			const taken = await c.merges.take(theirs);
 			if (taken.kind !== 'clean') return taken.outcome;
 			pulled = true;
 		}
@@ -141,7 +140,7 @@ export class PushFlow {
 		const delay = backoff(this.#attempts++, e);
 		const retryAt = why === 'needs-access' ? null : c.now() + delay;
 		c.wait = { why, retryAt };
-		if (retryAt !== null) this.#schedule(delay);
+		if (retryAt !== null) this.schedule(delay);
 		return { kind: 'queued', writes: c.queue.length, why };
 	}
 
@@ -165,15 +164,11 @@ export class PushFlow {
 	#refused(e: StorageError): void {
 		const c = this.#c;
 		if (e.kind === 'auth') c.access = 'signed-out';
-		else if (e.kind === 'permission') c.access = c.github ? 'denied' : 'prompt';
+		else if (e.kind === 'permission') c.access = c.traits.network ? 'denied' : 'prompt';
 	}
 
-	failedRead(e: unknown): SyncOutcome {
-		if (isStorageFailure(e)) return this.failedProvider(e.error);
-		throw e;
-	}
-
-	#schedule(ms: number): void {
+	/** Syncs again after `ms`, in place of a retry that waits already. */
+	schedule(ms: number): void {
 		const c = this.#c;
 		this.clear();
 		const set = c.d.setTimeout ?? ((f, t) => globalThis.setTimeout(f, t));

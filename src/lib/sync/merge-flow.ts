@@ -27,6 +27,7 @@ import { decodeSnapshot } from '../storage/codec';
 import { folderChange } from '../storage/folder-changes';
 import type { DecodedFiles, StoredConflict, StoredMerge, SyncBase } from '../storage/store-types';
 import {
+	isStorageFailure,
 	StorageFailure,
 	storageError,
 	type FolderLocation,
@@ -37,7 +38,7 @@ import { syncStrings } from '../strings-sync';
 import type { MergeConflict, Resolution, WorkspaceMerge } from '../tjp/merge/types';
 import type { WorkspaceSnapshot } from '../workspace/workspace';
 import type { SyncCore } from './core';
-import { oursCounts, pendingMerge, reviewMerge, summarizeBase } from './merge-review';
+import { EMPTY, oursCounts, pendingMerge, reviewMerge, summarizeBase } from './merge-review';
 import { baseAfter, CANCELLED, changedPaths, splitChain, textsOf, type Texts } from './queue';
 import type { ResolveOptions, SyncOutcome } from './types';
 
@@ -86,23 +87,23 @@ export class MergeFlow {
 	async pull(): Promise<Taken> {
 		const c = this.#c;
 		try {
-			if (c.github) {
+			if (c.traits.commits) {
 				const head = await c.d.provider.head(c.d.location, c.abort.signal);
-				if (head === null) return stop(c.failedRead(gone()));
+				if (head === null) throw gone();
 				c.live();
 				if (c.stored) {
 					const next = head === c.stored.theirs.revision ? null : await this.readGitHub();
 					c.live();
-					return await this.#again(next);
+					return await this.again(next);
 				}
 				if (head === c.base.revision) {
-					await this.#unpend();
+					await this.unpend();
 					return { kind: 'clean', pulled: false };
 				}
 				const theirs = await this.readGitHub();
 				c.live();
 				if (await this.#landed(theirs, theirs.parents)) return { kind: 'clean', pulled: false };
-				return await this.take(theirs, 'github');
+				return await this.take(theirs);
 			}
 			const fc = await folderChange(
 				c.d.provider as Parameters<typeof folderChange>[0],
@@ -111,19 +112,20 @@ export class MergeFlow {
 				c.abort.signal,
 			);
 			c.live();
-			if (fc.kind === 'gone') return stop(c.failedRead(gone()));
+			if (fc.kind === 'gone') throw gone();
 			if (fc.kind === 'same') {
-				await this.#unpend();
-				return c.stored ? this.#again(null) : { kind: 'clean', pulled: false };
+				await this.unpend();
+				return c.stored ? this.again(null) : { kind: 'clean', pulled: false };
 			}
 			if (fc.kind === 'touched') {
 				await c.setBase({ ...c.base, revision: fc.revision });
-				return c.stored ? this.#again(null) : { kind: 'clean', pulled: false };
+				return c.stored ? this.again(null) : { kind: 'clean', pulled: false };
 			}
-			if (c.stored) return this.#again(fc.theirs);
-			return await this.take(fc.theirs, 'folder');
+			if (c.stored) return this.again(fc.theirs);
+			return await this.take(fc.theirs);
 		} catch (e) {
-			return stop(c.failedRead(e));
+			if (isStorageFailure(e)) return stop(c.failed(e.error));
+			throw e;
 		}
 	}
 
@@ -180,7 +182,7 @@ export class MergeFlow {
 	 * (it was forced back), so there is nothing to take in again; it goes (T7 re-check P1), and with
 	 * it a merge record that held nothing else.
 	 */
-	async #unpend(): Promise<void> {
+	async unpend(): Promise<void> {
 		const c = this.#c;
 		const m = c.base.merge;
 		if (!m?.pending) return;
@@ -190,11 +192,12 @@ export class MergeFlow {
 	}
 
 	/** A conflict waits: a newer remote side replaces theirs (choices kept by id), else nothing. */
-	async #again(theirs: Theirs | null): Promise<Taken> {
+	async again(theirs: Theirs | null): Promise<Taken> {
 		const c = this.#c;
 		const s = c.stored;
 		if (!s) return { kind: 'clean', pulled: false };
 		if (theirs) {
+			await c.cloud?.recognise(theirs);
 			const next: StoredConflict = { ...s, theirs };
 			await c.setStored(next);
 			const m = await this.#merge(c.d.workspace.snapshot(), next.theirs.files);
@@ -203,7 +206,7 @@ export class MergeFlow {
 				// Theirs moved and the merge is clean now: take it as an ordinary pull.
 				await c.setStored(null);
 				c.conflict = null;
-				return this.take(theirs, c.github ? 'github' : 'folder');
+				return this.take(theirs);
 			}
 			this.#show(next, m);
 		}
@@ -280,15 +283,18 @@ export class MergeFlow {
 	}
 
 	/** Takes the provider's text in (module comment). */
-	async take(theirs: Theirs, kind: 'github' | 'folder'): Promise<Taken> {
+	async take(theirs: Theirs): Promise<Taken> {
 		const c = this.#c;
+		const { commits } = c.traits;
 		// Remote text that was being applied when the tab died or the store refused: taken in again
 		// first (merge-review.ts `pendingMerge`), so the workspace's copy of it is not ours.
 		const pending = c.base.merge?.pending;
 		if (pending && pending.revision !== theirs.revision) {
-			const done = await this.take(pending.theirs, kind);
+			const done = await this.take(pending.theirs);
 			if (done.kind !== 'clean') return done;
 		}
+		// What this device sent itself is not theirs (sending.ts).
+		await c.cloud?.recognise(theirs);
 		for (let attempt = 0; attempt < 3; attempt++) {
 			// Each try stores the text it merges first (8.1 #1), also after a `stale`.
 			if (!(await c.flushed())) return stop({ kind: 'failed', error: c.storeFailure! });
@@ -300,7 +306,7 @@ export class MergeFlow {
 			if (!local) {
 				const target = new Map(remote);
 				for (const p of keptOf(c.base, remote)) target.set(p, c.base.files.get(p) ?? '');
-				const label = kind === 'github' ? U.pulledGitHub : U.reloaded;
+				const label = c.cloud?.label(false) ?? (commits ? U.pulledGitHub : U.reloaded);
 				await pendingMerge(c, theirs, new Map());
 				if (c.d.workspace.snapshot().version !== from.version) continue;
 				const r = c.apply(from, target, label);
@@ -311,7 +317,7 @@ export class MergeFlow {
 				this.#done();
 				return { kind: 'clean', pulled: r.kind === 'applied' };
 			}
-			const before = kind === 'github' ? await c.checked(from.version) : null;
+			const before = commits ? await c.checked(from.version) : null;
 			if (before && before.version !== from.version) continue;
 			const m = await this.#merge(from, remote);
 			if (c.d.workspace.snapshot().version !== from.version) continue;
@@ -325,10 +331,10 @@ export class MergeFlow {
 				this.#show(s, m);
 				return stop({ kind: 'conflict', conflicts: m.conflicts.length });
 			}
-			const mine = kind === 'github' ? oursCounts(c.base, theirs.revision, before) : null;
+			const mine = commits ? oursCounts(c.base, theirs.revision, before) : null;
 			await pendingMerge(c, theirs, mine ?? new Map());
 			if (c.d.workspace.snapshot().version !== from.version) continue;
-			const label = kind === 'github' ? U.mergedGitHub : U.mergedDisk;
+			const label = c.cloud?.label(true) ?? (commits ? U.mergedGitHub : U.mergedDisk);
 			const r = c.apply(from, m.files, label);
 			if (r.kind === 'stale') continue;
 			if (r.kind === 'clash') return stop(this.#clash(r.paths));
@@ -372,7 +378,11 @@ export class MergeFlow {
 			files.set(p, c.base.files.get(p) ?? '');
 			kept.add(p);
 		}
-		return { revision: theirs.revision, files, lossy: theirs.lossy, kept, summary: null, merge };
+		const next = { revision: theirs.revision, files, lossy: theirs.lossy, kept, summary: null };
+		if (!c.cloud) return { ...next, merge };
+		// A merge that is not at the service yet must schedule before it goes; uploads still open stay known.
+		const unsent = changedPaths(result, files).length > 0;
+		return { ...next, merge: unsent ? EMPTY : null, sending: c.base.sending ?? null };
 	}
 
 	/** Gives the base a summary of its own text when it has none (merge-review.ts, M2). */
@@ -387,7 +397,7 @@ export class MergeFlow {
 	 */
 	async waiting(): Promise<SyncOutcome | null> {
 		const c = this.#c;
-		if (!c.github || !c.merging()) return null;
+		if (!c.traits.commits || !c.merging()) return null;
 		const check = await c.checked(c.d.workspace.snapshot().version);
 		if (c.blocked !== null) {
 			c.auto = null;
@@ -433,6 +443,7 @@ export class MergeFlow {
 	/** `resolve` (sync/types.ts; 8.3 "Apply and check"). */
 	resolve(r: readonly Resolution[], o?: ResolveOptions): Promise<SyncOutcome> {
 		const c = this.#c;
+		const { commits } = c.traits;
 		const apply = o?.apply !== false;
 		return c.run(async () => {
 			const s = c.stored;
@@ -443,7 +454,7 @@ export class MergeFlow {
 				const from = c.d.workspace.snapshot();
 				const ours = textsOf(from);
 				// Holding (`apply: false`) applies nothing, so it needs no check of ours' schedule.
-				const before = c.github && apply ? await c.checked(from.version) : null;
+				const before = commits && apply ? await c.checked(from.version) : null;
 				if (before && before.version !== from.version) continue;
 				const m = await this.#merge(from, s.theirs.files);
 				if (c.d.workspace.snapshot().version !== from.version) continue;
@@ -459,10 +470,10 @@ export class MergeFlow {
 					return { kind: 'conflict', conflicts: isUnresolved(files) ? files.unresolved.length : 0 };
 				}
 				if (isUnresolved(files)) return { kind: 'conflict', conflicts: files.unresolved.length };
-				const mine = c.github ? oursCounts(c.base, s.theirs.revision, before) : null;
+				const mine = commits ? oursCounts(c.base, s.theirs.revision, before) : null;
 				await pendingMerge(c, s.theirs, mine ?? new Map());
 				if (c.d.workspace.snapshot().version !== from.version) continue;
-				const label = c.github ? U.mergedGitHub : U.mergedDisk;
+				const label = c.cloud?.label(true) ?? (commits ? U.mergedGitHub : U.mergedDisk);
 				const a = c.apply(from, files, label);
 				if (a.kind === 'stale') continue;
 				if (a.kind === 'clash') return this.#clash(a.paths);
@@ -474,7 +485,8 @@ export class MergeFlow {
 				c.conflict = null;
 				c.auto = null;
 				this.#done();
-				if (!c.github) {
+				if (c.cloud) return c.cloud.resolved(version);
+				if (!commits) {
 					// A folder's Save is never blocked (18.9), but the person is told whether the merged
 					// text schedules: the engine's check of exactly the applied version (T16 review M1).
 					const check = await c.checked(version);

@@ -2,7 +2,7 @@
 /**
  * The sync controller's state and its flows, without Svelte (sync/types.ts is the contract;
  * controller.svelte.ts makes the reactive `SyncController` of it). One per stored plan at a
- * provider (a folder or a GitHub folder); lazy.
+ * provider; lazy. What differs from place to place is asked of the traits (traits.ts).
  *
  * What it holds: the base (`SyncBase`), the queue, a waiting conflict, and what the status needs
  * (working, a provider failure, why the queue waits, access, the changes, the review). Every
@@ -23,6 +23,8 @@
  *   parents (queue.ts). Never forced.
  * - **resolve** (8.3): the merge computed again from the text now, the choices kept by id; once
  *   every conflict has a choice, the result applied as one undo step and checked.
+ * - **OneDrive and Dropbox** have flows of their own (`cloud`, cloud-flow.ts, a chunk loaded only for
+ *   them); they use the same merge and the same state here.
  * Saving is save-flow.ts, merging and taking remote text merge-flow.ts (what a merge records
  * merge-review.ts), pushing and waiting push-flow.ts.
  *
@@ -59,6 +61,8 @@ import { SaveFlow, type Prepared } from './save-flow';
 import type { CommitDraft, ConflictState, MergeReview, SaveOptions, SyncOutcome } from './types';
 import type { RunRecord } from '../workspace/run-types';
 import { MergeFlow } from './merge-flow';
+import type { CloudFlow, CloudParts } from './cloud';
+import { traitsOf, type PlaceTraits } from './traits';
 
 /** What the core needs (controller.svelte.ts builds it from the app). */
 export interface SyncDeps {
@@ -87,6 +91,8 @@ export interface SyncDeps {
 	readonly clearTimeout?: (h: unknown) => void;
 	/** One merge step per task (tjp/merge/types.ts rule 5); default a zero timeout. */
 	readonly pause?: () => Promise<void>;
+	/** The flows of OneDrive and Dropbox (cloud.ts); needed for a plan there, else left out. */
+	readonly cloud?: CloudParts;
 }
 
 /** What the status is made of (controller.svelte.ts `statusOf`). */
@@ -99,6 +105,8 @@ export interface CoreView {
 	readonly failure: StorageError | null;
 	readonly storeFailure: StorageError | null;
 	readonly queue: readonly PendingWrite[];
+	/** OneDrive and Dropbox: how many files wait while `wait` is set (nothing is in the queue there). */
+	readonly waiting?: number;
 	readonly wait: {
 		readonly why: 'offline' | 'needs-access' | 'retrying';
 		readonly retryAt: number | null;
@@ -155,6 +163,9 @@ export class SyncCore {
 	readonly merges: MergeFlow;
 	readonly pushes: PushFlow;
 	readonly saves: SaveFlow;
+	readonly traits: PlaceTraits;
+	/** The flows of a cloud plan; null for a folder and GitHub. */
+	readonly cloud: CloudFlow | null;
 	/**
 	 * The workspace version a merge applied when the workspace held nothing beyond the queue's last
 	 * write: `sync()` may make the merge commit of exactly that text (T7 review H1). Any change
@@ -164,6 +175,7 @@ export class SyncCore {
 	#onView: (v: CoreView) => void = () => undefined;
 	#chain: Promise<unknown> = Promise.resolve();
 	#latest: RunRecord | null = null;
+	#emits = 0;
 
 	constructor(d: SyncDeps) {
 		this.d = d;
@@ -174,6 +186,10 @@ export class SyncCore {
 		this.merges = new MergeFlow(this);
 		this.pushes = new PushFlow(this);
 		this.saves = new SaveFlow(this);
+		this.traits = traitsOf(d.location.kind);
+		const files = this.traits.network && !this.traits.commits;
+		if (files && !d.cloud) throw new Error(`sync: no flows for ${d.location.kind}`);
+		this.cloud = files ? d.cloud!.flow(this) : null;
 	}
 
 	/** Throws `Cancelled` once disposed (module comment). */
@@ -184,10 +200,6 @@ export class SyncCore {
 	/** The workspace changed: a merge commit `sync()` would have made waits for Commit now (H1). */
 	touched(): void {
 		if (this.auto !== null && this.d.workspace.snapshot().version !== this.auto) this.auto = null;
-	}
-
-	get github(): boolean {
-		return this.d.location.kind === 'github';
 	}
 
 	now(): number {
@@ -213,6 +225,7 @@ export class SyncCore {
 			failure: this.failure,
 			storeFailure: this.storeFailure,
 			queue: this.queue,
+			waiting: this.cloud && this.wait ? this.cloud.left() : 0,
 			wait: this.wait,
 			access: this.access,
 			changes: this.changes,
@@ -225,16 +238,23 @@ export class SyncCore {
 	}
 
 	emit(): void {
+		this.#emits++;
 		if (!this.disposed) this.#onView(this.view());
 	}
 
-	/** One call at a time; a call after `dispose` is `cancelled`; nothing rejects. */
-	run(f: () => Promise<SyncOutcome>): Promise<SyncOutcome> {
+	/**
+	 * One call at a time; a call after `dispose` is `cancelled`; nothing rejects. `quiet`: a call that
+	 * comes to nothing emits nothing (a cloud plan's looks, every 30 seconds).
+	 */
+	run(f: () => Promise<SyncOutcome>, quiet = false): Promise<SyncOutcome> {
 		const p = this.#chain.then(async (): Promise<SyncOutcome> => {
 			if (this.disposed) return CANCELLED;
+			let emits = this.#emits;
 			try {
 				// The changes as they are now (the wrapper counts them a moment after typing).
-				this.recount();
+				const was = this.changes;
+				if (!quiet || this.count() !== was) this.recount();
+				emits = this.#emits;
 				const o = await f();
 				return this.disposed ? CANCELLED : o;
 			} catch (e) {
@@ -243,12 +263,12 @@ export class SyncCore {
 					this.storeFailure = e.error;
 					return failed(e.error);
 				}
-				if (isStorageFailure(e)) return this.pushes.failedProvider(e.error);
+				if (isStorageFailure(e)) return this.failed(e.error);
 				report(e);
 				return failed(storageError('server', 'sync: unexpected'));
 			} finally {
 				this.working = null;
-				if (!this.disposed) this.recount();
+				if (!this.disposed && !(quiet && emits === this.#emits)) this.recount();
 			}
 		});
 		this.#chain = p;
@@ -322,9 +342,14 @@ export class SyncCore {
 	}
 
 	/** Files that differ from the text the next write follows (queue.ts). */
-	recount(): void {
+	count(): number {
 		const texts = textsOf(this.d.workspace.snapshot());
-		this.changes = changedPaths(texts, this.followed()).length;
+		return (this.changes = changedPaths(texts, this.followed()).length);
+	}
+
+	/** Counts the changes again and shows what follows from them. */
+	recount(): void {
+		this.count();
 		this.evaluate();
 	}
 
@@ -346,7 +371,9 @@ export class SyncCore {
 	evaluate(): void {
 		const r = this.#latest;
 		const m = this.base.merge;
-		if (!this.github || !m || !this.merging()) {
+		if (this.cloud) {
+			this.cloud.evaluate(r);
+		} else if (!this.traits.checksMerge || !m || !this.merging()) {
 			this.blocked = null;
 			this.review = null;
 		} else if (r) {
@@ -413,6 +440,7 @@ export class SyncCore {
 	// Saving (save-flow.ts) ----------------------------------------------------------------------
 
 	save(o: SaveOptions = {}): Promise<SyncOutcome> {
+		if (this.cloud) return this.cloud.save(o);
 		return this.run(() => this.saves.save(o));
 	}
 
@@ -432,15 +460,17 @@ export class SyncCore {
 		return this.pushes.push(pulled);
 	}
 
-	failedRead(e: unknown): SyncOutcome {
-		return this.pushes.failedRead(e);
+	/** What a provider's failure comes to: waiting, access, or `failed`. */
+	failed(e: StorageError): SyncOutcome {
+		return this.cloud ? this.cloud.failed(e) : this.pushes.failedProvider(e);
 	}
 
 	// Sync --------------------------------------------------------------------------------------
 
 	sync(): Promise<SyncOutcome> {
+		if (this.cloud) return this.cloud.sync();
 		return this.run(async () => {
-			if (this.github && !this.online()) {
+			if (this.traits.network && !this.online()) {
 				return this.queue.length > 0
 					? this.pushes.waitFor(storageError('offline', 'sync: offline'))
 					: { kind: 'synced', revision: this.base.revision, pulled: false, pushed: 0 };
@@ -448,7 +478,7 @@ export class SyncCore {
 			this.setWorking('pulling');
 			const pulled = await this.merges.pull();
 			if (pulled.kind !== 'clean') return pulled.outcome;
-			if (!this.github) {
+			if (!this.traits.commits) {
 				this.failure = null;
 				return { kind: 'synced', revision: this.base.revision, pulled: pulled.pulled, pushed: 0 };
 			}

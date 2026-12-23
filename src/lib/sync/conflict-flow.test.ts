@@ -8,6 +8,7 @@ import type { AppState } from '../state/app.svelte';
 import { edited, PLAN } from './merge-testing';
 import { ConflictFlow } from './conflict-flow.svelte';
 import type { SyncOutcome } from './types';
+import { FakeCloud } from './cloud-testing';
 import { DIR, engineMessage, syncRig, type Device, type Judge } from './sync-testing';
 
 const opened: Device[] = [];
@@ -379,5 +380,30 @@ describe('the review round (T16)', () => {
 		expect(text).toMatch(/cannot be committed/);
 		expect(text).toMatch(/Sync panel/);
 		expect(sticky).toBe(true);
+	});
+});
+
+describe('a plan in OneDrive (ADR-0028)', () => {
+	it.each([
+		[{ kind: 'synced', revision: 'r', pulled: false, pushed: 1 }],
+		[{ kind: 'queued', writes: 1, why: 'offline' }],
+	] as [SyncOutcome][])('saves its result, without the Commit sheet (%o)', async (o) => {
+		const cloud = new FakeCloud({ ...PLAN });
+		const { d } = await cloud.device('me');
+		opened.push(d);
+		d.type('plan.tjp', 'effort 3d', 'effort 5d');
+		cloud.put('plan.tjp', X_EFFORT('8d')['plan.tjp']!);
+		expect(await d.c.sync()).toEqual({ kind: 'conflict', conflicts: 1 });
+		const save = vi.fn(() => Promise.resolve(o));
+		const app = appOf(d);
+		const flow = new ConflictFlow(app, { saveFolder: save });
+		flow.start();
+		await vi.waitFor(() => expect(flow.fresh).toBe(true));
+		flow.pick(flow.conflicts[0]!, 'ours');
+		await flow.apply();
+		await flow.commit();
+		expect(save).toHaveBeenCalledOnce();
+		expect(app.commitOpen).toBe(false);
+		expect(app.conflictOpen).toBe(false);
 	});
 });

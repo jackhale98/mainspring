@@ -188,3 +188,15 @@ describe('what a tap leaves as a note', () => {
 		expect(resultNote({ kind: 'blocked', errors: [] }, 'github', 'save')).toBeNull();
 	});
 });
+
+describe('the buttons of a plan in OneDrive or Dropbox', () => {
+	it("are a folder's: Save, never Commit", () => {
+		for (const place of ['onedrive', 'dropbox'] as const) {
+			expect(of('changes', place)).toEqual(['save', 'sync']);
+			expect(of('offline', place)).toEqual(['save', 'sync']);
+			expect(of('signIn', place)).toEqual(['reconnect', 'save', 'sync']);
+			expect(of('conflict', place)).toEqual(['resolve']);
+			expect(of('blocked', place)).not.toContain('commit');
+		}
+	});
+});

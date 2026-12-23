@@ -10,7 +10,7 @@ import { githubRig } from '../storage/testing/github-rig';
 import { memoryHandles } from '../storage/testing/fake-fsa';
 import type { PrefStorage } from '../state/storage';
 import type { GitHubLocation, ProviderLocation } from '../storage/types';
-import { attachSync, providerOf } from './attach';
+import { attachSync, placeOf, providerOf } from './attach';
 import type { Controller } from './controller.svelte';
 import { PLAN } from './merge-testing';
 import { syncRig } from './sync-testing';
@@ -77,5 +77,24 @@ describe('attach', () => {
 		expect((await make(null)).location).toMatchObject({ kind: 'folder', autoSave: false });
 		const on = { getItem: () => '1', setItem: () => undefined };
 		expect((await make(on)).location).toMatchObject({ kind: 'folder', autoSave: true });
+	});
+});
+
+describe('a plan in OneDrive or Dropbox (ADR-0028)', () => {
+	it('gets the flows of its own chunk, and its switch from its own preference', async () => {
+		const location = {
+			kind: 'dropbox',
+			account: 'dbx:1',
+			folder: 'id:1',
+			path: '/plans',
+			name: 'plans',
+		} as unknown as ProviderLocation;
+		const off = { getItem: () => '0', setItem: () => undefined };
+		const on = await placeOf({ location });
+		expect(on.cloud).toBeDefined();
+		expect(on.loc).toMatchObject({ kind: 'dropbox', autoSave: true });
+		expect((await placeOf({ location, prefs: off })).loc).toMatchObject({ autoSave: false });
+		const folder = { kind: 'folder', handle: 'h', name: 'n' } as const;
+		expect((await placeOf({ location: folder })).cloud).toBeUndefined();
 	});
 });

@@ -23,7 +23,8 @@ import type { SyncCore } from './core';
 import { changedPaths, textsOf, type Texts } from './queue';
 import type { ReviewEdit } from './types';
 
-const EMPTY: StoredMerge = { chain: null, over: new Map(), accepted: false, edits: [] };
+/** A merge with nothing to review. */
+export const EMPTY: StoredMerge = { chain: null, over: new Map(), accepted: false, edits: [] };
 
 /** Ours' counts for a merge of `revision`: the pending record's, else `before`'s. */
 export function oursCounts(

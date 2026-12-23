@@ -185,6 +185,20 @@ describe('Save to the folder automatically (18.6)', () => {
 		const t = new SettingsState({ ...h, sync: () => ({}) });
 		expect(() => t.setAutoSave(false)).not.toThrow();
 	});
+
+	it('leaves a plan in OneDrive or Dropbox alone: that has a switch of its own (ADR-0028 #6)', () => {
+		const setAutoSave = vi.fn();
+		const location = {
+			kind: 'onedrive',
+			account: 'a',
+			drive: 'd',
+			folder: 'f',
+			name: 'n',
+		} as const;
+		const { h } = host({}, () => ({ setAutoSave, location }));
+		new SettingsState(h).setAutoSave(true);
+		expect(setAutoSave).not.toHaveBeenCalled();
+	});
 });
 
 describe('the editor text size (T29)', () => {

@@ -16,7 +16,7 @@ import { strings } from '../strings';
 import { cloudStrings } from '../strings-cloud';
 import { syncStrings } from '../strings-sync';
 import type { Shown } from './shown';
-import { savesItself } from './traits';
+import { savesItself, traitsOf } from './traits';
 import type { SyncOutcome } from './types';
 
 const T = syncStrings.state;
@@ -171,7 +171,7 @@ export function actionsOf(
 	if (s.kind === 'failed' && s.where === 'store') out.push('copy-text');
 	if (readOnly && s.kind !== 'past') out.push('open-here');
 	if (readOnly || place === 'browser') return out;
-	const github = place === 'github';
+	const github = traitsOf(place).commits;
 	switch (s.kind) {
 		case 'needs-access':
 			out.push('reconnect');
@@ -247,7 +247,7 @@ export function resultNote(
 	switch (o.kind) {
 		case 'synced':
 			if (tap === 'save')
-				return place === 'github'
+				return traitsOf(place).commits
 					? o.pushed > 0
 						? R.committed
 						: R.upToDate

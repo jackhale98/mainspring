@@ -10,6 +10,7 @@
  *   Engine errors on an ordinary commit and invalid bytes ask (`confirm`); a merge not yet written
  *   cannot be committed unless it schedules (`blocked`), and new warnings wait for one tap
  *   (`review`, phase-4.md 26).
+ * - **OneDrive and Dropbox** are saved by cloud-flow.ts.
  * - **`anyway`** confirms what the last `confirm` named for that version (or the review shown).
  */
 import type { PendingWrite } from '../storage/store-types';
@@ -62,7 +63,7 @@ export class SaveFlow {
 
 	/** The flow of `save()` (module comment). */
 	save(o: SaveOptions): Promise<SyncOutcome> {
-		return this.#c.github ? this.#saveGitHub(o) : this.#saveFolder(o);
+		return this.#c.traits.commits ? this.#saveGitHub(o) : this.#saveFolder(o);
 	}
 
 	/** The lossy files among `changed` (18.11). */
@@ -129,7 +130,7 @@ export class SaveFlow {
 			c.setWorking('pulling');
 			const theirs = await c.merges.readFolder();
 			c.live();
-			const taken = await c.merges.take(theirs, 'folder');
+			const taken = await c.merges.take(theirs);
 			if (taken.kind !== 'clean') return taken.outcome;
 		}
 		return failed(storageError('server', 'folder: moved again and again'));

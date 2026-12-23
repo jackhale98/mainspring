@@ -9,7 +9,8 @@
  *   changes, saved.
  * - **When it syncs** (6.3, 7.2, 7.3): on start; GitHub on `online` and on focus or the page shown
  *   again, at most once a minute, and on a retry's backoff; a folder on focus and the page shown
- *   again (never by polling, folder-changes.ts `onReturn`).
+ *   again (never by polling, folder-changes.ts `onReturn`); OneDrive and Dropbox on a timer as well,
+ *   and they save themselves (cloud-timers.ts).
  * - **What it watches**: the workspace (the changes are counted again a moment after typing
  *   stops) and the runner (a merge waiting is blocked or reviewed by each new result).
  * - **A folder saves itself** only with "Save to the folder automatically" on (18.6; the
@@ -23,7 +24,9 @@ import type { Location } from '../storage/types';
 import type { CommitDraft, ConflictState, MergeReview, Resolution, SaveOptions } from './types';
 import type { ResolveOptions } from './types';
 import type { SyncController, SyncOutcome, SyncStatus } from './types';
+import type { CloudTimers } from './cloud';
 import { SyncCore, type CoreView, type SyncDeps } from './core';
+import { savesItself, traitsOf } from './traits';
 
 /** How long after a change the changes are counted again. */
 export const RECOUNT_MS = 150;
@@ -52,6 +55,8 @@ export function statusOf(v: CoreView, online: boolean): SyncStatus {
 			v.wait?.why ?? (v.access !== 'granted' ? 'needs-access' : online ? 'retrying' : 'offline');
 		return { kind: 'queued', writes: v.queue.length, why, retryAt: v.wait?.retryAt ?? null };
 	}
+	// OneDrive and Dropbox: files that wait for the network, the service or a sign-in.
+	if (v.waiting && v.wait) return { kind: 'queued', writes: v.waiting, ...v.wait };
 	if (v.access !== 'granted') return { kind: 'needs-access', access: v.access };
 	if (v.changes > 0 || v.merging) return { kind: 'changes', files: Math.max(v.changes, 1) };
 	return { kind: 'saved', at: v.savedAt, revision: v.revision };
@@ -94,6 +99,8 @@ export class Controller implements SyncController {
 	#recount: ReturnType<typeof setTimeout> | null = null;
 	#autoSave: ReturnType<typeof setTimeout> | null = null;
 	readonly #autoSaveMs: number;
+	/** When a cloud plan looks and saves; null elsewhere. */
+	readonly #timers: CloudTimers | null = null;
 	readonly #signIn: ((ask: GitHubAsk) => void) | undefined;
 	#lastFocus = -Infinity;
 	readonly started: Promise<void>;
@@ -118,7 +125,16 @@ export class Controller implements SyncController {
 			o.runner.subscribe((s) => this.core.ran(s.latest)),
 		);
 		const page = o.page === undefined ? defaultPage() : o.page;
-		if (page) this.#listen(page);
+		const flow = this.core.cloud;
+		if (flow)
+			this.#timers = o.cloud!.timers({
+				flow,
+				page,
+				traits: this.core.traits,
+				savesItself: () => savesItself(this.#location),
+				unsent: () => this.core.changes > 0,
+			});
+		else if (page) this.#listen(page);
 		this.started = this.core
 			.run(async () => {
 				await this.core.merges.restore();
@@ -218,6 +234,7 @@ export class Controller implements SyncController {
 		for (const off of this.#offs.splice(0)) off();
 		if (this.#recount !== null) clearTimeout(this.#recount);
 		if (this.#autoSave !== null) clearTimeout(this.#autoSave);
+		this.#timers?.dispose();
 	}
 
 	#changed(): void {
@@ -230,13 +247,16 @@ export class Controller implements SyncController {
 	}
 
 	/**
-	 * Turns "Save to the folder automatically" on or off for this plan now (18.6; the setting is
-	 * Settings', T17). A folder only; turned on with changes waiting, it saves them a moment later.
+	 * Turns saving by itself on or off for this plan now: "Save to the folder automatically" (18.6; the
+	 * setting is Settings', T17), and the switch of a plan in OneDrive or Dropbox (ADR-0028 #6). Turned
+	 * on with changes waiting, it saves them a moment later.
 	 */
 	setAutoSave(on: boolean): void {
 		const loc = this.#location;
-		if (loc.kind !== 'folder' || (loc.autoSave === true) === on) return;
-		this.#location = { ...loc, autoSave: on };
+		if (traitsOf(loc.kind).autoSave === 'never' || savesItself(loc) === on) return;
+		this.#location = { ...loc, autoSave: on } as Location;
+		this.core.cloud?.setItself(on);
+		if (!on) this.#timers?.hold();
 		if (!on && this.#autoSave !== null) {
 			clearTimeout(this.#autoSave);
 			this.#autoSave = null;
@@ -244,9 +264,10 @@ export class Controller implements SyncController {
 		if (on && this.#v.changes > 0) this.#autoSaveSoon();
 	}
 
-	/** 18.6: a folder saves itself only when the person turned that on (off by default). */
+	/** A folder saves itself only when the person turned that on (18.6); the cloud has its own timers. */
 	#autoSaveSoon(): void {
-		if (this.location.kind !== 'folder' || this.location.autoSave !== true) return;
+		if (this.#timers) return this.#timers.soon();
+		if (!savesItself(this.location)) return;
 		if (this.#autoSave !== null) clearTimeout(this.#autoSave);
 		this.#autoSave = setTimeout(() => {
 			this.#autoSave = null;
