@@ -45,10 +45,14 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
-		min-block-size: var(--control-h-sm);
+		min-block-size: var(--size-control);
 		font-size: var(--text-sm);
 	}
 	.check input {
+		flex: none;
+		inline-size: 20px;
+		block-size: 20px;
+		margin: 0;
 		accent-color: var(--color-accent);
 	}
 	p {
