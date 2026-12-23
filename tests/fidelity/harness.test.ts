@@ -119,6 +119,12 @@ describe('the families', () => {
 			'setBaseline',
 			'renameBaseline',
 			'deleteBaseline',
+			'setAllocation',
+			'setLimit',
+			'addShift',
+			'assignShift',
+			'removeShift',
+			'setLinkEnds',
 			'format',
 		];
 		const known = new Set<string>([...ENFORCED, ...PENDING.map((p) => p.type)]);

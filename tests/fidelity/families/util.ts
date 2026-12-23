@@ -2,7 +2,10 @@
 // Shared helpers of the intent families: reading plan facts, and drawing ids and values.
 import {
 	effectiveIds,
+	insertZone,
+	RES_RANK,
 	SIZING,
+	type BodyF,
 	type Facts,
 	type Rg,
 	type Sem,
@@ -10,6 +13,7 @@ import {
 	type TaskF,
 } from '../gen/facts';
 import type { Rng } from '../gen/rng';
+import type { Change } from './types';
 
 export const isLeaf = (t: TaskF): boolean => t.children.length === 0;
 
@@ -93,4 +97,28 @@ export function placeIn<T extends { id: string; parent: string | null }>(
 		at = last ? end(last.id) : par ? rest.indexOf(par) + 1 : rest.length;
 	}
 	return [...rest.slice(0, at), ...block, ...rest.slice(at)];
+}
+
+/** A line of its own at the top of a body, as a change made before a case; null without a body. */
+export function giveLine(f: Facts, body: BodyF, line: string): { change: Change };
+export function giveLine(f: Facts, body: BodyF | null, line: string): { change: Change } | null;
+export function giveLine(f: Facts, body: BodyF | null, line: string): { change: Change } | null {
+	if (!body) return null;
+	const { file, open } = body;
+	const eol = /\r\n|\r|\n/.exec(f.texts[file] ?? '')?.[0] ?? '\n';
+	return { change: { file, from: open, to: open, insert: `${eol}  ${line}${eol}` } };
+}
+
+/**
+ * Where the first `limits` or `shifts` of a task or a person goes: by the place of `allocate` or
+ * `workinghours`, or right above the first thing below it, as TaskJuggler takes neither after that.
+ */
+export function firstZone(f: Facts, t: TaskF, of: 'task' | 'resource'): Rg[] {
+	const zone =
+		of === 'task' ? insertZone(f, t, 'allocate') : insertZone(f, t, 'workinghours', RES_RANK);
+	const child = t.body?.elems.find((e) => e.kind === 'block');
+	if (!t.body || !child) return zone;
+	const { file, open } = t.body;
+	const above = { file, from: open, to: child.start };
+	return [above, ...zone.filter((z) => z.to <= child.start)];
 }

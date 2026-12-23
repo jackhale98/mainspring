@@ -44,7 +44,14 @@ const SCHEDULE_DEPENDENT = new Set([
 
 /** Bookings are opaque text, so a calendar change of the booked resource (15.22) can only be seen here. */
 const CALENDAR_DEPENDENT = new Set(['booking_no_duty', 'booking_on_vacation']);
-const CALENDAR_INTENTS = new Set(['setWorkingHours', 'addLeave', 'updateLeave', 'removeLeave']);
+const CALENDAR_INTENTS = new Set([
+	'setWorkingHours',
+	'addLeave',
+	'updateLeave',
+	'removeLeave',
+	'assignShift',
+	'removeShift',
+]);
 
 const errorsOf = (r: ScheduleResult): Map<string, number> => {
 	const out = new Map<string, number>();

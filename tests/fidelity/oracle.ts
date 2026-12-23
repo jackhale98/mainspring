@@ -190,11 +190,11 @@ export function factsFromIndex(snap: WorkspaceSnapshot, index: SymbolIndex): Fac
 			value: a.value ? rgOf(a.value) : null,
 			text: a.value ? text(a.value).trim() : '',
 			items,
-			// A custom attribute (its id has a capital) and a booking are opaque to the grammar, and still
-			// plain text.
+			// A custom attribute (its id has a capital), a booking, `limits` and `shifts` are opaque to
+			// the grammar, and still plain text.
 			macro:
 				a.textOnly !== null &&
-				!(a.textOnly.reason === 'opaque' && /^([A-Z]|booking$)/.test(a.keyword)),
+				!(a.textOnly.reason === 'opaque' && /^([A-Z]|(booking|limits|shifts)$)/.test(a.keyword)),
 			body: a.site === 'decl' ? body : null,
 		};
 	};
