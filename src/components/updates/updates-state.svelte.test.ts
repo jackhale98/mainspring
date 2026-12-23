@@ -106,6 +106,7 @@ function opened(planKey: string) {
 		updatesAsk: { reply: null } as { reply: string | null } | null,
 		run: { lastGood: { result: fx.result } },
 		index: fx.index,
+		scenarios: { writes: null },
 		workspace: { snapshot: () => fx.snap },
 		edits: { dispatch },
 	});

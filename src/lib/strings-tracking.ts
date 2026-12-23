@@ -27,6 +27,8 @@ export const trackingStrings = {
 		/** Work is recorded in another scenario than the one the views show. */
 		elsewhere: (scenario: string, shown: string) =>
 			`Recorded in the scenario “${scenario}”. The views show “${shown}”, so they stay as they are.`,
+		/** The shown scenario takes its recorded work from the one it is recorded in (`trackingscenario`). */
+		shared: (scenario: string, shown: string) => `Recorded in ${scenario}, and so in ${shown} too.`,
 		all: (name: string) => `${name}’s work on this task is recorded.`,
 		other: 'Record more days',
 		done: (name: string) => `Recorded ${name}’s work`,

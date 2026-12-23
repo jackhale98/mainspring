@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ScheduleResult } from '../../engine/protocol';
 import { csvText } from './csv';
-import { scenarioChain } from '../gantt/grid';
+import { scenarioChain } from '../schedule/scenarios';
 import { at, plan } from '../schedule/testing';
 import { buildIndex } from '../tjp/index';
 import { inline } from '../tjp/index/testing';

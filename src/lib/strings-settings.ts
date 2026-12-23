@@ -13,6 +13,7 @@ export const settingsStrings = {
 	row: {
 		dates: 'Name and dates',
 		now: 'Status date',
+		baseline: 'Baseline',
 		hours: 'Working hours',
 		timezone: 'Time zone',
 		format: 'Time format and currency',

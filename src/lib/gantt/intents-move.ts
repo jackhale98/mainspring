@@ -36,6 +36,7 @@ import {
 	type DateEnv,
 } from './intents-time';
 import type { ActionContext, MoveKind, Planned } from './intents';
+import { writesOf } from './intents-scenario';
 
 type At = (id: string) => TaskScenarioResult | null;
 
@@ -228,7 +229,8 @@ export function planMove(
 			!f.ownEnd,
 		);
 	}
-	const pref = kind ?? ctx.move?.kind ?? null;
+	// A gap is the same in every scenario (depends has no prefix): below the top one a move is a start.
+	const pref = writesOf(ctx) ? 'start' : (kind ?? ctx.move?.kind ?? null);
 	if (pref === null) {
 		return {
 			status: 'ask-move-preference',

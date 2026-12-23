@@ -40,6 +40,7 @@ import type { DependencySite, TaskId } from '../tjp/index';
 import type { ZoneOffsets } from '../tjp/values';
 import { expectedBeside } from '../tracking/expected';
 import { shownScenario } from '../schedule/finish';
+import { baselineOf } from '../schedule/scenarios';
 import type { FilterView } from './filter';
 import { rowInfoOf, type RowInfo } from './row-links';
 import { MIN_PER_DAY } from './scale';
@@ -112,6 +113,8 @@ export interface GanttRow {
 	readonly critical: boolean;
 	readonly floatMin: number | null;
 	readonly lateEnd: Minutes | null;
+	/** Its dates in the baseline (scenarios.ts `baselineOf`), where they are others than its own. */
+	readonly baseline: { readonly start: Minutes; readonly end: Minutes } | null;
 	readonly textOnly: OutlineReason | null;
 	/** Shown only because a task under it matches the filter (filter.ts): drawn muted. */
 	readonly context: boolean;
@@ -150,6 +153,8 @@ export interface GanttModel {
 	/** The plan's status date (`now`) in minutes; null when unknown. It comes from the result. */
 	readonly statusMin: Minutes | null;
 	readonly scenario: string | null;
+	/** The scenario the shown one is compared with, null when the shown one is the baseline itself. */
+	readonly baseline: string | null;
 	/** True when the schedule shown is not the newest outcome (errors): draw it dimmed. */
 	readonly dimmed: boolean;
 	readonly revision: Revision | null;
@@ -187,6 +192,7 @@ export const EMPTY_MODEL: GanttModel = {
 	endMin: FALLBACK_SPAN_DAYS * MIN_PER_DAY,
 	statusMin: null,
 	scenario: null,
+	baseline: null,
 	dimmed: false,
 	revision: null,
 	scheduled: false,
@@ -212,12 +218,13 @@ function minutesAt(project: ProjectInfo, iso: string): Minutes {
 /** The extent to draw: the schedule with some air after it, inside the project frame. */
 function extentOf(
 	tasks: readonly TaskResult[],
-	scenario: string | null,
+	scenarios: ReadonlyArray<string | null>,
 	project: ProjectInfo | null,
 ): [Minutes, Minutes] {
 	let first = 0;
 	let last: Minutes | null = null;
-	if (scenario !== null) {
+	for (const scenario of scenarios) {
+		if (scenario === null) continue;
 		for (const t of tasks) {
 			const s = t.scenarios[scenario];
 			if (!s?.scheduled || s.start === null || s.end === null) continue;
@@ -239,6 +246,7 @@ export function buildGanttModel(i: ModelInput): GanttModel {
 	const result = i.result;
 	const project = result?.project ?? null;
 	const scenario = result ? shownScenario(result) : null;
+	const baseline = baselineOf(result, scenario);
 	// An analysis of another result, or of another scenario, is not drawn over this one.
 	const analysis =
 		i.analysis &&
@@ -267,6 +275,12 @@ export function buildGanttModel(i: ModelInput): GanttModel {
 		const s = task && scenario !== null ? task.scenarios[scenario] : undefined;
 		const dated = !!s?.scheduled && s.start !== null && s.end !== null;
 		const id = n.id;
+		const b = task && baseline !== null ? task.scenarios[baseline] : undefined;
+		const moved =
+			!!b?.scheduled &&
+			b.start !== null &&
+			b.end !== null &&
+			(b.start !== s?.start || b.end !== s?.end);
 		return {
 			key: n.key,
 			id,
@@ -287,6 +301,7 @@ export function buildGanttModel(i: ModelInput): GanttModel {
 			critical: id !== null && !!analysis?.critical.has(id),
 			floatMin: id === null ? null : (analysis?.floatMin.get(id) ?? null),
 			lateEnd: id === null ? null : (analysis?.lateEnd.get(id) ?? null),
+			baseline: moved ? { start: b.start as Minutes, end: b.end as Minutes } : null,
 			textOnly: n.textOnly,
 			context: filter !== null && !filter.matched.has(n.key),
 		};
@@ -343,7 +358,7 @@ export function buildGanttModel(i: ModelInput): GanttModel {
 	}
 	const links = [...merged.values()];
 
-	const [originMin, endMin] = extentOf(result?.tasks ?? [], scenario, project);
+	const [originMin, endMin] = extentOf(result?.tasks ?? [], [scenario, baseline], project);
 	const calendar: GanttCalendar | null = project
 		? {
 				startEpoch: Date.parse(project.start) / 1000,
@@ -360,6 +375,7 @@ export function buildGanttModel(i: ModelInput): GanttModel {
 		endMin,
 		statusMin: project ? minutesAt(project, project.now) : null,
 		scenario,
+		baseline,
 		dimmed: i.dimmed,
 		revision: result?.revision ?? null,
 		scheduled: result !== null && scenario !== null,

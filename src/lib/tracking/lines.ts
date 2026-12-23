@@ -45,9 +45,12 @@ export const hasTextOnly = (sites: readonly BookingSite[]): boolean =>
  * The scenario to record in, as an edit names it (null: the top one). `written` is what the text says
  * (`bookingScenario`), null also where it cannot be read, as with a `trackingscenario` a macro writes:
  * then TaskJuggler's own answer counts, or the work would go to another scenario without a word.
+ * Without one a booking counts in its own scenario alone, so it goes to the one on screen: `derived` is
+ * that one when it is below the top (schedule/scenarios.ts), and the baseline stays as it is.
  */
 export const recordScenario = (
 	written: string | null,
 	top: string,
 	engine: string | null,
-): string | null => written ?? (engine === top ? null : engine);
+	derived: string | null,
+): string | null => written ?? (engine === null ? derived : engine === top ? null : engine);

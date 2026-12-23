@@ -22,10 +22,11 @@ import {
 	type GanttAction,
 	type ToastLabel,
 } from '../gantt/intents';
+import { inScenario, scenarioLabel, type Shown } from '../gantt/intents-scenario';
 import { readMovePreference } from '../gantt/prefs';
 import { report } from '../report';
 import { workingTimeOf, type WorkingTime } from '../schedule/working-time';
-import { ganttActionStrings, toastStrings } from '../strings';
+import { ganttActionStrings, scenarioEditStrings, toastStrings } from '../strings';
 import { applyIntent } from '../tjp/edit/apply';
 import type { EditIntent, EditOptions, SourceRange, TjpEdit } from '../tjp/edit/types';
 import type { SymbolIndex, TaskId, TextOnlyReason } from '../tjp/index';
@@ -57,7 +58,7 @@ export type Prepared =
 	| { readonly status: 'replan'; readonly outcome: DispatchOutcome; readonly at?: Located }
 	| { readonly status: 'done'; readonly outcome: DispatchOutcome; readonly at?: Located };
 
-type Deps = Pick<EditDispatcherDeps, 'workspace' | 'runner' | 'storage' | 'zones'>;
+type Deps = Pick<EditDispatcherDeps, 'workspace' | 'runner' | 'storage' | 'zones' | 'target'>;
 
 /** A snapshot and the index built from it. */
 export interface Base {
@@ -92,6 +93,7 @@ export function prepare(d: Deps, kept: Kept, job: Job, on?: Base, later = false)
 	let intent: EditIntent;
 	let label: ToastLabel;
 	let constraint: boolean;
+	const shown = job.target?.(index) ?? null;
 	if (job.kind === 'plan') {
 		let p: ViewPlanned;
 		try {
@@ -111,7 +113,7 @@ export function prepare(d: Deps, kept: Kept, job: Job, on?: Base, later = false)
 	} else if (job.kind === 'action') {
 		// A gesture plans every call on the schedule its first call saw (coalesce.ts).
 		const source = job.gesture?.source ?? job.source;
-		const planned = planAction(job.action, contextOf(d, source, index));
+		const planned = planAction(job.action, contextOf(d, source, index, shown));
 		if (planned.status === 'ask-move-preference') {
 			return { status: 'done', outcome: { ...planned, basedOn: job.basedOn } };
 		}
@@ -135,6 +137,10 @@ export function prepare(d: Deps, kept: Kept, job: Job, on?: Base, later = false)
 		}
 		intent = now;
 	}
+	if (shown) {
+		intent = inScenario(intent, shown.id);
+		label = scenarioLabel(label, intent, shown, index);
+	}
 	const stale = refused('stale', [], refusalMessage('stale'));
 	if (index.version !== snap.version) return { status: 'replan', outcome: stale };
 	const confirmShared = job.o.confirmShared === true;
@@ -144,7 +150,9 @@ export function prepare(d: Deps, kept: Kept, job: Job, on?: Base, later = false)
 		return { status: 'ready', ...ready };
 	}
 	if (r.status === 'noop') {
-		const message = ganttActionStrings.noop[r.reason];
+		// The value to take away is not this scenario's: it comes from the plan, which an edit here leaves.
+		const above = shown && intent.type === 'removeAttr' && intent.scenario === shown.id;
+		const message = above ? scenarioEditStrings.fromAbove : ganttActionStrings.noop[r.reason];
 		return { status: 'done', outcome: { status: 'noop', reason: r.reason, message } };
 	}
 	const outcome = refused(r.reason, r.at, refusalMessage(r.reason), r.textOnly);
@@ -176,11 +184,17 @@ export function checkOn(
 	}
 	const snap = d.workspace.snapshot();
 	if (index.version !== snap.version) return null;
-	return checkAction(action, contextOf(d, source, index), snap, opts);
+	const shown = d.target?.()(index) ?? null;
+	return checkAction(action, contextOf(d, source, index, shown), snap, opts);
 }
 
 /** The `ActionContext` for a Gantt action on `index` (intents.ts). */
-export function contextOf(d: Deps, source: ActionSource, index: SymbolIndex): ActionContext {
+export function contextOf(
+	d: Deps,
+	source: ActionSource,
+	index: SymbolIndex,
+	shown: Shown | null,
+): ActionContext {
 	const result = source.result;
 	let wt: WorkingTime | null = null;
 	if (result) {
@@ -196,6 +210,7 @@ export function contextOf(d: Deps, source: ActionSource, index: SymbolIndex): Ac
 		wt,
 		...(d.zones ? { zones: d.zones } : {}),
 		move: readMovePreference(d.storage ?? null),
+		...(d.target ? { writes: shown?.id ?? null } : {}),
 	};
 }
 
@@ -271,6 +286,7 @@ export const ID_CHANGES = {
 	setCustomAttr: 0,
 	addBooking: 0,
 	removeBooking: 0,
+	addScenario: 0,
 	batch: 0,
 	format: 0,
 } as const satisfies Record<HistoryIntent['type'], 0 | 1>;

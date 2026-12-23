@@ -20,6 +20,8 @@
 	import { strings } from '../../lib/strings';
 	import { keysStrings as K } from '../../lib/strings-keys';
 	import { settingsStrings as S } from '../../lib/strings-settings';
+	import { scenariosStrings as X } from '../../lib/strings-scenarios';
+	import SetBaseline from '../scenarios/SetBaseline.svelte';
 	import EngineDetails from '../app/EngineDetails.svelte';
 	import LetterKeys from '../app/LetterKeys.svelte';
 	import HealthSettingsForm from '../health/HealthSettingsForm.svelte';
@@ -126,6 +128,8 @@
 			{/snippet}
 			{@render row('dates', value('dates'), dates, true)}
 			{@render row('now', value('now'), now)}
+			{#snippet baseline()}<SetBaseline {app} />{/snippet}
+			{@render row('baseline', app.scenarios.list.length > 1 ? X.isSet : X.notSet, baseline)}
 			{@render row('hours', value('hours', 'daily'), hours, true)}
 			{@render row('timezone', value('timezone'), timezone)}
 			{@render row('format', value('timeformat', 'currency'), format, true)}

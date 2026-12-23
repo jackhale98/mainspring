@@ -133,10 +133,12 @@ export function labelOf(intent: HistoryIntent): string {
 		case 'text':
 			return historyStrings.edit;
 		case 'setAttr':
+			return historyStrings.setAttr(intent.attr, intent.scenario);
+		case 'removeAttr':
+			return historyStrings.removeAttr(intent.attr, intent.scenario);
 		case 'setResourceAttr':
 		case 'setProjectAttr':
 			return historyStrings.setAttr(intent.attr);
-		case 'removeAttr':
 		case 'removeResourceAttr':
 		case 'removeProjectAttr':
 			return historyStrings.removeAttr(intent.attr);

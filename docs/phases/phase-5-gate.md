@@ -10,7 +10,8 @@ One gate at the end of the phase; each release goes live by itself. Each release
 | 4. Tracking | Live since 2026-12-22 (CI green); evidence below |
 | 4d. Desktop layout | Live: step 1 since 2026-12-22 (`55babab`), step 2 since 2026-12-23 (`5f07cf8`, CI green: 42 passed, 1 skipped); evidence below |
 | 4a. Ask for updates | Live since 2026-12-23 (`4debdd4`, CI green: 44 passed, 1 skipped); evidence below |
-| 5, 6 | Not started |
+| 5. Scenarios and baseline | Built; evidence below |
+| 6 | Not started |
 
 ## Release 1: Board and My work (ADR-0022)
 
@@ -235,3 +236,40 @@ one plan and one status date; nothing is written to a plan that changed since th
 finds its plan; days after the status date say why they are left out; whoever is ahead is not offered "As planned". Left
 as it is: two notes for copies of one included file, both ticked by hand, keep only the second (each says the text is
 shared).
+
+## Release 5: Scenarios and baseline (ADR-0023)
+
+| Done when | Evidence |
+| --- | --- |
+| 1. The compare list has every task whose start or end differs between two scenarios, and no other | `scenarios.spec.ts` "keeps its dates" compares the list with the engine's result; `src/lib/schedule/scenarios.test.ts` |
+| 2. An edit made while Actual is shown leaves every date of the baseline as it was | `scenarios.spec.ts` compares every date of the baseline; `scenarios.engine.test.ts` does it for each kind of edit and for random ones, with TaskJuggler. Links, people and the tree have no scenario in TaskJuggler: they change both, and the toast says "(also in baseline)" |
+| 3. A plan with one scenario looks as it does today: no switcher | `scenarios.spec.ts`, before the baseline is set and after Undo |
+
+`scenarios.spec.ts` runs on the desktop, Pixel 7 and iPhone 14, with axe on the settings row, the switcher and the list. Pictures:
+`screenshots/phase-5/scenario-*`.
+
+**What a second scenario costs** (section 11; the wasm engine in Node, median of five runs, one run for the largest):
+
+| Tasks | One scenario | With a baseline | Times |
+| --- | --- | --- | --- |
+| 13 | 0.21 s | 0.24 s | 1.2 |
+| 200 | 1.7 s | 2.5 s | 1.45 |
+| 500 | 3.3 s | 5.1 s | 1.56 |
+| 1,225 | 7.3 s | 11.8 s | 1.61 |
+
+A plan without a baseline costs what it did.
+
+**The independent review** (the wasm engine and native 3.8.4) set a baseline below every scenario of every golden plan up to 260
+tasks: no date of an existing scenario changed, and the new one started with its parent's dates. It found five things to fix
+first, all fixed with tests: an edit made before the first schedule with Actual went to the baseline
+(`scenarios-target.test.ts`); recorded work that a macro writes was not in Actual, without a word, and a `trackingscenario` that a
+macro names gave an error (both are refused now, `scenarios.test.ts`); recording work that the baseline has too did not say so;
+and an answer to Ask for updates was compared with the baseline but written for Actual, so it could disappear
+(`review.engine.test.ts`). Of the smaller ones, fixed too: an end on a task that depends on another's start, a group's priority and
+a milestone in one scenario. Left: a file included twice that holds recorded work cannot have a baseline (refused, as text two
+places share), and a scenario's size written by hand before the plan's is shown though TaskJuggler drops it with a warning.
+
+Also fixed: a test of "Move to file" that failed now and then. It took a task read later in its new file for one read in the same
+order; TaskJuggler plans two equally critical tasks in reading order, so their dates may differ.
+
+Sizes: the whole app's guard rose from 905,000 to 915,000 (910,804 measured, decision 10).

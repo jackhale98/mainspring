@@ -124,6 +124,12 @@ describe('typing groups', () => {
 describe('labelOf', () => {
 	it('names attributes and intents', () => {
 		expect(labelOf({ type: 'setAttr', task: 't', attr: 'effort', value: '5d' })).toBe('set effort');
+		const at = { task: 't', attr: 'effort', scenario: 'actual' } as const;
+		expect(labelOf({ type: 'setAttr', ...at, value: '5d' })).toBe('set effort in actual');
+		expect(labelOf({ type: 'removeAttr', ...at })).toBe('remove effort in actual');
+		expect(labelOf({ type: 'addScenario', id: 'actual', name: 'Actual', parent: 'plan' })).toBe(
+			'add scenario',
+		);
 		expect(labelOf({ type: 'removeResourceAttr', resource: 'r', attr: 'rate' })).toBe(
 			'remove rate',
 		);

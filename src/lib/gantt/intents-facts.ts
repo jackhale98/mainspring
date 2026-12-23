@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
- * What `planAction` reads about one task (intents.ts): its symbol, its own top-scenario
- * attributes as the edit API sees them (the last unprefixed, or top-scenario, site of each
- * keyword), and its dates in the scenario the Gantt draws. Pure reads of the index and the result.
+ * What `planAction` reads about one task (intents.ts): its symbol, its own attributes as the scenario
+ * the Gantt draws has them (the last site of each keyword that is unprefixed, or of that scenario or one
+ * above it), and its dates in the scenario the Gantt draws. Pure reads of the index and the result.
  */
 import type { ProjectInfo, ScheduleResult, TaskScenarioResult } from '../../engine/protocol';
 import { shownScenario } from '../schedule/finish';
+import { scenarioChain } from '../schedule/scenarios';
 import type { AttrSite, SourceRange, SymbolIndex, TaskId, TaskSymbol } from '../tjp/index';
 import type { DurationUnit } from '../tjp/values/duration';
 
@@ -37,10 +38,17 @@ export interface TaskFacts {
 
 const SIZING: readonly string[] = ['effort', 'length', 'duration'];
 
-/** The task's own sites the edit API would edit: unprefixed, or of the top scenario. */
-export function ownAttrs(index: SymbolIndex, sym: TaskSymbol): AttrSite[] {
+/** The task's own sites that count in the drawn scenario; without a schedule, in the top one. */
+export function ownAttrs(
+	index: SymbolIndex,
+	sym: TaskSymbol,
+	result: ScheduleResult | null = null,
+): AttrSite[] {
+	const chain = result ? scenarioChain(result.project, shownScenario(result)) : [];
 	const top = index.scenarios[0]?.id ?? null;
-	return sym.attrs.filter((a) => a.scenario === null || a.scenario === top);
+	return sym.attrs.filter(
+		(a) => a.scenario === null || a.scenario === top || chain.includes(a.scenario),
+	);
 }
 
 const lastOf = (attrs: readonly AttrSite[], keys: readonly string[]): AttrSite | null => {
@@ -78,7 +86,7 @@ export function factsOf(
 ): TaskFacts | null {
 	const sym = index.tasks.get(id);
 	if (!sym) return null;
-	const attrs = ownAttrs(index, sym);
+	const attrs = ownAttrs(index, sym, result);
 	const size = lastOf(attrs, SIZING);
 	const parsed = size?.parsed;
 	const duration = parsed?.kind === 'duration' ? parsed.value : null;
@@ -88,7 +96,10 @@ export function factsOf(
 		sym,
 		name: sym.name ?? sym.localId,
 		container: sym.children.length > 0,
-		milestone: lastOf(attrs, ['milestone']) !== null || !!engineTask?.milestone,
+		// The engine's word is for the plan's top scenario; one below may have a size of its own.
+		milestone:
+			lastOf(attrs, ['milestone', ...SIZING])?.keyword === 'milestone' ||
+			(size === null && !!engineTask?.milestone),
 		textOnly: sym.textOnly !== null || sym.expandedOnly,
 		sizing: size
 			? {

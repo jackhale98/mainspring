@@ -32,8 +32,8 @@
 	const valueId = `${uid}-value`;
 	const size = $derived(d.size);
 	const KINDS: readonly SizeAttr[] = ['effort', 'length', 'duration'];
-	/** Written with a macro or for another scenario: shown, not changed. */
-	const locked = $derived(size.kind === 'text-only' || size.kind === 'scenario');
+	/** Written with a macro: shown, not changed. */
+	const locked = $derived(size.kind === 'text-only');
 	const options = KINDS.map((k) => ({ value: k, label: S.size[k] }));
 	/** The kind picked while there is no size to rewrite. */
 	let picked = $state<SizeAttr>(untrack(() => d.size.attr));
@@ -116,9 +116,12 @@
 				state={size.kind === 'text-only' && size.at && size.reason
 					? { kind: 'text-only', reason: size.reason, at: size.at }
 					: undefined}
-				off={size.kind === 'scenario' ? T.otherScenario(size.scenario ?? '') : null}
-				hint={size.kind === 'none' ? S.size.unset : S.size.hint[kind]}
-				quiet={!ctx.short && size.kind !== 'none'}
+				hint={size.from !== null
+					? S.inherited(size.from)
+					: size.kind === 'none'
+						? S.size.unset
+						: S.size.hint[kind]}
+				quiet={!ctx.short && size.kind !== 'none' && size.from === null}
 				onshow={showInText}
 			>
 				{#snippet children({ id, disabled, describedby })}
@@ -154,11 +157,6 @@
 				{/snippet}
 			</Field>
 		</div>
-		{#if size.kind === 'scenario' && size.at}
-			<button type="button" class="link" onclick={() => size.at && showInText(size.at)}>
-				{S.showInText}
-			</button>
-		{/if}
 		{#if d.impliedMilestone}<p class="note">{S.size.implied}</p>{/if}
 	{/if}
 	{#if d.openEnded}
@@ -221,18 +219,6 @@
 		color: var(--color-ruby-ink);
 		font: inherit;
 		font-weight: 600;
-		cursor: pointer;
-	}
-	.link {
-		align-self: flex-start;
-		min-block-size: 24px;
-		padding: 0 2px;
-		border: 0;
-		background: transparent;
-		color: var(--color-accent);
-		font: inherit;
-		font-size: var(--text-xs);
-		text-decoration: underline;
 		cursor: pointer;
 	}
 	:global([data-beside]) .pair {

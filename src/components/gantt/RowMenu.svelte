@@ -22,8 +22,10 @@
 		onaction: (id: string) => void;
 		/** The exports: which can be chosen now, and what choosing one does (none: no entries). */
 		exports?: ExportEntries | undefined;
+		/** The way to the baseline and what moved. */
+		onbaseline?: (() => void) | undefined;
 	}
-	let { actions, disabled, onaction, exports }: Props = $props();
+	let { actions, disabled, onaction, exports, onbaseline }: Props = $props();
 
 	const R = gestureStrings.row;
 	let open = $state(false);
@@ -46,11 +48,13 @@
 		...(exports
 			? [exportItem('png', R.exportPng, !disabled), exportItem('csv', R.exportCsv, false)]
 			: []),
+		...(onbaseline ? [{ id: 'baseline', label: R.baseline, separator: true }] : []),
 		{ id: 'shortcuts', label: R.shortcuts, separator: true },
 	]);
 
 	function choose(id: string): void {
 		if (id === 'shortcuts') appKeys.listOpen = true;
+		else if (id === 'baseline') onbaseline?.();
 		else if (id === 'export-png') exports?.onexport('png');
 		else if (id === 'export-csv') exports?.onexport('csv');
 		else onaction(id);

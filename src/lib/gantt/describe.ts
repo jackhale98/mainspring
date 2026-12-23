@@ -37,6 +37,16 @@ function note(row: GanttRow, model: GanttModel): string | null {
 	return null;
 }
 
+/** Where the baseline has it: ". Baseline: Mar 3 to Mar 6", or '' when it is there. */
+function baseline(r: GanttRow, model: GanttModel): string {
+	const { calendar } = model;
+	if (!r.baseline || !calendar) return '';
+	const { start, end } = r.baseline;
+	const day = (at: number): string => formatMinutes(calendar, at, 'month-day');
+	const to = r.kind === 'milestone' ? null : day(Math.max(start, end - 1));
+	return `. ${strings.gantt.inBaseline(day(start), to)}`;
+}
+
 /** The line for a row, with its note apart. */
 export function describeRowParts(model: GanttModel, index: number | null): RowLine {
 	const r = index === null ? undefined : model.rows[index];
@@ -59,7 +69,7 @@ export function describeRowParts(model: GanttModel, index: number | null): RowLi
 		r.complete !== null && r.expected !== null
 			? `. ${progressStrings.beside(r.complete, r.expected)}`
 			: '';
-	return { text: line + progress, note: note(r, model) };
+	return { text: line + progress + baseline(r, model), note: note(r, model) };
 }
 
 /** The whole line, note included: what a screen reader hears. */

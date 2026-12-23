@@ -17,6 +17,7 @@ import type { Workspace, WorkspaceSnapshot } from '../workspace/workspace';
 import type { Gesture } from './coalesce';
 import type { Settlement } from './edits-settle';
 import type { Outline } from './outline';
+import type { Target } from '../gantt/intents-scenario';
 import type { PrefStorage } from './storage';
 
 /** The dragged item's preview geometry, in minutes since the project start (from the gesture). */
@@ -169,6 +170,8 @@ export interface EditDispatcherDeps {
 	/** The move preference and the one-time warning (gantt/prefs.ts); null: none stored. */
 	readonly storage?: PrefStorage | null;
 	readonly zones?: ZoneOffsets;
+	/** The scenario edits go to when it is below the plan's top one (`ScenarioState.target`). */
+	readonly target?: () => Target;
 	/** An edit deleted the plan's last task and its result is in (the empty state takes the focus). */
 	readonly onEmptied?: () => void;
 	/** Coalescing, the Android gate and toast timers; default the global timers. */
@@ -181,6 +184,8 @@ export type Job = {
 	/** `o.basedOn`, else the published `indexVersion` when the call was made (ADR-0018). */
 	readonly basedOn: number;
 	readonly preview: PendingMark | undefined;
+	/** The scenario the call was made for (gantt/intents-scenario.ts). */
+	readonly target?: Target | undefined;
 	/** The coalesced gesture the call belongs to (coalesce.ts). */
 	readonly gesture?: Gesture;
 } & (

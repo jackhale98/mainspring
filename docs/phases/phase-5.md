@@ -111,7 +111,8 @@ Done when:
 
 ### Release 5: Scenarios and baseline
 
-- "Start tracking against this plan" keeps today's plan as the baseline and adds a scenario "Actual".
+- "Set baseline" keeps today's plan as the baseline and adds a scenario "Actual". (First called "Start tracking against
+  this plan"; the user asked for the standard terms on 2026-12-23: baseline, actual, variance.)
 - A scenario switcher, ghost bars of the baseline in the Gantt, and a list of every task that moved.
 
 Done when:
@@ -432,7 +433,7 @@ export function compareScenarios(r: ScheduleResult, a: string, b: string): reado
   scenario.
 - The commit message keeps `finishScenario`: a choice in one browser must not change what others read.
 - `ActionContext` gains `scenario`. While a derived scenario is shown, size, dates and progress are written with its
-  prefix. Moves write `start`, not a gap. Links, people and tree changes say "This changes every scenario" and go to the
+  prefix. Moves write `start`, not a gap. Links, people and tree changes say "(also in baseline)" and go to the
   plain text; the ones TaskJuggler cannot undo per scenario are refused.
 - The baseline is the **parent** of the shown scenario. Ghost bars and the compare list use it by default.
 

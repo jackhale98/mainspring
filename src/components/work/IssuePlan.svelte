@@ -7,6 +7,8 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { readField } from '../../lib/inspector/field';
+	import { shownScenario } from '../../lib/schedule/finish';
+	import { scenarioChain } from '../../lib/schedule/scenarios';
 	import type { Issue } from '../../lib/issues/types';
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { issueStrings } from '../../lib/strings-issues';
@@ -31,13 +33,21 @@
 	const S = issueStrings.plan;
 	const uid = $props.id();
 
+	const shown = $derived(app.run?.lastGood?.result ?? null);
+	const chain = $derived(scenarioChain(shown?.project ?? null, shown && shownScenario(shown)));
 	const linked = $derived(
 		tasks.flatMap((id) => {
 			const index = app.index;
 			const t = index?.tasks.get(id);
 			if (!index || !t) return [];
-			const field = t.children.length > 0 ? null : readField(index, t, 'complete');
-			const n = field?.kind === 'own' ? Number(field.text) : field?.kind === 'unset' ? 0 : NaN;
+			const field =
+				t.children.length > 0 ? null : readField(index, t, 'complete', false, null, chain);
+			const n =
+				field?.kind === 'own' || field?.kind === 'inherited'
+					? Number(field.text)
+					: field?.kind === 'unset'
+						? 0
+						: NaN;
 			const path: string[] = [];
 			for (let p = t.parent; p !== null; p = index.tasks.get(p)?.parent ?? null) {
 				path.unshift(index.tasks.get(p)?.name ?? p);

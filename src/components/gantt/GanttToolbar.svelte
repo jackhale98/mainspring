@@ -73,6 +73,8 @@
 			| undefined;
 		/** The chart's exports, in the same "More actions" menu (phase-4.md 18.20). */
 		exports?: ExportEntries | undefined;
+		/** The menu's way to the baseline. */
+		onbaseline?: (() => void) | undefined;
 		/**
 		 * The height of the task pill while it shows, else 0: on a phone it floats over the foot of
 		 * the chart, which reserves that much room at the bottom of the scroller.
@@ -96,6 +98,7 @@
 		add,
 		rowActions,
 		exports,
+		onbaseline,
 		onpill,
 	}: Props = $props();
 
@@ -133,7 +136,7 @@
 			{@render todayChip()}
 		{/if}
 		{#if rowActions}
-			<RowMenu {...rowActions} {exports} />
+			<RowMenu {...rowActions} {exports} {onbaseline} />
 		{/if}
 	</div>
 	{#if phone}{@render taskLine()}{/if}

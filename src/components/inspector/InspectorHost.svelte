@@ -88,20 +88,30 @@
 	const details = $derived(active && inspector.sheet && selected);
 	/** Settings has the panel (a tablet: a sheet of its own) until something is selected or it is closed. */
 	const settings = $derived(layout !== 'phone' && inspector.projectOpen);
-	const open = $derived(desktop && (details || health.open || settings));
-	const tabs = $derived(active && selected && !settings);
+	/** What moved between two scenarios has the panel, until it is closed or the details are asked for. */
+	const moved = $derived(desktop && app.scenarios.open && !settings);
+	const open = $derived(desktop && (details || health.open || settings || moved));
+	const tabs = $derived(active && selected && !settings && !moved);
 	const drawer = $derived(open && !dock);
 	const title = $derived(
 		settings
 			? strings.panels.settings
-			: inspector.link
-				? S.linkTitle
-				: person !== null || (inspector.peopleView && app.selectedTask === null)
-					? S.personTitle
-					: S.taskTitle,
+			: moved
+				? strings.panels.moved
+				: inspector.link
+					? S.linkTitle
+					: person !== null || (inspector.peopleView && app.selectedTask === null)
+						? S.personTitle
+						: S.taskTitle,
 	);
 	const hide = $derived(
-		settings ? strings.panels.settingsClose : health.open ? strings.health.close : S.hidePanel,
+		settings
+			? strings.panels.settingsClose
+			: moved
+				? strings.panels.movedClose
+				: health.open
+					? strings.health.close
+					: S.hidePanel,
 	);
 	/** The row the focus goes back to: the task's, a link's successor's, or the person's. */
 	const rowKey = $derived(app.selectedRow ?? (person === null ? null : `resource:${person}`));
@@ -124,6 +134,17 @@
 	});
 	$effect(() => {
 		if (health.open) untrack(() => inspector.settingsPanel && (inspector.projectOpen = false));
+	});
+	// The list of what moved, too, and it takes the panel from both.
+	$effect(() => {
+		if (app.scenarios.open)
+			untrack(() => {
+				health.hide();
+				if (inspector.settingsPanel) inspector.projectOpen = false;
+			});
+	});
+	$effect(() => {
+		if (health.open || settings) untrack(() => (app.scenarios.open = false));
 	});
 	/** Settings closes; what was open before it is there again. The focus goes back to its button. */
 	function closeSettings(): void {
@@ -173,7 +194,13 @@
 
 	/** Whether the details, or plan health, are on screen in some form (`D` closes them then). */
 	export function isOpen(): boolean {
-		return open || health.open || settings || (active && inspector.sheet && selected);
+		return (
+			open ||
+			health.open ||
+			settings ||
+			app.scenarios.open ||
+			(active && inspector.sheet && selected)
+		);
 	}
 
 	/** Closes them, whichever tab shows. A focus that was in them goes back to the row, or to Health's button. */
@@ -183,6 +210,11 @@
 		const button = settings ? 'settings-button' : 'health-button';
 		health.hide();
 		if (settings) inspector.projectOpen = false;
+		if (moved) {
+			app.scenarios.open = false;
+			document.querySelector<HTMLElement>('[data-testid="scenario-chip"]')?.focus();
+			return;
+		}
 		inspector.hide();
 		if (inside && !focusRow(rowKey))
 			document.querySelector<HTMLElement>(`[data-testid="${button}"]`)?.focus();
@@ -193,7 +225,7 @@
 		if (e.key !== 'Escape' || e.defaultPrevented) return;
 		e.preventDefault();
 		if (settings) closeSettings();
-		else if (drawer) close();
+		else if (drawer || moved) close();
 		else focusRow(rowKey);
 	}
 </script>
@@ -219,6 +251,18 @@
 	/>
 {/snippet}
 
+{#snippet movedBody()}
+	<LazyMount
+		when
+		load={() => import('../scenarios/VarianceList.svelte')}
+		props={{ app, ongo: desktop ? undefined : () => (app.scenarios.open = false) }}
+		onfail={() => {
+			app.scenarios.open = false;
+			app.edits?.say(strings.keep.loadFailed, true);
+		}}
+	/>
+{/snippet}
+
 {#snippet panel()}
 	<!-- What is selected says its own name in the details, so the tabs are the panel's head. -->
 	<header>
@@ -226,7 +270,7 @@
 			<HealthTabs {app} panel="inspector-panel" />
 		{/if}
 		<h2 class:sr-only={tabs && (health.open || inspector.link === null)}>
-			{health.open && !settings ? strings.health.title : title}
+			{health.open && !settings && !moved ? strings.health.title : title}
 		</h2>
 		<button
 			type="button"
@@ -245,12 +289,14 @@
 		aria-labelledby={tabs ? `inspector-panel-tab-${health.open ? 'health' : 'details'}` : undefined}
 	>
 		{#if active && selected}
-			<div class="pane" hidden={health.open || settings}>
+			<div class="pane" hidden={health.open || settings || moved}>
 				{@render content()}
 			</div>
 		{/if}
 		{#if settings}
 			{@render settingsBody()}
+		{:else if moved}
+			{@render movedBody()}
 		{:else if health.open}
 			<HealthHost {app} />
 		{/if}
@@ -263,7 +309,7 @@
 	<aside
 		class="panel"
 		class:drawer
-		aria-label={settings ? strings.panels.settings : health.open ? strings.health.title : S.panel}
+		aria-label={settings || moved ? title : health.open ? strings.health.title : S.panel}
 		data-testid="inspector"
 		data-drawer={drawer ? '' : undefined}
 		{onkeydown}
@@ -291,6 +337,16 @@
 			{#if layout === 'phone'}<SheetStatus {app} />{/if}
 		{/snippet}
 		{@render content()}
+	</Sheet>
+{/if}
+{#if !desktop}
+	<Sheet
+		open={app.scenarios.open}
+		side="bottom"
+		title={strings.panels.moved}
+		onclose={() => (app.scenarios.open = false)}
+	>
+		{#if app.scenarios.open}{@render movedBody()}{/if}
 	</Sheet>
 {/if}
 {#if layout === 'phone'}

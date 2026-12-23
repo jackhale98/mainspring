@@ -13,6 +13,7 @@ import { workingTimeFor } from '../../lib/gantt/context';
 import { resourceOrder } from '../../lib/gantt/resource-order';
 import { memoZones } from '../../lib/gantt/zones';
 import { readField } from '../../lib/inspector/field';
+import { scenarioChain } from '../../lib/schedule/scenarios';
 import { assignable } from '../../lib/inspector/task';
 import { peopleByLogin } from '../../lib/issues/links';
 import { shownScenario } from '../../lib/schedule/finish';
@@ -144,8 +145,12 @@ export class WorkState {
 		const index = this.#app.index;
 		const sym = index?.tasks.get(task);
 		if (!index || !sym) return null;
-		const field = readField(index, sym, 'complete');
-		const n = field.kind === 'own' ? Number(field.text) : NaN;
+		const chain = scenarioChain(
+			this.result?.project ?? null,
+			this.result && shownScenario(this.result),
+		);
+		const field = readField(index, sym, 'complete', false, null, chain);
+		const n = field.kind === 'own' || field.kind === 'inherited' ? Number(field.text) : NaN;
 		return Number.isFinite(n) ? n : null;
 	}
 

@@ -117,6 +117,8 @@ const NUMBERS = {
 	handleDot: ['--gantt-handle-dot', 5],
 	handleGrip: ['--gantt-handle-grip', 4],
 	knobSize: ['--gantt-knob-size', 6],
+	baselineHeight: ['--gantt-baseline-height', 3],
+	baselineGap: ['--gantt-baseline-gap', 2],
 	floatHeight: ['--gantt-float-height', 1.5],
 	floatOpacity: ['--gantt-float-opacity', 0.75],
 	dash: ['--gantt-dash', 4],

@@ -52,10 +52,23 @@
 	);
 </script>
 
+<!-- Only a plan with more than one scenario has it. -->
+{#snippet scenario()}
+	{#if app.scenarios.list.length > 1}
+		<LazyMount
+			when
+			load={() => import('../scenarios/ScenarioChip.svelte')}
+			props={{ app, title: phone }}
+		/>
+	{/if}
+{/snippet}
+
 <header class="topbar" data-layout={layout}>
 	{#if phone}
 		<h1 class="sr-only">{strings.appName}</h1>
-		<div class="title"><PlanChip {app} title sheet /><HealthButton {app} /></div>
+		<div class="title">
+			<PlanChip {app} title sheet />{@render scenario()}<HealthButton {app} />
+		</div>
 		<p class="finish" class:outdated={app.status?.outdated} data-testid="topbar-finish">
 			{#if finish !== null}
 				<span class="key">{strings.status.finish}</span>
@@ -85,6 +98,7 @@
 		/>
 	{:else}
 		<div class="plan"><PlanChip {app} sheet={layout === 'tablet'} /></div>
+		{@render scenario()}
 		<SyncStatus {app} sheet={layout === 'tablet'} />
 		<UndoRedo {app} />
 		<StatusButton {app} {updates} />

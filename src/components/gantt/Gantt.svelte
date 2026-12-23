@@ -64,7 +64,8 @@
 		shownColumns,
 		type TableFit,
 	} from '../../lib/gantt/columns';
-	import { scenarioChain, sizingOf, tableYear } from '../../lib/gantt/grid';
+	import { sizingOf, tableYear } from '../../lib/gantt/grid';
+	import { scenarioChain } from '../../lib/schedule/scenarios';
 	import { NO_LINE, describeRowParts } from '../../lib/gantt/describe';
 	import { resolveLinks } from '../../lib/gantt/links';
 	import {
@@ -762,6 +763,7 @@
 			onexport: exportAs,
 			prefetch: () => void exportLib().catch(() => undefined),
 		}}
+		onbaseline={() => app.scenarios.show()}
 		onpill={(h) => (pillH = h)}
 	/>
 	<!-- Link mode (R3): what to do, and the way out for a pointer that has no Escape. It floats

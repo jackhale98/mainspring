@@ -82,12 +82,13 @@ interface Who {
 	readonly at: number;
 }
 
-/** Where work is recorded: in the scenario the plan has records in, else in the one TaskJuggler tracks. */
+/** Where work is recorded: in the tracking scenario, else in the one on screen (tracking/lines.ts). */
 const recordsIn = (s: ReviewSource): string | null =>
 	recordScenario(
 		bookingScenario(s.snap, s.index),
 		topScenario(s.index),
 		s.result.project?.trackingScenario ?? null,
+		s.writes,
 	);
 
 function noteOffer(s: ReviewSource, f: TaskFacts, a: Answer, who: Who, words: Words): Offer | null {

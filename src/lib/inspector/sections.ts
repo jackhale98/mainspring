@@ -19,6 +19,7 @@ export const SECTIONS = [
 	// Settings (ADR-0025 #5).
 	'set-dates',
 	'set-now',
+	'set-baseline',
 	'set-hours',
 	'set-timezone',
 	'set-format',

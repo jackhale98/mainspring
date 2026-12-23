@@ -13,6 +13,7 @@
 	import type { GanttCalendar } from '../../lib/gantt/ticks';
 	import { memoZones } from '../../lib/gantt/zones';
 	import { assignable } from '../../lib/inspector/task';
+	import { scenarioChain } from '../../lib/schedule/scenarios';
 	import { shownScenario } from '../../lib/schedule/finish';
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { trackingStrings } from '../../lib/strings-tracking';
@@ -66,16 +67,18 @@
 					bookingScenario(app.workspace.snapshot(), index),
 					top,
 					project?.trackingScenario ?? null,
+					app.scenarios.writes,
 				)
 			: null,
 	);
 	const views = $derived(result ? shownScenario(result) : null);
-	/** Said when the views show another scenario: there the record changes nothing. */
+	/** Said when the views show another scenario: whether the record changes it too. */
 	const elsewhere = $derived.by(() => {
 		const id = scenario ?? top;
 		if (id === null || views === null || id === views) return null;
 		const name = (x: string): string => project?.scenarios.find((s) => s.id === x)?.name ?? x;
-		return S.elsewhere(name(id), name(views));
+		const taken = project?.trackingScenario === id && scenarioChain(project, views).includes(id);
+		return (taken ? S.shared : S.elsewhere)(name(id), name(views));
 	});
 	const shown = $derived(scenario ?? views);
 	const facts = $derived(

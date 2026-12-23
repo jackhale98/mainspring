@@ -33,11 +33,16 @@ it('leaves out what only the text can change, and says so', () => {
 
 it.each([
 	// Written in the text: it decides, also before the next run.
-	['actual', 'plan', 'plan', 'actual'],
-	[null, 'plan', 'plan', null],
-	[null, 'plan', null, null],
+	['actual', 'plan', 'plan', null, 'actual'],
+	[null, 'plan', 'plan', 'late', null],
+	[null, 'plan', null, null, null],
+	// Nothing says where: the scenario on screen.
+	[null, 'plan', null, 'actual', 'actual'],
 	// A macro writes it: the text cannot say, the engine does.
-	[null, 'plan', 'actual', 'actual'],
-])('written %s, top %s, engine %s: %s', (written, top, engine, scenario) => {
-	expect(recordScenario(written, top, engine)).toBe(scenario);
-});
+	[null, 'plan', 'actual', null, 'actual'],
+])(
+	'written %s, top %s, engine %s, below the top %s: %s',
+	(written, top, engine, derived, scenario) => {
+		expect(recordScenario(written, top, engine, derived)).toBe(scenario);
+	},
+);

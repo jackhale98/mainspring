@@ -338,8 +338,9 @@ export class EditDispatcher {
 		return o.basedOn ?? this.#state?.indexVersion ?? this.#d.workspace.snapshot().version;
 	}
 
-	#enqueue(job: Job): Promise<DispatchOutcome> {
+	#enqueue(call: Job): Promise<DispatchOutcome> {
 		if (this.#disposed) return Promise.resolve(CANCELLED);
+		const job: Job = { ...call, target: this.#d.target?.() };
 		if (job.preview) this.#ledger.bar(job.preview, 'preview', job.seq);
 		// Never coalesced (the contract): a planner's call, and an intent that names a range.
 		const key =

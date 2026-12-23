@@ -9,6 +9,8 @@
  * - A critical task is a ruby pill with white text, a heavier edge and a post at its finish (ADR-0009).
  * - A summary is a thin stem with a short cap at each end, in a muted ink: no heavy slab.
  * - A milestone is a brass jewel: a rounded diamond with a gradient and a soft glow.
+ * - Where a task is not where the baseline has it, the baseline is a thin line under the bar (a milestone's:
+ *   an empty diamond).
  * - Beside a bar, avatars with the initials of the people on it; the name of a task that is too
  *   short to hold its own name goes there too, and where the recorded progress is not the expected
  *   one, both numbers.
@@ -204,6 +206,33 @@ function drawTextOnly(f: PaintFrame, bar: Rect, alpha: number): void {
 	ctx.setLineDash([]);
 }
 
+/** Where the baseline has the task: a thin line under where its bar goes, or a milestone's empty diamond. */
+function drawBaseline(
+	f: PaintFrame,
+	layout: GanttLayout,
+	at: { readonly start: number; readonly end: number },
+	milestone: boolean,
+	cy: number,
+	area: Rect,
+): void {
+	const { ctx, theme } = f;
+	const x0 = layout.scale.x(at.start);
+	const x1 = Math.max(x0 + theme.minBarWidth, layout.scale.x(at.end));
+	const half = theme.milestoneHalf;
+	if (x0 - half > area.x + area.w || x1 + half < area.x) return;
+	if (milestone) {
+		diamondPath(ctx, x0, cy, half - theme.outlineWidth, theme.milestoneRadius);
+		ctx.strokeStyle = theme.float;
+		ctx.lineWidth = theme.outlineWidth;
+		ctx.stroke();
+		return;
+	}
+	const h = theme.baselineHeight;
+	roundedRect(ctx, x0, cy + theme.barHeight / 2 + theme.baselineGap, x1 - x0, h, h / 2);
+	ctx.fillStyle = theme.float;
+	ctx.fill();
+}
+
 /** A rounded diamond of half-diagonal `half` about (cx, cy), as the current path. */
 function diamondPath(
 	ctx: CanvasRenderingContext2D,
@@ -320,8 +349,9 @@ function drawBars(f: PaintFrame, area: Rect): void {
 		// The float tail and the label may reach right of the bar: look past it.
 		const tailReach = row.lateEnd !== null ? layout.scale.x(row.lateEnd) - bar.x - bar.w : 0;
 		const right = bar.x + bar.w + Math.max(0, tailReach) + LABEL_REACH;
-		if (bar.x > area.x + area.w || right < area.x) continue;
 		const cy = bar.y + bar.h / 2;
+		if (row.baseline) drawBaseline(f, layout, row.baseline, row.kind === 'milestone', cy, area);
+		if (bar.x > area.x + area.w || right < area.x) continue;
 
 		if (row.floatMin !== null && row.floatMin > 0 && row.lateEnd !== null) {
 			const tail = layout.scale.x(row.lateEnd) - (bar.x + bar.w);

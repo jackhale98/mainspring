@@ -64,8 +64,6 @@ export const detailStrings = {
 export const fieldStrings = {
 	inheritedList: (from: string) => `from ${from}`,
 	declarationTextOnly: 'This task is declared with a macro, so it can only be edited as text.',
-	otherScenario: (name: string) =>
-		`Written for the “${name}” scenario, which the editor does not change. Edit it in the text.`,
 	dateHint: 'In the project’s time zone.',
 	constraintEnd: 'A fixed end is a constraint: the task stays there even if work around it moves.',
 	constraintBound: 'This limits the task but does not fix it.',

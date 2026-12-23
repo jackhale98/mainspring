@@ -10,7 +10,8 @@ import type { ScheduleResult } from '../../engine/protocol';
 import { createTimeZoneHost } from '../../engine/timezone';
 import { shownScenario } from '../schedule/finish';
 import { dayOf, type GanttCalendar } from '../gantt/ticks';
-import { scenarioChain, sizingOf } from '../gantt/grid';
+import { sizingOf } from '../gantt/grid';
+import { scenarioChain } from '../schedule/scenarios';
 import { memoZones } from '../gantt/zones';
 import type { SymbolIndex, TaskId } from '../tjp/index';
 

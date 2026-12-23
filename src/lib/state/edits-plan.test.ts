@@ -45,20 +45,25 @@ describe('contextOf', () => {
 	it('adds the working time of the result, the zones and the stored move preference', () => {
 		const storage = memoryStorage();
 		const d = { workspace: ws, runner, storage };
-		const ctx = contextOf(d, { result: fx.result, analysis: null }, fx.index);
+		const ctx = contextOf(d, { result: fx.result, analysis: null }, fx.index, null);
 		expect(ctx.index).toBe(fx.index);
 		expect(ctx.wt?.frameEnd).toBe(fx.ctx().wt?.frameEnd);
 		expect(ctx.move).toBeNull();
 		storage.setItem('mainspring.gantt.move', 'gap');
-		expect(contextOf(d, { result: fx.result, analysis: null }, fx.index).move).toEqual({
+		expect(contextOf(d, { result: fx.result, analysis: null }, fx.index, null).move).toEqual({
 			kind: 'gap',
 		});
 		// One working time per result.
-		expect(contextOf(d, { result: fx.result, analysis: null }, fx.index).wt).toBe(ctx.wt);
+		expect(contextOf(d, { result: fx.result, analysis: null }, fx.index, null).wt).toBe(ctx.wt);
 	});
 
 	it('has no working time without a result', () => {
-		const ctx = contextOf({ workspace: ws, runner }, { result: null, analysis: null }, fx.index);
+		const ctx = contextOf(
+			{ workspace: ws, runner },
+			{ result: null, analysis: null },
+			fx.index,
+			null,
+		);
 		expect(ctx.wt).toBeNull();
 		expect(ctx.result).toBeNull();
 	});

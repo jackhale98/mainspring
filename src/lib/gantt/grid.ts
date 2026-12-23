@@ -9,7 +9,6 @@
  * engine's allocations, and float and critical are the display estimates of ADR-0007 (so the
  * header says "(estimate)"). A task the engine has not scheduled shows no dates.
  */
-import type { ProjectInfo } from '../../engine/protocol';
 import { printDuration } from '../tjp/values';
 import type { TaskSymbol } from '../tjp/index';
 import { strings } from '../strings';
@@ -56,24 +55,6 @@ export interface GridRowInput {
 }
 
 const SIZING_ATTRS: ReadonlySet<string> = new Set(['effort', 'length', 'duration']);
-
-/**
- * The shown scenario and its parents, nearest first: ['delayed', 'plan']. What a task says in a
- * scenario is what is written for it, else what its parent scenario says.
- */
-export function scenarioChain(
-	project: Pick<ProjectInfo, 'scenarios'> | null,
-	shown: string | null,
-): readonly string[] {
-	const chain: string[] = [];
-	let id: string | null = shown;
-	while (id !== null && !chain.includes(id)) {
-		chain.push(id);
-		const at: string = id;
-		id = project?.scenarios.find((s) => s.id === at)?.parent ?? null;
-	}
-	return chain;
-}
 
 /**
  * The statement that sets a task's size (`effort`, `length` or `duration`) in the shown scenario:

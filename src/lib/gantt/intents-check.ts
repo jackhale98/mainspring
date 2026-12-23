@@ -17,6 +17,7 @@ import type {
 } from '../tjp/edit/types';
 import type { TextOnlyReason } from '../tjp/index';
 import { planAction } from './intents-plan';
+import { inScenario, writesOf } from './intents-scenario';
 import type {
 	ActionContext,
 	GanttAction,
@@ -82,22 +83,24 @@ export function checkAction(
 			message: refusalMessage(planned.reason),
 		};
 	}
-	const r = applyIntent(ws, ctx.index, planned.intent, opts);
+	const shown = writesOf(ctx);
+	const intent = shown === null ? planned.intent : inScenario(planned.intent, shown);
+	const r = applyIntent(ws, ctx.index, intent, opts);
 	if (r.status === 'edit') {
 		return {
 			status: 'edit',
-			intent: planned.intent,
+			intent,
 			label: planned.label,
 			constraint: planned.constraint,
 			edit: r.edit,
 		};
 	}
 	if (r.status === 'noop') {
-		return { status: 'noop', intent: planned.intent, reason: r.reason, message: S.noop[r.reason] };
+		return { status: 'noop', intent, reason: r.reason, message: S.noop[r.reason] };
 	}
 	return {
 		status: 'refused',
-		intent: planned.intent,
+		intent,
 		reason: r.reason,
 		at: r.at,
 		message: refusalMessage(r.reason),

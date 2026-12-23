@@ -7,6 +7,7 @@ import type { Minutes } from '../../engine/protocol';
 import type { TaskFacts } from '../gantt/intents-facts';
 import { planAction, type ActionContext, type GanttAction } from '../gantt/intents';
 import { refusalMessage } from '../gantt/intents-check';
+import { inScenario } from '../gantt/intents-scenario';
 import { calendarDates, envOf, writeDate } from '../gantt/intents-time';
 import { applyIntent } from '../tjp/edit/apply';
 import '../tjp/edit/batch';
@@ -22,6 +23,8 @@ export interface ReviewSource extends AskSource {
 	/** The text `index` was built from. */
 	readonly snap: WorkspaceSnapshot;
 	readonly zones: ZoneOffsets;
+	/** The scenario the answers are written for, null for the top one (`ScenarioState.writes`). */
+	readonly writes: string | null;
 }
 
 export type OfferKind = 'progress' | 'days' | 'size' | 'note';
@@ -54,7 +57,9 @@ function tried(
 	s: ReviewSource,
 	intents: readonly BatchIntent[],
 ): { readonly refused: string | null; readonly affects: readonly string[] } | null {
-	const batch: EditIntent = { type: 'batch', intents };
+	const plain: EditIntent = { type: 'batch', intents };
+	// As it will be written: the plan may have the value already where the scenario has another.
+	const batch = s.writes === null ? plain : inScenario(plain, s.writes);
 	const r = applyIntent(s.snap, s.index, batch);
 	if (r.status === 'noop') return null;
 	if (r.status === 'edit') return { refused: null, affects: [] };
@@ -86,6 +91,7 @@ const contextOf = (s: ReviewSource): ActionContext => ({
 	wt: s.wt,
 	zones: s.zones,
 	move: null,
+	writes: s.writes,
 });
 
 /** A Gantt action as an offer's intents, or why it is none. */

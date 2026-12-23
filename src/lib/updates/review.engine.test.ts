@@ -11,7 +11,7 @@ import { createTimeZoneHost } from '../../engine/timezone';
 import { bootNodeEngine } from '../../../engine/golden/run-wasm.mjs';
 import { ROOT } from '../../../tests/grammar/corpus';
 import { fixtureFrom } from '../gantt/intents-testing';
-import { finishScenario } from '../schedule/finish';
+import { finishScenario, showing } from '../schedule/finish';
 import { workingTimeOf } from '../schedule/working-time';
 import { applyIntent } from '../tjp/edit/apply';
 import { refOf } from './bytes';
@@ -109,16 +109,26 @@ describe.skipIf(!REQUIRED && !fs.existsSync(ENGINE))('a reply', () => {
 	let base: ReviewSource;
 	const run = (files: Record<string, string>): ScheduleResult =>
 		engine.schedule({ files, entry: 'plan.tjp', revision: ++revision, options: {} });
-	function source(files: Record<string, string>): ReviewSource {
-		const result = run(files);
+	function source(files: Record<string, string>, shown: string | null = null): ReviewSource {
+		const all = run(files);
+		const result = shown === null ? all : showing(all, shown);
 		expect(result.messages.filter((m) => m.level === 'error')).toEqual([]);
 		const p = result.project;
-		const scenario = finishScenario(result);
+		const scenario = shown ?? finishScenario(result);
 		if (!p || scenario === null) throw new Error('no schedule');
 		const zones = createTimeZoneHost();
 		const cal = { startEpoch: Date.parse(p.start) / 1000, env: { zone: p.timezone, zones } };
 		const { index, snap } = fixtureFrom(files, 'plan.tjp', result);
-		return { result, scenario, index, snap, zones, cal, wt: workingTimeOf(p, zones) };
+		return {
+			result,
+			scenario,
+			writes: shown,
+			index,
+			snap,
+			zones,
+			cal,
+			wt: workingTimeOf(p, zones),
+		};
 	}
 	beforeAll(async () => {
 		engine = (await bootNodeEngine({ log: () => {} })) as NodeEngine;
@@ -371,6 +381,32 @@ describe.skipIf(!REQUIRED && !fs.existsSync(ENGINE))('a reply', () => {
 		expect(offers(shared)[0]?.affects.length).toBeGreaterThan(0);
 		const both = source(take(shared, all(shared))).result;
 		expect([task(both, 'one.check').complete, task(both, 'two.check').complete]).toEqual([40, 40]);
+	});
+
+	it('is compared with what the shown scenario has, and written for it', async () => {
+		const both = 'scenario plan "Baseline" { scenario actual "Actual" }';
+		const plan = (body: string) => ({
+			'plan.tjp': `project p "P" 2026-03-02 +3m { now 2026-03-09 ${both} }
+resource ana "Ana" {}
+task a "A" { allocate ana ${body} }
+`,
+		});
+		const sent = [round({ tasks: [['a', 'A']] })];
+		// 50 % is what the baseline has: no change there, but one in Actual.
+		const half = source(plan('effort 10d complete 50 actual:complete 20'), 'actual');
+		const r = await review(reply([answer('a', { was: 20, complete: 50 })]), sent, half);
+		expect(offers(r).map((o) => [o.kind, o.from, o.refused])).toEqual([['progress', '20%', null]]);
+		// An end that the baseline's 5 days give.
+		const sized = source(plan('effort 5d actual:effort 10d'), 'actual');
+		const e = await review(reply([answer('a', { end: day('2026-03-06') })]), sent, sized);
+		expect(offers(e).map((o) => o.kind)).toEqual(['size']);
+		// The baseline shown: nothing new in either.
+		const base50 = {
+			...source(plan('effort 10d complete 50 actual:complete 20'), 'plan'),
+			writes: null,
+		};
+		const none = await review(reply([answer('a', { was: 50, complete: 50 })]), sent, base50);
+		expect(offers(none)).toEqual([]);
 	});
 
 	it('changes no task that was not sent, and names what is gone', async () => {

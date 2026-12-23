@@ -143,6 +143,8 @@ export interface ActionContext {
 	readonly zones?: ZoneOffsets;
 	/** The remembered move preference (prefs.ts); null until the user answers once. */
 	readonly move: MovePreference | null;
+	/** The scenario edits go to, null for the top one; without it, the one the result shows. */
+	readonly writes?: string | null;
 }
 
 /** For the toast and the undo entry ("Effort of Research: 3d to about 5d"). */

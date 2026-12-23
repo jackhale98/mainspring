@@ -4,7 +4,7 @@ import type { Delivery } from './deliver';
 import type { GanttPngInput } from './gantt-png';
 import type { ExportRequest } from './run-export';
 import type { TasksCsvInput } from './tasks-csv';
-import { scenarioChain } from '../gantt/grid';
+import { scenarioChain } from '../schedule/scenarios';
 import { at, plan } from '../schedule/testing';
 
 const h = vi.hoisted(() => ({

@@ -98,6 +98,7 @@ import { EditDispatcher, renamedBy } from './edits.svelte';
 import { afterFirstPaint } from './edits-yield';
 import { GanttFilterState } from './gantt-filter.svelte';
 import { HealthState } from './health.svelte';
+import { ScenarioState } from './scenarios.svelte';
 import { HistoryControls } from './history-controls.svelte';
 import { InspectorState } from './inspector.svelte';
 import { bindHistoryKeys } from './history-keys';
@@ -362,6 +363,8 @@ export class AppState implements AppStorageState {
 	readonly ganttFilter = new GanttFilterState();
 	/** Plan health: the report, its settings and whether the panel is open (health.svelte.ts). */
 	readonly health = new HealthState();
+	/** Which scenario is on screen. */
+	readonly scenarios = new ScenarioState(this);
 	/** A request to show a person at a time in the heatmap (`PeopleGoto`); null when taken. */
 	peopleGoto = $state.raw<PeopleGoto | null>(null);
 	#gotoSerial = 0;
@@ -1004,6 +1007,7 @@ export class AppState implements AppStorageState {
 		this.#history = createHistory(ws);
 		this.history.attach(this.#history);
 		this.#runner = runner;
+		this.scenarios.use(o.key, runner);
 		this.edits = new EditDispatcher({
 			workspace: ws,
 			runner,
@@ -1013,6 +1017,7 @@ export class AppState implements AppStorageState {
 			reveal: (r) => this.#showPlace(r),
 			storage: browserStorage(),
 			zones: this.#zones,
+			target: () => this.scenarios.target(),
 			onEmptied: () => (this.emptiedAt = Date.now()),
 		});
 		this.#unsubscribe = [

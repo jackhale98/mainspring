@@ -7,8 +7,8 @@
  * - Fields come from the index (field.ts): what the text says, with where it is inherited from or
  *   why it is text-only.
  * - Size follows the task list's rule (gantt/grid.ts `sizingSite`): the last of `effort`, `length`
- *   and `duration` written for the shown scenario wins. It is editable only when that statement is
- *   the top scenario's, which is what the edit API rewrites.
+ *   and `duration` written for the shown scenario, or for one above it, wins. An edit writes the shown
+ *   scenario's (gantt/intents-scenario.ts).
  * - The schedule block is read from the shown result and its driving analysis: the engine's
  *   dates, float and the driver are labelled estimates where they are (ADR-0007).
  * - People are the engine's allocations joined with the text's, so a person who comes from a
@@ -22,11 +22,12 @@ import type {
 	ScheduleResult,
 	TaskScenarioResult,
 } from '../../engine/protocol';
-import { scenarioChain, sizingSite } from '../gantt/grid';
+import { sizingSite } from '../gantt/grid';
 import { scenarioOf } from '../gantt/intents-facts';
 import type { OutlineReason } from '../state/outline';
 import type { Driver, DrivingAnalysis } from '../schedule/critical';
 import { shownScenario } from '../schedule/finish';
+import { scenarioChain } from '../schedule/scenarios';
 import type {
 	ResourceId,
 	SourceRange,
@@ -40,23 +41,23 @@ import { inheritedIds } from '../tjp/edit/task-attrs-checks';
 import { taskState } from '../tjp/edit/dep-graph';
 import type { EditContext } from '../tjp/edit/types';
 import type { WorkspaceSnapshot } from '../workspace/workspace';
-import { ownSite, readField, siteState, topScenario, type FieldState } from './field';
+import { milestoneSiteIn, readField, siteState, topScenario, type FieldState } from './field';
 
 export type SizeAttr = 'effort' | 'length' | 'duration';
 
 export interface SizeFact {
 	/**
-	 * `own`: the shown scenario's statement is the top scenario's, so an edit changes it.
-	 * `scenario`: it is written for another scenario, which the inspector does not edit.
+	 * `own`: written for the shown scenario, or for one above it (`from`).
 	 * `blocked`: a container or an explicit milestone, which cannot have a size.
 	 */
-	readonly kind: 'none' | 'own' | 'text-only' | 'scenario' | 'blocked';
+	readonly kind: 'none' | 'own' | 'text-only' | 'blocked';
 	readonly attr: SizeAttr;
 	readonly amount: number | null;
 	readonly unit: DurationUnit | null;
 	readonly text: string | null;
 	readonly at: SourceRange | null;
-	readonly scenario: string | null;
+	/** The name of the scenario above the shown one that the size is written for; null: its own. */
+	readonly from: string | null;
 	readonly why: 'container' | 'milestone' | null;
 	/** For `text-only`: why the editor cannot read it. */
 	readonly reason: TextOnlyReason | 'unreadable' | null;
@@ -190,24 +191,24 @@ function sizeOf(
 		unit: null,
 		text: null,
 		at: null,
-		scenario: null,
+		from: null,
 		why: blocked,
 		reason: null,
 	};
 	const site = sizingSite(sym, chain);
 	if (site === null || blocked) return none;
 	const attr = site.keyword as SizeAttr;
-	const top = topScenario(index);
+	const at = site.scenario ?? topScenario(index);
 	const base = {
 		attr,
 		at: site.statement,
-		scenario: site.scenario,
+		from:
+			chain.length > 1 && at !== chain[0]
+				? (index.scenarios.find((s) => s.id === at)?.name ?? at)
+				: null,
 		why: null,
 		reason: null,
 	} as const;
-	if (site.scenario !== null && site.scenario !== top) {
-		return { ...base, kind: 'scenario', amount: null, unit: null, text: null };
-	}
 	const state = siteState(site);
 	const d = site.parsed?.kind === 'duration' ? site.parsed.value : null;
 	if (state.kind !== 'own' || d === null) {
@@ -264,12 +265,14 @@ export function taskDetails(i: InspectInput, id: TaskId): TaskDetails | null {
 	const engine = scenarioOf(result, id);
 	const engineTask = result?.tasks.find((t) => t.id === id);
 	const container = sym.children.length > 0;
-	const milestoneSite = ownSite(index, sym, 'milestone');
+	const milestoneSite = milestoneSiteIn(index, sym, chain);
 	const milestone = milestoneSite !== null;
 	const size = sizeOf(index, sym, chain, container ? 'container' : milestone ? 'milestone' : null);
 	const people = peopleOf(index, id, engine);
 	const ctx: EditContext | null = i.ws && index.isFor(i.ws) ? { ws: i.ws, index, opts: {} } : null;
-	const end = readField(index, sym, 'end');
+	const read = (keyword: string, inherits = false): FieldState =>
+		readField(index, sym, keyword, inherits, ctx, chain);
+	const end = read('end');
 	const unsized = !container && end.kind === 'unset' && sizingSite(sym, chain) === null;
 	// The text's allocations, own and a parent's (taskState), beside the schedule's.
 	const fromText =
@@ -291,13 +294,13 @@ export function taskDetails(i: InspectInput, id: TaskId): TaskDetails | null {
 		// Not once a size is written: the schedule shown can be the last good one, from before it.
 		impliedMilestone: !milestone && !container && size.kind !== 'own' && !!engineTask?.milestone,
 		size,
-		start: readField(index, sym, 'start'),
+		start: read('start'),
 		end,
 		minstart: readField(index, sym, 'minstart', true, ctx),
 		maxend: readField(index, sym, 'maxend', true, ctx),
 		scheduling: readField(index, sym, 'scheduling', true, ctx),
-		priority: readField(index, sym, 'priority', true, ctx),
-		complete: readField(index, sym, 'complete'),
+		priority: read('priority', true),
+		complete: read('complete'),
 		note: readField(index, sym, 'note'),
 		flags: listOf(index, sym, 'flags', ctx),
 		responsible: listOf(index, sym, 'responsible', ctx),

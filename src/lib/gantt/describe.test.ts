@@ -29,6 +29,28 @@ describe('describeRow', () => {
 		expect(describeRow(model, 4)).toBe('Team: Mon, Jan 5, 2026 to Wed, Jan 7, 2026. Ana, Ben');
 	});
 
+	it('says where the baseline has it', () => {
+		const at = { start: 0, end: 2 * D };
+		const m = modelOf(
+			[
+				row(0, D, 3 * D, 'task', { name: 'Code', baseline: at }),
+				row(1, 3 * D, 3 * D, 'milestone', { name: 'Ship', baseline: { start: D, end: D } }),
+			],
+			[],
+			{
+				calendar,
+				baseline: 'plan',
+				project: project({
+					scenarios: [{ id: 'plan', name: 'Plan', parent: null, active: true }],
+				}),
+			},
+		);
+		expect(describeRow(m, 0)).toBe(
+			'Code: Tue, Jan 6, 2026 to Wed, Jan 7, 2026. Baseline: Jan 5 to Jan 6',
+		);
+		expect(describeRow(m, 1)).toBe('Ship: milestone on Thu, Jan 8, 2026. Baseline: Jan 6');
+	});
+
 	it('says once that a critical task is on the critical path, not by colour alone', () => {
 		const line = describeRow(model, 5);
 		expect(line).toBe('Hot: Mon, Jan 5, 2026 to Wed, Jan 7, 2026. On the critical path (estimate)');

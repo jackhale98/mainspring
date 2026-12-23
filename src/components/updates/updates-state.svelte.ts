@@ -111,7 +111,7 @@ export class UpdatesState {
 			startEpoch: Date.parse(result.project.start) / 1000,
 			env: { zone: result.project.timezone, zones },
 		};
-		return { result, scenario, index, wt, cal, snap, zones };
+		return { result, scenario, writes: this.#app.scenarios.writes, index, wt, cal, snap, zones };
 	});
 
 	readonly day = $derived.by(() => (this.source ? statusDay(this.source) : 0));

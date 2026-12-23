@@ -177,7 +177,7 @@ export const refusalStrings = {
 	'invalid-value': 'That value is not valid here.',
 	'conflicting-attribute': 'Another setting on this task conflicts with that change.',
 	inherited: 'This value comes from a parent task. Change it there.',
-	'id-collision': 'Another task or resource already uses that id.',
+	'id-collision': 'Another task, resource or scenario already uses that id.',
 	cycle: 'That would make the tasks depend on each other in a loop.',
 	'unfixable-reference': 'Some references to this item cannot be updated safely.',
 	'undeclared-flag': 'That flag is not declared in the plan.',
@@ -194,6 +194,7 @@ export const refusalStrings = {
 		'TaskJuggler reads a plan from top to bottom, and a setting in between would then apply differently.',
 	'target-changed':
 		'That part of the plan changed before this edit was made. Nothing was changed; check it and try again.',
+	'not-in-scenario': 'That setting is the same in every scenario. Change it in the plan itself.',
 	'inherits-bookings':
 		'This scenario takes its recorded work from the scenario it is based on. Record it there.',
 	'booking-group': 'Work is recorded for a person, not for a group.',
@@ -246,6 +247,14 @@ type AttrIntent =
 	| 'setProjectAttr'
 	| 'removeProjectAttr'
 	| 'setCustomAttr';
+
+/** Edits while a scenario below the plan's top one is on screen (gantt/intents-scenario.ts). */
+export const scenarioEditStrings = {
+	set: 'Set baseline',
+	one: (label: string, name: string) => `${label} (${name})`,
+	every: (label: string) => `${label} (also in baseline)`,
+	fromAbove: 'This value comes from the baseline. Switch to the baseline to change it.',
+} as const;
 
 /**
  * The unified undo history (phase-2.md 6.7, ADR-0008): button text, tooltips such as
@@ -300,8 +309,10 @@ export const historyStrings = {
 	rewindChanged: 'The history changed first, so nothing was undone.',
 	/** A change whose intent the history does not know. */
 	edit: 'edit',
-	setAttr: (attr: string) => `set ${attr}`,
-	removeAttr: (attr: string) => `remove ${attr}`,
+	/** `scenario`: the id of one that is not the plan's top one. */
+	setAttr: (attr: string, scenario?: string) => `set ${attr}${scenario ? ` in ${scenario}` : ''}`,
+	removeAttr: (attr: string, scenario?: string) =>
+		`remove ${attr}${scenario ? ` in ${scenario}` : ''}`,
 	intent: {
 		renameTask: 'rename task',
 		addTask: 'add task',
@@ -331,6 +342,7 @@ export const historyStrings = {
 		moveToFile: 'move to file',
 		addBooking: 'record work',
 		removeBooking: 'remove recorded work',
+		addScenario: 'add scenario',
 		format: 'format',
 	} satisfies Record<Exclude<IntentType, AttrIntent>, string>,
 } as const;
@@ -547,6 +559,7 @@ export const gestureStrings = {
 		later: 'Later by a working day',
 		earlier: 'Earlier by a working day',
 		link: 'Link from this task',
+		baseline: 'Baseline',
 		shortcuts: 'Keyboard shortcuts',
 		/** The export entries of the menu (phase-4.md 18.20); what they say when done is strings-export.ts. */
 		exportPng: 'Copy Gantt as image',
@@ -926,6 +939,8 @@ export const strings = {
 		/** The bar on the left of a desktop and a tablet (SideBar.svelte). */
 		bar: 'Views and settings',
 		settings: 'Settings',
+		moved: 'Variance',
+		movedClose: 'Close the variance',
 		settingsClose: 'Close the settings',
 		/** `D` with nothing selected. */
 		selectFirst: 'Select a task or a person first.',
@@ -1048,6 +1063,9 @@ export const strings = {
 		milestoneOn: (name: string, at: string) => `${name}: milestone on ${at}`,
 		/** The task's line with the people on it, e.g. "Code: 3 Mar to 9 Mar 2026. Ana, Ben". */
 		withPeople: (line: string, people: string) => `${line}. ${people}`,
+		/** The baseline's dates of the task, e.g. "Baseline: Mar 3 to Mar 6". */
+		inBaseline: (from: string, to: string | null) =>
+			to === null ? `Baseline: ${from}` : `Baseline: ${from} to ${to}`,
 		/** The task's line with its estimate note, e.g. "Code: 3 Mar to 9 Mar 2026. On the critical path (estimate)". */
 		withNote: (line: string, note: string) => `${line}. ${note}`,
 		unscheduledRow: (name: string) => `${name}: not scheduled yet`,

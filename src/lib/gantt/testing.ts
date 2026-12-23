@@ -36,6 +36,7 @@ export function row(
 		critical: false,
 		floatMin: null,
 		lateEnd: null,
+		baseline: null,
 		textOnly: null,
 		context: false,
 		...over,

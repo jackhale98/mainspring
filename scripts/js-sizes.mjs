@@ -61,8 +61,10 @@ import zlib from 'node:zlib';
  * (Settings in the panel, the details' sections, one table of people); nothing of it is in a first load.
  * Raised from 885,000 to 905,000 (2026-12-23; phase-5.md decision 10): Ask for updates measured 897,435 (the page
  * people answer on, the sheet that asks and reviews, several edits as one); 400 of it is in a first load.
+ * Raised from 905,000 to 915,000 (2026-12-23; phase-5.md decision 10): scenarios and the baseline measured 910,804
+ * (edits per scenario, the switcher, the variance).
  */
-export const TOTAL_CAP = 905_000;
+export const TOTAL_CAP = 915_000;
 export const VISUAL_FIRST_CAP = 360_000;
 export const TEXT_FIRST_CAP = 470_000;
 /**

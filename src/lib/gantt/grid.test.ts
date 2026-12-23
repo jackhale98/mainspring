@@ -4,14 +4,8 @@ import { buildIndex } from '../tjp/index';
 import { inline } from '../tjp/index/testing';
 import { project } from '../schedule/testing';
 import { COLUMN_REM, OTHER_YEAR_REM, SHORT_DATE_REM } from './columns';
-import {
-	gridCells,
-	scenarioChain,
-	sizingOf,
-	spokenText,
-	tableYear,
-	type GridRowInput,
-} from './grid';
+import { gridCells, sizingOf, spokenText, tableYear, type GridRowInput } from './grid';
+import { scenarioChain } from '../schedule/scenarios';
 import type { RowLinkRef } from './row-links';
 import { D, modelOf, row } from './testing';
 

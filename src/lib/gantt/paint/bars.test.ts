@@ -44,6 +44,21 @@ describe('paintBars', () => {
 		expect(fills).toContain(frame.theme.barInk);
 	});
 
+	it('draws where the baseline has a task that moved, also when its own bar is out of sight', () => {
+		const at = { start: 0, end: 10 * D };
+		const m = modelOf([
+			row(0, 5 * D, 15 * D, 'task', { baseline: at }),
+			row(1, 900 * D, 910 * D, 'task', { baseline: at }),
+			row(2, 5 * D, 5 * D, 'milestone', { baseline: { start: 0, end: 0 } }),
+			row(3, 0, 10 * D),
+		]);
+		const { frame, rec } = frameOf(m);
+		paintBars(frame);
+		const t = frame.theme;
+		expect(rec.of('set:fillStyle').filter((c) => c[1] === t.float)).toHaveLength(2);
+		expect(rec.of('set:strokeStyle').filter((c) => c[1] === t.float)).toHaveLength(1);
+	});
+
 	it('never uses shadowBlur, which costs several times the fill: shadows are offset fills', () => {
 		const m = modelOf([
 			row(0, 0, 10 * D, 'task', { critical: true }),
