@@ -547,13 +547,11 @@ for (const scheme of ['light', 'dark'] as const) {
 	});
 }
 
-test('a finger: the targets of the lanes are 44 px, but the 40 px lanes (the Phase 2 row)', async ({
-	page,
-}, info) => {
+test('a finger: the targets of the lanes are 44 px', async ({ page }, info) => {
 	test.skip(!isTouch(info), 'a finger');
 	await LanesRig.openLanes(page, info);
 	const small = (await smallTargets(page)).filter(
-		(t) => !/people-shell|segment|panel|gridcell|button\.person/i.test(t.what),
+		(t) => !/people-shell|segment|panel/i.test(t.what),
 	);
 	expect(small.map((t) => `${t.what} ${t.width}x${t.height}`)).toEqual([]);
 });

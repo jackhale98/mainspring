@@ -4,7 +4,8 @@
  * status date itself, their next leave, and a date as those two write it. Read from the engine's
  * result (ADR-0007): nothing here computes a schedule.
  *
- * - The **status date** is the project's `now`; outside the project's frame it is the project start.
+ * - The **status date** is the project's `now`. A plan can end before it (a finished one without a `now` has
+ *   the clock's) or start after it: nothing is ahead then, or everything is.
  * - The **next leave** is their own (a group: its members'), with what their groups give them: the
  *   plan's global holidays are everyone's and do not count. It is the first that has not ended.
  */
@@ -18,12 +19,20 @@ import { membersOf } from './person';
 
 const zones = createTimeZoneHost();
 
-/** The status date in minutes since the project start (module comment). */
-export function statusMinute(project: ProjectInfo): Minutes {
+export interface StatusPlace {
+	/** In minutes since the project start; the start or the end when it is outside. */
+	readonly at: Minutes;
+	readonly where: 'before' | 'inside' | 'after';
+}
+
+/** Where the status date is in the plan (module comment). */
+export function statusOf(project: ProjectInfo): StatusPlace {
 	const at = (iso: string): number =>
 		Math.round((Date.parse(iso) - Date.parse(project.start)) / 6e4);
 	const now = at(project.now);
-	return now > 0 && now < at(project.end) ? now : 0;
+	const end = at(project.end);
+	if (now < 0) return { at: 0, where: 'before' };
+	return now < end ? { at: now, where: 'inside' } : { at: end, where: 'after' };
 }
 
 /** When their next leave starts, or null (module comment). */
@@ -31,7 +40,7 @@ export function nextLeave(result: ScheduleResult, id: ResourceId): Minutes | nul
 	const scenario = shownScenario(result);
 	const project = result.project;
 	if (!project || scenario === null) return null;
-	const from = statusMinute(project);
+	const { at: from } = statusOf(project);
 	const everyone = mergePairs(project.leaves.map((l) => l.interval));
 	const within = membersOf(result, id);
 	let next: Minutes | null = null;

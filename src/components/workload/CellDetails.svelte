@@ -136,11 +136,15 @@
 	$effect(() => {
 		if (task !== null) chosen = null;
 	});
-	/** What shows under the open task's actions. */
-	let below = $state<'record' | 'why' | null>(null);
+	/** What shows under the open task's actions: for that person and task only, whatever cell is next. */
+	let asked = $state<{ what: 'record' | 'why'; at: string } | null>(null);
+	const here = $derived(`${person?.id ?? i.who} ${open ?? ''}`);
+	const below = $derived(asked?.at === here ? asked.what : null);
+	const ask = (what: 'record' | 'why'): void =>
+		void (asked = below === what ? null : { what, at: here });
 	function toggle(t: DetailTask): void {
 		chosen = open === keyOf(t) ? '' : keyOf(t);
-		below = null;
+		asked = null;
 	}
 
 	let nudged = false;
@@ -164,9 +168,24 @@
 	/** A choice moves the task; the field shows the plan's value again until the plan has changed. */
 	function choose(value: string, t: DetailTask, axis: 'person' | 'period'): false {
 		const n = Number(value);
-		if (value !== '' && !Number.isNaN(n)) onmove(t, axis === 'person' ? { row: n } : { col: n });
+		if (value !== '' && !Number.isNaN(n)) {
+			moving = `${i.row} ${i.col}`;
+			onmove(t, axis === 'person' ? { row: n } : { col: n });
+		}
 		return false;
 	}
+	// The moved task leaves with the field that had the focus: the heading takes it.
+	let moving: string | null = null;
+	$effect(() => {
+		const cell = `${details.info.row} ${details.info.col}`;
+		if (moving !== cell) moving = null;
+		if (moving === null) return;
+		void tick().then(() => {
+			if (document.activeElement !== document.body) return;
+			moving = null;
+			heading?.focus();
+		});
+	});
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -296,8 +315,7 @@
 												type="button"
 												aria-expanded={below === 'record'}
 												data-testid="record-open"
-												onclick={() => (below = below === 'record' ? null : 'record')}
-												>{workStrings.record}</button
+												onclick={() => ask('record')}>{workStrings.record}</button
 											>
 										{/if}
 										<button type="button" onclick={() => onshow(t)}>{D.showInGantt}</button>
@@ -305,7 +323,7 @@
 											type="button"
 											aria-expanded={below === 'why'}
 											data-testid="why-toggle"
-											onclick={() => (below = below === 'why' ? null : 'why')}>{D.whyHere}</button
+											onclick={() => ask('why')}>{D.whyHere}</button
 										>
 									</div>
 									{#if person && below === 'record' && !app.readOnly}
@@ -343,7 +361,7 @@
 			type="button"
 			class="to-person"
 			data-testid="cell-person"
-			onclick={() => app.openPerson(person.id)}>{D.person(person.name)}</button
+			onclick={(e) => app.openPerson(person.id, e.detail === 0)}>{D.person(person.name)}</button
 		>
 	{/if}
 </section>

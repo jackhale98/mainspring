@@ -26,7 +26,7 @@ import { buildLoad } from '../../src/lib/workload/load';
 import { smallContext } from './lib/small-plan';
 import { READY_TIMEOUT_MS, isTouch } from './lib/gantt-rig';
 import { mirrorCells, openHeatmap, resultOf, shape, walkGrid } from './lib/workload-rig';
-import { busyCell, chooseUnit, chooseZoom, pointOf } from './lib/workload-heat';
+import { busyCell, chooseUnit, chooseZoom, pointOf, tapAt } from './lib/workload-heat';
 
 test.setTimeout(READY_TIMEOUT_MS * 2);
 
@@ -238,4 +238,40 @@ test("a group's toggle hides and shows its members", async ({ page }, info) => {
 	expect(Number(await grid.getAttribute('aria-rowcount'))).toBeLessThan(rowCount);
 	await page.getByRole('button', { name: `Expand ${name}` }).click();
 	await expect(grid).toHaveAttribute('aria-rowcount', String(rowCount));
+});
+
+test('a phone: a cell pressed under an open card stays under the finger', async ({
+	page,
+}, info) => {
+	test.skip(!isTouch(info), 'the card in the grid');
+	await openHeatmap(page, info, 'ui-people');
+	await page.setViewportSize({ width: 390, height: 560 });
+	await tapAt(page, info, await pointOf(page, 'ana', 0));
+	const card = page.getByTestId('cell-details');
+	await expect(card).toContainText('Ana');
+	// The rows under the card are one card lower; the next one is pressed where it is now.
+	const next = await pointOf(page, 'ben', 1);
+	await tapAt(page, info, next);
+	await expect(card).toContainText('Ben');
+	await expect
+		.poll(async () => {
+			const row = await page.evaluate(
+				() =>
+					(
+						window as unknown as {
+							__mainspringWorkload: { cell(p: string, c: number): { x: number; y: number } | null };
+						}
+					).__mainspringWorkload.cell('ben', 1)?.y ?? null,
+			);
+			const box = await card.boundingBox();
+			const plot = await page.getByTestId('heat-overlay').evaluate((e) => {
+				const s = e.closest('.scroller') ?? e;
+				return s.getBoundingClientRect().top;
+			});
+			return row !== null && box !== null && row > plot && box.y > row && box.y - row < 60;
+		})
+		.toBe(true);
+	// A second press closes it, and its row stays.
+	await tapAt(page, info, await pointOf(page, 'ben', 1));
+	await expect(card).toHaveCount(0);
 });

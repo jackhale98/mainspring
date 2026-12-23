@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { at, plan } from '../schedule/testing';
 import { resourceResult, withPeople } from '../workload/testing';
-import { dayText, nextLeave, statusMinute } from './upcoming';
+import { dayText, nextLeave, statusOf } from './upcoming';
 
 // The frame is 8 weeks from Monday 2026-01-05; the status date is the second Monday.
 const over = {
@@ -29,13 +29,19 @@ const result = withPeople(
 	[],
 );
 
-describe('statusMinute', () => {
-	it('is the status date inside the frame, else the project start', () => {
+describe('statusOf', () => {
+	it('is the status date, and says when the plan starts after it or ended before it', () => {
 		const project = result.project;
 		if (!project) throw new Error('no project');
-		expect(statusMinute(project)).toBe(at(7, 0));
-		expect(statusMinute({ ...project, now: '2025-12-01T00:00:00Z' })).toBe(0);
-		expect(statusMinute({ ...project, now: '2027-01-01T00:00:00Z' })).toBe(0);
+		expect(statusOf(project)).toEqual({ at: at(7, 0), where: 'inside' });
+		expect(statusOf({ ...project, now: '2025-12-01T00:00:00Z' })).toEqual({
+			at: 0,
+			where: 'before',
+		});
+		expect(statusOf({ ...project, now: '2027-01-01T00:00:00Z' })).toEqual({
+			at: at(56, 0),
+			where: 'after',
+		});
 	});
 });
 
@@ -43,6 +49,12 @@ describe('nextLeave', () => {
 	it('is their first own leave that has not ended: not one past, not a holiday of everyone', () => {
 		expect(nextLeave(result, 'ann')).toBe(at(22, 9));
 		expect(nextLeave(result, 'eli')).toBeNull();
+	});
+	it('is none for a plan that ended before the status date', () => {
+		const project = result.project;
+		if (!project) throw new Error('no project');
+		const ended = { ...result, project: { ...project, now: '2027-01-01T00:00:00Z' } };
+		expect(nextLeave(ended, 'ann')).toBeNull();
 	});
 	it('is a group’s members’ first', () => {
 		expect(nextLeave(result, 'team')).toBe(at(17, 9));

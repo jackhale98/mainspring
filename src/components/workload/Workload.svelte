@@ -254,6 +254,7 @@
 	function select(c: Cell): void {
 		sel = refOf(c);
 		focusRef = sel;
+		rebalance.note = '';
 		// The shared selection (6.7), so the details of T17 and T18 can follow the cell.
 		if (sel.id !== '') app.selection.selectCell(sel.id, c.col, prefs.zoom);
 	}
@@ -395,6 +396,7 @@
 	function openDetails(c: Cell): void {
 		select(c);
 		detailsOpen = true;
+		app.inspector.cellPressed++;
 	}
 
 	// A request to show a person at a time (the health panel's "Open in Workload", a "Why here?"
@@ -431,9 +433,12 @@
 		});
 	});
 
+	/** Where the pressed row was in the plot: it stays there when a card above it goes. */
+	let held: number | null = null;
 	/** A press opens the cell's details; in the grid a second one closes them. */
 	function tap(c: Cell | null): void {
 		if (!c) return;
+		if (c.row !== openRow) held = layout.rowTop(c.row) - scrollTop;
 		const again = detailsOpen && selected?.row === c.row && selected.col === c.col;
 		if (again && place === 'inline') closeDetails();
 		else openDetails(c);
@@ -453,16 +458,21 @@
 		const row = layout.rowTop(openRow);
 		const foot = row + layout.rowHeight + cardH;
 		untrack(() => {
-			if (!scroller || foot <= scrollTop + viewH) return;
-			scroller.scrollTop = Math.min(row, foot - viewH);
+			if (!scroller) return;
+			let top = held === null ? scrollTop : row - Math.max(0, held);
+			held = null;
+			if (foot > top + viewH) top = Math.min(row, foot - viewH);
+			if (top === scrollTop) return;
+			scroller.scrollTop = top;
 			scrollTop = scroller.scrollTop;
 		});
 	});
 
-	// A desktop: the side panel shows them, while this view is on screen. What is selected after the cell
-	// (a person in the bar on the left) has the panel instead.
+	// A desktop: the side panel shows them, while this view is on screen. One pane for as long as they are
+	// open: a new schedule draws in it, and does not take the panel from Settings or Health.
+	const inPanel = $derived(active && details !== null && place === 'panel');
 	$effect(() => {
-		if (!active || !details || place !== 'panel') return;
+		if (!inPanel) return;
 		const pane = { body: cellDetailsPane, close: closeDetails };
 		app.inspector.cell = pane;
 		// The panel takes room, or lies over the plot: the cell stays in view.
@@ -471,13 +481,19 @@
 			if (app.inspector.cell === pane) app.inspector.cell = null;
 		};
 	});
+	// What is selected in a view after the cell (a task or a person in the outline) has the panel instead.
 	$effect(() => {
 		const s = app.selection.current;
-		if (s?.kind === 'resource' && originOf(s) === 'visual') untrack(() => (detailsOpen = false));
+		if (s && s.kind !== 'cell' && s.kind !== 'days' && originOf(s) === 'visual')
+			untrack(() => (detailsOpen = false));
+	});
+	// Its group was closed: the cell does not come back open with it.
+	$effect(() => {
+		if (sel && model && !rowOf.has(sel.id)) untrack(() => (detailsOpen = false));
 	});
 
-	function closeDetails(): void {
-		const inside = !!document.activeElement?.closest('[data-testid="cell-details"]');
+	function closeDetails(refocus = false): void {
+		const inside = refocus || !!document.activeElement?.closest('[data-testid="cell-details"]');
 		detailsOpen = false;
 		nudges.end();
 		if (inside) focusNonce++;
@@ -488,7 +504,9 @@
 		reveal(next);
 		focusNonce++;
 		untrack(rebuildMirror);
-		if (detailsOpen) sel = focusRef;
+		if (!detailsOpen) return;
+		sel = focusRef;
+		rebalance.note = '';
 	}
 
 	function onkey(e: KeyboardEvent, c: Cell): void {
@@ -652,7 +670,7 @@
 			{periods}
 			place={place === 'panel' ? 'panel' : 'card'}
 			note={rebalance.note}
-			onclose={closeDetails}
+			onclose={() => closeDetails()}
 			onperiod={step}
 			onmove={moveTask}
 			onnudge={nudge}
@@ -713,7 +731,7 @@
 							order={phone ? null : order}
 							selectedRow={selected?.row ?? null}
 							ontoggle={(id) => loads.toggleGroup(id)}
-							onperson={(id) => app.openPerson(id)}
+							onperson={(id, focus) => app.openPerson(id, focus)}
 						/>
 					</div>
 					<div class="plot" class:dimmed={model.dimmed} bind:this={plotCell}>

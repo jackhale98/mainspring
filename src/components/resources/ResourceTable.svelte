@@ -333,6 +333,10 @@
 			r.expandable ? R.table.group : null,
 			r.groupName !== null ? R.table.in(r.groupName) : null,
 			r.booked !== null ? R.table.bookedSpoken(hoursText(r.booked)) : null,
+			// A group's `aria-expanded` is about its members; what opened under its name is said here.
+			r.expandable && openShown === r.node.key
+				? R.team.actionsFor(r.node.name ?? r.node.localId)
+				: null,
 		]
 			.filter((x) => x !== null)
 			.join(', ');
@@ -408,7 +412,7 @@
 						aria-posinset={r.node.posinset}
 						aria-setsize={r.node.setsize}
 						aria-rowindex={i + 2}
-						aria-expanded={r.expandable ? r.expanded : undefined}
+						aria-expanded={r.expandable ? r.expanded : phone ? openShown === r.node.key : undefined}
 						aria-selected={selected === r.node.key}
 						onclick={(e) => {
 							if (!phone) return t.select(r.node.key);

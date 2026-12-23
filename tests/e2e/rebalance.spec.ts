@@ -107,14 +107,9 @@ test('W1 from the details: Person is one exact patch; Undo, Redo, and the heatma
 	const was = await bookedOf(page, 'ana', 0);
 	expect(was).toBeGreaterThan(0);
 	const details = await openCell(page, info, 'ana', 0);
-	await (
-		await openTask(details, 'discover.interviews')
-	)
-		.getByRole('combobox')
-		.first()
-		.selectOption({
-			label: 'Ben',
-		});
+	const people = (await openTask(details, 'discover.interviews')).getByRole('combobox').first();
+	if (!isTouch(info)) await people.focus();
+	await people.selectOption({ label: 'Ben' });
 	// Interviews is `allocate ana`, written once: the one id token changes, nothing else.
 	const after = swap(before, INTERVIEWS, INTERVIEWS.replace('allocate ana', 'allocate ben'));
 	await becomes(page, after);
@@ -124,6 +119,8 @@ test('W1 from the details: Person is one exact patch; Undo, Redo, and the heatma
 		['ana', 0],
 		['ben', 0],
 	]);
+	// The task left with the field that had the focus: the cell's heading has it now.
+	if (!isTouch(info)) await expect(details.getByRole('heading', { level: 2 })).toBeFocused();
 	// The engine moved the work: Ana's first week has none of it, Ben's has some.
 	await expect.poll(() => bookedOf(page, 'ana', 0)).toBe(0);
 	expect(await bookedOf(page, 'ben', 0)).toBeGreaterThan(0);

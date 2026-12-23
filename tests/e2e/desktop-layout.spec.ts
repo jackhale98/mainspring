@@ -213,6 +213,42 @@ test.describe('the desktop layout', () => {
 		await expect(panel(page)).toContainText(/\bben\b/);
 	});
 
+	test('an open cell stays out of the way: Settings and Health keep the panel, the outline takes it', async ({
+		page,
+	}) => {
+		await open(page, 'sample=ui-people&mode=visual&view=workload&hooks=workload');
+		await expect(page.getByTestId('heat-cell').first()).toBeAttached({ timeout: READY_TIMEOUT_MS });
+		const at = await pointOf(page, 'ben', 2);
+		const details = panel(page).getByTestId('cell-details');
+		await page.mouse.click(at.x, at.y);
+		await expect(details).toBeVisible();
+		// Closed with its cross, the focus is in the cells again, not lost.
+		await panel(page).getByRole('button', { name: 'Hide details' }).click();
+		await expect(panel(page)).toHaveCount(0);
+		await expect
+			.poll(() =>
+				page.evaluate(() => !!document.activeElement?.closest('[data-testid="heat-grid"]')),
+			)
+			.toBe(true);
+		// A new model (another zoom) does not bring the cell back over Health.
+		await page.mouse.click(at.x, at.y);
+		await panel(page).getByTestId('tab-health').click();
+		await expect(details).toBeHidden();
+		await page.getByRole('radio', { name: 'Month' }).click();
+		await expect(page.getByRole('radio', { name: 'Month' })).toBeChecked();
+		await expect(panel(page).getByTestId('tab-health')).toHaveAttribute('aria-selected', 'true');
+		await expect(details).toBeHidden();
+		await panel(page).getByRole('tab', { name: 'Details' }).click();
+		await expect(details).toBeVisible();
+		// What is chosen in the outline after it is what the panel shows.
+		await page.getByRole('button', { name: 'Outline' }).click();
+		await page
+			.getByRole('treeitem', { name: /Survey/ })
+			.first()
+			.click();
+		await expect(details).toHaveCount(0);
+	});
+
 	test('N waits while a link is made, and leaving the Gantt ends the link', async ({ page }) => {
 		await open(page);
 		await taskRow(page, 2).focus();

@@ -317,6 +317,7 @@
 	function select(c: Cell): void {
 		sel = refOf(c);
 		focusRef = sel;
+		rebalance.note = '';
 		if (sel.id !== '') app.selection.selectCell(sel.id, c.col, prefs.zoom);
 	}
 
@@ -445,10 +446,13 @@
 	// --- Details, taps and keys
 	/** The task of the bar that was pressed. */
 	let tapped = $state<string | null>(null);
+	/** The selection that press made: it does not close the details. */
+	let barSerial = -1;
 	function openDetails(c: Cell): void {
 		tapped = null;
 		select(c);
 		detailsOpen = true;
+		app.inspector.cellPressed++;
 	}
 
 	/** A press opens the period's details, at the task of the bar under it. */
@@ -460,6 +464,7 @@
 			// The task is the shared selection (the Gantt and the text follow it), after the period.
 			app.selection.selectTask(bar.task, 'visual');
 			tapped = bar.task;
+			barSerial = app.selection.serial;
 			if (bar.textOnly) announce(L.textOnlyHint(taskNames.get(bar.task) ?? bar.task));
 		}
 	}
@@ -474,9 +479,10 @@
 	}
 
 	// A desktop: the shared side panel shows them, as the heatmap's (Workload.svelte). What is selected
-	// after the period (a person in the table) has the panel instead.
+	// after the period (a person in the table, a task in the outline) has the panel instead.
+	const inPanel = $derived(active && details !== null && app.inspector.panel);
 	$effect(() => {
-		if (!active || !details || !app.inspector.panel) return;
+		if (!inPanel) return;
 		const pane = { body: cellDetailsPane, close: closeDetails };
 		app.inspector.cell = pane;
 		return () => {
@@ -485,12 +491,17 @@
 	});
 	$effect(() => {
 		const s = app.selection.current;
-		if (app.inspector.panel && s?.kind === 'resource' && originOf(s) === 'visual')
+		if (!app.inspector.panel || app.selection.serial === barSerial) return;
+		if (s && s.kind !== 'cell' && s.kind !== 'days' && originOf(s) === 'visual')
 			untrack(() => (detailsOpen = false));
 	});
+	// Their group was closed: the period does not come back open with it.
+	$effect(() => {
+		if (sel && model && !rowOf.has(sel.id)) untrack(() => (detailsOpen = false));
+	});
 
-	function closeDetails(): void {
-		const inside = !!document.activeElement?.closest('[data-testid="cell-details"]');
+	function closeDetails(refocus = false): void {
+		const inside = refocus || !!document.activeElement?.closest('[data-testid="cell-details"]');
 		detailsOpen = false;
 		// The task of the bar has not the panel after them: closed is closed.
 		if (app.inspector.panel) app.inspector.hide();
@@ -503,7 +514,9 @@
 		reveal(next);
 		focusNonce++;
 		untrack(rebuildMirror);
-		if (detailsOpen) sel = focusRef;
+		if (!detailsOpen) return;
+		sel = focusRef;
+		rebalance.note = '';
 	}
 
 	function onkey(e: KeyboardEvent, c: Cell): void {
@@ -752,7 +765,7 @@
 			place={app.inspector.panel ? 'panel' : 'card'}
 			task={tapped}
 			note={rebalance.note}
-			onclose={closeDetails}
+			onclose={() => closeDetails()}
 			onperiod={step}
 			onmove={moveTask}
 			onnudge={nudge}
@@ -837,7 +850,7 @@
 								order={null}
 								selectedRow={selected?.row ?? null}
 								ontoggle={(id) => loads.toggleGroup(id)}
-								onperson={(id) => app.openPerson(id)}
+								onperson={(id, focus) => app.openPerson(id, focus)}
 							/>
 						{/if}
 					</div>
@@ -975,9 +988,6 @@
 		display: flex;
 		flex-direction: column;
 		background: var(--color-gantt-surface);
-	}
-	.joined {
-		--lane-row-height: 44px;
 	}
 	/* The names' corner stays above them as they scroll. */
 	.corner {

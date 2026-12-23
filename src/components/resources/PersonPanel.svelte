@@ -8,7 +8,7 @@
 <script lang="ts">
 	import { hoursText } from '../../lib/resources/rows';
 	import { bookedTasks } from '../../lib/resources/person';
-	import { dayText, nextLeave, statusMinute } from '../../lib/resources/upcoming';
+	import { dayText, nextLeave, statusOf } from '../../lib/resources/upcoming';
 	import type { Week } from '../../lib/resources/week-load';
 	import type { AppState } from '../../lib/state/app.svelte';
 	import type { OutlineNode } from '../../lib/state/outline';
@@ -20,7 +20,7 @@
 	interface Props {
 		app: AppState;
 		node: OutlineNode;
-		/** Their week from the status date; undefined until it is worked out. */
+		/** Their week of the status date, or the plan's first; undefined until it is worked out, or without one. */
 		week: Week | undefined;
 		/** Removes them: the table's Delete, with its Undo. */
 		onremove: () => void;
@@ -32,9 +32,13 @@
 	const project = $derived(result?.project ?? null);
 	const leave = $derived(result ? nextLeave(result, id) : null);
 	const number = (minutes: number): number => Math.round((minutes / 60) * 100) / 100;
+	const status = $derived(project ? statusOf(project) : null);
 	const facts = $derived([
 		{
-			label: R.team.thisWeek,
+			label:
+				project && status?.where === 'before'
+					? R.team.weekOf(dayText(project, 0))
+					: R.team.thisWeek,
 			value: week ? R.team.hoursOf(number(week.booked), hoursText(week.available)) : R.table.none,
 		},
 		{ label: D.bookedTasks, value: String(bookedTasks(result, id).length) },
@@ -51,10 +55,13 @@
 		if (e.detail === 0) app.inspector.focus();
 		else app.inspector.show();
 	}
-	/** The heatmap at their week of the status date. */
+	/** The heatmap at their week of the status date, or the plan's last. */
 	function workload(): void {
 		app.inspector.hide();
-		app.openInWorkload(id, project ? statusMinute(project) : 0);
+		app.openInWorkload(
+			id,
+			status?.where === 'after' ? Math.max(0, status.at - 1) : (status?.at ?? 0),
+		);
 	}
 </script>
 

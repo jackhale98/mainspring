@@ -3,7 +3,7 @@
  * The lanes' sizes as one object resolved from CSS custom properties (src/styles/tokens.css,
  * `--lane-*`), beside the heatmap's colours (heat-theme.ts) and the Gantt's theme: painters read
  * nothing else, so a token change resizes the lanes with no code change. A lane row is 36 px, the
- * Gantt's row (phase-5.md release 5c; 44 px on a finger, Lanes.svelte), and a bar is 22 px high in it.
+ * Gantt's row (phase-5.md release 5c; 44 px for a finger, tokens.css), and a bar is 22 px high in it.
  */
 import type { BucketKind } from '../workload/types';
 

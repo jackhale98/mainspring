@@ -192,6 +192,7 @@
 		--gantt-handle-grip: 6px;
 		--gantt-knob-size: 8px;
 		--load-row-height: 44px;
+		--lane-row-height: 44px;
 		--load-col-day: 44px;
 		--load-col-week: 44px;
 		--load-col-month: 56px;

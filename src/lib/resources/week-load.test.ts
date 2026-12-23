@@ -47,12 +47,16 @@ describe('teamWeeks', () => {
 		expect(strict?.rows.get('a')?.[1]?.band).toBe('over');
 	});
 
-	it('starts at the project start when the status date is outside, and ends with the project', () => {
-		const w = teamWeeks(make('2027-01-01T00:00:00Z', '2026-01-19T00:00:00Z'), index, {
+	it('starts at the project start when that is after the status date, and ends with the project', () => {
+		const w = teamWeeks(make('2025-01-01T00:00:00Z', '2026-01-19T00:00:00Z'), index, {
 			...DEFAULT_THRESHOLDS,
 		});
 		expect(w?.from).toBe(0);
 		expect(w?.rows.get('a')).toHaveLength(2);
+	});
+
+	it('is null for a plan that ended before the status date', () => {
+		expect(teamWeeks(make('2027-01-01T00:00:00Z'), index, DEFAULT_THRESHOLDS)).toBeNull();
 	});
 
 	it('is null for a plan that did not schedule', () => {

@@ -31,7 +31,7 @@
 		/** The selected cell's row, to tint its name. */
 		selectedRow: number | null;
 		ontoggle: (id: string) => void;
-		onperson: (id: string) => void;
+		onperson: (id: string, focus: boolean) => void;
 	}
 	let {
 		rows,
@@ -79,7 +79,7 @@
 						class="person"
 						tabindex="-1"
 						title={W.details.person(row.name)}
-						onclick={() => onperson(row.id)}
+						onclick={(e) => onperson(row.id, e.detail === 0)}
 					>
 						{#if order}<Avatar
 								person={{ id: row.id, name: row.name, index: order.get(row.id) ?? at }}

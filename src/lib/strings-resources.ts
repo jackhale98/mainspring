@@ -50,6 +50,7 @@ export const resourceStrings = {
 		week: (booked: number, available: string, over: boolean) =>
 			`${booked} of ${available}${over ? ' over' : ''}`,
 		thisWeek: 'This week',
+		weekOf: (day: string) => `Week of ${day}`,
 		hoursOf: (booked: number, available: string) => `${booked} of ${available}`,
 		actionsFor: (name: string) => `Actions for ${name}`,
 		details: 'Details',

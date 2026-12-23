@@ -103,11 +103,13 @@
 			? strings.panels.settings
 			: moved
 				? strings.panels.moved
-				: inspector.link
-					? S.linkTitle
-					: person !== null || (inspector.peopleView && app.selectedTask === null)
-						? S.personTitle
-						: S.taskTitle,
+				: cell !== null
+					? strings.people.view.workload
+					: inspector.link
+						? S.linkTitle
+						: person !== null || (inspector.peopleView && app.selectedTask === null)
+							? S.personTitle
+							: S.taskTitle,
 	);
 	const hide = $derived(
 		settings
@@ -127,9 +129,12 @@
 		inspector.panel = desktop;
 	});
 	// A cell pressed while Health, Settings or the list of what moved has the panel: its details take it.
+	let pressed = untrack(() => app.inspector.cellPressed);
 	$effect(() => {
-		void app.selection.serial;
-		if (cell === null) return;
+		const n = inspector.cellPressed;
+		if (n === pressed) return;
+		pressed = n;
+		if (!desktop) return;
 		untrack(() => {
 			health.hide();
 			app.scenarios.open = false;
@@ -232,7 +237,7 @@
 		health.hide();
 		if (settings) inspector.projectOpen = false;
 		// The view gives the focus back to the cell.
-		if (cell) cell.close();
+		if (cell) cell.close(inside && shown !== null);
 		if (shown) return inspector.hide();
 		if (moved) {
 			app.scenarios.open = false;

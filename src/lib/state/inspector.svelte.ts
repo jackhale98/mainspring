@@ -45,7 +45,8 @@ export interface GanttView {
 /** The details of a workload cell (or a period of the lanes), drawn by the view that has it. */
 export interface CellPane {
 	readonly body: Snippet;
-	close(): void;
+	/** `refocus`: the focus was in the panel around the details, and goes back to the cell. */
+	close(refocus: boolean): void;
 }
 
 export class InspectorState {
@@ -55,6 +56,8 @@ export class InspectorState {
 	panel = $state(false);
 	/** What the side panel shows of the workload: a cell is not a task or a person (CellPane). */
 	cell = $state.raw<CellPane | null>(null);
+	/** Counts the presses that open a cell: its details take the panel from Health and Settings. */
+	cellPressed = $state(0);
 	detent = $state<Detent>('half');
 	projectOpen = $state(false);
 	/** A desktop or a tablet: `projectOpen` is Settings, for the plan and for this browser (ADR-0025 #5). */

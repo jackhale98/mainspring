@@ -1294,11 +1294,12 @@ export class AppState implements AppStorageState {
 		this.peopleGoto = { resource, at, serial: ++this.#gotoSerial };
 	}
 
-	/** Shows a person's details, in the view of the people. */
-	openPerson(resource: ResourceId): void {
+	/** Shows a person's details, in the view of the people; from the keyboard (`focus`) they take the focus. */
+	openPerson(resource: ResourceId, focus: boolean): void {
 		this.shell?.showView?.('resources');
 		this.selection.selectResource(resource, 'visual');
-		this.inspector.show();
+		if (focus) this.inspector.focus();
+		else this.inspector.show();
 	}
 
 	/**

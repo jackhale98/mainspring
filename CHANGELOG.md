@@ -44,6 +44,8 @@ All notable changes to Mainspring are recorded here. The format follows
 - "Compare with" in the top bar's card: pick a baseline or a scenario. The Gantt draws its dates under each bar and says how
   far the task moved, and Variance lists every task that moved, was added or was removed.
 - Fixed: on an iPhone, cards of the board could stay empty and not take a press. A big plan's board also opens faster.
+- People: on a phone each name has a strip of the next weeks' load, and one tap opens this week's hours, the next
+  leave and what can be done. A person's details begin with their hours, tasks and next leave; a booked task opens it.
 - Workload: a cell's details are in the side panel on a desktop, and open under the row on a phone with one tap.
   A task there has its person and week as fields. The thresholds are in the legend.
 - On a desktop, what opened as a sheet at the foot of the window is a compact dialog in the middle, and messages are one low
