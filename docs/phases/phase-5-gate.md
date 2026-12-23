@@ -8,8 +8,9 @@ One gate at the end of the phase; each release goes live by itself. Each release
 | 2. Issues | Live since 2026-12-22 (`f248835`, CI green: 42 passed, 1 skipped); evidence below. Using it live needs the user's GitHub sign-in setup, or a token with the Issues permission |
 | 3. Add to plan | Live since 2026-12-22 (`cf7beb6`, CI green: 42 passed, 1 skipped); evidence below |
 | 4. Tracking | Live since 2026-12-22 (CI green); evidence below |
-| 4d. Desktop layout | Step 1 live since 2026-12-22 (`55babab`, CI green); step 2 evidence below |
-| 4a, 5, 6 | Not started |
+| 4d. Desktop layout | Live: step 1 since 2026-12-22 (`55babab`), step 2 since 2026-12-23 (`5f07cf8`, CI green: 42 passed, 1 skipped); evidence below |
+| 4a. Ask for updates | Built; evidence below |
+| 5, 6 | Not started |
 
 ## Release 1: Board and My work (ADR-0022)
 
@@ -181,6 +182,9 @@ One review before the merge found four things to fix, all fixed with their check
 rows, a panel docked with too little chart beside it (the chart now keeps 540 px: at 1024 px the details still dock), a list a read-only
 tab could not open, and a focus lost when a task's name cannot be edited.
 
+The full run in CI found two more, both fixed: in Split on a small window the open details covered the critical path, zoom and Today;
+and the picker of a dependency was squeezed into the second column, its rows over each other with long names.
+
 The step takes 3,000 bytes off a Text-first load (466,938 bytes gzip; the cap stays 470,000): a link's details and the copy of the
 details' fields load with the details. The whole app is 872,624 bytes (guard 885,000).
 
@@ -207,3 +211,18 @@ Where every control was, and where it is:
 A section or a row of Settings that someone opens stays open for the next task and the next visit, so a setting used often is not a
 press further away than it was. The Work and the Calendar bars keep their order: their first controls (List or Board, the month) name what
 the view shows and are its heading.
+
+## Release 4a: Ask for updates (ADR-0024)
+
+| Done when | Evidence |
+| --- | --- |
+| 1. A link holds one person's tasks, nothing about others, and is under 2,000 characters on every golden plan | `ask.test.ts` on the golden plans; `codec.test.ts` |
+| 2. The page makes no request with the link's data, loads no engine, and works offline once open | `update-page.spec.ts` "answers in one press and in full", which goes offline and lists every request |
+| 3. An accepted reply is one edit and one Undo, also over several files, and changes only tasks that were sent and are ticked | `ask-updates.spec.ts` "goes from the link over the page to the plan"; `review.engine.test.ts` on a plan of three files, with TaskJuggler; `batch.test.ts` |
+| 4. A reply taken in before, an older round and a task whose progress changed since are marked and start unticked | `ask-updates.spec.ts` (the same reply twice); `round.test.ts`; `review.engine.test.ts` |
+| 5. A link that is cut, changed or made up never changes the plan and says what is wrong | `codec.test.ts` (every byte changed, cut anywhere, random text); `ask-updates.spec.ts` "says what is wrong" |
+
+Both specs run on the desktop, Pixel 7 and iPhone 14, with axe on every state. Pictures: `screenshots/phase-5/ask-*` and `update-*`.
+
+Sizes: first loads 355,356 and 468,592 bytes, under their limits (400 bytes for the way in); the page people answer on is its own 31 KB;
+the whole app's guard rose from 885,000 to 905,000 (897,435 measured, decision 10). Two more iPhone jobs in CI keep each near 8 minutes.
