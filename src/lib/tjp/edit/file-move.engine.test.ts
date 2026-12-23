@@ -97,8 +97,6 @@ const sourceless = (r: ScheduleResult): string =>
 const errors = (r: ScheduleResult): string[] =>
 	r.messages.filter((m) => m.level === 'error' || m.level === 'fatal').map((m) => m.id);
 
-const order = (i: SymbolIndex): string => `${[...i.tasks.keys()]} / ${[...i.resources.keys()]}`;
-
 /** What the declarations say of each task and person, inherited values included; no dates. */
 function said(result: ScheduleResult): string {
 	const names = new Map(
@@ -112,12 +110,14 @@ function said(result: ScheduleResult): string {
 				.filter(([k]) => !drop.test(k) && !['source', 'index', 'seq', 'wbs'].includes(k))
 				.map(([k, v]) => [
 					k,
-					// The booked people are listed in the order they are declared in.
+					// The booked people and the recorded work are listed in the order they are declared in.
 					k === 'allocated'
 						? [...(v as string[])].sort()
-						: k === 'scenarios'
-							? Object.fromEntries(Object.entries(v as object).map(([s, x]) => [s, keep(x)]))
-							: v,
+						: k === 'recorded'
+							? (v as object[]).map((x) => JSON.stringify(x)).sort()
+							: k === 'scenarios'
+								? Object.fromEntries(Object.entries(v as object).map(([s, x]) => [s, keep(x)]))
+								: v,
 				]),
 		);
 	const list = (xs: ReadonlyArray<{ id: string }>): object[] =>
@@ -186,10 +186,9 @@ describe.skipIf(!REQUIRED && !fs.existsSync(ENGINE))('moveToFile on the engine',
 					const now = schedule(e, req);
 					const where = `${c.id} ${JSON.stringify(moves)}`;
 					expect(errors(now), where).toEqual(errors(was));
-					if (order(indexOf(req)) === order(indexOf(c.req))) {
-						tally(answers, 'same order');
-						expect(read(now), where).toBe(read(was));
-					} else expect(said(now), where).toBe(said(was));
+					// Not the dates: a block of a group is read later in its new file, though its place in the
+					// tree is the same, and TaskJuggler plans two equally critical tasks in reading order.
+					expect(said(now), where).toBe(said(was));
 				},
 			),
 			{ numRuns: RUNS, ...SEED },

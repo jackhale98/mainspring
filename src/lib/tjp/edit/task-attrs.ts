@@ -9,14 +9,18 @@
  *
  * Sites. A task's own sites are its `attrs` (declaration and supplement bodies, in reading
  * order). An unprefixed site and one prefixed with the top scenario (`plan:effort`) are the same
- * (`lastSite`); sites of other scenarios are never edited.
+ * (`lastSite`); sites of other scenarios are never edited by a plain intent. One with a `scenario`
+ * below the top one edits that scenario's own (task-attrs-scenario.ts).
  *
  * - `setAttr` rewrites the value of the last own site, keeping the written spelling when it
  *   already means the new value (noop `already-set`), else inserts `attr value` into the
  *   declaration body by the 7.2 order, but before the first statement of another scenario that
- *   sets the attribute (for sizing and `milestone`: any sizing or `milestone` statement): a
+ *   sets the attribute (for sizing and `milestone`: any sizing or `milestone` statement; for
+ *   `start`, `end` and `scheduling`: any that sets a date or a direction): a
  *   top-scenario value read later is copied over the other scenario's
  *   (PropertyTreeNode#[]=), and a sizing statement resets the others (setDurationAttribute).
+ *   Where another scenario would still lose its own value it is `reading-order`, and
+ *   `conflicting-attribute` where the plan's value and its own do not go together there.
  * - A statement-level macro call in the task's bodies refuses an edit (`macro-in-body`) unless
  *   it cannot hold the keywords the edit reads (task-attrs-checks.ts `macroInBody`, 5.4).
  * - Sizing (`effort`, `length`, `duration`): TaskJuggler rejects a second sizing criterion of a
@@ -41,19 +45,12 @@
  * `responsible`, and `declareFlag`, do not.
  */
 import type { AttrSite, SourceRange, TaskSymbol } from '../index';
-import { statementHead } from '../tree';
-import { printValue, type TypedValue } from '../values';
+import type { TypedValue } from '../values';
 import type { IntentHandler } from './apply';
 import { dependentsOf, isUnderspecified } from './dep-anchors';
-import { taskState } from './dep-graph';
-import {
-	insertStatement,
-	removeStatements,
-	replaceSpan,
-	replaceValue,
-	statementNode,
-	type Removal,
-} from './layout';
+import { taskState, topScenario } from './dep-graph';
+import { insertStatement } from './layout';
+import { checkChange } from './scenario-reads';
 import {
 	INHERITED,
 	SIZING,
@@ -71,6 +68,8 @@ import {
 } from './task-attrs-checks';
 import { planIdList } from './task-attrs-ids';
 import { planDeclareFlag, planRenameTask } from './task-attrs-names';
+import { planRemoveIn, planSetIn, scenarioOf } from './task-attrs-scenario';
+import { pointOf, printed, removeSites, rewriteSize, rewriteValue } from './task-attrs-text';
 import { timingConflicts, type TimingChange } from './task-attrs-timing';
 import { checkAttrValue, parseAttrValue } from './task-attrs-value';
 import {
@@ -94,6 +93,15 @@ const TIMING_ATTRS: ReadonlySet<string> = new Set([
 	'end',
 	'scheduling',
 ]);
+/** What sets a scenario's dates or direction, which a plain `start`, `end` or `scheduling` sets too. */
+const DIRECTING: ReadonlySet<string> = new Set([
+	'start',
+	'end',
+	'period',
+	'scheduling',
+	'depends',
+	'precedes',
+]);
 const TIMING_READS: ReadonlySet<string> = new Set([
 	...TIMING_ATTRS,
 	'depends',
@@ -112,12 +120,6 @@ const conflict = (sym: TaskSymbol, at: readonly SourceRange[] | null): Refused |
 const inside = (r: SourceRange, o: SourceRange): boolean =>
 	r.file === o.file && o.from <= r.from && r.to <= o.to;
 
-/** Where the last op of an insertion is read, as a point. */
-function pointOf(ops: readonly EditOp[]): SourceRange | null {
-	const last = ops[ops.length - 1];
-	return last ? { file: last.file, from: last.from, to: last.from } : null;
-}
-
 /**
  * Inserts `text` (keyword first) into the declaration body by the 7.2 order, but before the
  * first declaration-body statement of another scenario that sets the same attribute (module
@@ -135,52 +137,15 @@ function insertAttr(
 	const select = { from: text === keyword ? 0 : keyword.length + 1, to: text.length };
 	const ops = insertStatement(file, block, text, { scope: 'task', keyword }, { select });
 	if (isRefused(ops)) return ops;
-	const guard = SIZE_OR_MILESTONE.has(keyword) ? SIZE_OR_MILESTONE : keyword;
+	const guard = SIZE_OR_MILESTONE.has(keyword)
+		? SIZE_OR_MILESTONE
+		: DIRECTING.has(keyword)
+			? DIRECTING
+			: keyword;
 	const first = otherScenarioSites(ctx, sym, guard).find((s) => inside(s.statement, block));
 	const at = pointOf(ops);
 	if (!first || !at || at.from <= first.statement.from) return ops;
 	return insertStatement(file, block, text, { before: first.statement }, { select });
-}
-
-/** Removes sites with their lines, file by file. */
-function removeSites(ctx: EditContext, sites: readonly AttrSite[]): EditOp[] | Refused {
-	const byFile = new Map<string, Removal[]>();
-	for (const s of sites) {
-		const list = byFile.get(s.statement.file) ?? [];
-		list.push({ stmt: s.statement });
-		byFile.set(s.statement.file, list);
-	}
-	const out: EditOp[] = [];
-	for (const [path, list] of byFile) {
-		const file = ctx.ws.files.get(path);
-		if (!file) return refused('unknown-target');
-		out.push(...removeStatements(file, list));
-	}
-	return out;
-}
-
-/** The canonical text of a value, or null when it has none. */
-function printed(v: TypedValue): string | null {
-	const p = printValue(v);
-	return p.ok ? p.value : null;
-}
-
-/** Rewrites a site's value to `v`, checked at the site. */
-function rewriteValue(
-	ctx: EditContext,
-	site: AttrSite,
-	keyword: string,
-	v: TypedValue,
-): IntentPlan {
-	const at = [site.value ?? site.statement];
-	const written = macroWritten([site]);
-	if (written) return written;
-	if (!site.value) return refused('unsupported-form', at);
-	const file = fileOf(ctx, site.value);
-	if (isRefused(file)) return file;
-	const op = replaceValue(file, site.value, v);
-	if ('status' in op) return op;
-	return checkAttrValue(ctx, keyword, v, site.value, at) ?? [op];
 }
 
 /** Inserts `keyword value`, checked where it lands. */
@@ -199,7 +164,10 @@ function insertValue(
 	return checkAttrValue(ctx, keyword, v, pos, at) ?? ops;
 }
 
-/** The plan's ops, unless the change breaks a timing check (task-attrs-timing.ts). */
+/**
+ * The plan's ops, unless the change breaks a timing check (task-attrs-timing.ts), or would change what
+ * another scenario has of its own, or break its checks (scenario-reads.ts).
+ */
 function timed(
 	ctx: EditContext,
 	sym: TaskSymbol,
@@ -207,7 +175,9 @@ function timed(
 	change: (ops: readonly EditOp[]) => TimingChange,
 ): IntentPlan {
 	if (isRefused(plan) || isNoop(plan)) return plan;
-	return conflict(sym, timingConflicts(ctx, sym, change(plan))) ?? plan;
+	const c = change(plan);
+	const broken = TIMING_ATTRS.has(c.attr) ? conflict(sym, timingConflicts(ctx, sym, c)) : null;
+	return broken ?? checkChange(ctx, sym, { ...c, scenario: topScenario(ctx.index) }) ?? plan;
 }
 
 function planSizing(ctx: EditContext, sym: TaskSymbol, attr: string, v: TypedValue): IntentPlan {
@@ -227,21 +197,7 @@ function planSizing(ctx: EditContext, sym: TaskSymbol, attr: string, v: TypedVal
 	if (!last) return timed(ctx, sym, insertValue(ctx, sym, attr, v), change);
 	if (last.keyword === attr) return timed(ctx, sym, rewriteValue(ctx, last, attr, v), change);
 	// Another criterion: rewrite the last statement's keyword and value, drop the other ones.
-	const at = [last.statement];
-	const file = fileOf(ctx, last.statement);
-	if (isRefused(file)) return file;
-	const node = statementNode(file, last.statement);
-	const kw = node && statementHead(node);
-	const value = printed(v);
-	if (!kw || !last.value || value === null) return refused('unsupported-form', at);
-	const text = `${attr} ${value}`;
-	const op = replaceSpan(file, { from: kw.from, to: last.value.to }, text, {
-		select: { from: attr.length + 1, to: text.length },
-	});
-	const others = removeSites(ctx, sizing.slice(0, -1));
-	if (isRefused(others)) return others;
-	const plan = checkAttrValue(ctx, attr, v, last.value, at) ?? [op, ...others];
-	return timed(ctx, sym, plan, change);
+	return timed(ctx, sym, rewriteSize(ctx, sizing, attr, v), change);
 }
 
 /**
@@ -292,6 +248,9 @@ function planSetAttr(ctx: EditContext, intent: IntentOf<'setAttr'>): IntentPlan 
 	const { attr, value } = intent;
 	const blocked = macroInBody(ctx, sym, reads(attr));
 	if (blocked) return blocked;
+	const scenario = scenarioOf(ctx.index, intent.scenario, attr);
+	if (isRefused(scenario)) return scenario;
+	if (scenario !== null) return planSetIn(ctx, sym, scenario, attr, value);
 	if (attr === 'flags' || attr === 'responsible') {
 		return planIdList(ctx, sym, attr, value, insertAttr, removeSites);
 	}
@@ -309,7 +268,6 @@ function planSetAttr(ctx: EditContext, intent: IntentOf<'setAttr'>): IntentPlan 
 		if (bounds) return bounds;
 	}
 	const plan = site ? rewriteValue(ctx, site, attr, v) : insertValue(ctx, sym, attr, v);
-	if (!TIMING_ATTRS.has(attr)) return plan;
 	return timed(ctx, sym, plan, (ops) => ({
 		attr,
 		value: v,
@@ -324,15 +282,21 @@ function planRemoveAttr(ctx: EditContext, intent: IntentOf<'removeAttr'>): Inten
 	const { attr } = intent;
 	const blocked = macroInBody(ctx, sym, reads(attr));
 	if (blocked) return blocked;
+	const scenario = scenarioOf(ctx.index, intent.scenario, attr);
+	if (isRefused(scenario)) return scenario;
+	if (scenario !== null) return planRemoveIn(ctx, sym, scenario, attr);
 	const own = ownSites(ctx, sym, attr);
 	const written = macroWritten(own);
 	if (written) return written;
 	if (own.length > 0) {
 		const lost = SIZE_OR_MILESTONE.has(attr) ? sizeLost(ctx, sym, own) : null;
 		if (lost) return lost;
-		const ops = removeSites(ctx, own);
-		if (!TIMING_ATTRS.has(attr)) return ops;
-		return timed(ctx, sym, ops, () => ({ attr, value: null, at: null, replaces: own }));
+		return timed(ctx, sym, removeSites(ctx, own), () => ({
+			attr,
+			value: null,
+			at: null,
+			replaces: own,
+		}));
 	}
 	const up = INHERITED.has(attr) ? inheritedSites(ctx, sym, attr) : [];
 	return up.length > 0 ? refused('inherited', ranges(up)) : noop('not-present');

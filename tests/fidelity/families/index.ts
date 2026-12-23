@@ -19,6 +19,7 @@ import { leaveClearFamily } from './leave-clear';
 import { projectFamily } from './project';
 import { renameFamily } from './rename';
 import { resourcesFamily } from './resources';
+import { scenarioFamily } from './scenario';
 import { taskTreeFamily } from './task-tree';
 import type { Family } from './types';
 
@@ -39,6 +40,7 @@ export const FAMILIES: readonly Family[] = [
 	fileMoveFamily,
 	customFamily,
 	bookingFamily,
+	scenarioFamily,
 ];
 
 /** The 7.1 intents whose edit code has not merged: listed as skipped, not enforced. */

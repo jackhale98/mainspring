@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // setAttr and removeAttr (phase-1.md 7.1 rows 1 to 5 and `removeAttr`, 15.20). A value is rewritten in
-// its last own unprefixed site, or inserted at its rank; milestone and removals delete statements.
+// its last own unprefixed site, or inserted at its rank; milestone and removals delete statements. Those in
+// another scenario are in scenario.ts. Over 400 lines: the cases and what is expected of them share
+// one table of values.
 import type { AttrValue, EditIntent, IntentOf, TaskAttr } from '../../../src/lib/tjp/edit/types';
 import {
 	effectiveIds,
@@ -17,6 +19,7 @@ import {
 	type TaskF,
 } from '../gen/facts';
 import type { Rng } from '../gen/rng';
+import { inScenario, scenarioExpect, scenarioRegion } from './scenario';
 import type { Aim, Drawn, Family, Region } from './types';
 import {
 	allocated,
@@ -75,8 +78,21 @@ export function insertZones(
 	return zones;
 }
 
+/** What sets a scenario's dates or direction, which a plain one of them sets too. */
+const DIRECTING: readonly string[] = [
+	'start',
+	'end',
+	'period',
+	'scheduling',
+	'depends',
+	'precedes',
+];
 const kindsOf = (attr: TaskAttr): readonly string[] =>
-	isSizing(attr) || attr === 'milestone' ? [...SIZING, 'milestone'] : [attr];
+	isSizing(attr) || attr === 'milestone'
+		? [...SIZING, 'milestone']
+		: DIRECTING.includes(attr)
+			? DIRECTING
+			: [attr];
 
 const NOTES = ['"rough estimate"', '"it\'s fine"', '"see the spec"', '"needs a review"'];
 
@@ -320,9 +336,12 @@ export const attrFamily: Family = {
 	name: 'attr',
 	types: ['setAttr', 'removeAttr'],
 	draw(type, f, sem, rng, aim) {
-		return type === 'setAttr' ? drawSet(f, sem, rng, aim) : drawRemove(f, sem, rng, aim);
+		const plain = type === 'setAttr' ? drawSet(f, sem, rng, aim) : drawRemove(f, sem, rng, aim);
+		return inScenario(plain, f, rng);
 	},
 	region(intent: EditIntent, f: Facts): Region {
+		if ((intent.type === 'setAttr' || intent.type === 'removeAttr') && intent.scenario)
+			return scenarioRegion(intent, intent.scenario, f);
 		if (intent.type === 'setAttr') {
 			const t = task(f, intent.task);
 			const a = intent.attr;
@@ -348,6 +367,8 @@ export const attrFamily: Family = {
 		return [];
 	},
 	expect(sem, f, intent): Sem {
+		if ((intent.type === 'setAttr' || intent.type === 'removeAttr') && intent.scenario)
+			return scenarioExpect(sem, intent, intent.scenario);
 		const out = structuredClone(sem);
 		if (intent.type === 'setAttr') {
 			const ts = out.tasks.find((t) => t.id === intent.task);

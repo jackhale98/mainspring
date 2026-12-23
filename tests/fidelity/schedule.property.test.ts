@@ -3,7 +3,8 @@
 // the old and the new text (the built public/engine bundle, booted once in Node by bootNodeEngine, so
 // no native Ruby is involved). For every edit, `ok` must not go from true to false and no new error or
 // fatal message id may appear (a multiset of level and id, ignoring lines). For renameTask and
-// formatFile the results must be equal apart from names, source lines and timings. A generated plan
+// formatFile the results must be equal apart from names, source lines and timings, and an edit in another
+// scenario, or that adds one, leaves the top scenario's as they were. A generated plan
 // is valid by construction, so its old schedule must be clean and nothing is tolerated; for corpus
 // plans the errors that depend on the computed schedule (15.19) are counted, not failed.
 import fs from 'node:fs';
@@ -60,6 +61,13 @@ function newErrors(before: ScheduleResult, after: ScheduleResult): string[] {
 	const b = errorsOf(before);
 	return [...errorsOf(after)].filter(([k, n]) => n > (b.get(k) ?? 0)).map(([k]) => k);
 }
+
+/** The dates, the people and the booked time of every task in one scenario. */
+const inTop = (r: ScheduleResult, id: string): string =>
+	JSON.stringify([
+		r.tasks.map((t) => [t.id, t.scenarios[id]]),
+		r.bookings.filter((b) => b.scenario === id),
+	]);
 
 let engine: Engine;
 let revision = 0;
@@ -131,6 +139,12 @@ function checkP4(c: Case, o: Outcome): string[] {
 	else if (added.length > 0) {
 		stats.newErrors += added.length;
 		bad.push(`new error ids: ${added.join(', ')}`);
+	}
+	// What an edit says about one scenario, or adds as one, leaves the baseline alone.
+	const scoped = (intent.type === 'setAttr' || intent.type === 'removeAttr') && intent.scenario;
+	if (scoped || intent.type === 'addScenario') {
+		const top = before.project?.scenarios[0]?.id ?? 'plan';
+		if (inTop(before, top) !== inTop(after, top)) bad.push(`the schedule of ${top} changed`);
 	}
 	if (
 		intent.type === 'renameTask' ||

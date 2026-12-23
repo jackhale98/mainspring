@@ -63,7 +63,9 @@ function trackingOf(ws: WorkspaceSnapshot, index: SymbolIndex): string | null {
 	const at = trackingSite(index)?.value;
 	const text = at && ws.files.get(at.file)?.text.sliceString(at.from, at.to);
 	const id = text ? (/^\w+/.exec(text)?.[0] ?? null) : null;
-	return id !== null && index.scenarios.some((s) => s.id === id) ? id : null;
+	// Without a `scenario` statement there is the top one alone.
+	const known = id === topScenario(index) || index.scenarios.some((s) => s.id === id);
+	return id !== null && known ? id : null;
 }
 
 /**
@@ -98,6 +100,16 @@ function inherits(ws: WorkspaceSnapshot, index: SymbolIndex, id: string): boolea
 		scenarioChain(index, id).slice(1).includes(tracking)
 	);
 }
+
+/** The `trackingscenario` whose scenario the text does not say (a macro names it), or null. */
+export const unreadTracking = ({ ws, index }: EditContext): SourceRange | null =>
+	trackingOf(ws, index) === null ? (trackingSite(index)?.statement ?? null) : null;
+
+/** Whether a new scenario below `parent` would take its bookings from the tracking scenario. */
+export const takesWork = ({ ws, index }: EditContext, parent: string): boolean => {
+	const tracking = trackingOf(ws, index);
+	return tracking !== null && scenarioChain(index, parent).includes(tracking);
+};
 
 /** The scenarios a booking of `id` counts in: its own, and those that inherit it. */
 export function scenariosOf({ ws, index }: EditContext, id: string): string[] {

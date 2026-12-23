@@ -67,13 +67,11 @@ interface Extend {
 
 const isMacro = (n: SyntaxNode | null | undefined): boolean => !!n && MACRO_TOKENS.has(n.name);
 
-/** The `extend` statements of the header, and the macro calls that may declare more. */
-function readHeader(
+/** The header's own body, last, and the files included in it. */
+export function headerBodies(
 	ctx: EditContext,
 	block: SourceRange,
-): { extend: Extend[]; calls: SourceRange[] } | Refused {
-	const extend: Extend[] = [];
-	const calls: SourceRange[] = [];
+): Array<{ file: TjpFile; body: SyntaxNode }> | Refused {
 	const bodies: Array<{ file: TjpFile; body: SyntaxNode }> = [];
 	const main = fileOf(ctx, block);
 	if (isRefused(main)) return main;
@@ -84,6 +82,32 @@ function readHeader(
 		if (file?.top === 'project') bodies.push({ file, body: file.tree.topNode });
 	}
 	if (body) bodies.push({ file: main, body });
+	return bodies;
+}
+
+/** `text-only` at the includes in the header whose file is not known: it may declare anything. */
+export function unreadIncludes(ctx: EditContext): Refused | null {
+	const unread = ctx.ws.includes.edges.filter(
+		(e) => e.top === 'project' && (e.problem === 'macro-path' || e.problem === 'no-name'),
+	);
+	return unread.length > 0
+		? refused(
+				'text-only',
+				unread.map((e) => e.site),
+				{ textOnly: 'macro-call' },
+			)
+		: null;
+}
+
+/** The `extend` statements of the header, and the macro calls that may declare more. */
+function readHeader(
+	ctx: EditContext,
+	block: SourceRange,
+): { extend: Extend[]; calls: SourceRange[] } | Refused {
+	const extend: Extend[] = [];
+	const calls: SourceRange[] = [];
+	const bodies = headerBodies(ctx, block);
+	if (isRefused(bodies)) return bodies;
 	const call = (file: TjpFile, s: SyntaxNode): boolean => {
 		if (s.name !== 'MacroCallStatement' || isRecoveryStatement(s)) return false;
 		calls.push({ file: file.path, from: s.from, to: s.to });
@@ -129,16 +153,8 @@ export function declareCustom(
 	}
 	const header = readHeader(ctx, p.decl.block);
 	if (isRefused(header)) return header;
-	// An include in the header whose file is not known may declare them.
-	const unread = ctx.ws.includes.edges.filter(
-		(e) => e.top === 'project' && (e.problem === 'macro-path' || e.problem === 'no-name'),
-	);
-	if (unread.length > 0)
-		return refused(
-			'text-only',
-			unread.map((e) => e.site),
-			{ textOnly: 'macro-call' },
-		);
+	const unread = unreadIncludes(ctx);
+	if (unread) return unread;
 	const words = [...DECLARING, ...decls.map((d) => d.id)];
 	const hidden = checkBodyMacros(ctx.ws, ctx.index, { bodyMacroCalls: header.calls }, words);
 	if (hidden) return hidden;

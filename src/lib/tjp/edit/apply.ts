@@ -42,6 +42,7 @@ import { ALLOCATION_HANDLERS } from './allocation';
 import { WORKING_HOURS_HANDLERS } from './calendar';
 import { LEAVE_HANDLERS } from './calendar-leaves';
 import { CUSTOM_ATTR_HANDLERS } from './custom-attr';
+import { topScenario } from './dep-graph';
 import { DEPENDENCY_HANDLERS } from './deps';
 import { FILE_MOVE_HANDLERS } from './file-move';
 import { GAP_TASK_HANDLERS } from './gap-task';
@@ -131,14 +132,23 @@ export function newEditId(): string {
 	return `tjp-${session}-${seq.toString(36)}`;
 }
 
+/** A plain intent for one that names the top scenario: it is the same edit, and has the same label. */
+const plain = (index: SymbolIndex, i: EditIntent): EditIntent => {
+	if ((i.type !== 'setAttr' && i.type !== 'removeAttr') || i.scenario !== topScenario(index))
+		return i;
+	const { scenario: _top, ...rest } = i;
+	return rest;
+};
+
 /** Runs an intent: its handler, the refusal pipeline, then `buildEdit`. */
 export function applyIntent(
 	ws: WorkspaceSnapshot,
 	index: SymbolIndex,
-	intent: EditIntent,
+	asked: EditIntent,
 	opts: EditOptions = {},
 	handlers: IntentHandlers = HANDLERS,
 ): EditResult {
+	const intent = plain(index, asked);
 	if (intent.type === 'format') return formatFile(ws, intent.file, opts);
 	if (intent.type === 'batch') {
 		if (!handlers.batch) throw new Error('no edit handler for intent batch');

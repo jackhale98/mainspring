@@ -113,6 +113,7 @@ describe('the families', () => {
 			'setCustomAttr',
 			'addBooking',
 			'removeBooking',
+			'addScenario',
 			'format',
 		];
 		const known = new Set<string>([...ENFORCED, ...PENDING.map((p) => p.type)]);

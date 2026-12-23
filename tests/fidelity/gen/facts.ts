@@ -93,6 +93,12 @@ export interface ProjF extends TaskF {
 	readonly frameAt: { readonly start: Rg; readonly end: Rg } | null;
 }
 
+export interface ScenarioF {
+	readonly id: string;
+	readonly parent: string | null;
+	readonly range: Rg;
+}
+
 export interface Facts {
 	readonly entry: string;
 	readonly texts: Readonly<Record<string, string>>;
@@ -108,6 +114,8 @@ export interface Facts {
 	/** Dates may be written without regard to a time zone (a generated plan runs in UTC). */
 	readonly frameDates: boolean;
 	readonly flagDecls: readonly StmtF[];
+	/** The declared scenarios, the top one first, each with its statement. */
+	readonly scenarios: readonly ScenarioF[];
 	/** The statements at file level, per file. */
 	readonly topElems: Readonly<Record<string, readonly Elem[]>>;
 	/** Macro bodies and calls: no edit may change text inside them. */

@@ -57,6 +57,10 @@ function merge(p: Plan, base: Texts, ours: Texts, theirs: Texts): WorkspaceMerge
 	return mergeWorkspace(filesOf(base), filesOf(ours), filesOf(theirs), contextOf(p.entry, ours));
 }
 
+/** The key a conflict names the attribute of `i` by: with its scenario, which hints.ts writes before it. */
+const keyOf = (i: { attr: string; scenario?: string | null }): string =>
+	i.scenario ? `${i.scenario}:${i.attr}` : i.attr;
+
 const plain = (m: WorkspaceMerge): Record<string, string> => Object.fromEntries(m.files);
 
 /** Syntax issues per file, parsed in the context ours' include graph gives it. */
@@ -345,7 +349,7 @@ describe('merge properties (13.1)', { timeout: 300_000 }, () => {
 						c.subject.kind === 'attribute' ? c.subject.attr : null,
 					]),
 					why,
-				).toEqual([['attribute', i.attr]]);
+				).toEqual([['attribute', keyOf(i)]]);
 				expect(Object.fromEntries(resolveAll(m, 'ours')), why).toEqual(a.files);
 				expect(Object.fromEntries(resolveAll(m, 'theirs')), why).toEqual(expected?.files);
 				checked++;
@@ -407,7 +411,7 @@ describe('merge properties (13.1)', { timeout: 300_000 }, () => {
 				if (!b2) return;
 				const moved = merge(p, p.files, a.files, b2.files);
 				const attr = (x: WorkspaceMerge): MergeConflict | undefined =>
-					x.conflicts.find((c) => c.subject.kind === 'attribute' && c.subject.attr === i.attr);
+					x.conflicts.find((c) => c.subject.kind === 'attribute' && c.subject.attr === keyOf(i));
 				expect(attr(moved)?.theirs).toContain('29d');
 				expect(attr(moved)?.id).not.toBe(attr(m)?.id);
 				checked++;

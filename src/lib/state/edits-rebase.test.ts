@@ -4,8 +4,10 @@
 // child list, the shown indexes the dispatcher keeps, and `prepare` running them on a gesture's
 // first call only.
 import { describe, expect, it } from 'vitest';
-import type { EditIntent, IntentOf, SourceRange } from '../tjp/edit/types';
+import { applyIntent } from '../tjp/edit/apply';
 import '../tjp/edit/bookings';
+import { setupWorkspace } from '../tjp/edit/testing';
+import type { EditIntent, IntentOf, SourceRange } from '../tjp/edit/types';
 import type { SymbolIndex } from '../tjp/index';
 import { changesIds, ID_CHANGES, prepare } from './edits-plan';
 import { KEEP, Kept, rebase, rebaser, subjectsOf } from './edits-rebase';
@@ -217,6 +219,29 @@ describe('subject ids', () => {
 		w.history.redo();
 		w.history.redo();
 		expect(rebase(effort('a'), w.base(v))).toBeNull();
+	});
+
+	it('keeps the scenario of an edit, and one gone since is refused when the edit is made', () => {
+		const top = 'project p "P" 2026-01-05 +3m { scenario plan "Plan" { scenario actual "A" } }\n';
+		const w = world(`${top}task a "A" { duration 1d }\n`);
+		const v0 = w.version();
+		const set: EditIntent = {
+			type: 'setAttr',
+			task: 'a',
+			attr: 'duration',
+			value: '2d',
+			scenario: 'actual',
+		};
+		const add: EditIntent = { type: 'addScenario', id: 'late', name: 'Late', parent: 'actual' };
+		w.type(0, 0, '# x\n');
+		for (const i of [set, add]) expect(rebase(i, w.base(v0))).toEqual(i);
+		const gone = ' { scenario actual "A" }';
+		const at = w.text().indexOf(gone);
+		w.type(at, at + gone.length, '');
+		const now = rebase(set, w.base(v0));
+		expect(now).toEqual(set);
+		const s = setupWorkspace(w.ws);
+		expect(applyIntent(s.snap, s.index, set)).toMatchObject({ reason: 'unknown-target' });
 	});
 
 	it('passes a same-parent reorder followed by setAttr', () => {
@@ -458,7 +483,7 @@ describe('what can change ids', () => {
 		]);
 		const types = Object.keys(ID_CHANGES);
 		// Every EditIntent type and `text` (the table's type checks that none is missing).
-		expect(types).toHaveLength(37);
+		expect(types).toHaveLength(38);
 		for (const type of types) {
 			const plain = type === 'moveTask' || type === 'renameTask' ? false : ids.has(type);
 			const i = type === 'moveTask' ? { type, task: 'g.x', parent: 'g' } : { type };

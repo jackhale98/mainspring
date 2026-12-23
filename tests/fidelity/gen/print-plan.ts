@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Prints a whole MPlan: the entry file's header, macros, flags, resources and includes around the tasks
 // that printer.ts writes, and collects the oracle's facts (see printer.ts).
-import type { BodyF, Elem, Facts, ItemF, ProjF, StmtF, TaskF } from './facts';
+import type { BodyF, Elem, Facts, ItemF, ProjF, ScenarioF, StmtF, TaskF } from './facts';
 import { type MPlan, type MRes, preOrder } from './model';
 import { Buf, Printer } from './printer';
 import type { Rng } from './rng';
@@ -38,6 +38,7 @@ export function printPlan(plan: MPlan, rng: Rng): Printed {
 	const endAt = p.rg(entry, efrom, entry.pos);
 	const pstmts: StmtF[] = [];
 	let pbody: BodyF | null = null;
+	const scenarios: ScenarioF[] = [];
 	if (plan.projectStmts.length > 0 || plan.scenarios) {
 		entry.put(' {');
 		const body = { file: entry.path, open: entry.pos, close: 0, elems: [] as Elem[] };
@@ -46,7 +47,13 @@ export function printPlan(plan: MPlan, rng: Rng): Printed {
 		for (const st of plan.projectStmts) pstmts.push(p.stmt(entry, 1, st, null, body, 'decl'));
 		if (plan.scenarios) {
 			const sf = entry.pos + plan.indent.length;
-			entry.put(`${plan.indent}scenario plan "Plan" { scenario late "Late" }${eol}`);
+			const late = 'scenario late "Late"';
+			entry.put(`${plan.indent}scenario plan "Plan" { ${late} }${eol}`);
+			const lf = entry.pos - eol.length - 2 - late.length;
+			scenarios.push(
+				{ id: 'plan', parent: null, range: p.rg(entry, sf, entry.pos - eol.length) },
+				{ id: 'late', parent: 'plan', range: p.rg(entry, lf, lf + late.length) },
+			);
 			body.elems.push({ kind: 'stmt', key: null, from: sf, to: entry.pos - eol.length, start: sf });
 		}
 		body.close = entry.pos;
@@ -161,6 +168,7 @@ export function printPlan(plan: MPlan, rng: Rng): Printed {
 		globalLeaves: p.globalLeaves,
 		frameDates: true,
 		flagDecls: p.flagDecls,
+		scenarios,
 		topElems,
 		macroRanges: p.macroRanges,
 		noTouch: p.noTouch,

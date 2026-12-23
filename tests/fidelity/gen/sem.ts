@@ -43,6 +43,8 @@ export interface Sem {
 	resources: ResSem[];
 	project: ProjSem | null;
 	flags: string[];
+	/** `id<parent` for every scenario, `id<` for a top one. */
+	scenarios: string[];
 	/** `succ<-pred|scenario|gap` for every item of every own `depends` and `precedes`. */
 	deps: string[];
 	/** Normalised file-level leave items. */
@@ -180,6 +182,7 @@ export function semOf(f: Facts): Sem {
 				}
 			: null,
 		flags: [...new Set(flags)].sort(),
+		scenarios: f.scenarios.map((s) => `${s.id}<${s.parent ?? ''}`),
 		deps: deps.sort(),
 		leaves: leavesOf(f.globalLeaves),
 	};
@@ -195,6 +198,7 @@ export function canonSem(s: Sem): Sem {
 		resources: s.resources.map((r) => ({ ...r, attrs: sort(r.attrs) })),
 		project: s.project ? { ...s.project, attrs: sort(s.project.attrs) } : null,
 		flags: [...s.flags].sort(),
+		scenarios: [...s.scenarios].sort(),
 		deps: [...s.deps].sort(),
 	};
 }

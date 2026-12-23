@@ -21,9 +21,12 @@
  * - `booking_forward_only`, `alap_booking`: an ALAP task may have bookings only when scheduled.
  * - `not_scheduled` (dep-anchors.ts `isUnanchored`): an ASAP task a `precedes` names needs its own
  *   `start` or a `depends`, an ALAP task a `depends` names its own `end` or a `precedes`.
+ * - `onstart_wrong_direction`, `onend_wrong_direction`: a task that depends on another's start must be
+ *   ASAP, one that precedes another's end ALAP (TaskScenario.rb:391).
  *
  * `timingConflicts` compares the task before and after a change and returns the sites of the
- * first check that only the change breaks.
+ * first check that only the change breaks, in the top scenario. scenario-reads.ts asks the same
+ * `timingChecks` for the others.
  */
 import { compareParseOrder } from '../../workspace/include-order';
 import type { AttrSite, DependencySite, SourceRange, TaskSymbol } from '../index';
@@ -38,6 +41,7 @@ import {
 	type AncestorStep,
 } from './task-attrs-checks';
 import { readBefore } from './task-attrs-value';
+import { scenarioChain } from './bookings-direction';
 import { isUnanchored, namedBy } from './dep-anchors';
 import type { EditContext } from './types';
 
@@ -117,7 +121,7 @@ function inherited(ctx: EditContext, steps: readonly AncestorStep[], i = 0): Inh
 }
 
 /** The task's timing state, before a change or after it. */
-interface State {
+export interface State {
 	readonly forward: boolean;
 	readonly ownScheduled: boolean;
 	readonly scheduled: boolean;
@@ -171,13 +175,16 @@ function target(ctx: EditContext, d: DependencySite): 'onstart' | 'onend' | null
 	return /\bonend\b/.test(text) ? 'onend' : null;
 }
 
-/** Dependencies other tasks' statements give the task: [start, end]. */
-function foreignDeps(ctx: EditContext, sym: TaskSymbol): [boolean, boolean] {
-	const top = topOf(ctx);
+/** Dependencies other tasks' statements give the task in the scenario `chain` starts with: [start, end]. */
+function foreignDeps(
+	ctx: EditContext,
+	sym: TaskSymbol,
+	chain: readonly (string | null)[],
+): [boolean, boolean] {
 	let start = false;
 	let end = false;
 	for (const d of ctx.index.dependencies) {
-		if (d.scenario !== null && d.scenario !== top) continue;
+		if (d.scenario !== null && !chain.includes(d.scenario)) continue;
 		if (d.form === 'precedes' && d.succ === sym.id) {
 			if (target(ctx, d) === 'onend') end = true;
 			else start = true;
@@ -189,41 +196,54 @@ function foreignDeps(ctx: EditContext, sym: TaskSymbol): [boolean, boolean] {
 	return [start, end];
 }
 
-type Check = (s: State) => boolean;
-
-/** The timing checks (module comment), each with the sites a refusal points at. */
-function checks(
+/** Whether the task, or a group it is in, has a `depends … { onstart }` and a `precedes … { onend }`. */
+function onEdge(
 	ctx: EditContext,
 	sym: TaskSymbol,
-): ReadonlyArray<readonly [Check, () => SourceRange[]]> {
-	const [fStart, fEnd] = foreignDeps(ctx, sym);
+	chain: readonly (string | null)[],
+): [boolean, boolean] {
+	const ids = new Set([sym.id, ...ancestorSteps(ctx, sym).map((s) => s.task.id)]);
+	const own = ctx.index.dependencies.filter((d) => {
+		const id = d.form === 'depends' ? d.succ : d.pred;
+		return id !== null && ids.has(id) && (d.scenario === null || chain.includes(d.scenario));
+	});
+	const has = (form: string, at: string): boolean =>
+		own.some((d) => d.form === form && target(ctx, d) === at);
+	return [has('depends', 'onstart'), has('precedes', 'onend')];
+}
+
+type Check = (s: State) => boolean;
+
+/** The timing checks (module comment) in `scenario`; null: the top one. */
+export function timingChecks(
+	ctx: EditContext,
+	sym: TaskSymbol,
+	scenario: string | null,
+	booked: boolean,
+): [overspecified: Check, milestone: Check, bookings: Check, unanchored: Check, onEdge: Check] {
+	const chain = scenario === null ? [topOf(ctx)] : scenarioChain(ctx.index, scenario);
+	const [fStart, fEnd] = foreignDeps(ctx, sym, chain);
 	const startDeps = (s: State): boolean => s.depends || fStart;
 	const endDeps = (s: State): boolean => s.precedes || fEnd;
-	const timingSites = (): SourceRange[] => ranges(ownSites(ctx, sym, TIMING));
-	const bookings = bookingsOf(ctx, sym);
+	const [onStart, onEnd] = onEdge(ctx, sym, chain);
 	const child = sym.parent !== null;
 	const named = namedBy(ctx.ws, ctx.index, sym.id);
 	return [
-		[
-			(s) =>
-				!s.milestone &&
-				s.sizing &&
-				!s.ownScheduled &&
-				((s.start && s.end) ||
-					(startDeps(s) && s.forward && s.end) ||
-					(endDeps(s) && !s.forward && s.start)),
-			timingSites,
-		],
-		[
-			(s) =>
-				s.milestone &&
-				((s.start && !s.end && !s.forward && (child || s.precedes)) ||
-					(s.end && !s.start && s.forward && !startDeps(s))),
-			timingSites,
-		],
-		[(s) => bookings.length > 0 && !s.forward && !s.scheduled, () => bookings],
+		(s) =>
+			!s.milestone &&
+			s.sizing &&
+			!s.ownScheduled &&
+			((s.start && s.end) ||
+				(startDeps(s) && s.forward && s.end) ||
+				(endDeps(s) && !s.forward && s.start)),
+		(s) =>
+			s.milestone &&
+			((s.start && !s.end && !s.forward && (child || s.precedes)) ||
+				(s.end && !s.start && s.forward && !startDeps(s))),
+		(s) => booked && !s.forward && !s.scheduled,
 		// A dependency chain that waits on the side the task would compute from (not_scheduled).
-		[(s) => isUnanchored(s, named), timingSites],
+		(s) => isUnanchored(s, named),
+		(s) => (onStart && !s.forward) || (onEnd && s.forward),
 	];
 }
 
@@ -235,6 +255,9 @@ export function timingConflicts(
 ): SourceRange[] | null {
 	const before = stateOf(ctx, sym, null);
 	const after = stateOf(ctx, sym, change);
-	for (const [bad, at] of checks(ctx, sym)) if (!bad(before) && bad(after)) return at();
-	return null;
+	const bookings = bookingsOf(ctx, sym);
+	const checks = timingChecks(ctx, sym, null, bookings.length > 0);
+	const broken = checks.findIndex((bad) => !bad(before) && bad(after));
+	if (broken < 0) return null;
+	return broken === 2 ? bookings : ranges(ownSites(ctx, sym, TIMING));
 }

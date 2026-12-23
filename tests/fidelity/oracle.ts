@@ -391,6 +391,11 @@ export function factsFromIndex(snap: WorkspaceSnapshot, index: SymbolIndex): Fac
 		globalLeaves: globalLeavesRaw.map(fix),
 		frameDates: false,
 		flagDecls: flagDecls.map(fix),
+		scenarios: index.scenarios.map((s) => ({
+			id: s.id,
+			parent: s.parent,
+			range: rgOf(s.statement),
+		})),
 		topElems,
 		macroRanges,
 		noTouch,

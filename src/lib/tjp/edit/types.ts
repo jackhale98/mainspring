@@ -21,8 +21,8 @@
  * `reading-order`.
  *
  * Phase 5 (phase-5.md 5.4) adds `setCustomAttr`, `addTask`'s `people` and `custom`, `EditOp.opaque`,
- * and the refusals `undeclared-attribute` and `declared-otherwise`; and `addBooking`, `removeBooking`
- * with the refusals from `inherits-bookings` on (bookings-checks.ts).
+ * the refusals `undeclared-attribute` and `declared-otherwise`; `addBooking`, `removeBooking`, the refusals
+ * from `inherits-bookings` on (bookings-checks.ts); `scenario`, `addScenario` and `not-in-scenario`.
  */
 import type { ChangeSet } from '@codemirror/state';
 import type { WorkspaceEdit, WorkspaceSnapshot } from '../../workspace/workspace';
@@ -98,8 +98,14 @@ export interface LeaveRef {
 }
 
 export type EditIntent =
-	| { type: 'setAttr'; task: TaskId; attr: TaskAttr; value: AttrValue }
-	| { type: 'removeAttr'; task: TaskId; attr: TaskAttr }
+	/** `scenario`: one below the top one, for sizes, dates, complete and priority (task-attrs-scenario.ts). */
+	| { type: 'setAttr'; task: TaskId; attr: TaskAttr; value: AttrValue; scenario?: string }
+	| { type: 'removeAttr'; task: TaskId; attr: TaskAttr; scenario?: string }
+	/**
+	 * Declares a scenario in the project header, below `parent` (scenarios.ts). `top`: the name of the
+	 * plan's own one, where the header declares none yet; "Plan" without it.
+	 */
+	| { type: 'addScenario'; id: string; name: string; parent: string; top?: string }
 	/**
 	 * `id`: also set the task's local id, in the same edit (polish item 15; task-rename-id.ts says
 	 * when that is allowed and `followingId` gives the id that follows the name).
@@ -269,6 +275,8 @@ export type RefusalReason =
 	 * Unlike `stale`, planning again does not help.
 	 */
 	| 'target-changed'
+	/** An attribute that is written for the whole plan only. */
+	| 'not-in-scenario'
 	/** A scenario below the tracking scenario takes its bookings from there. */
 	| 'inherits-bookings'
 	/** The person is a group. */
