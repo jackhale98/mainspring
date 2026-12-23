@@ -29,7 +29,11 @@ export const OTHER_ROWS = [
 
 export type MainRow = (typeof MAIN_ROWS)[number];
 export type OtherRow = (typeof OTHER_ROWS)[number];
-export type RowKey = MainRow | OtherRow;
+/** A setting of release 6, read in the details' depth chunk (extra-rows.ts). */
+export type ExtraRow = 'limits';
+export type RowKey = MainRow | OtherRow | ExtraRow;
+/** A row read here. */
+type TaskRow = MainRow | OtherRow;
 
 export interface RowFact<K extends string = RowKey> {
 	readonly key: K;
@@ -89,7 +93,7 @@ function sizeValue({ size }: TaskDetails): Value {
 	}
 }
 
-function valueOf(key: RowKey, i: RowInput): Value {
+function valueOf(key: TaskRow, i: RowInput): Value {
 	const { d } = i;
 	switch (key) {
 		case 'size':
@@ -133,10 +137,10 @@ function valueOf(key: RowKey, i: RowInput): Value {
 	}
 }
 
-const labelOf = (key: RowKey): string =>
+const labelOf = (key: TaskRow): string =>
 	key in D.label ? D.label[key as keyof typeof D.label] : S.field[key as keyof typeof S.field];
 
-const fact = (key: RowKey, i: RowInput): RowFact => ({
+const fact = (key: TaskRow, i: RowInput): RowFact => ({
 	key,
 	label: labelOf(key),
 	...valueOf(key, i),

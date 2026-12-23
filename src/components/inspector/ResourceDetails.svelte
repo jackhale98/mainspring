@@ -29,6 +29,7 @@
 		rateEdit,
 		renameEdit,
 	} from '../../lib/resources/person-edit';
+	import type { RowFact } from '../../lib/inspector/rows';
 	import type { PersonDetails } from '../../lib/resources/person';
 	import { personRows, type PersonRow } from '../../lib/resources/person-rows';
 	import { resourceOrder } from '../../lib/gantt/resource-order';
@@ -42,6 +43,7 @@
 	import { resourceStrings as R } from '../../lib/strings-resources';
 	import CommitInput from './CommitInput.svelte';
 	import { getInspector } from './context';
+	import { depth, keptExtras } from './depth.svelte';
 	import DetailSection from './DetailSection.svelte';
 	import Facts from './Facts.svelte';
 	import Field from './Field.svelte';
@@ -188,6 +190,18 @@
 			...(login === undefined ? {} : { login }),
 		}),
 	);
+	const readExtras = keptExtras(app);
+	const extras = $derived(readExtras('resource', d.id));
+	/** Release 6's rows follow the leaves; in a sheet they are offered until the plan sets them. */
+	const extraRows = $derived<readonly RowFact<PersonRow>[]>(
+		extras ? (depth()?.extraRows(extras) ?? []) : [],
+	);
+	const after = $derived(rows.findIndex((r) => r.key === 'leaves') + 1);
+	const sheetRows = $derived({
+		main: rows.filter((r) => r.key !== 'text'),
+		other: [...extraRows, ...rows.filter((r) => r.key === 'text')],
+	});
+	const panelRows = $derived([...rows.slice(0, after), ...extraRows, ...rows.slice(after)]);
 	const open = new SvelteSet<PersonRow>();
 	const added = new SvelteSet<PersonRow>();
 </script>
@@ -252,6 +266,9 @@
 		{/if}
 	{:else if key === 'managers'}
 		<ManagersField {d} />
+	{:else if key === 'limits'}
+		{@const Depth = depth()}
+		{#if Depth && extras}<Depth.Limits facts={extras.limits} />{/if}
 	{:else}
 		<p class="id"><span class="k">{F.id}</span> <code>{d.id}</code></p>
 		<div class="source">
@@ -345,11 +362,15 @@
 		</Field>
 	</div>
 	{#if ctx.short}
-		<ShortRows rows={{ main: rows, other: [] }} {open} {added} {editor} />
+		<ShortRows rows={sheetRows} {open} {added} {editor} multi={(k) => k === 'limits'} />
 	{:else}
 		<div class="sections">
-			{#each rows as r (r.key)}
-				<DetailSection name={r.key} label={r.label} value={r.value}>
+			{#each panelRows as r (r.key)}
+				<DetailSection
+					name={r.key}
+					label={r.label}
+					value={r.unset && extraRows.includes(r) ? '' : r.value}
+				>
 					{@render editor(r.key)}
 				</DetailSection>
 			{/each}

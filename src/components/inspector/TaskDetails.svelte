@@ -7,6 +7,8 @@
 	by a tap to the same editors, and "Add a setting" for the rest; so no setting is missing. It only draws what lib/inspector/task.ts read
 	and sends what the person changes through the edit dispatcher; it never changes the schedule.
 	A task declared with a macro is shown read-only with the way to its text.
+
+	Over 400 lines: every setting is one branch of one snippet, drawn in both layouts.
 -->
 <script lang="ts">
 	import type { GanttModel } from '../../lib/gantt/model';
@@ -22,7 +24,7 @@
 	import LazyMount from '../app/LazyMount.svelte';
 	import CommitInput from './CommitInput.svelte';
 	import { getInspector } from './context';
-	import { depth } from './depth.svelte';
+	import { depth, keptExtras } from './depth.svelte';
 	import DatesSection from './DatesSection.svelte';
 	import DependencyList from './DependencyList.svelte';
 	import DetailRow from './DetailRow.svelte';
@@ -115,6 +117,12 @@
 			...(issue === undefined ? {} : { issue }),
 		}),
 	);
+	const readExtras = keptExtras(app);
+	const extras = $derived(readExtras('task', d.id));
+	const allRows = $derived({
+		main: rows.main,
+		other: [...rows.other, ...(extras ? (depth()?.extraRows(extras) ?? []) : [])],
+	});
 	/** The rows that are open. A task with nobody's effort to book opens its size: it has a notice. */
 	const open = new SvelteSet<RowKey>(untrack(() => (d.openEnded ? ['size' as const] : [])));
 	/** The settings picked from "Add a setting": they stay while the task is selected, also when empty. */
@@ -182,6 +190,9 @@
 		<FlagsField {d} />
 	{:else if key === 'issue'}
 		<IssueField {d} />
+	{:else if key === 'limits'}
+		{@const Depth = depth()}
+		{#if Depth && extras}<Depth.Limits facts={extras.limits} />{/if}
 	{:else}
 		<OptionsSection {d} only={key} />
 	{/if}
@@ -219,7 +230,7 @@
 						{@render health()}
 					</DetailRow>
 				{/if}
-				<ShortRows {rows} {open} {added} {editor} />
+				<ShortRows rows={allRows} {open} {added} {editor} multi={(k) => k === 'limits'} />
 			</div>
 		{:else}
 			<section aria-labelledby="{uid}-schedule">
@@ -252,6 +263,7 @@
 			{waitsFor}
 			{followedBy}
 			facts={rows.other}
+			{extras}
 			issue={issue !== undefined}
 			{problems}
 			{health}

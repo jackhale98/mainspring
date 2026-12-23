@@ -12,6 +12,7 @@ import { REPO } from '../golden/corpus';
 import { openSettings } from './lib/details-rig';
 import { openFilesVia, openWithHooks } from './lib/folder-rig';
 import { Rig } from './lib/gantt-rig';
+import { openPerson } from './lib/resources-rig';
 import { asProjectDevice, currentPlan } from './lib/plan-chooser';
 import { engineIdle, resultAfter, resultRevision } from './lib/settle';
 import { kept } from './lib/stored';
@@ -66,6 +67,20 @@ async function open(page: Page, info: TestInfo): Promise<void> {
 	});
 	await expect.poll(() => text(page)).toContain('project depth');
 	await engineIdle(page);
+}
+
+/** The People table, and in it the details of one person, their rows closed. */
+async function person(page: Page, info: TestInfo, id: string): Promise<Locator> {
+	if (phone(info)) {
+		await page.getByRole('tablist', { name: 'Panels' }).getByRole('tab', { name: 'People' }).tap();
+		await page.getByRole('tab', { name: 'Team' }).tap();
+	} else await page.goto(`/app?mode=visual&view=resources&hooks=edits`);
+	await expect(page.getByTestId('resource-row').first()).toBeVisible({
+		timeout: READY_TIMEOUT_MS,
+	});
+	await expect.poll(() => text(page)).toContain('project depth');
+	await engineIdle(page);
+	return openPerson(page, info, id, 'closed');
 }
 
 /** The details: the side panel on a desktop, the bottom sheet on a phone. */
@@ -171,4 +186,36 @@ test("a person's options open from their chip, and each change keeps the ones be
 		await expect.poll(() => text(page)).not.toBe(now);
 	}
 	await expect.poll(() => text(page)).toBe(first.text);
+});
+
+test("a task's limit and a person's are written, and a group's are kept", async ({
+	page,
+}, info) => {
+	await open(page, info);
+	const task = await select(page, info, 'API');
+	await openSettings(task, 'limits');
+	const day = task.getByLabel(T.limits.per.dailymax, { exact: true });
+	await expect(day).toHaveValue('');
+	let before = await state(page);
+	await day.fill('6');
+	await day.press('Enter');
+	await expect(day).toHaveValue('6h');
+	await shot(page, info, 'limits-task');
+	await axe(page);
+	await written(page, info, before, (now) => expect(now).toContain('limits { dailymax 6h }'));
+
+	const ana = await person(page, info, 'ana');
+	await openSettings(ana, 'limits');
+	await expect(ana.getByText(T.limits.from('Team'), { exact: true })).toBeVisible();
+	await expect(ana.getByLabel(T.limits.per.weeklymax, { exact: true })).toHaveValue('30h');
+	const own = ana.getByLabel(T.limits.per.dailymax, { exact: true });
+	before = await state(page);
+	await own.fill('4');
+	await own.press('Enter');
+	await expect(own).toHaveValue('4h');
+	await shot(page, info, 'limits-person');
+	await axe(page);
+	await written(page, info, before, (now) =>
+		expect(now).toMatch(/limits \{\s+weeklymax 30h\s+dailymax 4h\s+\}/),
+	);
 });

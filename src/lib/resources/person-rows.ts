@@ -5,14 +5,14 @@
  * and efficiency are fields above these rows, and their tasks a list above those.
  */
 import type { FieldState } from '../inspector/field';
-import type { RowFact } from '../inspector/rows';
+import type { ExtraRow, RowFact } from '../inspector/rows';
 import { detailStrings as D } from '../strings-details';
 import { hoursStrings as H, resourceStrings as R } from '../strings-resources';
 import type { WeekReading } from './hours';
 import type { PersonDetails } from './person';
 
 export const PERSON_ROWS = ['hours', 'leaves', 'contact', 'managers', 'text'] as const;
-export type PersonRow = (typeof PERSON_ROWS)[number];
+export type PersonRow = (typeof PERSON_ROWS)[number] | ExtraRow;
 
 export interface PersonRowInput {
 	readonly d: PersonDetails;
@@ -56,7 +56,9 @@ function contact({ d, login }: PersonRowInput): Value {
 	return set.length === 0 ? none(D.noLeaves) : said(set.join(', '));
 }
 
-const LABEL: Record<PersonRow, string> = {
+type Own = (typeof PERSON_ROWS)[number];
+
+const LABEL: Record<Own, string> = {
 	hours: R.details.section.hours,
 	leaves: R.details.section.leaves,
 	contact: D.contact,
@@ -66,7 +68,7 @@ const LABEL: Record<PersonRow, string> = {
 
 /** The rows, without the working hours while there is no index to read them from. */
 export function personRows(x: PersonRowInput): RowFact<PersonRow>[] {
-	const value: Record<PersonRow, () => Value> = {
+	const value: Record<Own, () => Value> = {
 		hours: () => hours(x.week, x.d.group?.name ?? null),
 		leaves: () => (x.leaves === 0 ? none(D.noLeaves) : said(D.leaves(x.leaves))),
 		contact: () => contact(x),

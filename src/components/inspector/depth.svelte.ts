@@ -6,6 +6,8 @@
  * by the next reader.
  */
 import { report } from '../../lib/report';
+import type { AppState } from '../../lib/state/app.svelte';
+import type { PropertyKind } from '../../lib/tjp/index';
 
 export type Depth = typeof import('../depth/depth');
 
@@ -21,4 +23,20 @@ export function depth(): Depth | null {
 			.finally(() => (pending = false));
 	}
 	return loaded;
+}
+
+/**
+ * What release 6 adds for one task or person, to call in a `$derived`: the last read stays while the
+ * index catches up with an edit, so nothing blinks or closes.
+ */
+export function keptExtras(
+	app: AppState,
+): (of: PropertyKind, id: string) => ReturnType<Depth['extras']> {
+	let kept: ReturnType<Depth['extras']> = null;
+	return (of, id) => {
+		const now = depth()?.extras(app, of, id) ?? null;
+		if (now) kept = now;
+		else if (kept?.id !== id) kept = null;
+		return kept;
+	};
 }

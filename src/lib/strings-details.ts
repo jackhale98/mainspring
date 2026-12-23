@@ -111,6 +111,38 @@ export const fieldStrings = {
 		mandatoryOn: (name: string) => `${name} is required`,
 		mandatoryOff: (name: string) => `${name} is no longer required`,
 	},
+	/** Limits of a task or a person (depth/Limits.svelte). */
+	limits: {
+		title: 'Limits',
+		per: {
+			dailymax: 'Per day',
+			weeklymax: 'Per week',
+			monthlymax: 'Per month',
+			maximum: 'In total',
+		},
+		amount: {
+			dailymax: (v: string) => `${v} per day`,
+			weeklymax: (v: string) => `${v} per week`,
+			monthlymax: (v: string) => `${v} per month`,
+			maximum: (v: string) => `${v} in total`,
+		},
+		minimum: {
+			dailymax: (v: string) => `At least ${v} per day, not enforced`,
+			weeklymax: (v: string) => `At least ${v} per week, not enforced`,
+			monthlymax: (v: string) => `At least ${v} per month, not enforced`,
+			maximum: (v: string) => `At least ${v} in total, not enforced`,
+		},
+		none: 'None',
+		from: (name: string) => `From ${name}`,
+		fromSummary: (limits: string, name: string) => `${limits}, from ${name}`,
+		project: 'the project',
+		each: 'Holds for each member',
+		conditional: (limit: string) => `${limit}, with conditions`,
+		above: (name: string, limits: string) => `${name}: ${limits}`,
+		written: 'Written with a macro',
+		set: (who: string, per: string, value: string) => `${who}: ${value} ${per.toLowerCase()}`,
+		cleared: (who: string, per: string) => `${who}: no limit ${per.toLowerCase()}`,
+	},
 	/** The engine's side of a task: what TaskJuggler scheduled. */
 	engine: {
 		start: 'Starts',

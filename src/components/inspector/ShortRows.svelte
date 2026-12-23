@@ -19,8 +19,10 @@
 		/** The settings that keep their row while this selection lasts, also when they are cleared. */
 		added: SvelteSet<K>;
 		editor: Snippet<[K]>;
+		/** A row with several fields in it: their names show beside them. */
+		multi?: (key: K) => boolean;
 	}
-	let { rows, open, added, editor }: Props = $props();
+	let { rows, open, added, editor, multi }: Props = $props();
 
 	// What was set when the details opened keeps its row when it is cleared.
 	$effect.pre(() => {
@@ -49,6 +51,7 @@
 			label={r.label}
 			value={r.value}
 			muted={r.unset}
+			fields={multi?.(r.key) ?? false}
 			open={open.has(r.key)}
 			onopen={(on) => void (on ? open.add(r.key) : open.delete(r.key))}
 		>

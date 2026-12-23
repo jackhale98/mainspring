@@ -9,6 +9,7 @@ export const SECTIONS = [
 	'successors',
 	'scheduling',
 	'more',
+	'limits',
 	'text',
 	// A person's.
 	'hours',

@@ -12,6 +12,7 @@
 	import { tableYear } from '../../lib/gantt/grid';
 	import type { GanttModel } from '../../lib/gantt/model';
 	import { formatMinutes, yearOf } from '../../lib/gantt/ticks';
+	import type { Extras } from '../../lib/inspector/extra-rows';
 	import type { LinkFact } from '../../lib/inspector/links';
 	import type { RowFact, RowKey } from '../../lib/inspector/rows';
 	import { setIn } from '../../lib/inspector/sections';
@@ -20,6 +21,7 @@
 	import { inspectorStrings as S, strings } from '../../lib/strings';
 	import { detailStrings as D, fieldStrings as T } from '../../lib/strings-details';
 	import { getInspector } from './context';
+	import { depth } from './depth.svelte';
 	import DatesSection from './DatesSection.svelte';
 	import DependencyList from './DependencyList.svelte';
 	import Facts from './Facts.svelte';
@@ -37,6 +39,8 @@
 		waitsFor: readonly LinkFact[];
 		followedBy: readonly LinkFact[];
 		facts: readonly RowFact[];
+		/** Release 6's settings, once they are read. */
+		extras: Extras | null;
 		/** Whether issues have a place in this plan. */
 		issue: boolean;
 		problems: number;
@@ -44,7 +48,9 @@
 		/** The task's id, and the ways to its text. */
 		text: Snippet;
 	}
-	let { d, model, waitsFor, followedBy, facts, issue, problems, health, text }: Props = $props();
+	let { d, model, waitsFor, followedBy, facts, extras, issue, problems, health, text }: Props =
+		$props();
+	const Depth = $derived(depth());
 	const { app } = getInspector();
 	const uid = $props.id();
 
@@ -167,6 +173,11 @@
 			</section>
 			{#if issue}<IssueField {d} />{/if}
 		</DetailSection>
+		{#if Depth && extras}
+			<DetailSection name="limits" label={T.limits.title} value={extras.limits.summary}>
+				<Depth.Limits facts={extras.limits} />
+			</DetailSection>
+		{/if}
 	{/if}
 	<DetailSection name="text" label={D.idAndText} value={d.id}>
 		{@render text()}

@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
- * What release 6 adds to the details (phase-5.md 5.4, T18): a link's type and a person's options on
- * a task. One lazy chunk, fetched when details first show (inspector/depth.svelte.ts), with the
+ * What release 6 adds to the details (phase-5.md 5.4, T18): a link's type, a person's options on a
+ * task and the limits. One lazy chunk, fetched when details first show (inspector/depth.svelte.ts), with the
  * edits it sends. The readers here give null while the index is behind the text.
  */
+import { extraRows, extrasOf, type Extras } from '../../lib/inspector/extra-rows';
 import { chipText, personChips, type PersonChip } from '../../lib/inspector/person-options';
 import type { TaskDetails } from '../../lib/inspector/task';
 import type { AppState } from '../../lib/state/app.svelte';
+import type { PropertyKind } from '../../lib/tjp/index';
 
+export { default as Limits } from './Limits.svelte';
 export { default as LinkType } from './LinkType.svelte';
 export { default as PersonOptions } from './PersonOptions.svelte';
-export { chipText };
+export { chipText, extraRows };
 
 /** The text and its index, when they agree. */
 function current(app: AppState) {
@@ -23,4 +26,10 @@ function current(app: AppState) {
 export function peopleChips(app: AppState, d: TaskDetails): readonly PersonChip[] | null {
 	const read = current(app);
 	return read && personChips(read, d.id, d.people);
+}
+
+/** What release 6 adds to the details of a task or a person. */
+export function extras(app: AppState, of: PropertyKind, id: string): Extras | null {
+	const read = current(app);
+	return read && extrasOf(read, of, id);
 }
