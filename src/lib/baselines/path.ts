@@ -15,32 +15,50 @@ export const baselinesPath = (entry: WorkspacePath): WorkspacePath =>
 	entry.replace(/\.tjp$/, '') + SUFFIX;
 
 /**
- * The texts a schedule needs: all but the baselines, unless a plan includes such a file after all. So a new
- * baseline is not a new plan for the scheduler or its cache.
+ * The texts a schedule needs: all but the baselines of the plan whose main file is `entry`. So a new baseline
+ * is not a new plan for the scheduler or its cache. `mayRead`: whether the plan includes that file after
+ * all, or may by a macro.
  */
 export function withoutBaselines(
 	files: Readonly<Record<WorkspacePath, string>>,
-	included: readonly WorkspacePath[],
-): Record<WorkspacePath, string> {
-	return Object.fromEntries(
-		Object.entries(files).filter(([p]) => !isBaselinesPath(p) || included.includes(p)),
-	);
+	entry: WorkspacePath,
+	mayRead: (p: WorkspacePath) => boolean,
+): Readonly<Record<WorkspacePath, string>> {
+	const own = baselinesPath(entry);
+	if (!(own in files) || mayRead(own)) return files;
+	return Object.fromEntries(Object.entries(files).filter(([p]) => p !== own));
 }
 
-/** Task lines of the format (file.ts): what comes before the id, and the id. */
-const TASK_ID = /^([ \t]*#[ \t]*task[ \t]+)([\w.]+)(?=[ \t])/gm;
+/** The lines of the format (file.ts) that start a baseline, or give a task's id. */
+const LINE = /^([ \t]*#[ \t]*(?:baseline|task)[ \t]+)([\w.]+)(?=[ \t])/gm;
 
-/** Where `text` names a task whose id `map` changes, with the new id: baselines follow a move (ADR-0026 #4). */
+/**
+ * Where `text` names a task whose id `map` changes, with the new id: baselines follow a move (ADR-0026 #4).
+ * A deleted task that had the new id in a baseline gets one no task has: it is still listed as removed.
+ */
 export function movedIds(
 	text: string,
 	map: (id: string) => string,
 ): readonly { readonly from: number; readonly to: number; readonly insert: string }[] {
 	const out: { from: number; to: number; insert: string }[] = [];
-	for (const m of text.matchAll(TASK_ID)) {
+	/** The task lines of one baseline: the id, where it is, and the new one. */
+	let lines: { id: string; from: number; next: string }[] = [];
+	const close = (): void => {
+		const used = new Set(lines.flatMap((l) => [l.id, l.next]));
+		const taken = new Set(lines.filter((l) => l.next !== l.id).map((l) => l.next));
+		for (const { id, from, next } of lines) {
+			let to = next;
+			if (next === id && taken.has(id)) for (let n = 2; used.has(to); n++) to = `${id}_${n}`;
+			used.add(to);
+			if (to !== id) out.push({ from, to: from + id.length, insert: to });
+		}
+		lines = [];
+	};
+	for (const m of text.matchAll(LINE)) {
 		const [, lead = '', id = ''] = m;
-		const next = map(id);
-		const from = m.index + lead.length;
-		if (next !== id) out.push({ from, to: from + id.length, insert: next });
+		if (/baseline[ \t]+$/.test(lead)) close();
+		else lines.push({ id, from: m.index + lead.length, next: map(id) });
 	}
+	close();
 	return out;
 }

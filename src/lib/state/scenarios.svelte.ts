@@ -82,8 +82,9 @@ export class ScenarioState {
 				? (id ?? null)
 				: baselineOf(r, this.shown);
 		if (other !== null) return scenarioReference(r, other);
-		const last = this.baselines[this.baselines.length - 1];
-		return last ? baselineReference(r, last) : null;
+		// The last in the file, but for a merge.
+		const last = this.baselines.reduce<Baseline | null>((x, b) => (x && x.at > b.at ? x : b), null);
+		return last && baselineReference(r, last);
 	});
 	/** The scenario edits are written for; null for the top one, whose values have no prefix. */
 	readonly writes = $derived.by((): string | null => {

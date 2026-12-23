@@ -62,6 +62,8 @@ export const summarize: SummarizeFn = (
 	const names = new Map<string, string>();
 	for (const p of r.resources) names.set(p.id, p.name);
 	const versions = new Map<string, string>();
+	// TaskJuggler's own, which the first what-if declares.
+	if (index.scenarios.length === 0) versions.set('scenario:plan', 'Plan');
 	for (const s of index.scenarios) versions.set(`scenario:${s.id}`, s.name ?? s.id);
 	for (const [path, f] of files) {
 		if (!isBaselinesPath(path)) continue;

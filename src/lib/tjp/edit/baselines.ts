@@ -5,7 +5,7 @@
  * as for "New file"); its first lines come with the edit, and an Undo leaves it empty.
  *
  * - A new one goes at the end, so that two of them are two places in the text. Its id
- *   is made from the time it was set.
+ *   is made from the time it was set and its name.
  * - `id-collision` for a name the plan has already; `invalid-value` for an empty name or no tasks;
  *   `unknown-target` for a baseline that is not there, or without the file.
  *
@@ -41,11 +41,13 @@ function planSet(ctx: EditContext, intent: IntentOf<'setBaseline'>): IntentPlan 
 	const text = fileText(f);
 	const has = parseBaselines(text);
 	if (has.some((b) => same(b.name, name))) return refused('id-collision');
-	// Made from the time, so that two people's baselines are two after a merge. Any id in the text is taken,
-	// also one that does not read.
-	let id = '';
+	// Made from the time and the name, so that two people's baselines are two after a merge. Any id in the
+	// text is taken, also one that does not read.
+	let [id, sum] = ['', 0];
+	for (const c of name) sum = (sum * 31 + (c.codePointAt(0) ?? 0)) % 36 ** 2;
+	const tail = sum.toString(36).padStart(2, '0');
 	for (let n = intent.at; id === '' || new RegExp(`#\\s*baseline\\s+${id}\\b`).test(text); n++)
-		id = `b${n.toString(36)}`;
+		id = `b${n.toString(36)}${tail}`;
 	const eol = text === '' ? '\n' : lineBreakNear(text, 0);
 	const lines = [
 		...(text.trim() === '' ? FILE_HEAD(ctx.ws.entry) : []),

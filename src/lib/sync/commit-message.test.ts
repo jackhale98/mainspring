@@ -121,6 +121,8 @@ describe('summarize (6.5)', () => {
 		});
 		const s = summarize(result(1, {}), index, ws.snapshot().files);
 		expect(s.versions?.get('baseline:b1')).toBe('Approved');
+		// The plan's own scenario, which the first what-if declares: it is not added then.
+		expect(s.versions?.get('scenario:plan')).toBe('Plan');
 	});
 });
 

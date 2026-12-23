@@ -20,6 +20,7 @@ import type {
 	ResolveFn,
 } from '../tjp/merge/types';
 import { resolve as resolveMerge } from '../tjp/merge/resolve';
+import { isBaselinesPath } from '../baselines/path';
 import type { WorkspacePath } from '../workspace/paths';
 
 const clean = (text: string): FileMerge => ({ text, conflicts: [] });
@@ -48,15 +49,21 @@ function fileConflict(
 	return { text, conflicts: [c] };
 }
 
+/** Two people's first baselines are two texts added to one file, not two files (ADR-0026): both can be kept. */
+const from = (file: WorkspacePath, base: string | null): string | null =>
+	base ?? (isBaselinesPath(file) ? '' : null);
+
 /** `mergeFile` in steps (types.ts rule 5): a file all sides have is merged by file.ts's steps. */
-export const mergeFileSteps: MergeFileStepsFn = function* (file, base, ours, theirs, ctx) {
+export const mergeFileSteps: MergeFileStepsFn = function* (file, was, ours, theirs, ctx) {
+	const base = from(file, was);
 	if (ours !== null && theirs !== null && base !== null) {
 		return yield* mergeTextSteps(file, base, ours, theirs, ctx);
 	}
 	return mergeFile(file, base, ours, theirs, ctx);
 };
 
-export const mergeFile: MergeFileFn = (file, base, ours, theirs, ctx) => {
+export const mergeFile: MergeFileFn = (file, was, ours, theirs, ctx) => {
+	const base = ours !== null && theirs !== null ? from(file, was) : was;
 	if (ours !== null && theirs !== null) {
 		if (base !== null) return drive(mergeTextSteps(file, base, ours, theirs, ctx));
 		return ours === theirs ? clean(ours) : fileConflict(file, 'added-twice', null, ours, theirs);

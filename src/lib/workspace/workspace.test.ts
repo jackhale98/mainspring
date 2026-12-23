@@ -82,6 +82,20 @@ describe('createWorkspace', () => {
 	});
 });
 
+it('sends the plan’s baselines to the scheduler only when the plan reads them, or may', () => {
+	const sent = (plan: string) => {
+		const files = { 'p.tjp': plan, 'p.baselines.tji': '#\n', 'q.baselines.tji': '#\n' };
+		return Object.keys(scheduleRequestOf(createWorkspace({ entry: 'p.tjp', files }), 1).files);
+	};
+	expect(sent('')).toEqual(['p.tjp', 'q.baselines.tji']);
+	for (const plan of [
+		'include "p.baselines.tji"\n',
+		'macro inc [include "p.baselines.tji"]\n${inc}\n',
+		'include "${f}.baselines.tji"\n',
+	])
+		expect(sent(plan)).toHaveLength(3);
+});
+
 describe('commit', () => {
 	it('reparses the file, bumps versions and notifies', () => {
 		const ws = seed();

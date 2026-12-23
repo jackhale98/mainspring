@@ -31,7 +31,9 @@ function problem(o: DispatchOutcome | undefined): string {
 export async function setBaseline(app: Host, name: string): Promise<Problem> {
 	const { workspace: ws, edits, run } = app;
 	const result = run?.lastGood?.result;
-	if (!ws || !edits || !result || run?.pending || run?.outdated) return scenariosStrings.wait;
+	if (!ws || !edits || !result || run?.pending) return scenariosStrings.wait;
+	// The dates on screen are of an earlier text.
+	if (run?.outdated) return scenariosStrings.errors;
 	const m = await Promise.all([
 		import('../baselines/snapshot'),
 		import('../baselines/file'),

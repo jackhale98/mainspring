@@ -81,6 +81,9 @@ describe('the ids in it', () => {
 it('is not in what the scheduler gets, unless a plan includes it', () => {
 	const files = { 'plan.tjp': 'a', 'plan.baselines.tji': FILE, 'b.tji': 'b' };
 	expect(isBaselinesPath('sub/plan.baselines.tji')).toBe(true);
-	expect(Object.keys(withoutBaselines(files, ['plan.tjp']))).toEqual(['plan.tjp', 'b.tji']);
-	expect(withoutBaselines(files, ['plan.tjp', 'plan.baselines.tji'])).toEqual(files);
+	const sent = (entry: string, may: boolean) =>
+		Object.keys(withoutBaselines(files, entry, () => may));
+	expect(sent('plan.tjp', false)).toEqual(['plan.tjp', 'b.tji']);
+	expect(sent('plan.tjp', true)).toEqual(Object.keys(files));
+	expect(sent('other.tjp', false)).toEqual(Object.keys(files));
 });

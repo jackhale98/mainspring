@@ -59,7 +59,7 @@ import {
 	type TopContext,
 } from '../tjp/document';
 import { withoutBaselines } from '../baselines/path';
-import { buildIncludeGraph, type IncludeGraph } from './includes';
+import { buildIncludeGraph, hiddenIncludes, type IncludeGraph } from './includes';
 import {
 	assertWorkspacePath,
 	newFileProblem,
@@ -184,8 +184,10 @@ export function decodeWorkspaceFile(bytes: BufferSource): string {
  * never sends `options.now`.
  */
 export function scheduleRequestOf(ws: Workspace, revision: Revision): ScheduleRequest {
-	const { entry, includes } = ws.snapshot();
-	return { files: withoutBaselines(ws.texts(), includes.order), entry, revision };
+	const snap = ws.snapshot();
+	const mayRead = (p: WorkspacePath): boolean =>
+		snap.includes.order.includes(p) || hiddenIncludes(snap).length > 0;
+	return { files: withoutBaselines(ws.texts(), snap.entry, mayRead), entry: snap.entry, revision };
 }
 
 export function createWorkspace(seed: WorkspaceSeed, opts: WorkspaceOptions = {}): Workspace {

@@ -23,6 +23,7 @@
  *   another name, or with bytes that are not UTF-8, is only looked at: the first would leave the plan as it is, the
  *   second would write replacement characters.
  */
+import { isBaselinesPath } from '../baselines/path';
 import { decodeSnapshot } from '../storage/codec';
 import { githubClient } from '../storage/github/github-shared';
 import type { BranchChoice } from '../storage/github/listing';
@@ -351,9 +352,11 @@ function ownFiles(past: PastVersion, then: OpenPlan, now: OpenPlan): Map<Workspa
 		const snap = o.ws.snapshot();
 		const out = notIncluded(snap);
 		const unread = new Set(out.files);
-		// Where an include may be missed, a .tji may be the plan's: it goes along.
+		// Where an include may be missed, a .tji may be the plan's: it goes along. The baselines stay as they
+		// are now (ADR-0026): an old version does not take back one set since.
 		return (p: WorkspacePath) =>
-			snap.files.has(p) && (!unread.has(p) || (out.uncertain && !/\.tjp$/i.test(p)));
+			snap.files.has(p) &&
+			(!unread.has(p) || (out.uncertain && !/\.tjp$/i.test(p) && !isBaselinesPath(p)));
 	});
 	return new Map([...past.files].filter(([p]) => p === past.entry || uses.some((f) => f(p))));
 }

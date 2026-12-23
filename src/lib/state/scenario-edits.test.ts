@@ -74,6 +74,8 @@ describe('a new baseline', () => {
 		const { app } = world([PLAN], 'plan');
 		Object.assign(app, { workspace: {}, run: { ...app.run, pending: true } });
 		expect(await setBaseline(app as never, 'B')).toBe(S.wait);
+		Object.assign(app, { run: { ...app.run, pending: false, outdated: true } });
+		expect(await setBaseline(app as never, 'B')).toBe(S.errors);
 		expect(app.edits.dispatch).not.toHaveBeenCalled();
 	});
 	it('goes in the file beside the plan without a run, and is compared with', async () => {

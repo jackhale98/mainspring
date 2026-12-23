@@ -50,7 +50,7 @@ describe('baselines', () => {
 		expect(one[FILE])
 			.toBe(`# Baselines of plan.tjp, kept by Mainspring. TaskJuggler does not read this file.
 #
-# baseline bhl606 "First" 2026-03-02T14:30Z
+# baseline bhl606j4 "First" 2026-03-02T14:30Z
 # task a 2026-03-02T14:30Z 2026-03-02T15:30Z "A"
 # task a.b 2026-03-02T14:30Z 2026-03-02T15:30Z "A.B"
 # task c 2026-03-02T14:30Z 2026-03-02T15:30Z "C"
@@ -59,15 +59,15 @@ describe('baselines', () => {
 `);
 		expect(two[FILE]?.startsWith(one[FILE] ?? '-')).toBe(true);
 		expect(names(two)).toEqual([
-			['bhl606', 'First'],
-			['bhl607', 'Second "x"'],
+			['bhl606j4', 'First'],
+			['bhl606vk', 'Second "x"'],
 		]);
 		expect(two['plan.tjp']).toBe(PLAN);
 		// An id once used and deleted is free again; one of a line that does not read is not.
-		const broken = { ...one, [FILE]: `${one[FILE]}# baseline bhl607 no name\n` };
+		const broken = { ...one, [FILE]: `${one[FILE]}# baseline bhl60653 no name\n` };
 		expect(names(after(broken, set('Third')))).toEqual([
-			['bhl606', 'First'],
-			['bhl608', 'Third'],
+			['bhl606j4', 'First'],
+			['bhl60753', 'Third'],
 		]);
 	});
 
@@ -77,17 +77,17 @@ describe('baselines', () => {
 	});
 
 	it('get another name, and go, one by one', () => {
-		const renamed = after(two, { type: 'renameBaseline', id: 'bhl606', name: 'Approved' });
+		const renamed = after(two, { type: 'renameBaseline', id: 'bhl606j4', name: 'Approved' });
 		expect(names(renamed)).toEqual([
-			['bhl606', 'Approved'],
-			['bhl607', 'Second "x"'],
+			['bhl606j4', 'Approved'],
+			['bhl606vk', 'Second "x"'],
 		]);
-		expect(after(two, { type: 'deleteBaseline', id: 'bhl607' })).toEqual(one);
+		expect(after(two, { type: 'deleteBaseline', id: 'bhl606vk' })).toEqual(one);
 	});
 
 	it('are refused for a name there is, no name, no file and no such baseline', () => {
 		expect(why(one, set('first'))).toBe('id-collision');
-		expect(why(two, { type: 'renameBaseline', id: 'bhl606', name: 'SECOND "x"' })).toBe(
+		expect(why(two, { type: 'renameBaseline', id: 'bhl606j4', name: 'SECOND "x"' })).toBe(
 			'id-collision',
 		);
 		expect(why(one, set(' '))).toBe('invalid-value');
@@ -108,6 +108,19 @@ describe('the ids in a baseline', () => {
 		]);
 		const reordered = after(two, { type: 'moveTask', task: 'c', parent: null, index: 0 });
 		expect(reordered[FILE]).toBe(two[FILE]);
+	});
+
+	it('leave a deleted task its line when a moved one takes its id', () => {
+		const plan = PLAN.replace('  task b "B" { duration 1d }\n', '').replace('depends a.b', '');
+		const gone = { ...one, 'plan.tjp': plan };
+		const moved = after(gone, { type: 'moveTask', task: 'c', parent: 'a', index: 0 });
+		expect(ids(moved)).toEqual([['a', 'a.b', 'a.c', 'd']]);
+		const text = (moved[FILE] ?? '').replace('task a.b ', 'task a.d ');
+		const again = after(
+			{ ...moved, [FILE]: text },
+			{ type: 'moveTask', task: 'd', parent: 'a', index: 0 },
+		);
+		expect(ids(again)).toEqual([['a', 'a.d_2', 'a.c', 'a.d']]);
 	});
 
 	it('follow a new id', () => {

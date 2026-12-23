@@ -2,7 +2,7 @@
 /**
  * The format of a plan's baselines (ADR-0026 #3): comment lines, one for each task.
  *
- *     # baseline bhl606 "Approved in March" 2026-03-02T14:30Z
+ *     # baseline bhl606c1 "Approved in March" 2026-03-02T14:30Z
  *     # task design.research 2026-03-02T09:00Z 2026-03-06T17:00Z "Research"
  *     # end
  *

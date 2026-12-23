@@ -26,13 +26,13 @@ and agreed to this design ("Do it"). Replaces ADR-0023 #6 (the baseline is the p
    ```
    # Baselines of plan.tjp, kept by Mainspring. TaskJuggler does not read this file.
    #
-   # baseline bhl606 "Approved in March" 2026-03-02T14:30Z
+   # baseline bhl606c1 "Approved in March" 2026-03-02T14:30Z
    # task design 2026-03-02T09:00Z 2026-03-20T17:00Z "Design"
    # task design.research 2026-03-02T09:00Z 2026-03-06T17:00Z "Research"
    # end
    ```
 
-   The id is made from the time, so that two people's baselines stay two after a merge. The name says what a
+   The id is made from the time and the name, so that two people's baselines stay two after a merge. The name says what a
    task was once it is deleted. A task without dates has `-` for each. A line the app cannot read is left as it is and ignored; what follows the known
    values on a line is ignored, so later versions can add some.
 4. **A task is known by its full id.** When the app moves a task or changes its id, the same edit changes the id in the baselines. After a
@@ -48,7 +48,9 @@ and agreed to this design ("Do it"). Replaces ADR-0023 #6 (the baseline is the p
 ## Consequences
 
 - A baseline costs a few dozen bytes a task and no scheduling time. A plan of 1,000 tasks adds about 80 KB for each one.
-- Another tool that edits the plan does not keep the ids in the baselines up to date.
+- Another tool that edits the plan does not keep the ids in the baselines up to date. Nor does a merge: a baseline set on one branch
+  while a task was moved on the other has the task's old id.
+- Bringing back an earlier version of the plan leaves the baselines as they are now, so that none set since is lost.
 - Two people who each set a baseline before they merge get a conflict at the end of the file; Keep both is the answer.
 - The variance can also say which tasks were added and removed since, which scenarios cannot.
 

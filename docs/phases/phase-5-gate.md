@@ -11,7 +11,7 @@ One gate at the end of the phase; each release goes live by itself. Each release
 | 4d. Desktop layout | Live: step 1 since 2026-12-22 (`55babab`), step 2 since 2026-12-23 (`5f07cf8`, CI green: 42 passed, 1 skipped); evidence below |
 | 4a. Ask for updates | Live since 2026-12-23 (`4debdd4`, CI green: 44 passed, 1 skipped); evidence below |
 | 5. Scenarios and baseline | Live since 2026-12-23 (`a61ef15`, CI green: 44 passed, 1 skipped); evidence below |
-| 5b. Named baselines and what-if | In progress (ADR-0026) |
+| 5b. Named baselines and what-if | Built and reviewed; evidence below |
 | 6 | T17 (the edits) in progress |
 
 ## Release 1: Board and My work (ADR-0022)
@@ -279,3 +279,29 @@ are part of every edit.
 
 The full run in CI found two more, both fixed: an empty Variance sheet was always on the page of a phone, and the scenario's
 button cut long plan names there; it now stands over its finish date.
+
+## Release 5b: Named baselines and what-if (ADR-0026)
+
+| Done when | Evidence |
+| --- | --- |
+| 1. Every date of a baseline is as it was after any edit; setting one starts no run | `scenarios.spec.ts` "has a name and keeps its dates while the plan changes"; the fidelity suite's `baseline` family; `schedule-runner.test.ts` (no engine run for a change the scheduler does not see) |
+| 2. The Variance has every task whose dates differ, those added and removed since, and no other | `src/lib/schedule/scenarios.test.ts`; `scenarios.spec.ts` "lists a deleted task as removed" |
+| 3. A moved or renamed task is still found in every baseline; one Undo takes back both | `src/lib/tjp/edit/baselines.test.ts` |
+| 4. A baseline comes along through a reload, a folder, a commit and a pull, and an export | `scenarios.spec.ts` (reload); it is one of the plan's files, so the folder, sync and zip tests cover it; `commit-message.test.ts`, `export.spec.ts` |
+| 5. A new scenario starts with the dates of the one it is made from; deleting it leaves the text as before | `scenarios-manage.{test,property.test,engine.test}.ts`; native `tj3` read 89 golden plans after a deletion as it did before |
+| 6. A plan with neither looks as it did; a release-5 plan with "Actual" works as it did | `scenarios.spec.ts`, `scenarios.test.ts` |
+
+`scenarios.spec.ts` runs on the desktop, Pixel 7 and iPhone 14, with axe on the lists, the card and the Variance. Pictures:
+`screenshots/phase-5/baselines-*`.
+
+Sizes: the whole app's guard rose from 915,000 to 930,000 (922,810 measured, decision 10). First loads: 363,650 and 476,960 bytes,
+within their limits: the edits and the card load when they are first opened.
+
+**Two independent reviews** (native 3.8.4 and the wasm engine). Deleting a scenario: 108 of 120 random plans kept every other
+scenario's dates and the rest were refused. Found and fixed, with tests: a macro called after a value of the scenario could hold one that
+the value had stopped, so deleting it moved the plan's own dates (refused now); a report that lists the scenario twice stopped the edit.
+Baselines: two people's first baselines were two versions of one file, and only one could be kept (both can now, and their ids
+differ); a task moved to the id of a deleted one took that one's dates; a baselines file that a plan includes through a macro was not
+sent to the scheduler; the newest baseline was the last in the file, not the latest set; the commit message named the plan's own scenario
+as added; and "Set baseline" on a plan with errors gave the wrong reason. The ADR now says what a merge and an earlier version do.
+Left: a baseline set within two seconds of an edit's schedule keeps that schedule out of the cache, so the next open schedules again.

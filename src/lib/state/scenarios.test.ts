@@ -77,6 +77,12 @@ describe('what it is compared with', () => {
 		expect(at(s)).toBeNull();
 		s.baselines = [B('b1', 'First'), B('b2', 'Second')];
 		expect(at(s)).toBe('baseline:b2');
+		// By its time, as a merge can put an older one last.
+		s.baselines = [
+			{ ...B('b2', 'Second'), at: 9 },
+			{ ...B('b1', 'First'), at: 3 },
+		];
+		expect(at(s)).toBe('baseline:b2');
 		s.compare('baseline:b1');
 		expect([at(s), s.reference?.name]).toEqual(['baseline:b1', 'First']);
 		s.compare('scenario:actual');

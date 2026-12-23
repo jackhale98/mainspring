@@ -3,6 +3,7 @@
 // the kept rule, conflict order and ids, resolving, and the gate's three scenarios on a three-file
 // plan with sides made by the edit API. The blocked case's engine check is merge.engine.test.ts.
 import { describe, expect, it } from 'vitest';
+import { FILE_HEAD, parseBaselines, printBaseline } from '../baselines/file';
 import { contextOf, filesOf, mergeAll, resolveAll } from '../tjp/merge/testing';
 import { isUnresolved, type MergeConflict } from '../tjp/merge/types';
 import { mergeFile, mergeWorkspace, resolve } from './merge';
@@ -36,6 +37,33 @@ describe('files some side lacks (the table)', () => {
 			expect(c.atOurs).toEqual(ours === null ? null : { file: F, from: 0, to: ours.length });
 			expect(c.both).toBe(false);
 		}
+	});
+
+	it('keeps the first baselines two people set, on request (ADR-0026)', () => {
+		const B = 'plan.baselines.tji';
+		const set = (id: string): string =>
+			[
+				...FILE_HEAD('plan.tjp'),
+				...printBaseline({
+					id,
+					name: id,
+					at: 0,
+					tasks: [{ id: 'a', name: 'A', start: 0, end: 1 }],
+				}),
+				'',
+			].join('\n');
+		const m = mergeWorkspace(
+			filesOf({}),
+			filesOf({ [B]: set('b1') }),
+			filesOf({ [B]: set('b2') }),
+			ctx,
+		);
+		expect(m.conflicts.map((c) => c.both)).toEqual([true]);
+		const both = parseBaselines(resolveAll(m, 'both').get(B) ?? '');
+		expect(both.map((b) => [b.id, b.tasks.length])).toEqual([
+			['b1', 1],
+			['b2', 1],
+		]);
 	});
 
 	it('never removes a file by a choice: a chosen side without it keeps the base text', () => {

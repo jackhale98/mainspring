@@ -46,6 +46,7 @@ export const scenariosStrings = {
 	delete: 'Delete',
 	taken: 'This name is already used.',
 	wait: 'The plan is being scheduled. Try again in a moment.',
+	errors: 'The plan has errors. Fix them first.',
 	failed: 'This could not be saved.',
 	/** Why an edit was refused, by the edit API's reason. */
 	refused: {
