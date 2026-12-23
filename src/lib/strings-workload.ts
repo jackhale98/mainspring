@@ -57,6 +57,8 @@ export const workloadStrings = {
 	thresholdsNote: 'A cell is also over when work is held or unmet. Saved with this plan.',
 	thresholdsError: 'Spare must be below over, both between 1 and 500.',
 	legend: 'Legend',
+	/** The button that opens the legend, and its panel's title. */
+	legendTitle: 'Legend',
 	/** What puts a cell in a band, beside its swatch in the thresholds panel. */
 	rule: {
 		spare: (below: number) => `below ${below}% of available time`,

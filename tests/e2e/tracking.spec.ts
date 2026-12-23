@@ -2,6 +2,7 @@
 // Tracking (phase-5.md, release 4; ADR-0023) on the desktop, the Pixel 7 and the iPhone 14: the status date
 // where progress is shown, recorded beside expected progress, and recording work. With DETAIL_SHOTS=<folder> it writes the pictures.
 import AxeBuilder from '@axe-core/playwright';
+import { engineIdle } from './lib/settle';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import type { ScheduleResult } from '../../src/engine/protocol';
 import { progressStrings as P } from '../../src/lib/strings';
@@ -168,6 +169,8 @@ test.describe('tracking', () => {
 		await rig.barPoint('dee', 'discover.survey');
 		await shot(page, info, 'lane');
 		if (rig.touch) return;
+		// The recorded days move Findings to the next week: the lanes are the new schedule's first.
+		await engineIdle(page);
 		// The form is one person's: the days typed for one are not kept for another.
 		const findings = details.getByRole('button', { name: `${W.record}, Findings` });
 		await rig.tap(await rig.barPoint('ana', 'discover.findings'));
@@ -182,10 +185,11 @@ test.describe('tracking', () => {
 		expect(
 			await days.evaluateAll((e) => e.map((x) => (x as HTMLInputElement).value)),
 		).not.toContain('2026-03-12');
-		// The legend shows where there is room for it.
-		await page.setViewportSize({ width: 2400, height: 900 });
-		await expect(page.getByText(L.legend.recorded, { exact: true })).toBeVisible();
-		await shot(page, info, 'lane-wide');
+		// The legend is one press away.
+		await page.getByTestId('lanes-legend-chip').click();
+		const shown = page.getByText(L.legend.recorded, { exact: true }).filter({ visible: true });
+		await expect(shown).toHaveCount(1);
+		await shot(page, info, 'lane-legend');
 	});
 
 	test('the Gantt says both numbers for a task off its expected progress', async ({

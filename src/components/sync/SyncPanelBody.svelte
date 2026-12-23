@@ -328,14 +328,14 @@
 			{app.filesLoad === 'failed' ? S.prepareFailed : S.preparing}
 		</p>
 	{/if}
-	<!-- The Settings sheet (T17): offline, storage, install, updates, folder plans, GitHub accounts. -->
+	<!-- Settings (T17): offline, storage, install, updates, folder plans, GitHub accounts. -->
 	<div class="actions" data-testid="sync-settings-row">
 		<button
 			type="button"
 			data-testid="sync-settings"
 			aria-haspopup="dialog"
 			onclick={() => {
-				app.settingsOpen = true;
+				app.openSettings();
 				close?.();
 			}}>{S.settings}</button
 		>

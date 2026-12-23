@@ -277,15 +277,15 @@
 		text-decoration: underline;
 		cursor: pointer;
 	}
-	/* The project's dropdown (a desktop): the week and the fields beside it fit on one screen. */
+	/* In the side panel (a desktop): a whole week at a glance. */
 	@media (pointer: fine) {
-		:global([data-week]) .hours {
+		:global([data-beside]) .hours {
 			gap: 0;
 		}
-		:global([data-week]) .note {
+		:global([data-beside]) .note {
 			margin-block-end: var(--space-2);
 		}
-		:global([data-week]) .day {
+		:global([data-beside]) .day {
 			--size-control: 2rem;
 			min-block-size: 2.5rem;
 			padding-block: 0;

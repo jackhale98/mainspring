@@ -11,6 +11,7 @@
 	import { dateEdit, type DateAttr } from '../../lib/inspector/edit';
 	import type { TaskDetails } from '../../lib/inspector/task';
 	import { inspectorStrings as S } from '../../lib/strings';
+	import { fieldStrings as T } from '../../lib/strings-details';
 	import { getInspector } from './context';
 	import DateInput from './DateInput.svelte';
 	import Field from './Field.svelte';
@@ -21,9 +22,9 @@
 
 	const ALL: ReadonlyArray<{ attr: DateAttr; hint: string }> = [
 		{ attr: 'start', hint: S.constraintStart },
-		{ attr: 'end', hint: S.constraintEnd },
-		{ attr: 'minstart', hint: S.constraintBound },
-		{ attr: 'maxend', hint: S.constraintBound },
+		{ attr: 'end', hint: T.constraintEnd },
+		{ attr: 'minstart', hint: T.constraintBound },
+		{ attr: 'maxend', hint: T.constraintBound },
 	];
 
 	const FIELDS = $derived(only ? ALL.filter((f) => f.attr === only) : ALL);
@@ -53,7 +54,7 @@
 			{/snippet}
 		</Field>
 	{/each}
-	<p class="note">{S.dateHint}</p>
+	<p class="note">{T.dateHint}</p>
 </div>
 
 <style>

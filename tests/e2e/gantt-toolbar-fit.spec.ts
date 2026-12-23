@@ -79,6 +79,8 @@ function measureToolbar(): Fit {
 				`controls not on one line: ${mids.map((m) => `${m.what} ${m.mid.toFixed(1)}`).join(', ')}`,
 			);
 	}
+	// One row, not a band as tall as the chart (a phone, 2026-12-23).
+	if (box.height > 72) problems.push(`the row of tools is ${box.height.toFixed(0)} px tall`);
 	if (chips.scrollWidth > chips.clientWidth + 1) problems.push('the chips row scrolls');
 	if (!contents && bar.scrollWidth > bar.clientWidth + 1) problems.push('the band scrolls');
 	const legend = bar.querySelector<HTMLElement>('.legend');

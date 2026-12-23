@@ -23,6 +23,7 @@
  *   guard sees only what the page asks before a service worker controls it (the app asks no other
  *   host either way).
  */
+import { closeSettings, openRows, settings } from './settings-rig';
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -203,21 +204,18 @@ export async function closeAppDetails(page: Page): Promise<void> {
 }
 
 /**
- * Opens Settings (T17) from the app's details: the popover's "Settings…" on every layout (the sheet
- * is the shared bottom Sheet everywhere). The popover closes as the sheet opens.
+ * Opens Settings (T17) from the app's details: the popover's "Settings…" on every layout. The popover closes as Settings opens, and
+ * every row of it is opened.
  */
 export async function openSettings(page: Page): Promise<void> {
 	await openAppDetails(page);
 	await page.getByTestId('app-settings').click();
-	await expect(page.getByTestId('settings-sheet')).toBeVisible();
+	await expect(settings(page)).toBeVisible();
 	await expect(page.getByTestId('engine-info-details')).toBeHidden();
+	await openRows(page);
 }
 
-/** Closes Settings with Escape and waits until it has gone. */
-export async function closeSettings(page: Page): Promise<void> {
-	await page.keyboard.press('Escape');
-	await expect(page.getByTestId('settings-sheet')).toBeHidden();
-}
+export { closeSettings };
 
 /**
  * Waits until Settings says "Ready to work offline", and that the page is controlled. With `shot`,

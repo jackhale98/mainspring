@@ -36,6 +36,7 @@
 	import type { PersonDetails } from '../../lib/resources/person';
 	import { personRows, type PersonRow } from '../../lib/resources/person-rows';
 	import { asLogin, LOGIN, logins } from '../../lib/issues/links';
+	import { setIn } from '../../lib/inspector/sections';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { groupChoices, planGroupSelect } from '../../lib/resources/regroup';
 	import { readBeforeOf, sameFileBefore } from '../../lib/resources/sites';
@@ -45,6 +46,8 @@
 	import { resourceStrings as R } from '../../lib/strings-resources';
 	import CommitInput from './CommitInput.svelte';
 	import { getInspector } from './context';
+	import DetailSection from './DetailSection.svelte';
+	import Facts from './Facts.svelte';
 	import Field from './Field.svelte';
 	import ManagersField from './ManagersField.svelte';
 	import ResourceLeaves from './ResourceLeaves.svelte';
@@ -216,6 +219,8 @@
 			...(login === undefined ? {} : { login }),
 		}),
 	);
+	const valueOf = (key: PersonRow): string =>
+		[...rows.main, ...rows.other].find((r) => r.key === key)?.value ?? '';
 	const open = new SvelteSet<PersonRow>();
 	const added = new SvelteSet<PersonRow>();
 </script>
@@ -351,64 +356,106 @@
 	{#if locked}
 		<p class="notice">{R.details.declarationTextOnly}</p>
 	{/if}
-	<div class="who" data-beside>
-		<Field label={F.name}>
-			{#snippet children({ id, disabled, describedby })}
-				<CommitInput
-					{id}
-					value={name}
-					disabled={disabled || locked}
-					{describedby}
-					oncommit={rename}
-				/>
-			{/snippet}
-		</Field>
-		<p class="id"><span class="k">{F.id}</span> <code>{d.id}</code></p>
-	</div>
-
 	{#if ctx.short}
+		<div class="who" data-beside="sheet">
+			<Field label={F.name}>
+				{#snippet children({ id, disabled, describedby })}
+					<CommitInput
+						{id}
+						value={name}
+						disabled={disabled || locked}
+						{describedby}
+						oncommit={rename}
+					/>
+				{/snippet}
+			</Field>
+			{@render id()}
+		</div>
 		<ShortRows {rows} {open} {added} {editor} />
+		<div class="source lines">
+			{@render source()}
+			{@render del()}
+		</div>
 	{:else}
-		{#each ['group', 'efficiency', 'rate', 'email'] as const as key (key)}
-			{@render editor(key)}
-		{/each}
-		{#if login !== undefined}{@render editor('login')}{/if}
-		<section aria-labelledby="{uid}-managers">
-			<h3 id="{uid}-managers">{F.managers}</h3>
-			{@render editor('managers')}
-		</section>
-		{#if week}
-			<section aria-label={R.details.section.hours}>{@render editor('hours')}</section>
-		{/if}
-		<section aria-labelledby="{uid}-leaves">
-			<h3 id="{uid}-leaves">{R.details.section.leaves}</h3>
-			{@render editor('leaves')}
-		</section>
-		<section aria-labelledby="{uid}-booked">
-			<h3 id="{uid}-booked">{R.details.section.booked}</h3>
-			{@render editor('booked')}
-		</section>
-	{/if}
-
-	<div class="source" class:lines={ctx.short}>
-		<button type="button" class="button" onclick={() => showInText(d.sym.decl.header)}>
-			{S.showInText}
-		</button>
-		{#if !app.readOnly && d.declaration === null}
-			<button
-				type="button"
-				class="button"
-				onclick={() => (app.inspector.moving = { kind: 'resource', id: d.id })}
+		<div>
+			<CommitInput
+				id="{uid}-name"
+				title
+				label={F.name}
+				value={name}
+				disabled={locked}
+				oncommit={rename}
+			/>
+			{#if d.group}<p class="parents">{d.group.name}</p>{/if}
+		</div>
+		<Facts
+			testid="person-facts"
+			facts={[
+				{ label: D.bookedTotal, value: hoursText(d.bookedMinutes) },
+				{ label: D.bookedTasks, value: String(d.booked.length) },
+				{ label: R.details.section.leaves, value: valueOf('leaves') },
+			]}
+		/>
+		<div class="main">
+			{@render editor('group')}
+			{@render editor('efficiency')}
+		</div>
+		<div class="sections">
+			<DetailSection name="booked" label={R.details.section.booked} value={valueOf('booked')}>
+				{@render editor('booked')}
+			</DetailSection>
+			{#if week}
+				<DetailSection name="hours" label={R.details.section.hours} value={valueOf('hours')}>
+					{@render editor('hours')}
+				</DetailSection>
+			{/if}
+			<DetailSection name="leaves" label={R.details.section.leaves} value={valueOf('leaves')}>
+				{@render editor('leaves')}
+			</DetailSection>
+			<DetailSection
+				name="contact"
+				label={D.contact}
+				value={setIn(rows.other, ['rate', 'email', 'login'])}
 			>
-				{S.moveToFile}
-			</button>
-		{/if}
-		<button type="button" class="button danger" data-testid="person-delete" onclick={remove}>
-			{d.isGroup ? R.details.delGroup : R.details.del}
-		</button>
-	</div>
+				{@render editor('rate')}
+				{@render editor('email')}
+				{#if login !== undefined}{@render editor('login')}{/if}
+			</DetailSection>
+			<DetailSection name="managers" label={F.managers} value={valueOf('managers')}>
+				{@render editor('managers')}
+			</DetailSection>
+			<DetailSection name="text" label={D.idAndText} value={d.id}>
+				{@render id()}
+				<div class="source">{@render source()}</div>
+			</DetailSection>
+		</div>
+		<div class="source">{@render del()}</div>
+	{/if}
 	<p class="none">{R.details.delHint}</p>
 </div>
+
+{#snippet id()}
+	<p class="id"><span class="k">{F.id}</span> <code>{d.id}</code></p>
+{/snippet}
+{#snippet del()}
+	<button type="button" class="button danger" data-testid="person-delete" onclick={remove}>
+		{d.isGroup ? R.details.delGroup : R.details.del}
+	</button>
+{/snippet}
+{#snippet source()}
+	<button type="button" class="button" onclick={() => showInText(d.sym.decl.header)}>
+		{S.showInText}
+	</button>
+	{#if !app.readOnly && d.declaration === null}
+		<button
+			type="button"
+			class="button"
+			onclick={() => (app.inspector.moving = { kind: 'resource', id: d.id })}
+		>
+			{S.moveToFile}
+		</button>
+	{/if}
+{/snippet}
 
 <style>
 	.person {
@@ -416,17 +463,17 @@
 		flex-direction: column;
 		gap: var(--space-4);
 	}
-	section {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-2);
-		padding-block-start: var(--space-3);
-		border-block-start: 1px solid var(--color-border);
-	}
-	h3 {
+	.parents {
 		margin: 0;
+		color: var(--color-text-muted);
 		font-size: var(--text-sm);
-		font-weight: 600;
+	}
+	.main {
+		display: grid;
+		gap: var(--space-3);
+	}
+	.sections {
+		border-block-end: 1px solid var(--color-border);
 	}
 	.who {
 		display: grid;
@@ -435,7 +482,7 @@
 	/* In line with the name above it (Field.svelte, `data-beside`). */
 	.id {
 		display: grid;
-		grid-template-columns: 6.5rem minmax(0, 1fr);
+		grid-template-columns: var(--beside) minmax(0, 1fr);
 		column-gap: var(--space-3);
 		align-items: baseline;
 		margin: 0;
@@ -471,33 +518,61 @@
 		gap: var(--space-3);
 		margin-block-start: var(--space-3);
 	}
-	/* Under the group's list, across the panel: the fields' column is too narrow for both. */
-	.person[data-beside] > .order {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		margin-block-start: 0;
-	}
 	.order .button {
 		padding-inline: var(--space-3);
 		border-radius: var(--radius-md);
 		white-space: nowrap;
 	}
+	/* In the side panel: two words under the group's list, quieter than the fields. */
+	.person[data-beside] .order {
+		gap: var(--space-4);
+		margin-block-start: calc(-1 * var(--space-2));
+		padding-inline-start: calc(var(--beside) + var(--space-3));
+	}
+	.person[data-beside] .order .button {
+		inline-size: auto;
+		min-block-size: 1.75rem;
+		padding-inline: 2px;
+		border: 0;
+		background: none;
+		color: var(--color-accent);
+		font-size: var(--text-sm);
+		font-weight: 400;
+	}
+	.person[data-beside] .order .button:hover:not(:disabled) {
+		text-decoration: underline;
+	}
+	.person[data-beside] .order .button:disabled {
+		color: var(--color-text-muted);
+	}
 	.button:disabled {
 		opacity: 0.55;
 		cursor: default;
 	}
+	/* In the side panel: words, as its other actions. */
 	.source {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-3);
-		padding-block-start: var(--space-3);
-		border-block-start: 1px solid var(--color-border);
+		display: grid;
+		justify-items: start;
+	}
+	.source:not(.lines) .button {
+		padding-inline: 0;
+		border: 0;
+		border-radius: var(--radius-sm);
+		background: none;
+		color: var(--color-accent);
+		font-weight: 600;
+	}
+	.source:not(.lines) .danger {
+		color: var(--color-ruby-ink);
+	}
+	.source:not(.lines) .button:hover {
+		text-decoration: underline;
+		text-underline-offset: 3px;
 	}
 	/* In the sheet: one list with the settings above, not a group of buttons. */
 	.source.lines {
-		display: grid;
-		gap: 0;
-		padding: 0;
+		justify-items: stretch;
+		border-block-start: 1px solid var(--color-border);
 	}
 	.source.lines .button {
 		min-block-size: 3rem;

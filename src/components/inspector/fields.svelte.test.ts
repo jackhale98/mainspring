@@ -57,6 +57,16 @@ describe('CommitInput', () => {
 		expect(oncommit).toHaveBeenCalledWith('4d');
 	});
 
+	it('as a title wraps, and Enter still commits instead of adding a line', async () => {
+		const oncommit = vi.fn().mockResolvedValue(true);
+		const t = put(CommitInput, { id: 'x', value: 'Build', title: true, oncommit });
+		const input = t.querySelector('textarea') as unknown as HTMLInputElement;
+		type(input, 'Build the API');
+		key(input, 'Enter');
+		await tick();
+		expect(oncommit).toHaveBeenCalledExactlyOnceWith('Build the API');
+	});
+
 	it('shows the plan’s value again after a refused edit', async () => {
 		const oncommit = vi.fn().mockResolvedValue(false);
 		const t = put(CommitInput, { id: 'x', value: '3d', oncommit });

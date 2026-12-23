@@ -14,7 +14,6 @@
 	import type { IconName } from '../../lib/icons';
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { appKeys } from '../../lib/state/app-keys.svelte';
-	import { PROJECT_POPOVER } from '../../lib/state/inspector.svelte';
 	import type { View } from '../../lib/state/selection.svelte';
 	import { nextPref, type ThemePref } from '../../lib/state/theme';
 	import type { ThemeState } from '../../lib/state/theme.svelte';
@@ -74,11 +73,6 @@
 		onview(next);
 		await tick();
 		list?.querySelector<HTMLElement>(`[data-choice="${next}"]`)?.focus();
-	}
-
-	/** The dropdown is toggled by the button's `popovertarget` once it is loaded (as SyncStatus). */
-	function openProject(): void {
-		if (!desktop || !app.inspector.projectReady) app.inspector.projectOpen = true;
 	}
 </script>
 
@@ -160,12 +154,11 @@
 			class:open={app.inspector.projectOpen}
 			data-testid="settings-button"
 			data-app-key="settings"
-			aria-haspopup="dialog"
+			aria-haspopup={desktop ? undefined : 'dialog'}
 			aria-expanded={app.inspector.projectOpen}
-			aria-label={strings.inspector.projectSettings}
-			popovertarget={desktop ? PROJECT_POPOVER : undefined}
-			title="{strings.inspector.openProject}{appKeys.hint('settings')}"
-			onclick={openProject}
+			aria-controls={desktop ? 'inspector-panel' : undefined}
+			title="{strings.panels.settings}{appKeys.hint('settings')}"
+			onclick={() => (app.inspector.projectOpen = !app.inspector.projectOpen)}
 		>
 			<Icon name="sliders" size={19} /><span class="label">{strings.panels.settings}</span>
 		</button>

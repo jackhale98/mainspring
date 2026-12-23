@@ -4,7 +4,9 @@
 	setting's name and its value, which a tap opens to the editor right under it. A native <details>, so
 	that it opens in a read-only tab too, where the fieldset around the details turns every button off.
 	The editor mounts when it is opened, and it brings its own label, which only a screen reader needs
-	here (Field.svelte, `data-row`).
+	here (Field.svelte, `data-row`). A row of Settings (`setting`) stands under a heading of its own part,
+	with the name first and the value quiet; one with several settings in it (`fields`) has their names
+	beside them (`data-beside`).
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -19,19 +21,41 @@
 		name: string;
 		open: boolean;
 		onopen: (open: boolean) => void;
+		setting?: boolean;
+		fields?: boolean;
 		children: Snippet;
 	}
-	let { label, value, muted = false, name, open, onopen, children }: Props = $props();
+	let {
+		label,
+		value,
+		muted = false,
+		name,
+		open,
+		onopen,
+		setting = false,
+		fields = false,
+		children,
+	}: Props = $props();
 </script>
 
-<details class="line" data-detail={name} {open} ontoggle={(e) => onopen(e.currentTarget.open)}>
+<details
+	class="line"
+	class:setting
+	data-detail={name}
+	{open}
+	ontoggle={(e) => onopen(e.currentTarget.open)}
+>
 	<summary>
-		<h3>{label}</h3>
-		<span class="value" class:muted>{value}</span>
+		<svelte:element this={setting ? 'h4' : 'h3'} class="name">{label}</svelte:element>
+		<span class="value" class:muted={muted || setting} title={setting ? value : undefined}
+			>{value}</span
+		>
 		<span class="chevron"><Icon name="chevronDown" size={16} /></span>
 	</summary>
 	{#if open}
-		<div class="editor" data-row>{@render children()}</div>
+		<div class="editor" data-row={fields ? undefined : ''} data-beside={fields ? '' : undefined}>
+			{@render children()}
+		</div>
 	{/if}
 </details>
 
@@ -45,6 +69,9 @@
 		align-items: center;
 		gap: var(--space-3);
 		min-block-size: 3rem;
+		/* The outline of the focus has room around the text. */
+		margin-inline: calc(-1 * var(--space-2));
+		padding-inline: var(--space-2);
 		padding-block: var(--space-2);
 		list-style: none;
 		cursor: pointer;
@@ -52,7 +79,7 @@
 	summary::-webkit-details-marker {
 		display: none;
 	}
-	h3 {
+	.name {
 		margin: 0;
 		font-weight: 400;
 		color: var(--color-text-muted);
@@ -68,6 +95,15 @@
 	.muted {
 		color: var(--color-text-muted);
 	}
+	.setting summary {
+		min-block-size: 2.625rem;
+	}
+	.setting .name {
+		color: var(--color-text);
+	}
+	.setting .value {
+		font-size: var(--text-sm);
+	}
 	.chevron {
 		display: grid;
 		color: var(--color-text-muted);
@@ -78,8 +114,14 @@
 	.editor {
 		padding-block: var(--space-1) var(--space-4);
 	}
+	@media (pointer: coarse) {
+		.setting summary {
+			min-block-size: 3rem;
+		}
+	}
 	summary:focus-visible {
 		outline: 2px solid var(--color-focus);
-		outline-offset: 1px;
+		outline-offset: -2px;
+		border-radius: var(--radius-sm);
 	}
 </style>

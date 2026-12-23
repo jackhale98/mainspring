@@ -11,6 +11,7 @@
 	import { managersEdit } from '../../lib/resources/person-edit';
 	import { managerChoices, type PersonDetails } from '../../lib/resources/person';
 	import { inspectorStrings as S } from '../../lib/strings';
+	import { fieldStrings as T } from '../../lib/strings-details';
 	import { resourceStrings as R } from '../../lib/strings-resources';
 	import { getInspector } from './context';
 	import Select from '../ui/Select.svelte';
@@ -62,7 +63,7 @@
 			{#each d.managers.inherited as id (id)}
 				<li class="chip inherited">
 					<span>{nameOf(id)}</span>
-					<span class="from">{S.inheritedList(d.group?.name ?? '')}</span>
+					<span class="from">{T.inheritedList(d.group?.name ?? '')}</span>
 				</li>
 			{/each}
 			{#each d.managers.own as id (id)}

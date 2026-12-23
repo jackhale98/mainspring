@@ -8,6 +8,7 @@
 	import { gapEdit } from '../../lib/inspector/edit';
 	import type { GapKind, LinkFact } from '../../lib/inspector/links';
 	import { inspectorStrings as S } from '../../lib/strings';
+	import { fieldStrings as T } from '../../lib/strings-details';
 	import CommitInput from './CommitInput.svelte';
 	import { getInspector } from './context';
 	import Field from './Field.svelte';
@@ -20,8 +21,8 @@
 	let picked = $state<GapKind>('gaplength');
 	const kind = $derived<GapKind>(link.gap?.kind ?? picked);
 	const kinds = [
-		{ value: 'gaplength', label: S.dependency.working },
-		{ value: 'gapduration', label: S.dependency.calendar },
+		{ value: 'gaplength', label: T.dependency.working },
+		{ value: 'gapduration', label: T.dependency.calendar },
 	];
 	const ok = async (p: Promise<{ status: string }>): Promise<boolean> =>
 		(await p).status === 'applied';
@@ -46,18 +47,18 @@
 			{link.succName}
 		</button>
 	</div>
-	<p class="type"><span class="k">{S.field.type}</span> {S.dependency.type[link.type]}</p>
-	<p class="note">{S.dependency.typeNote}</p>
+	<p class="type"><span class="k">{S.field.type}</span> {T.dependency.type[link.type]}</p>
+	<p class="note">{T.dependency.typeNote}</p>
 
 	{#if !link.editable}
-		<p class="note">{S.dependency.engineOnly}</p>
+		<p class="note">{T.dependency.engineOnly}</p>
 		{#if at}<button type="button" class="text" onclick={() => showInText(at)}>{S.showInText}</button
 			>{/if}
 	{:else}
 		<div class="pair">
 			<Field
 				label={S.field.gap}
-				hint={link.gap?.both ? S.dependency.gapBoth : S.dependency.gapHint}
+				hint={link.gap?.both ? T.dependency.gapBoth : T.dependency.gapHint}
 			>
 				{#snippet children({ id, describedby })}
 					<CommitInput
@@ -65,7 +66,7 @@
 						value={link.gap?.text ?? ''}
 						{describedby}
 						mono
-						placeholder={S.dependency.gapPlaceholder}
+						placeholder={T.dependency.gapPlaceholder}
 						oncommit={(t) => ok(actions.edit(gapEdit(link, kind, t)))}
 					/>
 				{/snippet}
@@ -89,7 +90,7 @@
 		</div>
 		<div class="buttons">
 			<button type="button" class="button" onclick={() => void remove()}>
-				{S.dependency.removeLink}
+				{T.dependency.removeLink}
 			</button>
 			{#if at}<button type="button" class="button" onclick={() => showInText(at)}
 					>{S.showInText}</button

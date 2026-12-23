@@ -126,6 +126,14 @@
 		padding-inline-start: var(--space-2);
 		font-size: var(--text-sm);
 	}
+	/* In the details' side panel (a desktop): the size of the text around it. */
+	:global([data-beside]:not([data-beside='sheet'])) .select[data-variant='field'] {
+		--select-caret-end: 0.75rem;
+	}
+	:where(:global([data-beside]:not([data-beside='sheet'])) [data-variant='field']) select {
+		padding-inline: var(--space-2) 1.6rem;
+		font-size: var(--text-sm);
+	}
 	:where([data-variant='field']) select[aria-invalid='true'] {
 		border-color: var(--color-ruby);
 	}

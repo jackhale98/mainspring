@@ -18,6 +18,7 @@
 	import type { LinkFact } from '../../lib/inspector/links';
 	import { rowFacts } from '../../lib/state/outline-facts';
 	import { inspectorStrings as S } from '../../lib/strings';
+	import { fieldStrings as T } from '../../lib/strings-details';
 	import type { TaskId } from '../../lib/tjp/index';
 	import Icon from '../Icon.svelte';
 	import LazyMount from '../app/LazyMount.svelte';
@@ -111,13 +112,13 @@
 					>{#if dates}<span class="dates">{dates}</span>{/if}<code class="id">{otherId}</code></span
 				>
 			</button>
-			{#if l.state === 'pending'}<span class="tag">{S.dependency.pending}</span>
-			{:else if l.gap}<span class="tag gap">{S.dependency.gapTag(l.gap.text)}</span>{/if}
+			{#if l.state === 'pending'}<span class="tag">{T.dependency.pending}</span>
+			{:else if l.gap}<span class="tag gap">{T.dependency.gapTag(l.gap.text)}</span>{/if}
 			<button
 				type="button"
 				class="more"
 				aria-expanded={shown === key}
-				aria-label={S.dependency.options(other)}
+				aria-label={T.dependency.options(other)}
 				onclick={() => (shown = shown === key ? null : key)}
 			>
 				<Icon name="chevronDown" size={16} />
@@ -131,15 +132,15 @@
 						<CommitInput
 							id="{uid}-gap"
 							value={l.gap?.text ?? ''}
-							label={S.dependency.gapFor(l.predName)}
-							placeholder={S.dependency.gapPlaceholder}
+							label={T.dependency.gapFor(l.predName)}
+							placeholder={T.dependency.gapPlaceholder}
 							mono
 							oncommit={setGap(l)}
 						/>
 					</label>
 				{:else}
 					{@const at = textAt(l)}
-					<p class="note">{S.dependency.engineOnly}</p>
+					<p class="note">{T.dependency.engineOnly}</p>
 					{#if at}
 						<button type="button" class="tool" onclick={() => showInText(at)}>{S.showInText}</button
 						>
@@ -148,15 +149,15 @@
 				<button
 					type="button"
 					class="tool"
-					aria-label={S.dependency.open(other)}
-					onclick={() => openLink(l.pred, l.succ)}>{S.dependency.details}</button
+					aria-label={T.dependency.open(other)}
+					onclick={() => openLink(l.pred, l.succ)}>{T.dependency.details}</button
 				>
 				{#if l.editable}
 					<button
 						type="button"
 						class="tool remove"
-						aria-label={S.dependency.remove(other)}
-						onclick={() => void remove(l)}>{S.dependency.removeLink}</button
+						aria-label={T.dependency.remove(other)}
+						onclick={() => void remove(l)}>{T.dependency.removeLink}</button
 					>
 				{/if}
 			</div>
@@ -212,12 +213,12 @@
 
 <div class="deps" bind:this={deps}>
 	{#if only !== 'successor'}
-		{@render side('predecessor', S.section.waitsFor, S.dependency.addWaitsFor, waitsFor)}
+		{@render side('predecessor', S.section.waitsFor, T.dependency.addWaitsFor, waitsFor)}
 	{/if}
 	{#if only !== 'predecessor'}
-		{@render side('successor', S.section.followedBy, S.dependency.addFollowedBy, followedBy)}
+		{@render side('successor', S.section.followedBy, T.dependency.addFollowedBy, followedBy)}
 	{/if}
-	{#if failed}<p class="none" role="status">{S.dependency.pickerFailed}</p>{/if}
+	{#if failed}<p class="none" role="status">{T.dependency.pickerFailed}</p>{/if}
 </div>
 
 <style>

@@ -4,7 +4,7 @@
 // "no preference" and never an error.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { browserStorage as original, readPref, writePref } from '../state/storage';
-import { browserStorage, readRatio, tableRatioKey, TABLE_RATIO_DEFAULT, writeRatio } from './prefs';
+import { browserStorage, readRatio, tableRatioKey, writeRatio } from './prefs';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -43,7 +43,7 @@ describe('the guarded reads and writes', () => {
 
 	it('read as no preference, and write nothing, when the storage throws', () => {
 		expect(readPref(throwing, 'k')).toBeNull();
-		expect(readRatio(throwing, 'plan')).toBe(TABLE_RATIO_DEFAULT);
+		expect(readRatio(throwing, 'plan')).toBeNull();
 		expect(() => writePref(throwing, 'k', 'v')).not.toThrow();
 		expect(() => writeRatio(throwing, 'plan', 0.5)).not.toThrow();
 	});

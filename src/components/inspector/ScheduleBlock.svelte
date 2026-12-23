@@ -17,12 +17,13 @@
 	import type { GanttModel } from '../../lib/gantt/model';
 	import { formatMinutes } from '../../lib/gantt/ticks';
 	import type { TaskDetails } from '../../lib/inspector/task';
-	import { inspectorStrings as S } from '../../lib/strings';
+	import { fieldStrings as T } from '../../lib/strings-details';
 	import LazyMount from '../app/LazyMount.svelte';
 	import { getInspector } from './context';
 
 	let { d, model }: { d: TaskDetails; model: GanttModel } = $props();
-	const { app } = getInspector();
+	const ctx = getInspector();
+	const { app } = ctx;
 
 	const e = $derived(d.engine);
 	const cal = $derived(model.calendar);
@@ -37,7 +38,7 @@
 		e.floatMin === null
 			? null
 			: e.floatMin <= 0
-				? S.engine.floatNone
+				? T.engine.floatNone
 				: floatAmount(e.floatMin, model),
 	);
 
@@ -59,35 +60,44 @@
 </script>
 
 {#if !e.scheduled}
-	<p class="none">{S.engine.notScheduled}</p>
+	<p class="none">{T.engine.notScheduled}</p>
 {:else}
 	<dl>
+		<!-- The side panel has the dates and the float above (TaskPanel.svelte). -->
+		{#if ctx.short}
+			<div>
+				<dt>{T.engine.start}</dt>
+				<dd>{start}</dd>
+			</div>
+			<div>
+				<dt>{T.engine.end}</dt>
+				<dd>{end}</dd>
+			</div>
+			<div>
+				<dt>{T.engine.float} {T.engine.estimate}</dt>
+				<dd>{float ?? T.engine.pending}</dd>
+			</div>
+		{/if}
 		<div>
-			<dt>{S.engine.start}</dt>
-			<dd>{start}</dd>
-		</div>
-		<div>
-			<dt>{S.engine.end}</dt>
-			<dd>{end}</dd>
-		</div>
-		<div>
-			<dt>{S.engine.float} {S.engine.estimate}</dt>
-			<dd>{float ?? S.engine.pending}</dd>
-		</div>
-		<div>
-			<dt>{S.engine.critical} {S.engine.estimate}</dt>
-			<dd>{e.critical === null ? S.engine.pending : e.critical ? S.engine.yes : S.engine.no}</dd>
+			<dt>{T.engine.critical} {T.engine.estimate}</dt>
+			<dd>{e.critical === null ? T.engine.pending : e.critical ? T.engine.yes : T.engine.no}</dd>
 		</div>
 	</dl>
 	<div class="why" data-testid="why-section">
-		<h4 tabindex="-1" bind:this={heading}>{S.engine.why}</h4>
+		<h4 tabindex="-1" class:sr-only={!ctx.short} bind:this={heading}>{T.engine.why}</h4>
 		{#if failed}
-			<p class="none">{S.engine.whyFailed}</p>
+			<p class="none">{T.engine.whyFailed}</p>
 		{:else}
 			<LazyMount
 				when
 				load={() => import('../health/WhyHere.svelte')}
-				props={{ app, task: d.id, result: view?.result ?? null, index: app.index }}
+				props={{
+					app,
+					task: d.id,
+					result: view?.result ?? null,
+					index: app.index,
+					...(ctx.short ? {} : { first: 2 }),
+				}}
 				onfail={() => (failed = true)}
 			/>
 		{/if}
@@ -116,6 +126,14 @@
 		margin: 0;
 		color: var(--color-text-muted);
 		font-size: var(--text-sm);
+	}
+	.sr-only {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 	.why {
 		display: flex;

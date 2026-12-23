@@ -10,6 +10,7 @@
 import path from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { REPO } from '../golden/corpus';
+import { openSection } from './lib/details-rig';
 import { openHistoryFromUndo } from './lib/finger';
 import { READY_TIMEOUT_MS, Rig, isTouch } from './lib/gantt-rig';
 import { animationsDone, engineIdle, idleTurns } from './lib/settle';
@@ -55,6 +56,7 @@ test.describe('the id follows the first name', () => {
 		await expect(nameField(page)).toHaveValue('Write specs');
 		// The details stay mounted across the id change: Enter left the focus in the name, and it stays.
 		await expect(nameField(page)).toBeFocused();
+		if (!isTouch(info)) await openSection(page.getByTestId('inspector'), 'text');
 		const idLine = page.locator('.task p.id code');
 		await expect(idLine).toHaveText('write_specs');
 		if (isTouch(info)) {
@@ -150,13 +152,15 @@ test.describe('the id follows the first name', () => {
 		const gone = await watchGone(page);
 		await page.keyboard.type('Write specs');
 		await page.keyboard.press('Tab');
-		// The next field: the kind of size on a desktop, the size's row in a sheet (T34).
+		// The next field: the size itself on a desktop (its unit is after it), the size's row in a sheet (T34).
 		const sheet = info.project.name !== 'desktop';
 		const kind = sheet
 			? page.locator('[data-detail="size"] > summary')
-			: page.getByRole('combobox', { name: 'Kind of size', exact: true });
+			: page.locator('.size input').first();
 		await expect.poll(() => rig.text()).toContain('task write_specs "Write specs"');
-		await expect(page.locator('.task p.id code')).toHaveText('write_specs');
+		// A closed section says it on a desktop.
+		const id = sheet ? '.task p.id code' : '[data-section="text"] .value';
+		await expect(page.locator(id)).toHaveText('write_specs');
 		// The details never said the task was gone while the index caught up with the new id.
 		expect(await gone()).toBe(false);
 		await expect(kind).toBeFocused();
@@ -166,7 +170,7 @@ test.describe('the id follows the first name', () => {
 		await idleTurns(page, 30);
 		await expect(kind).toBeFocused();
 		expect(await page.evaluate(() => document.activeElement?.tagName)).toBe(
-			sheet ? 'SUMMARY' : 'SELECT',
+			sheet ? 'SUMMARY' : 'INPUT',
 		);
 	});
 

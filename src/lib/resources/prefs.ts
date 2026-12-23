@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
- * The divider between the resource table and the lanes (phase-3.md 9.2, ADR-0008 #3): the table
- * pane's share of the Resources view's width, kept per plan in `localStorage` as a UI preference
+ * The divider between the resource table and the lanes (phase-3.md 9.2, ADR-0008 #3, ADR-0025): the
+ * table's share of the Resources view's width, kept per plan in `localStorage` as a UI preference
  * (never plan text). Anything missing or out of range falls back to the default, so a value written
  * by another version, or by hand, never breaks the view. Blocked or full storage means "the default".
  */
@@ -42,25 +42,37 @@ function writePref(storage: PrefStorage | null, key: string, value: string): voi
 	}
 }
 
-export const TABLE_RATIO_DEFAULT = 0.4;
-/** Neither pane can be dragged shut: the lanes keep 30% and the table a fifth. */
-export const TABLE_RATIO_LIMITS = { min: 0.2, max: 0.7 } as const;
+/** The table's own width until the divider is moved: the name and the hours, px. */
+export const TABLE_WIDTH = 300;
+/** Less than this and most names are cut, px. */
+export const TABLE_WIDTH_MIN = 200;
+/** Neither side can be dragged shut: the lanes keep 30% and the names an eighth. */
+export const TABLE_RATIO_LIMITS = { min: 0.12, max: 0.7 } as const;
 
 export const tableRatioKey = (plan: string): string => `mainspring.resources.table.${plan}`;
 
-export function clampRatio(value: number): number {
-	if (!Number.isFinite(value)) return TABLE_RATIO_DEFAULT;
-	return Math.min(TABLE_RATIO_LIMITS.max, Math.max(TABLE_RATIO_LIMITS.min, value));
-}
+const clampRatio = (value: number): number =>
+	Math.min(TABLE_RATIO_LIMITS.max, Math.max(TABLE_RATIO_LIMITS.min, value));
 
-/** The ratio a stored string holds, or the default. */
-export function parseRatio(raw: string | null): number {
-	if (raw === null) return TABLE_RATIO_DEFAULT;
+/** The ratio a stored string holds; null when the divider was never moved (`tableWidth`'s default). */
+export function parseRatio(raw: string | null): number | null {
+	if (raw === null || raw.trim() === '') return null;
 	const n = Number(raw);
-	return raw.trim() !== '' && Number.isFinite(n) ? clampRatio(n) : TABLE_RATIO_DEFAULT;
+	return Number.isFinite(n) ? clampRatio(n) : null;
 }
 
-export const readRatio = (storage: PrefStorage | null, plan: string): number =>
+/**
+ * How wide the table is in a view `view` px wide, whole px: the share the divider was left at, or
+ * the default, which stays the same while a panel beside the view opens and closes. A narrow view
+ * keeps at least `TABLE_WIDTH_MIN` for the names, but never more than the greatest share.
+ */
+export function tableWidth(ratio: number | null, view: number): number {
+	const most = view * (ratio === null ? 0.45 : TABLE_RATIO_LIMITS.max);
+	const want = ratio === null ? TABLE_WIDTH : Math.max(TABLE_WIDTH_MIN, clampRatio(ratio) * view);
+	return Math.round(Math.min(want, most));
+}
+
+export const readRatio = (storage: PrefStorage | null, plan: string): number | null =>
 	parseRatio(readPref(storage, tableRatioKey(plan)));
 
 export const writeRatio = (storage: PrefStorage | null, plan: string, value: number): void =>

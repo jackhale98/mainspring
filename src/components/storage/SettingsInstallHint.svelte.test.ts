@@ -30,7 +30,7 @@ function setup(o: Over = {}) {
 	const map = new Map<string, string>(o.dismissed ? [[INSTALL_HINT_KEY, 'done']] : []);
 	const install = vi.fn(async () => 'accepted' as const);
 	const app = $state({
-		settingsOpen: false,
+		openSettings: vi.fn(),
 		keeping: { keep: { kind: o.kept === false ? 'sample' : 'stored', at: 1 } },
 		pwa: {
 			returning: o.returning ?? true,
@@ -85,7 +85,7 @@ describe('when the hint shows', () => {
 		expect(s.q('install-hint-install')).toBeNull();
 		s.q('install-hint-steps')?.click();
 		flushSync();
-		expect(s.app.settingsOpen).toBe(true);
+		expect(s.app.openSettings).toHaveBeenCalledWith('set-install');
 		expect(s.hint()).toBeNull();
 		expect(s.map.get(INSTALL_HINT_KEY)).toBe('done');
 	});

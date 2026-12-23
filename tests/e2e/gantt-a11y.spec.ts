@@ -8,6 +8,7 @@
 // - reduced motion, forced colours, and the accessible names read from the a11y tree.
 // - the keyboard walkthrough of 10.2: focus order, the visible ring, no trap, Escape returns.
 // Runs on desktop, the Pixel 7 and the iPhone 14 (WebKit); the keyboard and desktop-only states skip on the phones.
+import { closePlanSettings, openPlanSettings, showSource } from './lib/details-rig';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { READY_TIMEOUT_MS, Rig, isTouch } from './lib/gantt-rig';
@@ -68,7 +69,7 @@ test.describe('axe', () => {
 			await axe(page, `details ${touch ? 'sheet' : 'panel'} (${scheme})`);
 
 			// The source sheet.
-			await page.getByRole('button', { name: 'Show source' }).click();
+			await showSource(page);
 			await expect(page.getByRole('dialog', { name: 'Source of Research' })).toBeVisible();
 			await axe(page, `source sheet (${scheme})`);
 			await page
@@ -77,11 +78,9 @@ test.describe('axe', () => {
 				.click();
 
 			// The project sheet.
-			await page.getByRole('button', { name: 'Project settings' }).click();
-			await expect(page.getByRole('dialog', { name: 'Project' })).toBeVisible();
+			await openPlanSettings(page);
 			await axe(page, `project sheet (${scheme})`);
-			await page.keyboard.press('Escape');
-			await expect(page.getByRole('dialog', { name: 'Project' })).toBeHidden();
+			await closePlanSettings(page);
 
 			// The row menu, and the shortcuts dialog from it.
 			if (touch) {
@@ -377,16 +376,15 @@ test.describe('target sizes on a coarse pointer', () => {
 		await probe('the Gantt tab');
 		await rig.openDetails('design.research');
 		await probe('the details sheet');
-		await page.getByRole('button', { name: 'Show source' }).click();
+		await showSource(page);
 		await probe('the source sheet');
 		await page
 			.getByRole('dialog', { name: 'Source of Research' })
 			.getByRole('button', { name: 'Close' })
 			.click();
-		await page.getByRole('button', { name: 'Project settings' }).click();
+		await openPlanSettings(page);
 		await probe('the project sheet');
-		await page.keyboard.press('Escape');
-		await expect(page.getByRole('dialog', { name: 'Project' })).toBeHidden();
+		await closePlanSettings(page);
 		const sheet = page.getByRole('dialog', { name: /Task details/ });
 		if (await sheet.isVisible())
 			await sheet.getByRole('button', { name: 'Close', exact: true }).click();
@@ -460,14 +458,11 @@ test.describe('reduced motion', () => {
 		await page.getByTestId('row-menu').click();
 		expect.soft(await moving(), 'row menu').toEqual([]);
 		await page.keyboard.press('Escape');
-		await page.getByRole('button', { name: 'Project settings' }).click();
-		const project = page.getByRole('dialog', { name: 'Project' });
-		await expect(project).toBeVisible();
+		const project = await openPlanSettings(page);
 		await panelSettled(project);
 		expect.soft(await moving(), 'project sheet').toEqual([]);
 		// The Today button scrolls at once, not by a smooth scroll.
-		await page.keyboard.press('Escape');
-		await expect(page.getByRole('dialog', { name: 'Project' })).toBeHidden();
+		await closePlanSettings(page);
 		const smooth = await page.evaluate(() => {
 			const s = document.querySelector('[data-testid="gantt"] .scroller') as HTMLElement;
 			return getComputedStyle(s).scrollBehavior;

@@ -173,6 +173,8 @@ export const whyStrings = {
 	starts: 'Why it starts here',
 	ends: 'Why it ends here',
 	inside: 'Inside the bar',
+	/** The rest of that list. */
+	more: (n: number) => `Show ${n} more`,
 	loading: 'Working it out…',
 	failed: 'This could not be worked out.',
 	/** The cell details' toggle, named by its task. */

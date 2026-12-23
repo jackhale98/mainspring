@@ -619,6 +619,33 @@
 		scrollLeft = scroller.scrollLeft;
 	}
 
+	// The panel opened beside the chart: the bar that was clicked stays in view.
+	let paneW = 0;
+	$effect(() => {
+		const lost = paneW - scrollerW;
+		paneW = scrollerW;
+		if (lost > 0) untrack(() => keepBar(lost));
+	});
+	function keepBar(lost: number): void {
+		const row = selectedRow === null ? null : model.rows[selectedRow];
+		if (!scroller || !row || row.start === null || row.end === null || viewW <= 0) return;
+		const x0 = scale.x(row.start);
+		const from = scroller.scrollLeft + viewW;
+		if (x0 < from || x0 >= from + lost) return;
+		const bar = { x0, x1: scale.x(row.end) };
+		const { left } = followOffsets({
+			row: 0,
+			rowHeight: metrics.rowHeight,
+			top: 0,
+			left: scroller.scrollLeft,
+			viewW,
+			viewH,
+			bar,
+		});
+		scroller.scrollLeft = left;
+		scrollLeft = scroller.scrollLeft;
+	}
+
 	/**
 	 * A tap or click on a task (`drop`: the selection after a drag ended). Sheet layouts select on
 	 * a first tap and open the details on a tap on the selected task (`InspectorState.tap`); a drop
@@ -680,6 +707,7 @@
 		></b>
 	</span>
 	<GanttToolbar
+		{phone}
 		{pxPerDay}
 		{selected}
 		{hover}

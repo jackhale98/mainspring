@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
 	Where the details live (phase-2.md 9.2, 9.3; polish item 8; ADR-0025 #3). On a desktop they are a
-	side panel, 320 px, that is there only while it has something to say: it opens when something is
+	side panel, 376 px, that is there only while it has something to say: it opens when something is
 	selected in a view, or with Plan health, and its close button (or `D`) gives the space back to the
 	view until the next selection. It docks beside the view while that keeps room (`dock`, decided by
 	App from the width the view would have). When it would not (a Split that is narrow, or a divider
@@ -13,8 +13,8 @@
 	(WCAG 2.4.11). A tap on a task opens the details without taking the focus; Enter on a row
 	opens them and moves the focus into the first field, and Escape returns it to the row.
 
-	The project settings are a dropdown under their button on a desktop, and a modal bottom sheet on a
-	tablet or a phone; the show-source sheet is a modal bottom sheet. They open from the top bar, the
+	Settings (the plan's and this browser's, SettingsPanel.svelte) have the same panel on a desktop, a
+	sheet of their own on a tablet, and two modal sheets on a phone; the show-source sheet is a modal bottom sheet. They open from the top bar, the
 	details and the toasts. Nothing here changes the plan: the fields go through the edit
 	dispatcher (lib/inspector/actions.ts).
 -->
@@ -25,6 +25,8 @@
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { appKeys } from '../../lib/state/app-keys.svelte';
 	import type { LayoutKind } from '../../lib/state/layout.svelte';
+	import type { ThemeState } from '../../lib/state/theme.svelte';
+	import type { AppUpdates } from '../../lib/state/updates.svelte';
 	import { inspectorStrings as S, strings } from '../../lib/strings';
 	import type { ResourceId, SourceRange } from '../../lib/tjp/index';
 	import HealthHost from '../health/HealthHost.svelte';
@@ -38,6 +40,9 @@
 
 	interface Props {
 		app: AppState;
+		/** For Settings: the theme, and this app's build (ADR-0012). */
+		theme: ThemeState;
+		updates?: AppUpdates | undefined;
 		layout: LayoutKind;
 		/** Whether a desktop has the room to dock the panel (otherwise it is a drawer). */
 		dock: boolean;
@@ -48,7 +53,7 @@
 		/** Opens the Calendar with a person (their details' "Add leave"): the shell's. */
 		onshowcalendar?: (resource: ResourceId) => void;
 	}
-	let { app, layout, dock, active, onshowtext, onshowcalendar }: Props = $props();
+	let { app, theme, updates, layout, dock, active, onshowtext, onshowcalendar }: Props = $props();
 
 	// The app is one object for the life of the shell; the closures read it live.
 	// svelte-ignore state_referenced_locally
@@ -81,19 +86,50 @@
 	);
 	/** A desktop's panel: the details of what is selected, or plan health (its other tab). */
 	const details = $derived(active && inspector.sheet && selected);
-	const open = $derived(desktop && (details || health.open));
+	/** Settings has the panel (a tablet: a sheet of its own) until something is selected or it is closed. */
+	const settings = $derived(layout !== 'phone' && inspector.projectOpen);
+	const open = $derived(desktop && (details || health.open || settings));
+	const tabs = $derived(active && selected && !settings);
 	const drawer = $derived(open && !dock);
 	const title = $derived(
-		inspector.link
-			? S.linkTitle
-			: person !== null || (inspector.peopleView && app.selectedTask === null)
-				? S.personTitle
-				: S.taskTitle,
+		settings
+			? strings.panels.settings
+			: inspector.link
+				? S.linkTitle
+				: person !== null || (inspector.peopleView && app.selectedTask === null)
+					? S.personTitle
+					: S.taskTitle,
 	);
-	const hide = $derived(health.open ? strings.health.close : S.hidePanel);
+	const hide = $derived(
+		settings ? strings.panels.settingsClose : health.open ? strings.health.close : S.hidePanel,
+	);
 	/** The row the focus goes back to: the task's, a link's successor's, or the person's. */
 	const rowKey = $derived(app.selectedRow ?? (person === null ? null : `resource:${person}`));
 	let body: HTMLElement | undefined = $state();
+
+	$effect.pre(() => {
+		inspector.settingsPanel = layout !== 'phone';
+	});
+	// A phone turned or a window widened with its sheet of settings open: the panel takes over.
+	$effect(() => {
+		if (layout === 'phone' || !app.settingsOpen) return;
+		untrack(() => {
+			app.settingsOpen = false;
+			app.openSettings();
+		});
+	});
+	// Health and Settings share the panel: the one asked for last has it.
+	$effect(() => {
+		if (settings) untrack(() => health.hide());
+	});
+	$effect(() => {
+		if (health.open) untrack(() => inspector.settingsPanel && (inspector.projectOpen = false));
+	});
+	/** Settings closes; what was open before it is there again. The focus goes back to its button. */
+	function closeSettings(): void {
+		inspector.projectOpen = false;
+		document.querySelector<HTMLElement>('[data-testid="settings-button"]')?.focus();
+	}
 
 	// Enter on a row: the focus goes to the first field once the details are on screen.
 	let seen = untrack(() => app.inspector.focusNonce);
@@ -109,7 +145,7 @@
 		let frames = 0;
 		const focusFirst = (): void => {
 			const first = body?.querySelector<HTMLElement>(
-				'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])',
+				'input:enabled, select:enabled, textarea:enabled, button:enabled, summary',
 			);
 			if (!first && frames++ < 120) {
 				requestAnimationFrame(focusFirst);
@@ -117,7 +153,11 @@
 			}
 			first?.focus();
 			// A new task's name: selected, so typing replaces "New task".
-			if (inspector.selectOnFocus && first instanceof HTMLInputElement) first.select();
+			if (
+				inspector.selectOnFocus &&
+				(first instanceof HTMLInputElement || first instanceof HTMLTextAreaElement)
+			)
+				first.select();
 			inspector.selectOnFocus = false;
 		};
 		void tick().then(() => requestAnimationFrame(focusFirst));
@@ -133,24 +173,27 @@
 
 	/** Whether the details, or plan health, are on screen in some form (`D` closes them then). */
 	export function isOpen(): boolean {
-		return open || health.open || (active && inspector.sheet && selected);
+		return open || health.open || settings || (active && inspector.sheet && selected);
 	}
 
 	/** Closes them, whichever tab shows. A focus that was in them goes back to the row, or to Health's button. */
 	export function close(): void {
 		const at = document.activeElement;
 		const inside = at?.closest('[data-testid="inspector"], dialog[open]') != null;
+		const button = settings ? 'settings-button' : 'health-button';
 		health.hide();
+		if (settings) inspector.projectOpen = false;
 		inspector.hide();
 		if (inside && !focusRow(rowKey))
-			document.querySelector<HTMLElement>('[data-testid="health-button"]')?.focus();
+			document.querySelector<HTMLElement>(`[data-testid="${button}"]`)?.focus();
 	}
 
 	/** Escape in the panel or the drawer gives the focus back to the row (the sheet does it itself). */
 	function onkeydown(e: KeyboardEvent): void {
 		if (e.key !== 'Escape' || e.defaultPrevented) return;
 		e.preventDefault();
-		if (drawer) close();
+		if (settings) closeSettings();
+		else if (drawer) close();
 		else focusRow(rowKey);
 	}
 </script>
@@ -164,29 +207,53 @@
 	</div>
 {/snippet}
 
+{#snippet settingsBody()}
+	<LazyMount
+		when
+		load={() => import('./SettingsPanel.svelte')}
+		props={{ theme, updates }}
+		onfail={() => {
+			inspector.projectOpen = false;
+			app.edits?.say(strings.keep.loadFailed, true);
+		}}
+	/>
+{/snippet}
+
 {#snippet panel()}
+	<!-- What is selected says its own name in the details, so the tabs are the panel's head. -->
 	<header>
-		<h2>{health.open ? strings.health.title : title}</h2>
-		<button type="button" class="toggle" title="{hide}{appKeys.hint('details')}" onclick={close}>
+		{#if tabs}
+			<HealthTabs {app} panel="inspector-panel" />
+		{/if}
+		<h2 class:sr-only={tabs && (health.open || inspector.link === null)}>
+			{health.open && !settings ? strings.health.title : title}
+		</h2>
+		<button
+			type="button"
+			class="toggle"
+			title="{hide}{appKeys.hint('details')}"
+			onclick={settings ? closeSettings : close}
+		>
 			<Icon name="close" size={16} />
 			<span class="sr-only">{hide}</span>
 		</button>
 	</header>
-	{#if active && selected}<HealthTabs {app} panel="inspector-panel" />{/if}
 	<div
 		class="scroll"
 		id="inspector-panel"
-		role={active && selected ? 'tabpanel' : undefined}
-		aria-labelledby={active && selected
-			? `inspector-panel-tab-${health.open ? 'health' : 'details'}`
-			: undefined}
+		role={tabs ? 'tabpanel' : undefined}
+		aria-labelledby={tabs ? `inspector-panel-tab-${health.open ? 'health' : 'details'}` : undefined}
 	>
 		{#if active && selected}
-			<div class="pane" hidden={health.open}>
+			<div class="pane" hidden={health.open || settings}>
 				{@render content()}
 			</div>
 		{/if}
-		{#if health.open}<HealthHost {app} />{/if}
+		{#if settings}
+			{@render settingsBody()}
+		{:else if health.open}
+			<HealthHost {app} />
+		{/if}
 	</div>
 {/snippet}
 
@@ -196,7 +263,7 @@
 	<aside
 		class="panel"
 		class:drawer
-		aria-label={health.open ? strings.health.title : S.panel}
+		aria-label={settings ? strings.panels.settings : health.open ? strings.health.title : S.panel}
 		data-testid="inspector"
 		data-drawer={drawer ? '' : undefined}
 		{onkeydown}
@@ -226,11 +293,18 @@
 		{@render content()}
 	</Sheet>
 {/if}
-<LazyMount
-	when={app.inspector.projectOpen}
-	load={() => import('./ProjectSheet.svelte')}
-	props={{ sheet: !desktop }}
-/>
+{#if layout === 'phone'}
+	<LazyMount when={inspector.projectOpen} load={() => import('./ProjectSheet.svelte')} props={{}} />
+{:else if !desktop}
+	<Sheet
+		open={settings}
+		side="bottom"
+		title={strings.panels.settings}
+		onclose={() => (inspector.projectOpen = false)}
+	>
+		{#if settings}{@render settingsBody()}{/if}
+	</Sheet>
+{/if}
 <LazyMount
 	when={app.inspector.source !== null}
 	load={() => import('./SourceSheet.svelte')}
@@ -267,9 +341,9 @@
 	header {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
 		gap: var(--space-2);
-		padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+		min-block-size: 49px;
+		padding-inline: var(--space-4) var(--space-3);
 		border-block-end: 1px solid var(--color-border);
 	}
 	h2 {
@@ -279,14 +353,15 @@
 		font-weight: 400;
 	}
 	.toggle {
+		margin-inline-start: auto;
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
 		inline-size: var(--size-control);
 		block-size: var(--size-control);
-		border: 1px solid var(--color-border-strong);
+		border: 0;
 		border-radius: var(--radius-md);
-		background: var(--color-surface);
+		background: transparent;
 		color: var(--color-text);
 		cursor: pointer;
 	}
@@ -310,7 +385,8 @@
 		padding: 0;
 		border: 0;
 	}
-	.sr-only {
+	.sr-only,
+	h2.sr-only {
 		position: absolute;
 		inline-size: 1px;
 		block-size: 1px;

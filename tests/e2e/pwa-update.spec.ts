@@ -15,6 +15,7 @@
 // the published file that T11 kept, in Chromium, or the uncompressed copy a T12 build kept, in
 // WebKit. The next build's install puts it in again in this browser's form, and the reloaded page
 // boots from it (streamed in Chromium, gunzipped in WebKit).
+import { section } from './lib/settings-rig';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
@@ -233,7 +234,7 @@ test('Settings: Check for updates finds the second build, and its Reload activat
 	site.override('sw.js', nextServiceWorker());
 	site.override('version.json', JSON.stringify({ id: NEXT, builtAt: '2099-12-31T23:59:00Z' }));
 	await openSettings(page);
-	const updates = page.getByTestId('settings-section-updates');
+	const updates = section(page, 'updates');
 	await updates.getByRole('button', { name: strings.update.check }).click();
 	await expect.poll(() => waitingState(page), { timeout: READY_TIMEOUT_MS }).toBe('installed');
 	await expect(updates.getByTestId('settings-update-state')).toHaveText(strings.update.available);

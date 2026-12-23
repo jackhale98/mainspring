@@ -23,13 +23,24 @@
 		state?: FieldState | undefined;
 		/** A fixed note under the control (a hint, a warning); shown after the state's own. */
 		hint?: string | null;
+		/** The hint is only a tooltip on the name, and words for a screen reader. */
+		quiet?: boolean;
 		/** Why the control is off, when the caller knows better than the state. */
 		off?: string | null;
 		/** "Show in text" for a range. Without it the button is not offered. */
 		onshow?: (at: SourceRange) => void;
 		children: Snippet<[{ id: string; disabled: boolean; describedby: string | undefined }]>;
 	}
-	let { label, id: given, state, hint = null, off = null, onshow, children }: Props = $props();
+	let {
+		label,
+		id: given,
+		state,
+		hint = null,
+		quiet = false,
+		off = null,
+		onshow,
+		children,
+	}: Props = $props();
 
 	const own = $props.id();
 	const id = $derived(given ?? own);
@@ -43,14 +54,15 @@
 			(inherited ? S.inherited(inherited.fromName) : null) ??
 			hint,
 	);
+	const hushed = $derived(quiet && note === hint);
 	const at = $derived(textOnly?.at ?? inherited?.at ?? null);
 </script>
 
 <div class="field">
-	<label for={id}>{label}</label>
+	<label for={id} title={hushed ? note : undefined}>{label}</label>
 	{@render children({ id, disabled, describedby: note ? noteId : undefined })}
 	{#if note}
-		<p class="note" id={noteId}>{note}</p>
+		<p class="note" class:sr-only={hushed} id={noteId}>{note}</p>
 	{/if}
 	{#if at && onshow}
 		<button type="button" class="link" onclick={() => onshow(at)}>{S.showInText}</button>
@@ -79,17 +91,24 @@
 		clip-path: inset(50%);
 		white-space: nowrap;
 	}
+	/* The name at the head of a phone's sheet. */
+	:global([data-beside='sheet']) {
+		--beside: 6.5rem;
+	}
 	/* In the side panel (a desktop, T34) the name is beside the control, and the notes under it. */
 	:global([data-beside]) .field {
 		display: grid;
-		grid-template-columns: 6.5rem minmax(0, 1fr);
-		align-items: center;
+		grid-template-columns: var(--beside) minmax(0, 1fr);
+		align-items: start;
 		column-gap: var(--space-3);
 	}
 	:global([data-beside]) .field > :global(:not(label)) {
 		grid-column: 2;
 	}
 	:global([data-beside]) label {
+		display: flex;
+		align-items: center;
+		min-block-size: var(--size-control);
 		font-size: var(--text-sm);
 		font-weight: 400;
 	}
@@ -97,6 +116,13 @@
 		margin: 0;
 		color: var(--color-text-muted);
 		font-size: var(--text-xs);
+	}
+	.sr-only {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
 	}
 	.link {
 		align-self: flex-start;

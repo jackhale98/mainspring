@@ -57,8 +57,10 @@ import zlib from 'node:zlib';
  * edits it needs (3,300 of it is in a first load, whose caps stay).
  * Raised from 850,000 to 865,000 (2026-12-22; phase-5.md decision 10): Tracking measured 855,463 (recording
  * work with its edits, the status date, the badges); its form loads when it is opened.
+ * Raised from 865,000 to 885,000 (2026-12-23; phase-5.md decision 10): the desktop layout's second step measured 872,006
+ * (Settings in the panel, the details' sections, one table of people); nothing of it is in a first load.
  */
-export const TOTAL_CAP = 865_000;
+export const TOTAL_CAP = 885_000;
 export const VISUAL_FIRST_CAP = 360_000;
 export const TEXT_FIRST_CAP = 470_000;
 /**
@@ -67,9 +69,10 @@ export const TEXT_FIRST_CAP = 470_000;
  * 60,000 of phase-3.md 8.3 was one chunk's target; the views are now one chunk each (23.1) with
  * caps of their own, and 90,589 bytes were measured together on 2026-11-23 (T22): this guard keeps the sum
  * from growing unseen. Raised to 104,000 (2026-12-22): 101,474 with the record of work, which the lanes
- * open and the Work view shares.
+ * open and the Work view shares. Raised to 110,000 (2026-12-23): 107,256 with the details' own copy, which the
+ * first load had before, and the table of people that shares its rows with the lanes.
  */
-export const PEOPLE_VIEWS_CAP = 104_000;
+export const PEOPLE_VIEWS_CAP = 110_000;
 /**
  * Lazy chunks with their own cap, by file name (Rollup names a chunk after its entry module, and
  * a chunk two views share after one of its modules). `lazy: true` marks a chunk no first load may

@@ -2,13 +2,14 @@
 <!--
 	The resource table (phase-3.md 9.6, 7.1 W6 and W7, 10): the people of the plan as a DOM
 	`role="treegrid"`, one row per resource in plan order with its groups, showing the id (monospace),
-	the name, the group, the efficiency, the hours booked in the frame and a "text only" badge. It
-	sits beside the lanes on a desktop and a tablet, and is the phone's Team segment.
+	the name, the group, the efficiency, the hours booked in the frame and a "text only" badge.
 
-	A toolbar above it adds a person or a group (the name is typed first, so the id follows it; a group
-	asks for its first member too and is written with it, polish 36). The
-	table itself only reads: every change of the plan is a command of ResourceTable
-	(resource-table.svelte.ts), which goes through the edit dispatcher.
+	It has two places. On a phone it is the Team segment, with its own scroll, the add buttons and the
+	form. On a desktop and a tablet it is the frozen left side of the lanes (`joined`, ADR-0025 #5): one
+	table, each person once, whose rows are level with their lanes in the lanes' one scroll container
+	(Lanes.svelte draws the lanes for these rows, and has the buttons in its bar). The table itself
+	only reads: every change of the plan is a command of ResourceTable (resource-table.svelte.ts),
+	which goes through the edit dispatcher.
 
 	Keys, on a row (the one in the tab order is the focused row, else the selected one, else the
 	first): Up and Down, Home and End, Page Up and Down move; Right opens a group or moves into it,
@@ -27,36 +28,42 @@
 -->
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
-	import { usableName } from '../../lib/resources/add';
 	import { dropRows, hoursText, tableWindow } from '../../lib/resources/rows';
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { gestureStrings, strings } from '../../lib/strings';
 	import { resourceStrings as R } from '../../lib/strings-resources';
-	import { appKeys } from '../../lib/state/app-keys.svelte';
 	import Icon from '../Icon.svelte';
+	import { avatarColour, initials } from '../gantt/avatar';
 	import RowDropMarks from '../gantt/RowDropMarks.svelte';
 	import { RowDrag } from '../gantt/row-drag.svelte';
-	import { ResourceTable } from './resource-table.svelte';
+	import AddPeople from './AddPeople.svelte';
+	import AddPeopleForm from './AddPeopleForm.svelte';
+	import { ResourceTable, type Joined } from './resource-table.svelte';
 
 	interface Props {
 		app: AppState;
-		/** Fills the area of a phone (the Team segment); else it is a pane beside the lanes. */
-		phone: boolean;
+		/** Fills the area of a phone (the Team segment). */
+		phone?: boolean;
+		joined?: Joined | null;
 	}
-	let { app, phone }: Props = $props();
+	let { app, phone = false, joined = null }: Props = $props();
 
 	// The app is one object for the life of the shell; the commands read it live.
 	// svelte-ignore state_referenced_locally
-	const t = new ResourceTable(app);
+	const t = joined?.t ?? new ResourceTable(app);
 	const uid = $props.id();
 	let root: HTMLDivElement | undefined = $state();
-	let scroller: HTMLDivElement | undefined = $state();
+	let own: HTMLDivElement | undefined = $state();
 	let body: HTMLDivElement | undefined = $state();
-	let addInput: HTMLInputElement | undefined = $state();
-	let memberInput: HTMLInputElement | undefined = $state();
-	let scrollTop = $state(0);
-	let viewport = $state(0);
-	let rowHeight = $state(40);
+	let ownTop = $state(0);
+	let ownHeight = $state(0);
+	let ownRow = $state(40);
+	/** The header over the rows of the table's own scroll container, px. */
+	const HEAD = 32;
+	const scroller = $derived(joined ? joined.scroller : own);
+	const scrollTop = $derived(joined ? joined.scrollTop : ownTop);
+	const viewport = $derived(joined ? joined.viewport : Math.max(0, ownHeight - HEAD));
+	const rowHeight = $derived(joined ? joined.rowHeight : ownRow);
 
 	const rows = $derived(t.rows);
 	const win = $derived(tableWindow(rows.length, scrollTop, viewport, rowHeight));
@@ -78,6 +85,10 @@
 				: (shown[0]?.node.key ?? null),
 	);
 	const selectedRow = $derived(rows.find((r) => r.node.key === selected) ?? null);
+	/** Each person's place in the plan, for the colour of their initials (the pickers' own rule). */
+	const places = $derived(
+		new Map(t.nodes.filter((n) => n.children.length === 0).map((n, i) => [n.key, i])),
+	);
 	const name = (key: string): string => t.tree.get(key)?.name ?? t.tree.get(key)?.localId ?? key;
 
 	const drag = new RowDrag({
@@ -88,6 +99,10 @@
 		bodyTop: () => body?.getBoundingClientRect().top ?? 0,
 		visible: () => {
 			const r = scroller?.getBoundingClientRect();
+			if (r && joined) {
+				const right = root?.getBoundingClientRect().right ?? r.right;
+				return { left: r.left, top: r.top + joined.headerHeight, right, bottom: r.bottom };
+			}
 			return { left: r?.left ?? 0, top: r?.top ?? 0, right: r?.right ?? 0, bottom: r?.bottom ?? 0 };
 		},
 		scroller: () => scroller,
@@ -106,13 +121,14 @@
 		const measure = (): void => {
 			if (!root) return;
 			const h = parseFloat(getComputedStyle(root).getPropertyValue('--table-row'));
-			if (Number.isFinite(h) && h > 0) rowHeight = h;
-			viewport = scroller?.clientHeight ?? 0;
+			if (Number.isFinite(h) && h > 0) ownRow = h;
+			ownHeight = own?.clientHeight ?? 0;
 		};
 		measure();
 		const ro = new ResizeObserver(measure);
-		if (scroller) ro.observe(scroller);
-		const off = scroller ? drag.attach(scroller) : () => undefined;
+		if (own) ro.observe(own);
+		const list = own ?? root;
+		const off = list ? drag.attach(list) : () => undefined;
 		return () => {
 			ro.disconnect();
 			off();
@@ -127,8 +143,8 @@
 		if (i < 0 || !scroller) return;
 		const top = i * rowHeight;
 		if (top < scroller.scrollTop) scroller.scrollTop = top;
-		else if (top + rowHeight > scroller.scrollTop + viewport - rowHeight)
-			scroller.scrollTop = top + rowHeight * 2 - viewport;
+		else if (top + rowHeight > scroller.scrollTop + viewport)
+			scroller.scrollTop = top + rowHeight - viewport;
 		await tick();
 		root?.querySelector<HTMLElement>(`[role="row"][data-key="${CSS.escape(key)}"]`)?.focus({
 			preventScroll: true,
@@ -148,10 +164,14 @@
 		)
 			untrack(() => void focusRow(key));
 	});
-	// After an add, the form is gone and the focus goes to the new row.
+	// After an add the form is gone: the focus goes to the new row, once the outline has it.
 	$effect(() => {
-		if (t.adding === null) return;
-		void tick().then(() => addInput?.focus());
+		const key = t.landing;
+		if (key === null || !rows.some((r) => r.node.key === key)) return;
+		untrack(() => {
+			t.landing = null;
+			void focusRow(key);
+		});
 	});
 
 	function onkeydown(e: KeyboardEvent, i: number): void {
@@ -228,88 +248,25 @@
 		node.focus();
 		node.select();
 	}
-	/** Escape in a field of the add form closes it and adds nothing. */
-	function escape(e: KeyboardEvent): void {
-		if (e.key !== 'Escape') return;
-		e.preventDefault();
-		e.stopPropagation();
-		t.cancelAdd();
-	}
-	/** A group needs its first member (polish 36): Enter in the group's name goes on to that field. */
-	async function submitAdd(e: SubmitEvent): Promise<void> {
-		e.preventDefault();
-		if (t.adding === 'group' && usableName(memberInput?.value ?? '') === null) {
-			memberInput?.focus();
-			return;
-		}
-		await t.commitAdd(addInput?.value ?? '', memberInput?.value ?? '');
-	}
 </script>
 
 <div
 	class="table"
-	class:phone
+	class:joined={joined !== null}
 	bind:this={root}
+	style:--table-row={joined ? `${joined.rowHeight}px` : null}
+	style:--table-head="{joined ? joined.headerHeight : HEAD}px"
 	data-testid="resource-table"
 	aria-label={R.table.region}
 	role="region"
 >
-	<div class="toolbar" role="toolbar" aria-label={R.table.toolbar}>
-		<button
-			type="button"
-			class="add"
-			data-testid="add-person-row"
-			data-app-key="add"
-			title={appKeys.on ? `${R.table.addPerson}${appKeys.hint('add')}` : undefined}
-			onclick={() => t.startAdd('person')}
-		>
-			<Icon name="plus" size={16} stroke={2.2} />{R.table.addPerson}
-		</button>
-		<button type="button" class="add" data-testid="add-group" onclick={() => t.startAdd('group')}>
-			<Icon name="plus" size={16} stroke={2.2} />{R.table.addGroup}
-		</button>
-	</div>
-	{#if t.adding !== null}
-		{@const group = t.adding === 'group'}
-		<form class="adding" onsubmit={submitAdd} data-testid="add-form">
-			<label for="{uid}-name">{group ? R.table.nameGroup : R.table.namePerson}</label>
-			<div class="line">
-				<input
-					id="{uid}-name"
-					bind:this={addInput}
-					type="text"
-					autocomplete="off"
-					enterkeyhint={group ? 'next' : 'done'}
-					onkeydown={escape}
-				/>
-				{#if !group}{@render buttons()}{/if}
-			</div>
-			{#if group}
-				<label for="{uid}-member">{R.table.firstMember}</label>
-				<div class="line">
-					<input
-						id="{uid}-member"
-						bind:this={memberInput}
-						type="text"
-						autocomplete="off"
-						enterkeyhint="done"
-						data-testid="add-member"
-						onkeydown={escape}
-					/>
-					{@render buttons()}
-				</div>
-			{/if}
-		</form>
+	{#if !joined}
+		<div class="toolbar"><AddPeople {t} /></div>
+		{#if t.adding !== null}
+			<AddPeopleForm {t} />
+		{/if}
 	{/if}
-	{#snippet buttons()}
-		<button type="submit" class="primary">{R.table.create}</button>
-		<button type="button" onclick={() => t.cancelAdd()}>{R.table.cancel}</button>
-	{/snippet}
-	<div
-		class="scroller"
-		bind:this={scroller}
-		onscroll={() => (scrollTop = scroller?.scrollTop ?? 0)}
-	>
+	<div class="scroller" bind:this={own} onscroll={() => (ownTop = own?.scrollTop ?? 0)}>
 		<div
 			class="grid"
 			role="treegrid"
@@ -338,6 +295,7 @@
 					<div
 						class="row"
 						class:selected={selected === r.node.key}
+						class:tint={joined !== null && joined.tint === r.node.id}
 						class:dragged={drag.view?.dragged === r.node.key}
 						role="row"
 						tabindex={tabStop === r.node.key ? 0 : -1}
@@ -370,6 +328,15 @@
 										><Icon name="chevronRight" size={14} /></span
 									>{/if}
 							</span>
+							{#if joined && !r.expandable}
+								{@const c = avatarColour(places.get(r.node.key) ?? 0)}
+								<span
+									class="avatar"
+									style:--bg="var(--color-gantt-avatar-{c}-bg)"
+									style:--ink="var(--color-gantt-avatar-{c}-ink)"
+									aria-hidden="true">{initials(r.node.name ?? r.node.localId)}</span
+								>
+							{/if}
 							{#if t.renaming === r.node.key}
 								<input
 									class="rename"
@@ -441,7 +408,7 @@
 	</div>
 	<p class="sr-only" id="{uid}-keys">{R.table.keys}</p>
 	<div class="sr-only" role="status" aria-live="polite" aria-atomic="true">{t.announcement}</div>
-	{#if selectedRow === null && rows.length > 0}
+	{#if !joined && selectedRow === null && rows.length > 0}
 		<p class="hint">{R.table.selectHint}</p>
 	{/if}
 </div>
@@ -467,65 +434,6 @@
 		padding: 7px var(--space-3);
 		border-block-end: 1px solid var(--color-gantt-border);
 	}
-	.add,
-	.adding button {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-1);
-		min-block-size: var(--size-control);
-		padding-inline: var(--space-3);
-		border: 1px solid var(--color-gantt-border-strong);
-		border-radius: var(--radius-pill);
-		background: var(--color-gantt-chip);
-		color: var(--color-gantt-text);
-		font: inherit;
-		font-size: var(--text-sm);
-		cursor: pointer;
-	}
-	.adding .primary {
-		border-color: var(--color-gantt-accent);
-		background: var(--color-gantt-accent);
-		color: var(--color-gantt-accent-text);
-	}
-	.add:hover,
-	.adding button:hover {
-		background: var(--color-gantt-inset);
-	}
-	.add:focus-visible,
-	.adding button:focus-visible,
-	.adding input:focus-visible {
-		outline: 3px solid var(--color-gantt-accent);
-		outline-offset: 2px;
-	}
-	.adding {
-		flex: none;
-		display: grid;
-		gap: var(--space-1);
-		padding: var(--space-2) var(--space-3);
-		border-block-end: 1px solid var(--color-gantt-border);
-		font-size: var(--text-sm);
-	}
-	.adding .line + label {
-		margin-block-start: var(--space-2);
-	}
-	.adding .line {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-2);
-	}
-	.adding input {
-		flex: 1 1 10rem;
-		min-inline-size: 0;
-		min-block-size: var(--size-control);
-		box-sizing: border-box;
-		padding: 0 var(--space-3);
-		border: 1px solid var(--color-gantt-border-strong);
-		border-radius: var(--radius-md);
-		background: var(--color-gantt-surface);
-		color: var(--color-gantt-text);
-		font: inherit;
-		font-size: max(16px, var(--text-md));
-	}
 	.scroller {
 		flex: 1 1 0;
 		min-block-size: 0;
@@ -542,16 +450,53 @@
 		align-items: center;
 		min-inline-size: 36rem;
 	}
+	.joined :is(.head, .row) {
+		min-inline-size: 0;
+	}
 	.head {
 		position: sticky;
 		inset-block-start: 0;
 		z-index: 2;
-		block-size: 32px;
+		block-size: var(--table-head);
 		border-block-end: 1px solid var(--color-gantt-border);
 		background: var(--color-gantt-surface);
 		color: var(--color-gantt-text-muted);
 		font-size: var(--text-label);
 		font-weight: 600;
+	}
+	/* Beside the lanes the rows scroll with them: the lanes' container is the one that scrolls, and
+	   the header is as tall as theirs, with its names on the line of the dates. */
+	.joined .scroller {
+		overflow: visible;
+	}
+	.joined .head {
+		box-sizing: border-box;
+		align-items: end;
+		padding-block-end: 6px;
+		background: var(--color-gantt-surface-header);
+		font-weight: 500;
+	}
+	.joined .head .name {
+		block-size: auto;
+	}
+	.joined .row {
+		box-sizing: border-box;
+	}
+	.row.tint {
+		background: var(--color-gantt-row-selected);
+	}
+	.avatar {
+		flex: none;
+		display: inline-grid;
+		place-items: center;
+		inline-size: 22px;
+		block-size: 22px;
+		margin-inline-end: var(--space-1);
+		border-radius: 50%;
+		background: var(--bg);
+		color: var(--ink);
+		font-size: 9px;
+		font-weight: 700;
 	}
 	.body {
 		position: relative;

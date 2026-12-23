@@ -15,7 +15,7 @@
 //   filter line over the task table names the person) and selects the task; "Open in Workload"
 //   opens the person's cell; axe in light and dark; 44 px targets on a phone.
 // Over 400 lines on purpose: one spec for the one feature, each test a user path on the same plan.
-import { openSettings } from './lib/details-rig';
+import { openSection, openSettings } from './lib/details-rig';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { whyText } from '../../src/lib/health/why-text';
@@ -192,6 +192,7 @@ test.describe('in the task details', () => {
 		await expect(open.getByTestId('why-here')).toBeVisible();
 		await expect(open.getByRole('heading', { name: 'Why here?' })).toBeFocused();
 		// It is the finding's task whose details are open.
+		await openSection(open, 'text');
 		await expect(open.locator('p.id code')).toHaveText(LAUNCH);
 		expect((await said(open.getByTestId('why-here'))).map((l) => l.text)).toEqual(
 			expectedWhy(ctx, LAUNCH).texts,

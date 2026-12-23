@@ -10,11 +10,14 @@
 <script lang="ts">
 	import { assignable, type PersonFact, type TaskDetails } from '../../lib/inspector/task';
 	import { inspectorStrings as S } from '../../lib/strings';
+	import { fieldStrings as T } from '../../lib/strings-details';
 	import { getInspector } from './context';
+	import Icon from '../Icon.svelte';
 	import Select from '../ui/Select.svelte';
 
 	let { d }: { d: TaskDetails } = $props();
-	const { app, actions } = getInspector();
+	const ctx = getInspector();
+	const { app, actions } = ctx;
 	const uid = $props.id();
 
 	const everyone = $derived(app.index ? assignable(app.index) : []);
@@ -32,13 +35,32 @@
 		id === '' ? false : ok(actions.action({ type: 'assign', task: d.id, resource: id }));
 </script>
 
+{#snippet picker(variant: 'field' | 'overlay')}
+	<Select
+		id="{uid}-add"
+		{variant}
+		aria-label={T.personAdd}
+		value=""
+		options={[
+			{ value: '', label: T.personAdd },
+			...free.map((r) => ({ value: r.id, label: r.name })),
+		]}
+		onchange={async (v, select) => {
+			const done = await add(v);
+			// The overlay has no text of its own to go back to; the list starts at the top again.
+			if (variant === 'overlay') select.value = '';
+			return done;
+		}}
+	/>
+{/snippet}
+
 <div class="people">
 	{#if app.needsPeople === d.id}
 		<p class="needed" role="status" data-testid="people-needed">
-			{everyone.length === 0 ? S.peopleNoneYet : S.peopleNeeded}
+			{everyone.length === 0 ? S.peopleNoneYet : T.peopleNeeded}
 		</p>
 	{:else if d.people.length === 0}
-		<p class="none">{S.peopleNone}</p>
+		<p class="none">{T.peopleNone}</p>
 	{:else}
 		<ul class="chips">
 			{#each d.people as p (p.id)}
@@ -51,10 +73,10 @@
 								<Select
 									variant="overlay"
 									value=""
-									aria-label={S.personReplace(p.name)}
-									title={S.personReplace(p.name)}
+									aria-label={T.personReplace(p.name)}
+									title={T.personReplace(p.name)}
 									options={[
-										{ value: '', label: S.personReplace(p.name) },
+										{ value: '', label: T.personReplace(p.name) },
 										...others(p).map((r) => ({ value: r.id, label: r.name })),
 									]}
 									onchange={async (v, select) => {
@@ -67,28 +89,28 @@
 						<button
 							type="button"
 							class="x"
-							aria-label={S.personRemove(p.name)}
-							title={S.personRemove(p.name)}
+							aria-label={T.personRemove(p.name)}
+							title={T.personRemove(p.name)}
 							onclick={() => void remove(p)}>×</button
 						>
 					{:else}
-						<span class="from">{S.personFromParent}</span>
+						<span class="from">{T.personFromParent}</span>
 					{/if}
 				</li>
 			{/each}
 		</ul>
 	{/if}
 	{#if free.length > 0}
-		<Select
-			id="{uid}-add"
-			aria-label={S.personAdd}
-			value=""
-			options={[
-				{ value: '', label: S.personAdd },
-				...free.map((r) => ({ value: r.id, label: r.name })),
-			]}
-			onchange={add}
-		/>
+		{#if ctx.short}
+			{@render picker('field')}
+		{:else}
+			<!-- As the dependencies' Add under it: the native list opens from the words. -->
+			<span class="add">
+				<Icon name="plus" size={16} stroke={2.2} />
+				<span aria-hidden="true">{T.personAdd}</span>
+				{@render picker('overlay')}
+			</span>
+		{/if}
 	{/if}
 </div>
 
@@ -150,6 +172,26 @@
 		background: var(--color-row-hover);
 	}
 	.replace:focus-within {
+		outline: 2px solid var(--color-focus);
+		outline-offset: 1px;
+	}
+	.add {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+		align-self: flex-start;
+		gap: var(--space-2);
+		min-block-size: var(--size-control);
+		border-radius: var(--radius-sm);
+		color: var(--color-accent);
+		font-size: var(--text-sm);
+		font-weight: 600;
+	}
+	.add:hover > span {
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+	.add:focus-within {
 		outline: 2px solid var(--color-focus);
 		outline-offset: 1px;
 	}

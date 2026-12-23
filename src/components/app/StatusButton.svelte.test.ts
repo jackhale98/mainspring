@@ -66,7 +66,7 @@ function setup(
 		retry,
 		history,
 		historyOpen: false,
-		settingsOpen: false,
+		openSettings: vi.fn(),
 		pwa: { installable: false, install: vi.fn(async () => 'accepted' as const) },
 		health: { count: 12 as number | null, show: vi.fn() },
 	});
@@ -233,7 +233,7 @@ describe('the popover on a phone: Settings and Install app (T17)', () => {
 		HTMLElement.prototype.hidePopover = hide;
 		target.querySelector<HTMLButtonElement>('[data-testid="app-settings"]')?.click();
 		expect(hide).toHaveBeenCalled();
-		expect(app.settingsOpen).toBe(true);
+		expect(app.openSettings).toHaveBeenCalled();
 	});
 
 	it('offers Install app only while the browser keeps its prompt, and calls it inside the tap', () => {

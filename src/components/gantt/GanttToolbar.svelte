@@ -1,12 +1,11 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
-	The Gantt's floating chips (ADR-0009): the zoom (a dropdown), Today and the critical-path
-	toggle as pills with a glass background over the top left of the chart, and, at its foot, a
-	pill with the selected (or hovered) task and one with the legend of the today and status-date
-	lines. On a desktop and a tablet they are one slim band above the chart, so they never cover a
-	row; on a phone the chips are one compact row above the chart and the task line floats (it also
-	floats in a chart under 1300 px, and the legend yields under 1150 px: polish 20). Only DOM and tokens:
-	it holds no state; the Gantt owns the zoom. The chips are a plain group: each is a normal tab
+	The Gantt's one row of tools (ADR-0009, ADR-0025 #6): on a desktop and a tablet a slim band above
+	the chart with what adds or changes on the left (Add task, Assign, Filter), what changes the
+	picture on the right (the critical path, the zoom, Today, "…"), and between them the selected (or
+	hovered) task and the legend of the today and status-date lines. On a phone the chips are one
+	compact row above the chart and the task line floats (it also floats in a chart under 1300 px, and
+	the legend yields under 1150 px: polish 20). Only DOM and tokens: it holds no state; the Gantt owns the zoom. The chips are a plain group: each is a normal tab
 	stop (a toolbar role would promise arrow-key navigation that three chips do not need). The
 	critical-path chip is not `disabled` while the analysis does not exist (a disabled control
 	drops out of the tab order and hides its reason): it is `aria-disabled`, stays reachable and
@@ -16,7 +15,7 @@
 	The "…" chip (RowMenu.svelte) is the one overflow menu: the selected task's row actions and, with
 	no selection needed, the exports of the chart (phase-4.md 18.20); no export chip is added to the row.
 	The Filter pill (FilterControl.svelte: by person and by flag, phase-3.md "Amendments from T19") is
-	one more chip after the people picker, for every pointer; on a phone it is what makes the
+	the chip after the people picker, for every pointer; on a phone it is what makes the
 	critical-path chip an icon up to 599 px, so that six 44 px controls fit the row.
 	Over 400 lines on purpose: about two thirds are the styles of the chips, pills and the phone
 	layout; the script is small.
@@ -42,6 +41,8 @@
 	import type { ExportEntries, RowAction } from './types';
 
 	interface Props {
+		/** A phone's row: its own order, as it was, and the task line floats under the chart's foot. */
+		phone?: boolean;
 		pxPerDay: number;
 		selected: RowLine;
 		hover: RowLine;
@@ -79,6 +80,7 @@
 		onpill?: (height: number) => void;
 	}
 	let {
+		phone = false,
 		pxPerDay,
 		selected,
 		hover,
@@ -118,61 +120,88 @@
 <div class="bar" class:assigning={people?.assigning != null} class:lined={!empty(line)}>
 	<div class="chips" role="group" aria-label={strings.gantt.toolbar} data-toolbar="gantt">
 		{#if add}<AddTaskMenu {...add} />{/if}
-		<label class="chip select" data-narrow="shrink">
-			<span class="sr-only">{strings.gantt.zoom}</span>
-			<!-- Between two presets the select shows "Week (custom)", so that choosing Week still changes it. -->
-			<Select
-				variant="inline"
-				value={zoomExact ? level : 'custom'}
-				onchange={(v) => {
-					if (v !== 'custom') onlevel(v as ZoomLevel);
-				}}
-				aria-label={strings.gantt.zoom}
-			>
-				{#if !zoomExact}
-					<option value="custom" disabled
-						>{strings.gantt.levelCustom(strings.gantt.level[level])}</option
-					>
-				{/if}
-				{#each ZOOM_ORDER as z (z)}
-					<option value={z}>{strings.gantt.level[z]}</option>
-				{/each}
-			</Select>
-		</label>
-		<button
-			type="button"
-			class="chip today"
-			data-narrow="icon-phone"
-			onclick={ontoday}
-			disabled={!hasMarker}
-			aria-label={hasMarker ? strings.gantt.today : strings.gantt.todayOff}
-			title={hasMarker ? strings.gantt.today : strings.gantt.todayOff}
-		>
-			<Icon name="today" size={14} /><span class="lbl">{strings.gantt.today}</span>
-		</button>
-		<button
-			type="button"
-			class="chip critical"
-			data-narrow="icon-phone"
-			aria-label={strings.gantt.criticalPath}
-			aria-pressed={critical.available ? critical.pressed : undefined}
-			aria-disabled={critical.available ? undefined : 'true'}
-			aria-describedby="critical-why"
-			title={critical.why}
-			onclick={() => {
-				if (critical.available) oncritical();
-			}}
-		>
-			<Icon name="route" size={14} /><span class="lbl">{strings.gantt.criticalPath}</span>
-		</button>
-		<span id="critical-why" class="sr-only">{critical.why}</span>
-		{#if people && people.people.length > 0}<PeoplePicker {...people} />{/if}
-		{#if filter}<FilterControl {...filter} />{/if}
+		{#if phone}
+			{@render zoom()}
+			{@render todayChip()}
+			{@render criticalChip()}
+			{@render picker()}
+		{:else}
+			{@render picker()}
+			<div class="mid">{@render taskLine()}{@render legend()}</div>
+			{@render criticalChip()}
+			{@render zoom()}
+			{@render todayChip()}
+		{/if}
 		{#if rowActions}
 			<RowMenu {...rowActions} {exports} />
 		{/if}
 	</div>
+	{#if phone}{@render taskLine()}{/if}
+</div>
 
+{#snippet picker()}
+	{#if people && people.people.length > 0}<PeoplePicker {...people} />{/if}
+	{#if filter}<FilterControl {...filter} />{/if}
+{/snippet}
+
+{#snippet zoom()}
+	<label class="chip select" data-narrow="shrink">
+		<span class="sr-only">{strings.gantt.zoom}</span>
+		<!-- Between two presets the select shows "Week (custom)", so that choosing Week still changes it. -->
+		<Select
+			variant="inline"
+			value={zoomExact ? level : 'custom'}
+			onchange={(v) => {
+				if (v !== 'custom') onlevel(v as ZoomLevel);
+			}}
+			aria-label={strings.gantt.zoom}
+		>
+			{#if !zoomExact}
+				<option value="custom" disabled
+					>{strings.gantt.levelCustom(strings.gantt.level[level])}</option
+				>
+			{/if}
+			{#each ZOOM_ORDER as z (z)}
+				<option value={z}>{strings.gantt.level[z]}</option>
+			{/each}
+		</Select>
+	</label>
+{/snippet}
+
+{#snippet todayChip()}
+	<button
+		type="button"
+		class="chip today"
+		data-narrow="icon-phone"
+		onclick={ontoday}
+		disabled={!hasMarker}
+		aria-label={hasMarker ? strings.gantt.today : strings.gantt.todayOff}
+		title={hasMarker ? strings.gantt.today : strings.gantt.todayOff}
+	>
+		<Icon name="today" size={14} /><span class="lbl">{strings.gantt.today}</span>
+	</button>
+{/snippet}
+
+{#snippet criticalChip()}
+	<button
+		type="button"
+		class="chip critical"
+		data-narrow="icon-phone"
+		aria-label={strings.gantt.criticalPath}
+		aria-pressed={critical.available ? critical.pressed : undefined}
+		aria-disabled={critical.available ? undefined : 'true'}
+		aria-describedby="critical-why"
+		title={critical.why}
+		onclick={() => {
+			if (critical.available) oncritical();
+		}}
+	>
+		<Icon name="route" size={14} /><span class="lbl">{strings.gantt.criticalPath}</span>
+	</button>
+	<span id="critical-why" class="sr-only">{critical.why}</span>
+{/snippet}
+
+{#snippet taskLine()}
 	<!-- The task line is a live region that always exists; its pill shows only with text. -->
 	<p
 		class="task"
@@ -186,6 +215,9 @@
 	{#if !empty(hover)}<p class="task hover" aria-hidden="true" bind:clientHeight={hoverH}>
 			{@render parts(hover)}
 		</p>{/if}
+{/snippet}
+
+{#snippet legend()}
 	<ul class="legend" aria-label={strings.gantt.legend}>
 		{#if lines.merged}
 			<li class:off={lines.today === 'off'}>
@@ -205,7 +237,7 @@
 		{/if}
 		{#if dimmed}<li class="stale">{strings.gantt.lastGood}</li>{/if}
 	</ul>
-</div>
+{/snippet}
 
 {#snippet parts(l: RowLine)}
 	{#if l.text !== ''}<span class="text">{l.text}</span>{/if}{#if l.note}<span class="note"
@@ -232,10 +264,20 @@
 	/* Centred: the row is as tall as its tallest control, and a chip in a
 	   wrapper (a menu, the people picker, the filter) must sit on the same line as a bare one. */
 	.chips {
-		flex: none;
+		flex: 1 1 auto;
+		min-inline-size: 0;
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
+	}
+	/* Between what adds and changes (left) and what changes the picture (right): the selected task's
+	   line and the legend, or the room they would take. */
+	.mid {
+		flex: 1 1 0;
+		min-inline-size: 0;
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
 	}
 	.chip {
 		position: relative;
@@ -402,9 +444,8 @@
 		}
 	}
 	/* A chart under 1300 px (Split beside the editor, a tablet, a desktop with the details docked:
-	   1440 px wide is 1096 px of chart) has no room in the band for the selected task's line beside
-	   the chips and the view switcher (they take about 820 px; polish 20: the line was squeezed to
-	   an "F"): it floats over the foot of the chart, as on a phone, so it is never cut to a letter
+	   1440 px wide is 964 px of chart) has no room in the band for the selected task's line beside
+	   the chips (polish 20: the line was squeezed to an "F"): it floats over the foot of the chart, as on a phone, so it is never cut to a letter
 	   and nothing in the band moves. The Gantt keeps the last row clear of it (Gantt.svelte). */
 	@container gantt (max-width: 1299px) {
 		.task {
@@ -428,22 +469,6 @@
 		}
 		.chips {
 			gap: 6px;
-		}
-	}
-	/* From 1350 px, with recent people shown, they and the filter pill (and its clear button, with a
-	   filter on) share the band with the selected task's line: Today is its icon (its aria-label and
-	   title are the name), and from 1350 to 1600 px the gaps are 5 px. */
-	@container gantt (min-width: 1350px) {
-		.bar:has(:global(.recent)) .today .lbl {
-			display: none;
-		}
-		.bar:has(:global(.recent)) .today {
-			padding-inline: 9px;
-		}
-	}
-	@container gantt (min-width: 1350px) and (max-width: 1599px) {
-		.bar:has(:global(.recent)) .chips {
-			gap: 5px;
 		}
 	}
 	/* The note that stands alone (nothing selected) wraps, so it cannot be squeezed to a column
@@ -495,10 +520,9 @@
 			padding-inline: 9px;
 		}
 	}
-	/* A narrow chart (Split, or a desktop with the details docked, where the view switcher also
-	   takes room) has no room for the legend lines: the chips are about 820 px and the legend
-	   about 240 px beside them, which is 1095 px with the band's padding, so under 1150 px it is
-	   cut. Only the "last good schedule" notice stays, since that one is a state the user must see. */
+	/* A narrow chart (Split, or a desktop with the details docked) has no room for the legend lines:
+	   the chips are about 820 px and the legend about 240 px beside them, which is 1095 px with the
+	   band's padding, so under 1150 px it is cut. Only the "last good schedule" notice stays, since that one is a state the user must see. */
 	@container gantt (max-width: 1149px) {
 		.legend li:not(.stale) {
 			display: none;
@@ -525,6 +549,8 @@
 			display: contents;
 		}
 		.chips {
+			/* The chart's column holds it here: it may not take the chart's height. */
+			flex: none;
 			padding: var(--space-2) var(--space-2);
 			background: var(--color-gantt-surface);
 			border-block-end: 1px solid var(--color-gantt-border);

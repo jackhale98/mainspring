@@ -12,7 +12,7 @@ import type { DemandMarks } from '../schedule/explain-types';
 import { at, plan, weekdays, DAY } from '../schedule/testing';
 import { availabilityOf } from './availability';
 import { subtract, totalMinutes } from './intervals';
-import { buildLoad, rowMembers, withDimmed } from './load';
+import { alignRows, buildLoad, rowMembers, withDimmed } from './load';
 import { booking, indexOf, resourceResult, withPeople } from './testing';
 import { DEFAULT_THRESHOLDS, type BucketKind, type LoadInput, type LoadModel } from './types';
 
@@ -380,3 +380,45 @@ describe('load properties', () => {
 		expect(day.axis.bounds[1]).toBe(DAY);
 	});
 });
+
+describe('alignRows', () => {
+	const blank = (id: string) => ({
+		id,
+		name: id,
+		depth: 0,
+		group: false,
+		expanded: null,
+		textOnly: null,
+	});
+
+	it('is the same model when the rows are already these', () => {
+		const m = build();
+		expect(alignRows(m, m.rows)).toBe(m);
+	});
+
+	it('takes the order asked for: known rows keep their numbers, new ones are empty, gone ones leave', () => {
+		const m = withDimmed(build(), true);
+		const wanted = ['solo', 'new', 'dev2', 'team'].map(
+			(id) => m.rows.find((r) => r.id === id) ?? blank(id),
+		);
+		const a = alignRows(m, wanted);
+		expect(a.rows.map((r) => r.id)).toEqual(['solo', 'new', 'dev2', 'team']);
+		expect(a.dimmed).toBe(true);
+		for (const id of ['solo', 'dev2', 'team']) {
+			expect(a.booked[row(a, id)]).toEqual(m.booked[row(m, id)]);
+			expect(a.available[row(a, id)]).toEqual(m.available[row(m, id)]);
+			expect(rowMembers(a, row(a, id))).toEqual(rowMembers(m, row(m, id)));
+			for (let c = 0; c < m.axis.count; c++) {
+				expect(a.band(row(a, id), c, DEFAULT_THRESHOLDS)).toBe(
+					m.band(row(m, id), c, DEFAULT_THRESHOLDS),
+				);
+				expect(a.cellTasks(row(a, id), c)).toEqual(m.cellTasks(row(m, id), c));
+			}
+		}
+		expect(totalOf(a.booked[1])).toBe(0);
+		expect(a.cellTasks(1, 0)).toEqual([]);
+		expect(a.band(1, 0, DEFAULT_THRESHOLDS)).toBe('off');
+	});
+});
+
+const totalOf = (a: Int32Array | undefined): number => [...(a ?? [])].reduce((x, y) => x + y, 0);

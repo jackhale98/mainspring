@@ -371,8 +371,9 @@
 	 * drag that crosses it would dock and undock the panel every frame (polish item 14). The mode is
 	 * therefore held from the start of a drag and settles once, when it ends.
 	 */
-	const CHART_MIN = 600;
-	const PANEL_SLOT = 328;
+	const CHART_MIN = 540;
+	/** `--size-inspector` and the gap before it. */
+	const PANEL_SLOT = 384;
 	let workW = $state(0);
 	const chartShare = $derived(split && axis === 'col' ? 1 - ratio : 1);
 	const wantDock = $derived(workW === 0 || (workW - PANEL_SLOT) * chartShare >= CHART_MIN);
@@ -449,6 +450,10 @@
 			case 'add':
 			case 'filter':
 			case 'settings': {
+				if (command === 'settings' && app.inspector.projectOpen) {
+					focusSoon('[data-testid="settings-panel"] summary');
+					return;
+				}
 				// The view's own button: what it opens, where it opens and what it refuses stay the button's.
 				const el = control(command);
 				// A task added now would not be the one the link in the making is waiting for.
@@ -741,6 +746,8 @@
 		<InspectorHost
 			bind:this={details}
 			{app}
+			{theme}
+			{updates}
 			layout={kind}
 			{dock}
 			active={showDetails}

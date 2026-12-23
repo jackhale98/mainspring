@@ -1,19 +1,10 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
-	The Gantt toolbar's filter control (phase-3.md "Amendments from T19"): a pill, always its icon,
-	that opens the filter's panel (FilterPanel.svelte, fetched on first use). With a filter on, the
+	The Gantt toolbar's filter control (phase-3.md "Amendments from T19"): a pill, its icon
+	and in a wide chart its name, that opens the filter's panel (FilterPanel.svelte, fetched on first use). With a filter on, the
 	pill is accented, its name and tooltip say which ("Filter: Dev 1 · flag key") and a small button
 	beside it clears it, so the way out is one press away. The line over the task table
 	(Gantt.svelte) names the filter in words and counts its tasks, and is the live region. This holds
-	no state of the filter: the app owns it (gantt-filter.svelte.ts). It is for every pointer: a
-	finger has no other way to filter, so the pill is a 44 px target on a coarse pointer.
--->
-<!--
-	The Gantt toolbar's filter control (phase-3.md "Amendments from T19"): a pill that opens the filter's panel
-	(FilterPanel.svelte, fetched on first use). With a filter on, the pill is accented, its name and tooltip say which ("Dev 1 · flag
-	key") in the accent colour and a small button beside it clears it, so the way out is one press
-	away on every layout; the line over the task table (Gantt.svelte) says which filter is on and
-	how many tasks it shows, and is the live region. It holds
 	no state of the filter: the app owns it (gantt-filter.svelte.ts). It is for every pointer: a
 	finger has no other way to filter, so the pill is a 44 px target on a coarse pointer.
 -->
@@ -106,7 +97,7 @@
 			else show();
 		}}
 	>
-		<Icon name="filter" size={14} />
+		<Icon name="filter" size={14} /><span class="lbl" aria-hidden="true">{F.label}</span>
 	</button>
 	{#if on}
 		<button
@@ -182,8 +173,19 @@
 		box-shadow: inset 0 0 0 1px var(--color-gantt-accent);
 		font-weight: 600;
 	}
-	/* The pill is always its icon (the toolbar has little room: see the people picker's tiers). Which
-	   filter is on is said over the task table (Gantt.svelte), and in the pill's name and tooltip. */
+	/* The word needs a wide chart; else the pill is its icon. Which filter is on is said over the
+	   task table (Gantt.svelte), and in the pill's name and tooltip. */
+	.lbl {
+		display: none;
+	}
+	@container gantt (min-width: 1150px) {
+		.lbl {
+			display: inline;
+		}
+		.chip {
+			padding-inline: 12px;
+		}
+	}
 	/* With the clear button beside it the two read as one pill. */
 	.on .chip {
 		border-start-end-radius: 0;

@@ -16,7 +16,6 @@
 	import { inspectorStrings as S, strings } from '../../lib/strings';
 	import LazyMount from '../app/LazyMount.svelte';
 	import { getInspector } from './context';
-	import LinkDetails from './LinkDetails.svelte';
 
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	type Load = () => Promise<{ default: Component<any> }>;
@@ -84,7 +83,7 @@
 	const one = $derived(index && sel ? findLink(links, sel.pred, sel.succ, index, project) : null);
 </script>
 
-<!-- The details of a task and of a person are lazy chunks, as a first load shows neither: a failed
+<!-- The details of a task, of a link and of a person are lazy chunks, as a first load shows none of them: a failed
      fetch says so, and retries (a second failure reloads the page, as the People views do: a browser
      remembers a failed import). -->
 {#snippet lazy(load: Load, props: Record<string, unknown>, id: unknown)}
@@ -112,7 +111,7 @@
 
 {#if sel}
 	{#if one}
-		<LinkDetails link={one} />
+		{@render lazy(() => import('./LinkDetails.svelte'), { link: one }, null)}
 	{:else}
 		<p class="hint">{S.dependency.missing}</p>
 	{/if}
@@ -121,7 +120,7 @@
 {:else if app.selectedTask === null}
 	<p class="hint">{app.inspector.peopleView ? S.personEmpty : S.empty}</p>
 	<button type="button" class="button" onclick={() => (app.inspector.projectOpen = true)}>
-		{S.projectSettings}
+		{app.inspector.settingsPanel ? strings.panels.settings : S.projectSettings}
 	</button>
 {:else if details && lists && view}
 	<!-- One mount per selected task: a rename that changes its id keeps the fields (and the focus). -->

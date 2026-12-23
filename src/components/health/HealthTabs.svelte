@@ -79,15 +79,14 @@
 	.tabs {
 		display: flex;
 		gap: var(--space-1);
-		padding: var(--space-1) var(--space-3) 0;
-		border-block-end: 1px solid var(--color-border);
+		align-self: stretch;
 	}
 	[role='tab'] {
 		display: inline-flex;
 		align-items: center;
 		gap: var(--space-2);
 		min-block-size: var(--size-control);
-		padding-inline: var(--space-3);
+		padding-inline: var(--space-2);
 		border: 0;
 		border-block-end: 3px solid transparent;
 		background: transparent;

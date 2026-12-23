@@ -8,6 +8,7 @@ import type { FakeGitHub } from '../fakes/github/fake-github';
 import { detailStrings as D } from '../../src/lib/strings-details';
 import { strings } from '../../src/lib/strings';
 import { issueStrings } from '../../src/lib/strings-issues';
+import { openSection } from './lib/details-rig';
 import { expect, test } from './lib/fixtures';
 import { axe, head, openIssues, row, shot, view } from './lib/issues-rig';
 import { phone, press } from './lib/new-file-rig';
@@ -106,6 +107,7 @@ test('an issue becomes a task in one edit, once, and leads to it; one Undo takes
 		: page.getByTestId('inspector');
 	await expect(details).toContainText('#1');
 	if (phone(info)) await press(info, details.locator('[data-detail="issue"] summary'));
+	else await openSection(details, 'more');
 	await expect(details.getByLabel(D.label.issue, { exact: true }).last()).toHaveValue('#1');
 	await expect(details.getByRole('link', { name: D.issueOpen(1) })).toHaveAttribute(
 		'href',
@@ -187,6 +189,7 @@ test('it remembers whose login it is, and proposes them next time; a title that 
 	}
 	const person = await openPerson(page, info, 'dev', 'closed');
 	if (phone(info)) await press(info, person.locator('[data-detail="login"] summary'));
+	else await openSection(person, 'contact');
 	const login = person.getByLabel(D.login, { exact: true }).last();
 	await expect(login).toHaveValue('dev-1');
 	await login.fill('@dev-2');

@@ -14,7 +14,7 @@ import type { Page } from '@playwright/test';
 import { helpStrings } from '../../src/lib/strings-help';
 import { settingsStrings as S } from '../../src/lib/strings-settings';
 import { expect, test } from './lib/fixtures';
-import { openSettingsFromPanel, settings } from './lib/settings-rig';
+import { openSettingsFromPanel, section, settings } from './lib/settings-rig';
 import { expect as swExpect, readyOffline, test as swTest } from './lib/sw-rig';
 import { READY_TIMEOUT_MS, openApp, strip } from './lib/text-mode';
 
@@ -102,9 +102,7 @@ test.describe('the links to it', () => {
 	}) => {
 		await openApp(page, 'ui-basic');
 		await openSettingsFromPanel(page);
-		const link = settings(page)
-			.getByTestId('settings-section-storage')
-			.getByRole('link', { name: S.storage.help });
+		const link = section(page, 'storage').getByRole('link', { name: S.storage.help });
 		await expect(link).toBeVisible();
 		await expect(link).toHaveAttribute('href', `${baseOf(page)}${PAGE}`);
 		await expect(link).toHaveAttribute('target', '_blank');

@@ -4,6 +4,7 @@
 // move back, a move that would break the plan says why and is off, and axe finds nothing. With
 // MOVE_SHOTS=<folder> it also writes the pictures. What a move may do is file-move.test.ts.
 import AxeBuilder from '@axe-core/playwright';
+import { openSection } from './lib/details-rig';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { moveFileStrings as M } from '../../src/lib/strings-movefile';
 import { READY_TIMEOUT_MS, openPlan, phone, press, show, text } from './lib/new-file-rig';
@@ -30,7 +31,13 @@ async function ask(page: Page, info: TestInfo, view: 'gantt' | 'resources', key:
 	await expect(row).toBeVisible({ timeout: READY_TIMEOUT_MS });
 	await press(info, row);
 	const button = page.getByRole('button', { name: 'Move to file…' });
-	if (!(await button.isVisible())) await row.press('Enter');
+	if (phone(info)) {
+		if (!(await button.isVisible())) await row.press('Enter');
+	} else {
+		const details = page.getByTestId('inspector');
+		await expect(details.locator('[data-section="text"]')).toBeVisible({ timeout: 30_000 });
+		await openSection(details, 'text');
+	}
 	await button.scrollIntoViewIfNeeded();
 	await press(info, button);
 	await expect(dialog(page)).toBeVisible();

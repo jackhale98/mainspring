@@ -11,7 +11,7 @@ import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import { READY_TIMEOUT_MS, deviceName, isTouch } from './lib/gantt-rig';
 import { caughtUp, openPerson, openResources, row, selectRow } from './lib/resources-rig';
-import { openSettings } from './lib/details-rig';
+import { openPlanSettings, openSettings } from './lib/details-rig';
 import { pictureReady } from './lib/settle';
 
 const DIR = path.join(process.cwd(), 'docs/phases/screenshots/phase-3');
@@ -79,9 +79,7 @@ for (const scheme of ['light', 'dark'] as const) {
 		fs.mkdirSync(DIR, { recursive: true });
 		const device = deviceName(info);
 		await openResources(page, info, { scheme });
-		await page.getByRole('button', { name: 'Project settings' }).click();
-		const sheet = page.getByRole('dialog', { name: 'Project' });
-		await expect(sheet).toBeVisible();
+		const sheet = await openPlanSettings(page);
 		await openSettings(sheet, 'hours', 'week');
 		await sheet.getByTestId('working-hours').scrollIntoViewIfNeeded();
 		await pictureReady(page);

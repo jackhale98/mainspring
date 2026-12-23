@@ -43,6 +43,7 @@ test.describe('the task details', () => {
 		await shot(page, info, 'details');
 		if (!phone(info)) {
 			await expect(panel.locator('[data-detail]')).toHaveCount(0);
+			await openSettings(panel, ...OTHERS);
 			for (const name of ['Kind of size', 'Start', 'Not after', 'Priority', 'Note'])
 				await expect(panel.getByLabel(name, { exact: true }).last()).toBeAttached();
 			return;

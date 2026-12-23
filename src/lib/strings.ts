@@ -593,9 +593,7 @@ export const inspectorStrings = {
 	personLoadFailed: 'The person details could not be loaded.',
 	taskLoadFailed: 'The task details could not be loaded.',
 	close: 'Close',
-	closeDetails: 'Close details',
 	hidePanel: 'Hide details',
-	showPanel: 'Show details',
 	/** The sheet's grabber: a button that toggles the two heights, as well as a drag handle. */
 	grabber: 'Details height',
 	grabberFull: 'Show more',
@@ -610,7 +608,6 @@ export const inspectorStrings = {
 	showSource: 'Show source',
 	moveToFile: 'Move to file…',
 	inherited: (from: string) => `Inherited from ${from}. A value here replaces it.`,
-	inheritedList: (from: string) => `from ${from}`,
 	textOnly: {
 		'macro-body': 'Part of a macro definition. Edit it in the text.',
 		'macro-call': 'Written with a macro. Edit it in the text.',
@@ -622,9 +619,6 @@ export const inspectorStrings = {
 		opaque: 'A setting the editor does not understand yet. Edit it in the text.',
 		unreadable: 'Written in a form the editor cannot show. Edit it in the text.',
 	},
-	declarationTextOnly: 'This task is declared with a macro, so it can only be edited as text.',
-	otherScenario: (name: string) =>
-		`Written for the “${name}” scenario, which the editor does not change. Edit it in the text.`,
 	section: {
 		schedule: 'Schedule',
 		size: 'Size',
@@ -673,90 +667,14 @@ export const inspectorStrings = {
 		more: (what: string) => `More ${what}`,
 		less: (what: string) => `Less ${what}`,
 	},
-	dateHint: 'In the project’s time zone.',
 	constraintStart:
 		'A fixed start is a constraint: the task stays there even if work before it moves.',
-	constraintEnd: 'A fixed end is a constraint: the task stays there even if work around it moves.',
-	constraintBound: 'This limits the task but does not fix it.',
 	scheduling: { asap: 'As soon as possible', alap: 'As late as possible', unset: 'Not set' },
-	milestoneHint: 'A milestone is a point in time with no work.',
 	increase: (what: string) => `Increase ${what}`,
 	decrease: (what: string) => `Decrease ${what}`,
-	priorityDefault: 'Not set. TaskJuggler uses 500.',
-	completeContainer: 'The progress of a container comes from the tasks inside it.',
-	noNote: 'Add a note',
-	noteHint: 'Saved when you leave the field.',
-	flagsNone: 'No flags',
-	flagAdd: 'Add a flag',
-	flagRemove: (flag: string) => `Remove flag ${flag}`,
-	flagNew: 'New flag',
-	flagNewHint: 'Declares the flag in the plan, then adds it to this task.',
-	responsibleNone: 'Nobody',
-	responsibleInherited: (names: string) => `Also responsible, from a parent task: ${names}`,
-	peopleNone: 'Nobody is booked on this task.',
-	/** The task has an effort and nobody on it yet (T40). */
-	peopleNeeded: 'Choose who does this. The plan is scheduled as soon as somebody is on it.',
 	peopleNoneYet:
 		'The plan has no people yet. Add them in People, or give the task a length instead of an effort.',
-	personRemove: (name: string) => `Remove ${name}`,
-	personReplace: (name: string) => `Replace ${name} with…`,
-	personAdd: 'Add a person',
-	personFromParent: 'from a parent task',
-	/** The engine's side of a task: what TaskJuggler scheduled. */
-	engine: {
-		start: 'Starts',
-		end: 'Finishes',
-		float: 'Float',
-		critical: 'Critical path',
-		notScheduled: 'Not scheduled yet.',
-		estimate: '(estimate)',
-		yes: 'Yes',
-		no: 'No',
-		floatNone: 'None',
-		pending: 'Not computed yet',
-		/** The section that replaces "Held by resources or calendars" (phase-3.md 9.7). */
-		why: 'Why here?',
-		whyFailed: 'This could not be worked out.',
-	},
-	openEnded: {
-		notice: (people: string) =>
-			`This task has no size, so TaskJuggler books ${people} until the project end.`,
-		setEffort: 'Set effort',
-		changeAnyway: 'Change anyway',
-		ask: (people: string) =>
-			`This task will have no size, so TaskJuggler books ${people} until the project end. Add an effort?`,
-		title: 'Task without a size',
-	},
-	dependency: {
-		remove: (name: string) => `Remove the link to ${name}`,
-		open: (name: string) => `Link details: ${name}`,
-		details: 'Link details',
-		options: (name: string) => `Options of the link with ${name}`,
-		gapFor: (name: string) => `Gap after ${name}`,
-		/** Beside the task's name in the list. */
-		gapTag: (gap: string) => `${gap} gap`,
-		gapPlaceholder: 'None',
-		gapHint: 'Such as 2d. Leave empty for no gap.',
-		gapBoth: 'The plan gives this link two gaps. Saving one here replaces both.',
-		working: 'Working time',
-		calendar: 'Calendar time',
-		pending: 'Not scheduled yet',
-		engineOnly: 'Written in a macro, so it can only be edited as text.',
-		type: {
-			'finish-start': 'Finish to start',
-			'start-start': 'Start to start',
-			'finish-finish': 'Finish to finish',
-			'start-finish': 'Start to finish',
-		},
-		typeNote: 'The type is read-only for now.',
-		removeLink: 'Remove',
-		missing: 'This link is no longer in the plan.',
-		openTask: (name: string) => `Open ${name}`,
-		/** The Add buttons of "Waits for" and "Followed by" (the picker's own copy is strings-depends.ts). */
-		addWaitsFor: 'Add a dependency',
-		addFollowedBy: 'Add a successor',
-		pickerFailed: 'The task list could not be loaded. Try again.',
-	},
+	dependency: { missing: 'This link is no longer in the plan.' },
 	/** Edit labels, for the toast and the undo entry. */
 	label: {
 		set: (what: string, task: string, to: string) => `${what} of ${task}: ${to}`,
@@ -919,7 +837,7 @@ export const strings = {
 		start: 'Start',
 		zone: 'Time zone',
 		zoneNone: 'None (UTC)',
-		frameNote: 'The plan runs for one year from the start. Project settings change that later.',
+		frameNote: 'The plan runs for one year from the start. You can change that in the settings.',
 		create: 'Create',
 		cancel: 'Cancel',
 		errors: {
@@ -1007,6 +925,7 @@ export const strings = {
 		/** The bar on the left of a desktop and a tablet (SideBar.svelte). */
 		bar: 'Views and settings',
 		settings: 'Settings',
+		settingsClose: 'Close the settings',
 		/** `D` with nothing selected. */
 		selectFirst: 'Select a task or a person first.',
 		/** `D`, `N` and `/` in a view that has no such thing. */
@@ -1329,7 +1248,7 @@ export const strings = {
 		engineDetails: 'Engine details',
 		engineDetailsTitle: 'The scheduler and its last run',
 		/**
-		 * The phone's top-bar status button (it replaces the footer strip): its name says the state
+		 * The top bar's status button: its name says the state
 		 * and what it opens; the popover's own sections follow.
 		 */
 		button: {

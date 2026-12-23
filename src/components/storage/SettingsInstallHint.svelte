@@ -59,7 +59,7 @@
 	}
 
 	function steps(): void {
-		app.settingsOpen = true;
+		app.openSettings('set-install');
 		end();
 	}
 </script>

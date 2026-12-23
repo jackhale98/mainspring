@@ -9,7 +9,7 @@ import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { REPO } from '../golden/corpus';
-import { openSettings } from './lib/details-rig';
+import { closePlanSettings, openPlanSettings, openSettings, showSource } from './lib/details-rig';
 import { animationsDone, appSettled, ganttSettled, panelSettled } from './lib/settle';
 
 const READY_TIMEOUT_MS = 120_000;
@@ -225,12 +225,11 @@ test.describe('the inspector', () => {
 	}, info) => {
 		await open(page);
 		const original = (await text(page)) ?? '';
-		await page.getByRole('button', { name: 'Project settings' }).click();
-		const sheet = page.getByRole('dialog', { name: 'Project' });
-		await expect(sheet).toBeVisible();
-		await expect(sheet).toBeInViewport({ ratio: 1 });
+		const sheet = await openPlanSettings(page);
+		if (phone(info)) await expect(sheet).toBeInViewport({ ratio: 1 });
 
 		// The name and the status date are written into the header.
+		await openSettings(sheet, 'dates');
 		await sheet.getByLabel('Name', { exact: true }).fill('Renamed plan');
 		await sheet.getByLabel('Name', { exact: true }).press('Enter');
 		await expect
@@ -254,13 +253,9 @@ test.describe('the inspector', () => {
 
 		// The move preference: once per browser. Nothing stored asks; the choice is remembered, and
 		// clearing it makes the next move ask again.
-		// A dropdown on a desktop, a sheet with a Close button elsewhere: Escape closes either.
-		const closeSettings = async () => {
-			await page.keyboard.press('Escape');
-			await expect(sheet).toBeHidden();
-		};
+		const closeSettings = () => closePlanSettings(page);
 		const openProject = async () => {
-			await page.getByRole('button', { name: 'Project settings' }).click();
+			await openPlanSettings(page);
 			await openSettings(sheet, 'move');
 		};
 		const stored = () => page.evaluate(() => localStorage.getItem('mainspring.gantt.move'));
@@ -342,8 +337,8 @@ test.describe('the inspector', () => {
 		page,
 	}, info) => {
 		await open(page);
-		const panel = await select(page, info, 'Research');
-		await panel.getByRole('button', { name: 'Show source' }).click();
+		await select(page, info, 'Research');
+		await showSource(page);
 		const sheet = page.getByRole('dialog', { name: 'Source of Research' });
 		await expect(sheet).toBeVisible();
 		await expect(sheet).toBeInViewport({ ratio: 1 });
@@ -518,7 +513,7 @@ test.describe('the inspector is accessible', () => {
 		}, info) => {
 			await page.emulateMedia({ colorScheme: scheme });
 			await open(page);
-			const panel = await select(page, info, 'Research');
+			await select(page, info, 'Research');
 			const scan = async (label: string) => {
 				const r = await new AxeBuilder({ page }).withTags(TAGS).analyze();
 				expect(
@@ -526,15 +521,14 @@ test.describe('the inspector is accessible', () => {
 				).toEqual([]);
 			};
 			await scan('details');
-			await panel.getByRole('button', { name: 'Show source' }).click();
+			await showSource(page);
 			await expect(page.getByRole('dialog', { name: 'Source of Research' })).toBeVisible();
 			await scan('source');
 			await page
 				.getByRole('dialog', { name: 'Source of Research' })
 				.getByRole('button', { name: 'Close' })
 				.click();
-			await page.getByRole('button', { name: 'Project settings' }).click();
-			await expect(page.getByRole('dialog', { name: 'Project' })).toBeVisible();
+			await openPlanSettings(page);
 			await scan('project');
 		});
 	}
@@ -562,7 +556,7 @@ test.describe('inspector screenshots', () => {
 				await shot('inspector-full');
 				await panel.getByRole('button', { name: /Details height/ }).click();
 			}
-			await panel.getByRole('button', { name: 'Show source' }).click();
+			await showSource(page);
 			// The sheet is a lazy chunk: it exists once it is visible, then its slide is waited for.
 			const source = page.getByRole('dialog', { name: 'Source of Research' });
 			await expect(source).toBeVisible();
@@ -570,8 +564,7 @@ test.describe('inspector screenshots', () => {
 			await shot('source-sheet');
 			await source.getByRole('button', { name: 'Close' }).click();
 			await expect(source).toBeHidden();
-			await page.getByRole('button', { name: 'Project settings' }).click();
-			await expect(page.getByRole('dialog', { name: /Project/ })).toBeVisible();
+			await openPlanSettings(page);
 			await animationsDone(page, 3);
 			await shot('project-sheet');
 		});

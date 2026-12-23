@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
 	Where the Work view sits, and the door to its lazy chunk (phase-5.md, release 1): only what must be
-	on screen before the chunk is there (the bar with the view switcher on a desktop and a tablet) and
+	on screen before the chunk is there (the bar of tools) and
 	the loading and failure states. WorkView.svelte is imported when this first mounts, and the owner
 	keeps it mounted, as the People views are (people/PeopleSlot.svelte).
 -->

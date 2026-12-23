@@ -7,7 +7,7 @@
 // Needs the built engine (npm run build:engine); skipped without it unless TJP_EDIT_ENGINE=1.
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { bootNodeEngine, loadCorpus, planRequest } from '../../../../engine/golden/run-wasm.mjs';
 import { normalized } from '../../../../tests/fidelity/p4-compare';
 import { ROOT } from '../../../../tests/grammar/corpus';
@@ -22,6 +22,9 @@ import type { CustomDecl, CustomValue, EditIntent } from './types';
 const ENGINE = path.join(ROOT, 'public/engine/manifest.json');
 const REQUIRED = process.env['TJP_EDIT_ENGINE'] === '1';
 const ZONES = createTimeZoneHost();
+
+// The first test boots the engine, which takes seconds on a busy machine.
+vi.setConfig({ testTimeout: 120_000 });
 
 type Engine = Awaited<ReturnType<typeof bootNodeEngine>>;
 let revision = 0;

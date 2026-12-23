@@ -326,7 +326,7 @@ test.describe('the number and link columns', () => {
 	test('show the TaskJuggler ids beside the names in the details', async ({ page }, info) => {
 		await open(page);
 		const panel = await openDetails(page, info, 'task:design.sketch');
-		if (isPhone(info)) await openSettings(panel, 'waitsFor', 'followedBy');
+		await openSettings(panel, 'waitsFor', 'followedBy');
 		const waits = panel.getByRole('heading', { name: 'Dependencies' }).last();
 		await waits.scrollIntoViewIfNeeded();
 		await expect(waits).toBeVisible();

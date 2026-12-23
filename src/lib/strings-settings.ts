@@ -7,6 +7,39 @@
  */
 export const settingsStrings = {
 	title: 'Settings',
+	/** Settings on a desktop and a tablet (ADR-0025 #5): its two parts, and the names and values of its rows. */
+	plan: 'This plan',
+	browser: 'In this browser',
+	row: {
+		dates: 'Name and dates',
+		now: 'Status date',
+		hours: 'Working hours',
+		timezone: 'Time zone',
+		format: 'Time format and currency',
+		checks: 'Plan checks',
+		theme: 'Appearance',
+		editor: 'Text size',
+		move: 'When you move a task',
+		github: 'GitHub accounts',
+		keys: 'Keyboard shortcuts',
+		folder: 'Folder plans',
+		offline: 'Offline',
+		storage: 'Storage',
+		install: 'Install the app',
+		updates: 'Updates',
+		engine: 'TaskJuggler',
+	},
+	short: {
+		offline: { ready: 'Ready', preparing: 'Getting ready…', failed: 'Not yet' },
+		used: (used: string) => `${used} used`,
+		auto: 'Save automatically',
+		byHand: 'Save by hand',
+		noAccount: 'None',
+		checksOn: 'All on',
+		checksSome: (on: number, all: number) => `${on} of ${all} on`,
+		letters: 'Letters on',
+		noLetters: 'Letters off',
+	},
 
 	offline: {
 		heading: 'Offline',

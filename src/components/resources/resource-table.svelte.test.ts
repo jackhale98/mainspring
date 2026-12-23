@@ -95,6 +95,23 @@ describe('rows', () => {
 	});
 });
 
+describe('beside the lanes (ADR-0025 #6)', () => {
+	it('a group closed in one is closed in the other', () => {
+		const { app } = fake();
+		const shut = new Set<string>();
+		const table = new ResourceTable(app, () => true, {
+			closed: () => [...shut],
+			toggle: (id) => void (shut.delete(id) || shut.add(id)),
+		});
+		table.toggle('resource:dev');
+		expect([...shut]).toEqual(['dev']);
+		expect(table.rows.map((r) => r.node.id)).toEqual(['dev', 'rev']);
+		table.open('resource:dev');
+		expect([...shut]).toEqual([]);
+		expect(table.rows).toHaveLength(4);
+	});
+});
+
 describe('select', () => {
 	it('selects the person, and a sheet layout opens the details on the second tap only', () => {
 		const { table, selection, inspector } = fake();

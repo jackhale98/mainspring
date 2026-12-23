@@ -12,6 +12,7 @@
 	agrees with the dates the view beside it shows.
 -->
 <script lang="ts">
+	import { tick } from 'svelte';
 	import type { ScheduleResult } from '../../engine/protocol';
 	import { placementOf } from '../../lib/health/why';
 	import { whyText, type WhyLink } from '../../lib/health/why-text';
@@ -26,11 +27,36 @@
 		index: SymbolIndex | null;
 		/** What a link to a task does; by default the task is selected. */
 		ontask?: ((task: TaskId) => void) | undefined;
+		/**
+		 * How much of the list of what the bar waits for inside shows at first; all of it by default, and in
+		 * a read-only tab, whose buttons are off.
+		 */
+		first?: number;
 	}
-	let { app, task, result, index, ontask }: Props = $props();
+	let { app, task, result, index, ontask, first = Infinity }: Props = $props();
 
 	const found = $derived(result && index ? placementOf(result, index, task) : null);
 	const why = $derived(found ? whyText(found.placement, found.ctx) : null);
+
+	let list: HTMLElement | undefined = $state();
+	/** The task whose whole list was asked for. */
+	let whole = $state<TaskId | null>(null);
+	const inside = $derived(
+		why === null || whole === task || app.readOnly || why.inside.length <= first + 1
+			? (why?.inside ?? [])
+			: why.inside.slice(0, first),
+	);
+
+	/** The button goes away: the focus is on the first line it brought. */
+	async function showAll(): Promise<void> {
+		const next = inside.length;
+		whole = task;
+		await tick();
+		const line = list?.querySelectorAll<HTMLElement>('li')[next];
+		if (!line) return;
+		line.tabIndex = -1;
+		line.focus();
+	}
 
 	function follow(l: WhyLink): void {
 		if (l.kind === 'task') {
@@ -70,7 +96,12 @@
 		{/if}
 		{#if why.inside.length > 0}
 			<h5>{W.inside}</h5>
-			{@render lines(why.inside)}
+			<div class="inside" bind:this={list}>{@render lines(inside)}</div>
+			{#if inside.length < why.inside.length}
+				<button type="button" class="link rest" onclick={() => void showAll()}
+					>{W.more(why.inside.length - inside.length)}</button
+				>
+			{/if}
 		{/if}
 	{/if}
 </div>
@@ -117,6 +148,9 @@
 		text-decoration: underline;
 		text-underline-offset: 2px;
 		cursor: pointer;
+	}
+	.rest {
+		align-self: flex-start;
 	}
 	.link:focus-visible {
 		outline: 3px solid var(--color-focus);

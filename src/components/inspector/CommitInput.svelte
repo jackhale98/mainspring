@@ -21,6 +21,8 @@
 		disabled?: boolean;
 		describedby?: string | undefined;
 		multiline?: boolean;
+		/** The name at the head of the side panel: written as a heading, as many lines as it needs. */
+		title?: boolean;
 		inputmode?: 'text' | 'numeric' | 'decimal' | undefined;
 		placeholder?: string;
 		list?: string | undefined;
@@ -39,6 +41,7 @@
 		disabled = false,
 		describedby,
 		multiline = false,
+		title = false,
 		inputmode,
 		placeholder,
 		list,
@@ -106,6 +109,26 @@
 		onblur={() => void commit()}
 		{onfocusin}
 		onkeydown={key}></textarea>
+{:else if title}
+	<!-- The hidden copy after it gives the field its height (`data-text`). -->
+	<div class="title" data-text={shown}>
+		<textarea
+			{id}
+			rows="1"
+			{disabled}
+			spellcheck="false"
+			aria-label={label}
+			aria-describedby={describedby}
+			value={shown}
+			oninput={(e) => {
+				editing = true;
+				// One line of text, also when it is pasted.
+				draft = e.currentTarget.value.replace(/\s*\n\s*/g, ' ');
+			}}
+			onblur={() => void commit()}
+			{onfocusin}
+			onkeydown={key}></textarea>
+	</div>
 {:else}
 	<input
 		{id}
@@ -146,10 +169,53 @@
 		font: inherit;
 		font-size: max(16px, var(--text-md));
 	}
+	/* The side panel is a desktop's: the size of the text around it, and room for "12.5d". */
+	:global([data-beside]:not([data-beside='sheet'])) .input {
+		padding-inline: var(--space-2);
+		font-size: var(--text-sm);
+	}
 	textarea.input {
 		padding-block: var(--space-2);
 		line-height: var(--leading);
 		resize: vertical;
+	}
+	.title {
+		display: grid;
+		margin-inline: calc(-1 * var(--space-2));
+	}
+	.title::after {
+		content: attr(data-text) ' ';
+		visibility: hidden;
+	}
+	.title::after,
+	.title textarea {
+		grid-area: 1 / 1;
+		min-inline-size: 0;
+		padding: var(--space-1) var(--space-2);
+		border: 1px solid transparent;
+		border-radius: var(--radius-md);
+		font-family: var(--font-display);
+		font-size: 1.375rem;
+		line-height: 1.25;
+		overflow-wrap: anywhere;
+		white-space: pre-wrap;
+	}
+	.title textarea {
+		overflow: hidden;
+		background: transparent;
+		color: var(--color-text);
+		resize: none;
+	}
+	.title textarea:hover:not(:disabled) {
+		border-color: var(--color-border-strong);
+	}
+	.title textarea:focus-visible {
+		outline: 2px solid var(--color-focus);
+		outline-offset: 1px;
+		background: var(--color-surface);
+	}
+	.title textarea:disabled {
+		opacity: 1;
 	}
 	.input.mono {
 		font-family: var(--font-mono);

@@ -326,6 +326,31 @@ export const withDimmed: WithDimmedFn = (m, dimmed) => {
 	return Object.create(m, { dimmed: { value: dimmed, enumerable: true } }) as LoadModel;
 };
 
+/**
+ * The model with exactly these rows, in this order (the People view's table and lanes are one table,
+ * and the table's rows are the outline's, which is ahead of the schedule after an edit): a row the
+ * model has keeps its numbers, a row it does not have yet is empty, and a row that is gone is left
+ * out. The same object when the rows are already these.
+ */
+export function alignRows(m: LoadModel, rows: readonly LoadRow[]): LoadModel {
+	const core = Model.coreOf(m);
+	if (!core) return m;
+	if (rows.length === core.rows.length && rows.every((r, i) => r.id === core.rows[i]?.id)) return m;
+	const at = new Map(core.rows.map((r, i) => [r.id, i]));
+	const blank = groupSeries([], core.axis.count);
+	const from = rows.map((r) => at.get(r.id) ?? -1);
+	return new Model(
+		{
+			...core,
+			rows: rows.map((r, i) => core.rows[from[i] as number] ?? r),
+			series: from.map((k) => core.series[k] ?? blank),
+			members: from.map((k) => core.members[k] ?? []),
+			cells: new Map(),
+		},
+		m.dimmed,
+	);
+}
+
 /** The leaf people a row's minutes sum, for the cell details and tests. */
 export function rowMembers(m: LoadModel, row: number): readonly ResourceId[] {
 	const core = Model.coreOf(m);

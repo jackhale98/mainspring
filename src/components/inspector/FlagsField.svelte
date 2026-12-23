@@ -10,6 +10,7 @@
 	import { declareFlagEdit, flagsEdit } from '../../lib/inspector/edit';
 	import { declaredFlags, type TaskDetails } from '../../lib/inspector/task';
 	import { inspectorStrings as S } from '../../lib/strings';
+	import { fieldStrings as T } from '../../lib/strings-details';
 	import CommitInput from './CommitInput.svelte';
 	import { getInspector } from './context';
 	import Select from '../ui/Select.svelte';
@@ -59,7 +60,7 @@
 	{:else}
 		<ul class="chips" aria-labelledby="{uid}-label">
 			{#each d.flags.inherited as flag (flag)}
-				<li class="chip inherited" title={S.personFromParent}>{flag}</li>
+				<li class="chip inherited" title={T.personFromParent}>{flag}</li>
 			{/each}
 			{#each d.flags.own as flag (flag)}
 				<li class="chip">
@@ -67,22 +68,22 @@
 					<button
 						type="button"
 						class="x"
-						aria-label={S.flagRemove(flag)}
-						title={S.flagRemove(flag)}
+						aria-label={T.flagRemove(flag)}
+						title={T.flagRemove(flag)}
 						onclick={() => void remove(flag)}>×</button
 					>
 				</li>
 			{/each}
 			{#if d.flags.own.length + d.flags.inherited.length === 0}
-				<li class="none">{S.flagsNone}</li>
+				<li class="none">{T.flagsNone}</li>
 			{/if}
 		</ul>
 		{#if free.length > 0}
 			<Select
 				id="{uid}-add"
-				aria-label={S.flagAdd}
+				aria-label={T.flagAdd}
 				value=""
-				options={[{ value: '', label: S.flagAdd }, ...free.map((f) => ({ value: f, label: f }))]}
+				options={[{ value: '', label: T.flagAdd }, ...free.map((f) => ({ value: f, label: f }))]}
 				onchange={(v) => (v === '' ? false : add(v))}
 			/>
 		{/if}
@@ -90,13 +91,13 @@
 			<CommitInput
 				id="{uid}-new"
 				value=""
-				label={S.flagNew}
-				placeholder={S.flagNew}
+				label={T.flagNew}
+				placeholder={T.flagNew}
 				mono
 				describedby="{uid}-new-hint"
 				oncommit={declareAndAdd}
 			/>
-			<p class="note" id="{uid}-new-hint">{S.flagNewHint}</p>
+			<p class="note" id="{uid}-new-hint">{T.flagNewHint}</p>
 		</div>
 	{/if}
 </div>

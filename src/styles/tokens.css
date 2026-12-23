@@ -37,7 +37,9 @@
 	--size-tap: 2.75rem;
 	--size-row: 2.25rem;
 	--size-outline: 20rem;
-	--size-inspector: 20rem;
+	--size-inspector: 23.5rem;
+	/* The details' names beside their fields. */
+	--beside: 6.25rem;
 	/* The bar on the left of a desktop and a tablet (SideBar.svelte). */
 	--size-sidebar: 4.25rem;
 	/* The phone's floating tab bar and its margins: where a sheet over the chart must end. */

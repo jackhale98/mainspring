@@ -24,7 +24,7 @@
 		 * Gives the details Settings… and, while the browser's install prompt is kept, Install app (T17).
 		 * The popover closes first, so that a modal sheet opens over nothing; the prompt is called in the tap.
 		 */
-		app?: Pick<AppState, 'settingsOpen' | 'pwa'> | undefined;
+		app?: Pick<AppState, 'openSettings' | 'pwa'> | undefined;
 	}
 	let { info, updates, onreload, app }: Props = $props();
 
@@ -89,7 +89,7 @@
 			<button
 				type="button"
 				data-testid="app-settings"
-				onclick={(e) => from(e, () => (app.settingsOpen = true))}
+				onclick={(e) => from(e, () => app.openSettings())}
 			>
 				{strings.update.settings}
 			</button>

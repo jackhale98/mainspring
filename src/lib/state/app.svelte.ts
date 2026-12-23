@@ -67,6 +67,7 @@
  * reactive graph; splitting it would spread the effects that keep them in step.
  */
 import { untrack } from 'svelte';
+import type { Section } from '../inspector/sections';
 import type { EditorView } from '@codemirror/view';
 import { createTimeZoneHost } from '../../engine/timezone';
 import { createEngineClient, type EngineClient } from '../../engine/client';
@@ -257,8 +258,18 @@ export class AppState implements AppStorageState {
 	emptiedAt = $state(0);
 	/** The New plan sheet (NewPlanSheet.svelte). */
 	newPlanOpen = $state(false);
-	/** The Settings sheet (components/storage/SettingsSheet.svelte, T17): the Sync panel and the app's details open it. */
+	/** A phone's Settings sheet (components/storage/SettingsSheet.svelte, T17); open it with `openSettings`. */
 	settingsOpen = $state(false);
+	/**
+	 * Settings, from the Sync panel, the app's details and the install hint: the panel, or a phone's
+	 * sheet. `row` is the one to show opened there (a sheet has every one open).
+	 */
+	openSettings(row: Section | null = null): void {
+		if (this.inspector.settingsPanel) {
+			this.inspector.settingsRow = row;
+			this.inspector.projectOpen = true;
+		} else this.settingsOpen = true;
+	}
 	/**
 	 * The GitHub sheet (components/storage/GitHubSheet.svelte, T15), open while this is set: Open from
 	 * GitHub…, Save to GitHub… and Reconnect, which the sync controller asks for when a plan's sign-in is

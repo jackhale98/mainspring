@@ -21,6 +21,7 @@
 	} from '../../lib/inspector/edit';
 	import { assignable, type TaskDetails } from '../../lib/inspector/task';
 	import { inspectorStrings as S, progressStrings } from '../../lib/strings';
+	import { fieldStrings as T } from '../../lib/strings-details';
 	import { expectedBeside } from '../../lib/tracking/expected';
 	import CommitInput from './CommitInput.svelte';
 	import { getInspector } from './context';
@@ -52,7 +53,7 @@
 		{ value: 'alap', label: S.scheduling.alap },
 	];
 	const people = $derived([
-		{ value: '', label: S.responsibleNone },
+		{ value: '', label: T.responsibleNone },
 		...(app.index ? assignable(app.index) : []).map((r) => ({ value: r.id, label: r.name })),
 	]);
 	const nameOf = (id: string): string => app.index?.resources.get(id)?.name ?? id;
@@ -133,7 +134,7 @@
 					? { kind: 'text-only', reason: 'macro-call', at: d.responsible.textOnly }
 					: undefined}
 				hint={d.responsible.inherited.length > 0
-					? S.responsibleInherited(inheritedResponsible)
+					? T.responsibleInherited(inheritedResponsible)
 					: null}
 				onshow={showInText}
 			>
@@ -153,7 +154,7 @@
 			<Field
 				label={S.field.priority}
 				state={d.priority}
-				hint={d.priority.kind === 'unset' ? S.priorityDefault : null}
+				hint={d.priority.kind === 'unset' ? T.priorityDefault : null}
 				onshow={showInText}
 			>
 				{#snippet children({ id, disabled, describedby })}
@@ -178,7 +179,7 @@
 			<Field
 				label={S.field.complete}
 				state={d.complete}
-				off={d.container ? S.completeContainer : null}
+				off={d.container ? T.completeContainer : null}
 				hint={expected === null ? null : progressStrings.expected(expected)}
 				onshow={showInText}
 			>
@@ -216,7 +217,7 @@
 			/>
 			<label for="{uid}-milestone">{S.field.milestone}</label>
 			<p id="{uid}-milestone-hint" class="note">
-				{d.container ? S.size.container : S.milestoneHint}
+				{d.container ? S.size.container : T.milestoneHint}
 			</p>
 		</div>
 	{/if}
@@ -226,7 +227,7 @@
 		<div
 			class="ask"
 			role="group"
-			aria-label={S.openEnded.title}
+			aria-label={T.openEnded.title}
 			onkeydown={(e) => {
 				if (e.key === 'Escape') {
 					e.preventDefault();
@@ -236,7 +237,7 @@
 				}
 			}}
 		>
-			<p>{S.openEnded.ask(bookedNames)}</p>
+			<p>{T.openEnded.ask(bookedNames)}</p>
 			<div class="buttons">
 				<button
 					type="button"
@@ -244,17 +245,17 @@
 					bind:this={setEffort}
 					onclick={() => clearMilestone(true)}
 				>
-					{S.openEnded.setEffort}
+					{T.openEnded.setEffort}
 				</button>
 				<button type="button" class="action quiet" onclick={() => clearMilestone(false)}>
-					{S.openEnded.changeAnyway}
+					{T.openEnded.changeAnyway}
 				</button>
 			</div>
 		</div>
 	{/if}
 
 	{#if shows('note')}
-		<Field label={S.field.note} state={d.note} hint={S.noteHint} onshow={showInText}>
+		<Field label={S.field.note} state={d.note} hint={T.noteHint} onshow={showInText}>
 			{#snippet children({ id, disabled, describedby })}
 				<CommitInput
 					{id}
@@ -262,7 +263,7 @@
 					{disabled}
 					{describedby}
 					multiline
-					placeholder={S.noNote}
+					placeholder={T.noNote}
 					oncommit={async (t) => {
 						const e = noteEdit(d, t);
 						return e ? ok(actions.edit(e)) : false;
@@ -295,6 +296,23 @@
 		inline-size: 24px;
 		block-size: 24px;
 		accent-color: var(--color-accent);
+	}
+	/* In the side panel the box stands where the other settings' fields do. */
+	:global([data-beside]) .check {
+		grid-template-columns: var(--beside) minmax(0, 1fr);
+		column-gap: var(--space-3);
+		min-block-size: var(--size-control);
+		font-size: var(--text-sm);
+	}
+	:global([data-beside]) .check label {
+		grid-area: 1 / 1;
+		color: var(--color-text-muted);
+	}
+	:global([data-beside]) .check input {
+		grid-area: 1 / 2;
+		inline-size: 20px;
+		block-size: 20px;
+		margin: 0;
 	}
 	/* A touch target of 44 px: the label is the box's, so it is a press anywhere on the row. */
 	@media (pointer: coarse) {

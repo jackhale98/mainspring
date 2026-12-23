@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The project settings (phase-4.md 47) on the desktop, the Pixel 7 and the iPhone 14: a dropdown with
-// every field open, or a sheet of short rows with every setting offered; the project's dates with the
+// The project settings (phase-4.md 47) on the desktop, the Pixel 7 and the iPhone 14: Settings in
+// the side panel, with this browser's, or a sheet of short rows with every setting offered; the project's dates with the
 // browser's picker, and its end as a date or as a length. With DETAIL_SHOTS=<folder> it writes the
 // pictures.
 import AxeBuilder from '@axe-core/playwright';
@@ -8,15 +8,16 @@ import { expect, test, type Locator, type Page, type TestInfo } from '@playwrigh
 import { PROJECT_MAIN, PROJECT_OTHER } from '../../src/lib/inspector/project-rows';
 import { projectSheetStrings as P } from '../../src/lib/strings-project-sheet';
 import { detailStrings as D } from '../../src/lib/strings-details';
-import { openSettings } from './lib/details-rig';
+import { settingsStrings as S } from '../../src/lib/strings-settings';
+import { openPlanSettings, openSettings } from './lib/details-rig';
+import { openRows } from './lib/settings-rig';
 import { READY_TIMEOUT_MS, openPlan, phone, show, text } from './lib/new-file-rig';
 
 async function settings(page: Page, info: TestInfo): Promise<Locator> {
 	await openPlan(page, 'ui-multifile');
 	await show(page, info, 'gantt');
-	await page.getByRole('button', { name: P.title }).click();
-	const box = page.getByRole('dialog', { name: P.title });
-	await expect(box.getByLabel(P.name, { exact: true })).toBeVisible();
+	const box = await openPlanSettings(page);
+	if (phone(info)) await expect(box.getByLabel(P.name, { exact: true })).toBeVisible();
 	await box.evaluate((d) =>
 		Promise.all(d.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => null))),
 	);
@@ -28,7 +29,7 @@ async function shot(page: Page, info: TestInfo, name: string): Promise<void> {
 }
 async function axe(page: Page): Promise<void> {
 	const r = await new AxeBuilder({ page })
-		.include('[role="dialog"]:popover-open, dialog[open]')
+		.include('[data-testid="inspector"], dialog[open]')
 		.disableRules(['landmark-no-duplicate-banner'])
 		.analyze();
 	expect(r.violations.map((v) => v.id)).toEqual([]);
@@ -37,26 +38,54 @@ async function axe(page: Page): Promise<void> {
 test.describe('the project settings', () => {
 	test.setTimeout(READY_TIMEOUT_MS * 2);
 
-	test('has every setting, short in a sheet and open in the dropdown', async ({ page }, info) => {
+	test('has every setting, in rows, in the side panel and in a phone’s sheet', async ({
+		page,
+	}, info) => {
 		const box = await settings(page, info);
 		await shot(page, info, 'settings');
 		if (!phone(info)) {
-			await expect(box.locator('[data-detail]')).toHaveCount(0);
+			// Settings is one panel in two parts (ADR-0025 #5): every setting has its row, with its value.
+			const names = (part: string) =>
+				box
+					.getByRole('region', { name: part })
+					.getByRole('heading', { level: 4 })
+					.allTextContents();
+			expect(await names(S.plan)).toEqual(
+				(['dates', 'now', 'hours', 'timezone', 'format', 'checks'] as const).map((k) => S.row[k]),
+			);
+			const browser = await names(S.browser);
+			for (const k of [
+				'theme',
+				'editor',
+				'move',
+				'github',
+				'keys',
+				'storage',
+				'updates',
+				'engine',
+			] as const)
+				expect(browser).toContain(S.row[k]);
+			await expect(box.locator('[data-detail="theme"] .value')).toHaveText('System');
+			await openSettings(box, ...PROJECT_MAIN, ...PROJECT_OTHER);
 			for (const name of [P.start, P.end, P.now, P.timezone, 'Time format', 'Currency'])
 				await expect(box.getByLabel(name, { exact: true })).toBeVisible();
 			await expect(box.getByTestId('working-hours')).toBeVisible();
 			await expect(box.getByRole('radio')).toHaveCount(3);
-			// The whole of it is on screen, and nothing scrolls sideways.
-			expect(await box.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+			for (const row of await box.locator('details[data-detail]:not([open]) > summary').all())
+				await expect(row).toBeVisible();
+			await openRows(page);
+			await shot(page, info, 'open');
+			// The panel around it is what would scroll sideways.
+			const wide = await box.evaluate((e) => {
+				const at = e.closest('.scroll') ?? e;
+				return at.scrollWidth - at.clientWidth;
+			});
+			expect(wide).toBe(0);
 			await axe(page);
-			// The button closes it again, and a press outside does too.
-			const button = page.getByRole('button', { name: P.title });
-			await button.click();
-			await expect(box).toBeHidden();
-			await button.click();
-			await expect(box).toBeVisible();
-			await page.mouse.click(1000, 20);
-			await expect(box).toBeHidden();
+			// The theme is chosen here too, and the plan checks are plan health's.
+			await box.getByRole('radio', { name: 'Dark' }).check();
+			await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+			await expect(box.getByTestId('health-settings')).toBeVisible();
 			return;
 		}
 		for (const key of PROJECT_MAIN)
@@ -72,6 +101,39 @@ test.describe('the project settings', () => {
 		await openSettings(box, ...PROJECT_MAIN, ...PROJECT_OTHER);
 		await axe(page);
 		expect(await box.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+	});
+
+	test('the panel: open rows are remembered, and Health or a selected task takes its place', async ({
+		page,
+	}, info) => {
+		test.skip(phone(info), 'the side panel');
+		const box = await settings(page, info);
+		const button = page.getByTestId('settings-button');
+		await openSettings(box, 'timezone');
+		await button.click();
+		await expect(box).toBeHidden();
+		await button.click();
+		await expect(box.locator('[data-detail="timezone"]')).toHaveAttribute('open', '');
+		await expect(box.locator('[data-detail="now"]')).not.toHaveAttribute('open', '');
+
+		await page.getByTestId('health-button').click();
+		await expect(page.getByTestId('health-panel')).toBeVisible();
+		await expect(box).toBeHidden();
+		await expect(button).toHaveAttribute('aria-expanded', 'false');
+		await button.click();
+		await expect(box).toBeVisible();
+		await expect(page.getByTestId('health-panel')).toHaveCount(0);
+
+		await page.locator('[role="treegrid"] [data-col="name"]').nth(2).click();
+		await expect(box).toBeHidden();
+		const details = page.getByTestId('inspector');
+		await expect(details.getByRole('tab', { name: 'Details' })).toBeVisible();
+		// Closed again, Settings gives the panel back to the details it covered.
+		await button.click();
+		await expect(box).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(box).toBeHidden();
+		await expect(details.getByRole('tab', { name: 'Details' })).toBeVisible();
 	});
 
 	test('the dates have the browser’s picker, and the end can be a length', async ({

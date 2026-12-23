@@ -68,6 +68,7 @@
 		<button
 			type="button"
 			class="project-button"
+			data-testid="settings-button"
 			aria-haspopup="dialog"
 			title={strings.inspector.openProject}
 			onclick={() => (app.inspector.projectOpen = true)}

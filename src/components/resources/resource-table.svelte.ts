@@ -14,6 +14,8 @@
  *   dispatcher's own. The keys and the menu send `stepResourcePlan`, planned on the text now.
  * - **Add** (W7) asks for the name first, then one `addResource` edit (add.ts says why), placed by
  *   `addResourcePlan` on the text now.
+ * - **Closed groups** are the table's own, or another view's (`SharedGroups`): beside the lanes the
+ *   two are one table, so they close together.
  * - The table never waits for the index (ADR-0018): the dispatcher resolves every target.
  */
 import { stepTarget, rootsOf, type Step } from '../../lib/gantt/reorder';
@@ -30,14 +32,23 @@ import { resourceStrings as R } from '../../lib/strings-resources';
 
 export type AddKind = 'person' | 'group';
 
+/** The closed groups as another view keeps them (the lanes' and the heatmap's), by resource id. */
+export interface SharedGroups {
+	closed(): readonly string[];
+	toggle(id: string): void;
+}
+
 export class ResourceTable {
 	readonly #app: AppState;
+	readonly #shared: SharedGroups | null;
 	readonly #confirm: (message: string) => boolean;
 
-	/** Groups whose members are hidden, by outline key. Kept while the view is mounted. */
-	collapsed = $state.raw<ReadonlySet<string>>(new Set());
+	/** The table's own closed groups, by outline key. Kept while the view is mounted. */
+	#own = $state.raw<ReadonlySet<string>>(new Set());
 	/** The row with the tab stop (roving focus), by outline key. */
 	focusKey = $state<string | null>(null);
+	/** A person or group just added: the table moves the focus to their row once it is there. */
+	landing = $state<string | null>(null);
 	/** The row being renamed in place, by key. */
 	renaming = $state<string | null>(null);
 	/** The add form that is open, if any. */
@@ -53,8 +64,13 @@ export class ResourceTable {
 	/** The selected person's outline key, or null. */
 	readonly selectedKey: string | null;
 
-	constructor(app: AppState, confirm: (message: string) => boolean = (m) => globalThis.confirm(m)) {
+	constructor(
+		app: AppState,
+		confirm: (message: string) => boolean = (m) => globalThis.confirm(m),
+		shared: SharedGroups | null = null,
+	) {
 		this.#app = app;
+		this.#shared = shared;
 		this.#confirm = confirm;
 		this.nodes = $derived(app.outline.resources);
 		this.rows = $derived.by(() =>
@@ -75,17 +91,22 @@ export class ResourceTable {
 
 	dropRows = () => dropRows(this.rows, this.#app.index);
 
+	/** Groups whose members are hidden, by outline key: the shared ones, and what has no id here. */
+	get collapsed(): ReadonlySet<string> {
+		if (!this.#shared) return this.#own;
+		return new Set([...this.#own, ...this.#shared.closed().map((id) => `resource:${id}`)]);
+	}
+
 	toggle(key: string): void {
-		const next = new Set(this.collapsed);
+		const id = this.tree.get(key)?.id ?? null;
+		if (this.#shared && id !== null) return this.#shared.toggle(id);
+		const next = new Set(this.#own);
 		if (!next.delete(key)) next.add(key);
-		this.collapsed = next;
+		this.#own = next;
 	}
 
 	open(key: string): void {
-		if (!this.collapsed.has(key)) return;
-		const next = new Set(this.collapsed);
-		next.delete(key);
-		this.collapsed = next;
+		if (this.collapsed.has(key)) this.toggle(key);
 	}
 
 	/** A tap or click on a row: selects it; a sheet layout opens the details on the second tap. */
@@ -227,8 +248,21 @@ export class ResourceTable {
 		);
 		if (added === null) return false;
 		this.adding = null;
-		this.focusKey = `resource:${added.id}`;
+		this.focusKey = this.landing = `resource:${added.id}`;
 		if (added.parent !== null) this.open(`resource:${added.parent}`);
 		return true;
 	}
+}
+
+/** The lanes' side of the one table: the scroll container and the sizes are theirs. */
+export interface Joined {
+	readonly t: ResourceTable;
+	readonly scroller: HTMLElement | undefined;
+	readonly scrollTop: number;
+	/** The rows' area on screen, under the header, px. */
+	readonly viewport: number;
+	readonly rowHeight: number;
+	readonly headerHeight: number;
+	/** The person of the period selected in the lanes: their name is tinted. */
+	readonly tint: string | null;
 }

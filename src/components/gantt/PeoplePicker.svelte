@@ -313,7 +313,7 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	/* Beside the five names of the view switcher (1950 px on the widest sample, and a filter's name). */
+	/* Its name shows where the whole row has room for it (with a filter's name in it). */
 	@container gantt (min-width: 2050px) {
 		.rchip {
 			padding-inline-end: var(--space-2);

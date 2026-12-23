@@ -17,8 +17,24 @@ import { expect } from './fixtures';
 import { modKey } from './keys';
 import { control, openPanel, panel } from './sync-rig';
 import { editor } from './text-mode';
+import { strings } from '../../../src/lib/strings';
 
-export const settings = (page: Page): Locator => page.getByTestId('settings-sheet');
+const S = strings.panels;
+
+/** A phone's sheet, or Settings beside the view (ADR-0025 #5), whose rows are its sections. */
+export const settings = (page: Page): Locator =>
+	page.locator('[data-testid="settings-sheet"][open], [data-testid="settings-panel"]');
+export const section = (page: Page, id: string): Locator =>
+	settings(page).locator(`[data-testid="settings-section-${id}"], [data-detail="${id}"]`);
+/** Opens every row of the side panel; a phone's sheet has none to open. */
+export async function openRows(page: Page): Promise<void> {
+	const closed = settings(page).locator('details[data-detail]:not([open])');
+	while ((await closed.count()) > 0) {
+		const n = await closed.count();
+		await closed.first().locator('> summary').click();
+		await expect(closed).toHaveCount(n - 1);
+	}
+}
 export const hint = (page: Page): Locator => page.getByTestId('install-hint');
 
 /** What the stand-in prompt saw (`window.__install`). */
@@ -82,6 +98,7 @@ export async function openSettingsFromPanel(page: Page): Promise<void> {
 	// Three lazy chunks in a row the first time (the notice chunk, the host, the sheet).
 	await expect(settings(page)).toBeVisible({ timeout: 20_000 });
 	await expect(panel(page)).toBeHidden();
+	await openRows(page);
 }
 
 /** The app's details (the status button's card) and its Settings… */
@@ -92,10 +109,13 @@ export async function openSettingsFromDetails(page: Page): Promise<void> {
 	await details.getByTestId('app-settings').click();
 	await expect(settings(page)).toBeVisible({ timeout: 20_000 });
 	await expect(details).toBeHidden();
+	await openRows(page);
 }
 
 export async function closeSettings(page: Page): Promise<void> {
-	await page.keyboard.press('Escape');
+	const x = page.getByRole('button', { name: S.settingsClose, exact: true });
+	if (await x.isVisible()) await x.click();
+	else await page.keyboard.press('Escape');
 	await expect(settings(page)).toBeHidden();
 }
 
@@ -104,7 +124,8 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 /** axe finds nothing in what is open: the sheet, and the hint if it is there. */
 export async function axeClean(page: Page, what: string): Promise<void> {
 	let b = new AxeBuilder({ page }).withTags(TAGS);
-	if (await settings(page).isVisible()) b = b.include('[data-testid="settings-sheet"]');
+	if (await settings(page).isVisible())
+		b = b.include('[data-testid="settings-sheet"][open], [data-testid="settings-panel"]');
 	else if (await hint(page).isVisible()) b = b.include('[data-testid="install-hint"]');
 	const r = await b.analyze();
 	expect(

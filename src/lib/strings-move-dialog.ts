@@ -9,5 +9,5 @@ export const moveQuestionStrings = {
 	/** The dialog's buttons; the options and the warning are `ganttActionStrings.movePreference`. */
 	confirm: 'Move',
 	cancel: 'Cancel',
-	remember: 'Mainspring asks this once. Project settings changes it later.',
+	remember: 'Mainspring asks this once. You can change it in the settings.',
 } as const;

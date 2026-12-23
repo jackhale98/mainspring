@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
 	The task inspector's body (phase-2.md 9.3; phase-4.md 39, T34): name and id, size, what the
-	scheduler made of the task, people, dates, options, flags and links. On a desktop, a side panel
-	with every field open and its name beside it. In the sheet of a phone or a tablet, short rows
+	scheduler made of the task, people, dates, options, flags and links. On a desktop, a side panel: the
+	name as its heading, then TaskPanel.svelte. In the sheet of a phone or a tablet, short rows
 	(ShortRows.svelte, lib/inspector/rows.ts): what matters first, then what the plan sets, each opened
 	by a tap to the same editors, and "Add a setting" for the rest; so no setting is missing. It only draws what lib/inspector/task.ts read
 	and sends what the person changes through the edit dispatcher; it never changes the schedule.
@@ -13,7 +13,7 @@
 	import type { LinkFact } from '../../lib/inspector/links';
 	import type { TaskDetails } from '../../lib/inspector/task';
 	import { inspectorStrings as S, strings } from '../../lib/strings';
-	import { detailStrings as D } from '../../lib/strings-details';
+	import { detailStrings as D, fieldStrings as T } from '../../lib/strings-details';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { tick, untrack } from 'svelte';
 	import { formatMinutes } from '../../lib/gantt/ticks';
@@ -33,6 +33,7 @@
 	import ScheduleBlock from './ScheduleBlock.svelte';
 	import ShortRows from './ShortRows.svelte';
 	import SizeSection from './SizeSection.svelte';
+	import TaskPanel from './TaskPanel.svelte';
 
 	interface Props {
 		d: TaskDetails;
@@ -43,6 +44,7 @@
 	let { d, model, waitsFor, followedBy }: Props = $props();
 	const ctx = getInspector();
 	const { app, actions, showInText } = ctx;
+	const uid = $props.id();
 
 	// The name as a value of its own: `d` is a new object whenever the details are read again (the
 	// selection follows a new id first, the index a moment later), and the field must see a change
@@ -77,6 +79,19 @@
 			// The end is the instant the work stops: the last day worked is the minute before it.
 			end: formatMinutes(cal, Math.max(start, end - 1), 'month-day'),
 		};
+	});
+	/** The groups it is in, from the outside. */
+	const parents = $derived.by(() => {
+		const names: string[] = [];
+		let p = d.sym.parent;
+		while (p !== null) {
+			const up: { name: string | null; parent: string | null } | undefined =
+				app.index?.tasks.get(p);
+			if (!up) break;
+			names.unshift(up.name ?? p);
+			p = up.parent;
+		}
+		return names;
 	});
 	const rows = $derived(
 		taskRows({
@@ -162,85 +177,85 @@
 
 <div class="task" bind:this={body} data-beside={ctx.short ? undefined : ''}>
 	{#if d.declaration}
-		<p class="notice">{S.declarationTextOnly}</p>
+		<p class="notice">{T.declarationTextOnly}</p>
 	{/if}
-	<div class="who" data-beside>
-		<Field label={S.field.name}>
-			{#snippet children({ id, disabled, describedby })}
-				<CommitInput
-					{id}
-					value={name}
-					disabled={disabled || d.declaration !== null}
-					{describedby}
-					oncommit={rename}
-				/>
-			{/snippet}
-		</Field>
-		<p class="id"><span class="k">{S.field.id}</span> <code>{d.id}</code></p>
-	</div>
-
-	{#if ctx.short && d.declaration === null}
-		<div class="list">
-			{#if problems > 0}
-				<DetailRow
-					name="health"
-					label={strings.health.title}
-					value={strings.health.problems(problems)}
-					open={healthOpen}
-					onopen={(on) => (healthOpen = on)}
-				>
-					{@render health()}
-				</DetailRow>
-			{/if}
-			<ShortRows {rows} {open} {added} {editor} />
+	{#if ctx.short}
+		<div class="who" data-beside="sheet">
+			<Field label={S.field.name}>
+				{#snippet children({ id, disabled, describedby })}
+					<CommitInput
+						{id}
+						value={name}
+						disabled={disabled || d.declaration !== null}
+						{describedby}
+						oncommit={rename}
+					/>
+				{/snippet}
+			</Field>
+			{@render id()}
 		</div>
-	{:else}
 		{#if d.declaration === null}
-			<section aria-labelledby="{d.id}-size">
-				<h3 id="{d.id}-size">{S.section.size}</h3>
-				<SizeSection {d} />
+			<div class="list">
+				{#if problems > 0}
+					<DetailRow
+						name="health"
+						label={strings.health.title}
+						value={strings.health.problems(problems)}
+						open={healthOpen}
+						onopen={(on) => (healthOpen = on)}
+					>
+						{@render health()}
+					</DetailRow>
+				{/if}
+				<ShortRows {rows} {open} {added} {editor} />
+			</div>
+		{:else}
+			<section aria-labelledby="{uid}-schedule">
+				<h3 id="{uid}-schedule">{S.section.schedule}</h3>
+				<ScheduleBlock {d} {model} />
 			</section>
-		{/if}
-
-		<section aria-labelledby="{d.id}-schedule">
-			<h3 id="{d.id}-schedule">{S.section.schedule}</h3>
-			<ScheduleBlock {d} {model} />
-		</section>
-
-		{#if problems > 0}
-			<section aria-labelledby="{d.id}-health">
-				<h3 id="{d.id}-health">{strings.health.title}</h3>
-				{@render health()}
-			</section>
-		{/if}
-
-		{#if d.declaration === null}
-			<section aria-labelledby="{d.id}-people">
-				<h3 id="{d.id}-people">{S.section.people}</h3>
-				<PeopleSection {d} />
-			</section>
-			<section aria-labelledby="{d.id}-dates">
-				<h3 id="{d.id}-dates">{S.section.dates}</h3>
-				<DatesSection {d} />
-			</section>
-			<section aria-labelledby="{d.id}-options">
-				<h3 id="{d.id}-options">{S.section.options}</h3>
-				<OptionsSection {d} />
-			</section>
-			<section aria-labelledby="{d.id}-flags">
-				<h3 id="{d.id}-flags">{S.field.flags}</h3>
-				<FlagsField {d} />
-			</section>
-			<section aria-labelledby="{d.id}-links">
-				<h3 id="{d.id}-links">{S.section.links}</h3>
-				<DependencyList task={d.id} {waitsFor} {followedBy} />
-			</section>
-			{#if issue !== undefined}
-				<section aria-label={D.label.issue}><IssueField {d} /></section>
+			{#if problems > 0}
+				<section aria-labelledby="{uid}-health">
+					<h3 id="{uid}-health">{strings.health.title}</h3>
+					{@render health()}
+				</section>
 			{/if}
 		{/if}
+		{@render source()}
+	{:else}
+		<div>
+			<CommitInput
+				id="{uid}-name"
+				title
+				label={S.field.name}
+				value={name}
+				disabled={d.declaration !== null}
+				oncommit={rename}
+			/>
+			{#if parents.length > 0}<p class="parents">{D.parts(parents)}</p>{/if}
+		</div>
+		<TaskPanel
+			{d}
+			{model}
+			{waitsFor}
+			{followedBy}
+			facts={rows.other}
+			issue={issue !== undefined}
+			{problems}
+			{health}
+			{text}
+		/>
 	{/if}
+</div>
 
+{#snippet id()}
+	<p class="id"><span class="k">{S.field.id}</span> <code>{d.id}</code></p>
+{/snippet}
+{#snippet text()}
+	{@render id()}
+	{@render source()}
+{/snippet}
+{#snippet source()}
 	<div class="source" class:lines={ctx.short}>
 		<button type="button" class="button" onclick={() => (app.inspector.source = d.id)}>
 			{S.showSource}
@@ -258,7 +273,7 @@
 			</button>
 		{/if}
 	</div>
-</div>
+{/snippet}
 
 <style>
 	.task {
@@ -282,10 +297,15 @@
 		display: grid;
 		gap: var(--space-2);
 	}
+	.parents {
+		margin: 0;
+		color: var(--color-text-muted);
+		font-size: var(--text-sm);
+	}
 	/* In line with the name above it (Field.svelte, `data-beside`). */
 	.id {
 		display: grid;
-		grid-template-columns: 6.5rem minmax(0, 1fr);
+		grid-template-columns: var(--beside) minmax(0, 1fr);
 		column-gap: var(--space-3);
 		align-items: baseline;
 		margin: 0;
@@ -316,10 +336,24 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-3);
-		padding-block-start: var(--space-3);
 	}
-	.task[data-beside] .source {
-		border-block-start: 1px solid var(--color-border);
+	/* In the side panel: words, as its other actions. */
+	.source:not(.lines) {
+		display: grid;
+		justify-items: start;
+		gap: 0;
+	}
+	.source:not(.lines) .button {
+		padding-inline: 0;
+		border: 0;
+		border-radius: var(--radius-sm);
+		background: none;
+		color: var(--color-accent);
+		font-weight: 600;
+	}
+	.source:not(.lines) .button:hover {
+		text-decoration: underline;
+		text-underline-offset: 3px;
 	}
 	/* In the sheet: one list with the settings above, not a group of buttons. */
 	.source.lines {

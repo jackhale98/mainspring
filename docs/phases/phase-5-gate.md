@@ -7,7 +7,9 @@ One gate at the end of the phase; each release goes live by itself. Each release
 | 1. Board and My work | Live since 2026-12-22 (`5379d35`; the columns and dragging on a phone `76ef802`, CI green: 42 passed, 1 skipped); evidence below |
 | 2. Issues | Live since 2026-12-22 (`f248835`, CI green: 42 passed, 1 skipped); evidence below. Using it live needs the user's GitHub sign-in setup, or a token with the Issues permission |
 | 3. Add to plan | Live since 2026-12-22 (`cf7beb6`, CI green: 42 passed, 1 skipped); evidence below |
-| 4 to 6 | Not started |
+| 4. Tracking | Live since 2026-12-22 (CI green); evidence below |
+| 4d. Desktop layout | Step 1 live since 2026-12-22 (`55babab`, CI green); step 2 evidence below |
+| 4a, 5, 6 | Not started |
 
 ## Release 1: Board and My work (ADR-0022)
 
@@ -128,7 +130,7 @@ Step 1 (T26): the bar on the left, the top bar, the panel with a selection, the 
 | --- | --- |
 | 1. At 1440 x 900 the chart has at least 850 px and the plan of five people shows whole | `desktop-layout.spec.ts` measures both (448 px before) |
 | 2. Every control is still there, none with more presses | The list below |
-| 3. Each view has a visible name, no text is cut at 1024, 1280, 1440, 1920, light and dark | `desktop-layout.spec.ts`, `people-shell.spec.ts` "the bar on the left", `gantt-toolbar-fit.spec.ts` |
+| 3. Each view has a visible name, no text is cut at 1024, 1280, 1440, 1920, light and dark | `desktop-layout.spec.ts`, `people-shell.spec.ts` "the bar on the left", `gantt-toolbar-fit.spec.ts` and `people-toolbar-fit.spec.ts` (600 to 1920 px, Visual and Split, an older schedule on screen) |
 | 4. The phone's screens are unchanged | The phone projects of every spec; `screenshots/phase-5/desktop-phone-unchanged-light.png` |
 | 5. The shortcuts reach every view, Health, Settings and the filter, and none fires while typing | `desktop-layout.spec.ts`; `keys.test.ts` |
 
@@ -140,7 +142,7 @@ Where every control of the shell was, and where it is:
 | Outline | Button in the top bar | By name in the bar on the left |
 | Plan health and its count | Button in the top bar, tab in the panel | By name in the bar on the left; the tab stays while something is selected |
 | Theme | Icon in the top bar | By name in the bar on the left |
-| Project settings | Icon in the top bar | "Settings" in the bar on the left, the same card beside it |
+| Project settings | Icon in the top bar | "Settings" in the bar on the left (step 2: one panel, below) |
 | Finish date and its change | Footer | Date in the top bar, the change and the time in its card |
 | State of the schedule | Footer | Shape beside the date; words in its card |
 | Problem counts, which go to the next problem | Footer | Before the date in the top bar, while there are problems |
@@ -161,3 +163,47 @@ scheduler failed. The full run in CI found one more: Settings ran past the foot 
 Pictures: `screenshots/phase-5/desktop-*` (the `desktop-mock-*` are the drafts the user agreed to).
 
 Sizes: first loads 355,482 and 468,635 bytes, under their limits; the whole app 860,276 of 865,000.
+
+Step 2 (T27): Settings, the details, People as one table, one row of tools.
+
+| Done when | Evidence |
+| --- | --- |
+| 1. The chart has at least 850 px and the plan of five people shows whole | `desktop-layout.spec.ts`, as in step 1 |
+| 2. Every control is still there, none with more presses | The list below; `project-settings.spec.ts`, `settings.spec.ts`, `resources.spec.ts` |
+| 3. Each setting has a visible name, no text is cut | `project-settings.spec.ts` "has every setting"; `gantt-toolbar-fit.spec.ts` |
+| 4. The phone's screens are unchanged | The phone projects of every spec; `gantt-toolbar-fit.spec.ts` measures the height of its row of tools |
+| 5. The shortcuts reach Settings and the filter | `desktop-layout.spec.ts` |
+
+Pictures (light and dark, `screenshots/phase-5/`): `desk2-gantt`, `desk2-task`, `desk2-people`, `desk2-settings`, `desk2-phone-gantt`,
+`desk2-phone-task`.
+
+One review before the merge found four things to fix, all fixed with their checks: tools pushed off the edge of the People and Workload
+rows, a panel docked with too little chart beside it (the chart now keeps 540 px: at 1024 px the details still dock), a list a read-only
+tab could not open, and a focus lost when a task's name cannot be edited.
+
+The step takes 3,000 bytes off a Text-first load (466,938 bytes gzip; the cap stays 470,000): a link's details and the copy of the
+details' fields load with the details. The whole app is 872,624 bytes (guard 885,000).
+
+Where every control was, and where it is:
+
+| Control | Before | Now |
+| --- | --- | --- |
+| Project name, start and end, status date, time zone, time format, currency, working hours, hours in a day, first day of the week | One wide card with every field open | Settings, "This plan": a row for each, with its value |
+| Plan checks (which ones, long gap, long task) | Plan health, its settings button | The same, and Settings, "Plan checks" |
+| Theme | Bar on the left | The same, and Settings, "Appearance" |
+| What moving a task writes | The project card | Settings, "In this browser" |
+| Text size, GitHub accounts, keyboard shortcuts, offline, storage, install, updates, folder plans | Settings…, a sheet from the finish date's card or the plan's place | Settings, "In this browser"; both Settings… items open it there |
+| Scheduler's timings and versions | The finish date's card | The same, and Settings, "TaskJuggler" |
+| A task's name, dates, size, people, progress, dependencies | Rows among all the others | First, open, the name as the heading |
+| A task's other settings (dates it is tied to, priority, milestone, note, responsible, flags, issue, successors, source) | Open rows below | Named sections that open in place: Why here, Successors, Scheduling, More, Text |
+| A person's hours, leave, bookings, contact, managers | Open rows | The same kind of sections |
+| The people table and the lanes | Two views side by side, each with the names | One table: the names once, the lanes on the same rows |
+| Add person, Add group | A row of tools over the table | First in the view's one row of tools |
+| The other columns of the people table | Always there | Drag the divider to the right |
+| Legend of the lanes and the heatmap | Only in a bar 1,700 px wide | Beside the tools where all of it fits, else the Legend button |
+| Assign, Filter | Right of the critical path | After Add task, with their names in a wide chart |
+| Critical path, zoom, Today | Left, after Add task | Right, before the "…" menu |
+
+A section or a row of Settings that someone opens stays open for the next task and the next visit, so a setting used often is not a
+press further away than it was. The Work and the Calendar bars keep their order: their first controls (List or Board, the month) name what
+the view shows and are its heading.

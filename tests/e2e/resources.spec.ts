@@ -16,7 +16,7 @@
 // - the keyboard path (Enter opens the details with the focus in them), axe in light and dark, and
 //   the phone's path with 44 px targets.
 // Over 400 lines on purpose: one spec file for one view, each test a user path.
-import { openSettings } from './lib/details-rig';
+import { openPlanSettings, openSettings } from './lib/details-rig';
 import { pictureReady } from './lib/settle';
 import { PERSON_MAIN, PERSON_OTHER } from '../../src/lib/resources/person-rows';
 import { detailStrings } from '../../src/lib/strings-details';
@@ -294,7 +294,7 @@ test('W6: the grip drags a row into the group above (a mouse; a finger after the
 	await undoRedo(page, before, into);
 });
 
-test('T41: a person’s details are short rows in a sheet and open fields in the side panel', async ({
+test('T41: a person’s details are short rows in a sheet, and in the side panel fields and named sections', async ({
 	page,
 }, info) => {
 	await openResources(page, info);
@@ -305,8 +305,14 @@ test('T41: a person’s details are short rows in a sheet and open fields in the
 		await page.screenshot({ path: `${shots}/person-${info.project.name}.png` });
 	}
 	if (!isTouch(info)) {
+		// The name is the heading, the facts come first, and the rest is folded under its name.
 		await expect(d.locator('[data-detail]')).toHaveCount(0);
-		for (const name of ['Group', 'Efficiency', 'Rate', 'E-mail'])
+		await expect(d.getByTestId('person-facts')).toContainText('Booked');
+		for (const name of ['Group', 'Efficiency'])
+			await expect(d.getByLabel(name, { exact: true }).last()).toBeVisible();
+		await expect(d.getByLabel('Rate', { exact: true })).toHaveCount(0);
+		await openSettings(d, 'rate');
+		for (const name of ['Rate', 'E-mail'])
 			await expect(d.getByLabel(name, { exact: true }).last()).toBeAttached();
 		return;
 	}
@@ -419,9 +425,7 @@ test('the project sheet: working hours, the working day, the week start, time fo
 }, info) => {
 	await openResources(page, info);
 	const before = await text(page);
-	await page.getByRole('button', { name: 'Project settings' }).click();
-	const sheet = page.getByRole('dialog', { name: 'Project' });
-	await expect(sheet).toBeVisible();
+	const sheet = await openPlanSettings(page);
 	await openSettings(sheet, 'hours', 'daily', 'week', 'timeformat', 'currency');
 	const hours = sheet.getByTestId('working-hours');
 	await expect(hours).toContainText('standard week until changed here');
@@ -472,7 +476,8 @@ test('the keyboard: Enter opens the details with the focus in the first field; E
 for (const scheme of ['light', 'dark'] as const) {
 	test(`axe: the table and a person's details (${scheme})`, async ({ page }, info) => {
 		await openResources(page, info, { scheme });
-		await openPerson(page, info, 'ana');
+		const d = await openPerson(page, info, 'ana');
+		await openSettings(d, 'hours');
 		await expect(page.getByTestId('working-hours')).toBeVisible();
 		const r = await new AxeBuilder({ page }).withTags(TAGS).analyze();
 		expect(r.violations, JSON.stringify(r.violations.map((v) => [v.id, v.nodes[0]?.html]))).toEqual(
@@ -580,15 +585,54 @@ test('the person details chunk that cannot be fetched says so, with the same two
 	await expect(page.getByTestId('resource-row').first()).toBeVisible({ timeout: 60_000 });
 });
 
-test('with nobody selected the view says what selecting does, and no panel takes room', async ({
+test('desktop: one table (ADR-0025 #5): each person once, their lane level with their name, and no panel until one is selected', async ({
 	page,
 }, info) => {
 	test.skip(isTouch(info), 'a desktop');
 	await openResources(page, info);
 	await expect(page.getByTestId('inspector')).toHaveCount(0);
-	await expect(page.getByTestId('people-slot')).toContainText(
-		'Select a person to see and change their details.',
-	);
+	await expect(page.getByTestId('heat-names')).toHaveCount(0);
+	await expect(page.getByTestId('resource-row')).toHaveCount(4);
+	// Level with the lanes: the row's own box and its lane's cell, before and after a person is added.
+	const level = async (id: string): Promise<number> => {
+		const name = await row(page, id).boundingBox();
+		const lane = await page.evaluate(
+			(p) =>
+				(
+					window as unknown as {
+						__mainspringLanes: { cell(p: string, c: number): { y: number } | null };
+					}
+				).__mainspringLanes.cell(p, 0),
+			id,
+		);
+		return Math.abs((name?.y ?? 0) + (name?.height ?? 0) / 2 - (lane?.y ?? -100));
+	};
+	for (const id of ['dev', 'jack', 'ana', 'rev'])
+		await expect.poll(() => level(id), id).toBeLessThan(1.5);
+	await selectRow(page, info, 'jack');
+	await add(page, 'person', 'Cy');
+	await expect.poll(() => rowIds(page)).toEqual(['dev', 'jack', 'cy', 'ana', 'rev']);
+	await expect(row(page, 'cy')).toBeFocused();
+	for (const id of ['cy', 'ana', 'rev']) await expect.poll(() => level(id), id).toBeLessThan(1.5);
+	// A group closes both sides.
+	await row(page, 'dev').focus();
+	await page.keyboard.press('ArrowLeft');
+	await expect.poll(() => rowIds(page)).toEqual(['dev', 'rev']);
+	await expect.poll(() => level('rev')).toBeLessThan(1.5);
+});
+
+test('desktop: the divider sets how wide the table is, and a wide table shows the other columns', async ({
+	page,
+}, info) => {
+	test.skip(isTouch(info), 'a desktop');
+	await openResources(page, info);
+	const eff = row(page, 'jack').getByRole('gridcell').nth(2);
+	expect((await eff.boundingBox())?.width ?? 0).toBeLessThan(2);
+	const divider = page.getByRole('separator', { name: 'Resize the people table' });
+	await divider.focus();
+	for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowRight');
+	await expect.poll(async () => (await eff.boundingBox())?.width ?? 0).toBeGreaterThan(40);
+	await expect(eff).toHaveText('1');
 });
 
 test('a delete says what went with the person, and the group select is indented with a visible mark', async ({

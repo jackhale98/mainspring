@@ -15,6 +15,13 @@
 	planned by T12's planner and sent to the dispatcher as one undo step with a toast; a text-only
 	task shows the badge and does not drag.
 
+	On a desktop and a tablet the frozen left side is the table of the people itself (ADR-0025 #5,
+	ResourceTable.svelte `joined`): each person once, with the hours beside the name and the lane on
+	the same row. The rows are the table's (the outline, ahead of the schedule after an edit); the
+	lanes are drawn for them (`alignRows`: a new person's lane is empty until the schedule has them),
+	and both close the same groups. A divider sets how wide the table is, and the row of tools has
+	Add person and Add group at its start. A phone's Lanes segment keeps its own column of names.
+
 	A click on a bar selects its task (the shared selection, so the Gantt and the text follow) and
 	opens the details of the period; a finger's first tap selects, the second opens them, and a
 	long-press lifts the bar (a drag from there rebalances; letting go opens the details).
@@ -24,6 +31,7 @@
 	lib/workload.
 -->
 <script lang="ts">
+	import { readRatio, TABLE_RATIO_LIMITS, tableWidth, writeRatio } from '../../lib/resources/prefs';
 	import { showsRing } from '../../lib/ui/input-modality';
 	import { flushSync, onMount, untrack, type Snippet } from 'svelte';
 	import { ctrlWheel } from '../gantt/ctrl-wheel';
@@ -40,17 +48,20 @@
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { browserStorage } from '../../lib/state/storage';
 	import { lanesStrings as L } from '../../lib/strings-lanes';
+	import { resourceStrings as R } from '../../lib/strings-resources';
 	import { workloadStrings as W } from '../../lib/strings-workload';
 	import { cellDetails, cellInfo, cellName, type DetailTask } from '../../lib/workload/heat-cell';
 	import { axisLabels } from '../../lib/workload/heat-labels';
 	import { cellId, heatLayout, type Box, type Cell } from '../../lib/workload/heat-layout';
 	import { buildMirror, mirrorRange, moveFocus, type Mirror } from '../../lib/workload/heat-mirror';
+	import { alignRows } from '../../lib/workload/load';
 	import { overlayLook, type HeatLine } from '../../lib/workload/heat-paint';
 	import { ZOOMS } from '../../lib/workload/heat-prefs';
 	import { FALLBACK_HEAT_THEME, heatThemeOf } from '../../lib/workload/heat-theme';
-	import type { BucketKind, CellTask } from '../../lib/workload/types';
+	import type { BucketKind, CellTask, LoadRow } from '../../lib/workload/types';
 	import LazyMount from '../app/LazyMount.svelte';
 	import Mark from '../app/Mark.svelte';
+	import SplitDivider from '../app/SplitDivider.svelte';
 	import CellDetails from '../workload/CellDetails.svelte';
 	import HeatGrid from '../workload/HeatGrid.svelte';
 	import HeatHeader from '../workload/HeatHeader.svelte';
@@ -63,6 +74,10 @@
 	import WhichTask from '../workload/WhichTask.svelte';
 	import WorkloadBar from '../workload/WorkloadBar.svelte';
 	import { followPlan } from '../../lib/state/plan-follow';
+	import AddPeople from './AddPeople.svelte';
+	import AddPeopleForm from './AddPeopleForm.svelte';
+	import ResourceTableView from './ResourceTable.svelte';
+	import { ResourceTable } from './resource-table.svelte';
 	import { installLanesHook } from './lanes-hook';
 
 	interface Props {
@@ -77,9 +92,23 @@
 	let { app, phone, active, setBar }: Props = $props();
 
 	// The load state of the lanes: the heatmap's thresholds, unit and open groups, the lanes' zoom.
-	const loads = new HeatState(browserStorage(), {
+	const storage = browserStorage();
+	const loads = new HeatState(storage, {
 		zoomKey: (plan) => `mainspring.lanes.zoom.${plan}`,
 	});
+	// The people as a table on the left (not on a phone, which has it as the Team segment). The app
+	// and the layout are one for the life of the view: a phone's copy is another mount.
+	// svelte-ignore state_referenced_locally
+	const table = phone
+		? null
+		: new ResourceTable(app, undefined, {
+				closed: () => loads.prefs.collapsed,
+				toggle: (id) => loads.toggleGroup(id),
+			});
+	let main: HTMLDivElement | undefined = $state();
+	let mainW = $state(0);
+	/** The divider's place, the table's share of the width; null until it is moved. */
+	let ratio = $state<number | null>(null);
 	const env = new GanttEnv();
 	let root: HTMLDivElement | undefined = $state();
 	let scroller: HTMLDivElement | undefined = $state();
@@ -88,7 +117,9 @@
 	let scrollTop = $state(0);
 	let scrollerW = $state(0);
 	let scrollerH = $state(0);
-	let namesW = $state(0);
+	/** The phone's column of names, from its CSS. */
+	let columnW = $state(0);
+	const namesW = $derived(table ? tableWidth(ratio, mainW) : columnW);
 	let sheetH = $state(0);
 
 	// The plan's preferences (lib/state/plan-follow.ts: a sample's copy keeps what it shows).
@@ -99,7 +130,10 @@
 	$effect(() => {
 		const serial = app.openSerial;
 		const key = app.planKey;
-		untrack(() => follow(serial, key));
+		untrack(() => {
+			follow(serial, key);
+			ratio = readRatio(storage, key);
+		});
 	});
 	// A view that is not on screen builds nothing: it takes the newest result when it is shown again.
 	$effect(() => {
@@ -117,13 +151,28 @@
 	const prefs = $derived(loads.prefs);
 	const result = $derived(loads.built?.result ?? null);
 	const project = $derived(result?.project ?? null);
+	/** The rows of the table, as the lanes' model names them. */
+	const tableRows = $derived<readonly LoadRow[] | null>(
+		table?.rows.map((r) => ({
+			id: r.node.id ?? r.node.key,
+			name: r.node.name ?? r.node.localId,
+			depth: r.node.level - 1,
+			group: r.expandable,
+			expanded: r.expandable ? r.expanded : null,
+			textOnly: r.node.textOnly === 'unresolved' ? null : r.node.textOnly,
+		})) ?? null,
+	);
+	const load = $derived.by(() => {
+		const m = loads.built?.model ?? null;
+		return m && tableRows ? alignRows(m, tableRows) : m;
+	});
 	// The lanes' model, made when a new model is built (the runs are made as lanes scroll into view).
 	const lanes = $derived.by(() => {
 		const b = loads.built;
 		const p = b?.result.project;
-		if (!b || !p) return null;
+		if (!b || !p || !load) return null;
 		return buildLanes({
-			load: b.model,
+			load,
 			availability: b.availability,
 			result: b.result,
 			project: p,
@@ -152,7 +201,7 @@
 	const taskNames = $derived(new Map((result?.tasks ?? []).map((t) => [t.id, t.name])));
 
 	const layout = $derived(
-		heatLayout(model?.rows.length ?? 0, model?.axis.count ?? 0, {
+		heatLayout(model?.rows.length ?? tableRows?.length ?? 0, model?.axis.count ?? 0, {
 			rowHeight: lane.rowHeight,
 			colWidth: laneColWidth(lane, prefs.zoom),
 		}),
@@ -637,6 +686,7 @@
 </script>
 
 {#snippet toolbar()}
+	{#if table}<AddPeople t={table} bar />{/if}
 	<WorkloadBar
 		variant="lanes"
 		leaveTypes={lanes?.leaveTypes() ?? []}
@@ -653,8 +703,15 @@
 	/>
 {/snippet}
 
+{#snippet scheduling()}
+	<p class="scheduling" role="status" data-testid="lanes-scheduling">
+		<Mark size={44} busy />{W.scheduling}
+	</p>
+{/snippet}
+
 <div
 	class="lanes"
+	class:joined={table !== null}
 	bind:this={root}
 	role="region"
 	tabindex="-1"
@@ -663,9 +720,12 @@
 	data-zoom={prefs.zoom}
 	hidden={!active}
 >
-	<span class="probes" aria-hidden="true"><i bind:clientWidth={namesW}></i></span>
+	<span class="probes" aria-hidden="true"><i bind:clientWidth={columnW}></i></span>
 	{#if phone}{@render toolbar()}{/if}
-	<div class="main" style:--sheet-h="{sheetH}px">
+	{#if table && table.adding !== null}
+		<AddPeopleForm t={table} />
+	{/if}
+	<div class="main" style:--sheet-h="{sheetH}px" bind:this={main} bind:clientWidth={mainW}>
 		<div
 			class="scroller"
 			bind:this={scroller}
@@ -674,7 +734,7 @@
 			{onscroll}
 			use:ctrlWheel={{ handler: onZoomWheel }}
 		>
-			{#if model && lanes}
+			{#if (model && lanes) || table}
 				<div
 					class="space"
 					style:grid-template-columns="{namesW}px {layout.width}px"
@@ -693,36 +753,51 @@
 						/>
 					</div>
 					<div class="names">
-						<HeatNames
-							rows={model.rows}
-							first={firstRow}
-							last={lastRow}
-							rowHeight={lane.rowHeight}
-							headerHeight={headerH}
-							selectedRow={selected?.row ?? null}
-							ontoggle={(id) => loads.toggleGroup(id)}
-						/>
+						{#if table}
+							<ResourceTableView
+								{app}
+								joined={{
+									t: table,
+									scroller,
+									scrollTop,
+									viewport: viewH,
+									rowHeight: lane.rowHeight,
+									headerHeight: headerH,
+									tint: selected ? (model?.rows[selected.row]?.id ?? null) : null,
+								}}
+							/>
+						{:else if model}
+							<HeatNames
+								rows={model.rows}
+								first={firstRow}
+								last={lastRow}
+								rowHeight={lane.rowHeight}
+								headerHeight={headerH}
+								selectedRow={selected?.row ?? null}
+								ontoggle={(id) => loads.toggleGroup(id)}
+							/>
+						{/if}
 					</div>
 					<div class="plot" class:dimmed bind:this={plotCell}>
-						<HeatPlot
-							{model}
-							{layout}
-							win={paintWin}
-							thresholds={prefs.thresholds}
-							unit="hours"
-							{heat}
-							theme={env.theme}
-							dpr={env.dpr}
-							{lines}
-							{selected}
-							focus={focusVisible ? focus : null}
-							{gestures}
-							shown={active}
-							{drawCells}
-							{drawOverlay}
-							testid="lane"
-							overlayKey={selectedTask}
-						/>
+						{#if !model || !lanes}{@render scheduling()}{:else}<HeatPlot
+								{model}
+								{layout}
+								win={paintWin}
+								thresholds={prefs.thresholds}
+								unit="hours"
+								{heat}
+								theme={env.theme}
+								dpr={env.dpr}
+								{lines}
+								{selected}
+								focus={focusVisible ? focus : null}
+								{gestures}
+								shown={active}
+								{drawCells}
+								{drawOverlay}
+								testid="lane"
+								overlayKey={selectedTask}
+							/>{/if}
 						{#if mirror}
 							<HeatGrid
 								kind="lane"
@@ -740,12 +815,25 @@
 					</div>
 				</div>
 			{:else}
-				<p class="scheduling" role="status" data-testid="lanes-scheduling">
-					<Mark size={44} busy />{W.scheduling}
-				</p>
+				{@render scheduling()}
 			{/if}
 			<div class="inset" aria-hidden="true"></div>
 		</div>
+		{#if table && mainW > 0}
+			<!-- Over the line between the table and the lanes, as high as the view: it takes no room. -->
+			<div class="divide" style:inset-inline-start="{namesW}px">
+				<SplitDivider
+					axis="col"
+					value={namesW / mainW}
+					container={main}
+					limits={TABLE_RATIO_LIMITS}
+					label={R.view.divider}
+					firstName={R.view.table}
+					onchange={(v) => (ratio = v)}
+					oncommit={() => ratio !== null && writeRatio(storage, app.planKey, ratio)}
+				/>
+			</div>
+		{/if}
 		{#if details}
 			<div class="sheet" bind:clientHeight={sheetH}>
 				<CellDetails
@@ -839,6 +927,20 @@
 		inset-inline-start: 0;
 		z-index: 4;
 		background: var(--color-gantt-surface);
+	}
+	.joined {
+		--lane-row-height: 44px;
+	}
+	.joined .names {
+		box-sizing: border-box;
+		border-inline-end: 1px solid var(--color-gantt-border);
+	}
+	.divide {
+		position: absolute;
+		z-index: 5;
+		inset-block: 0;
+		display: grid;
+		transform: translateX(-50%);
 	}
 	.plot {
 		grid-area: 2 / 2;

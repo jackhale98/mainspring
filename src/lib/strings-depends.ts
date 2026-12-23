@@ -2,7 +2,7 @@
 /**
  * The copy of the dependency picker (src/components/inspector/DependsPicker.svelte, polish item
  * 11), in a file of its own beside strings.ts: only the picker's lazy chunk reads it, so a first
- * load does not fetch it. The Add buttons that open it are in strings.ts (`inspectorStrings.dependency`).
+ * load does not fetch it. The Add buttons that open it are in strings-details.ts (`fieldStrings.dependency`).
  */
 import type { PickRole, Unavailable } from './inspector/depends-picker';
 

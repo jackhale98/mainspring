@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Settings, the install hint with the iOS steps, and the folder auto-save setting (phase-4.md 9.1, 9.2,
 // 9.4, 11.1, 18.6, 18.21, 28, 29; T17), on desktop, Pixel 7 and iPhone 14:
-// - Settings opens from the Sync panel's Settings… and from the app's details, is the shared bottom
-//   sheet, closes with Escape, and has Storage (persistence, usage over quota, where plans live),
+// - Settings opens from the Sync panel's Settings… and from the app's details, is a phone's bottom
+//   sheet or the desktop's side panel with a row for each section, closes with Escape, and has Storage (persistence, usage over quota, where plans live),
 //   Updates and GitHub, and Offline only where a service worker runs (its words: sw specs);
 // - Install: "Install app" only while the browser keeps its prompt (a stand-in: the real prompt cannot
 //   be driven headless), called inside the click, in Settings and in the app's details; the Add to Home
@@ -38,6 +38,7 @@ import {
 	offerInstall,
 	openSettingsFromDetails,
 	openSettingsFromPanel,
+	section,
 	settings,
 	stubInstallPrompt,
 } from './lib/settings-rig';
@@ -50,7 +51,6 @@ import { installHintStrings as H } from '../../src/lib/strings-install-hint';
 test.setTimeout(READY_TIMEOUT_MS * 2 + 90_000);
 
 const SAMPLE = 'ui-basic';
-const section = (page: Page, id: string) => settings(page).getByTestId(`settings-section-${id}`);
 
 // Every project, the iPhone's WebKit too, is a browser with an install prompt here (the stand-in):
 // the iOS steps are tested where the page says it is an iPhone (`asApple`), as the chooser's specs do.
@@ -64,7 +64,7 @@ test.describe('opening and closing', () => {
 	}) => {
 		await openApp(page, SAMPLE);
 		await openSettingsFromPanel(page);
-		await expect(settings(page)).toContainText(S.title);
+		await expect(page.getByRole('heading', { name: S.title, exact: true })).toBeVisible();
 		for (const id of ['storage', 'updates', 'github'])
 			await expect(section(page, id)).toBeVisible();
 		await closeSettings(page);
@@ -77,7 +77,7 @@ test.describe('opening and closing', () => {
 	test('the close button closes it, and the focus is not lost', async ({ page }) => {
 		await openApp(page, SAMPLE);
 		await openSettingsFromDetails(page);
-		await settings(page).getByRole('button', { name: 'Close', exact: true }).click();
+		await page.getByRole('button', { name: /^Close( the settings)?$/ }).click();
 		await expect(settings(page)).toBeHidden();
 		const where = await page.evaluate(() => document.activeElement?.tagName ?? '');
 		expect(where).not.toBe('BODY');

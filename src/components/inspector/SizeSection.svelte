@@ -16,6 +16,7 @@
 	import type { SizeAttr, TaskDetails } from '../../lib/inspector/task';
 	import { sizeEdit } from '../../lib/inspector/edit';
 	import { inspectorStrings as S } from '../../lib/strings';
+	import { fieldStrings as T } from '../../lib/strings-details';
 	import { getInspector } from './context';
 	import Field from './Field.svelte';
 	import CommitInput from './CommitInput.svelte';
@@ -24,7 +25,8 @@
 
 	/** `focusNow`: it opened for a "Set effort", so its value takes the focus as soon as it is there. */
 	let { d, focusNow = false }: { d: TaskDetails; focusNow?: boolean } = $props();
-	const { app, actions, showInText } = getInspector();
+	const ctx = getInspector();
+	const { app, actions, showInText } = ctx;
 
 	const uid = $props.id();
 	const valueId = `${uid}-value`;
@@ -85,60 +87,70 @@
 	});
 </script>
 
+{#snippet kindOf(id: string, disabled: boolean, name?: string)}
+	<Select
+		{id}
+		value={kind}
+		{options}
+		disabled={disabled || locked}
+		onchange={changeKind}
+		aria-label={name}
+		aria-describedby={undefined}
+	/>
+{/snippet}
+
 <div class="size">
 	{#if size.kind === 'blocked'}
 		<p class="note">{size.why === 'container' ? S.size.container : S.size.milestone}</p>
 	{:else}
+		<!-- In a sheet the kind and the value are two fields; in the side panel, one line. -->
 		<div class="pair">
-			<Field label={S.field.sizeType}>
-				{#snippet children({ id, disabled })}
-					<Select
-						{id}
-						value={kind}
-						{options}
-						disabled={disabled || locked}
-						onchange={changeKind}
-						aria-describedby={undefined}
-					/>
-				{/snippet}
-			</Field>
+			{#if ctx.short}
+				<Field label={S.field.sizeType}>
+					{#snippet children({ id, disabled })}{@render kindOf(id, disabled)}{/snippet}
+				</Field>
+			{/if}
 			<Field
 				label={S.field.sizeValue}
 				id={valueId}
 				state={size.kind === 'text-only' && size.at && size.reason
 					? { kind: 'text-only', reason: size.reason, at: size.at }
 					: undefined}
-				off={size.kind === 'scenario' ? S.otherScenario(size.scenario ?? '') : null}
+				off={size.kind === 'scenario' ? T.otherScenario(size.scenario ?? '') : null}
 				hint={size.kind === 'none' ? S.size.unset : S.size.hint[kind]}
+				quiet={!ctx.short && size.kind !== 'none'}
 				onshow={showInText}
 			>
 				{#snippet children({ id, disabled, describedby })}
-					{#if size.kind === 'own' && size.amount !== null}
-						<Stepper
-							{id}
-							text={size.text ?? ''}
-							value={size.amount}
-							{format}
-							min={1}
-							what={S.size[kind]}
-							{disabled}
-							{describedby}
-							onpress={press}
-							onend={end}
-							oncommit={typed}
-						/>
-					{:else}
-						<CommitInput
-							{id}
-							value=""
-							{disabled}
-							{describedby}
-							mono
-							placeholder="5d"
-							label={S.size[kind]}
-							oncommit={typed}
-						/>
-					{/if}
+					<div class="value">
+						{#if size.kind === 'own' && size.amount !== null}
+							<Stepper
+								{id}
+								text={size.text ?? ''}
+								value={size.amount}
+								{format}
+								min={1}
+								what={S.size[kind]}
+								{disabled}
+								{describedby}
+								onpress={press}
+								onend={end}
+								oncommit={typed}
+							/>
+						{:else}
+							<CommitInput
+								{id}
+								value=""
+								{disabled}
+								{describedby}
+								mono
+								placeholder="5d"
+								label={S.size[kind]}
+								oncommit={typed}
+							/>
+						{/if}
+						{#if !ctx.short}{@render kindOf(`${uid}-kind`, disabled, S.field.sizeType)}{/if}
+					</div>
 				{/snippet}
 			</Field>
 		</div>
@@ -150,14 +162,14 @@
 		{#if d.impliedMilestone}<p class="note">{S.size.implied}</p>{/if}
 	{/if}
 	{#if d.openEnded}
-		<div class="open" role="group" aria-label={S.openEnded.title}>
-			<p>{S.openEnded.notice(people)}</p>
+		<div class="open" role="group" aria-label={T.openEnded.title}>
+			<p>{T.openEnded.notice(people)}</p>
 			<button
 				type="button"
 				class="action"
 				onclick={() => document.getElementById(valueId)?.focus()}
 			>
-				{S.openEnded.setEffort}
+				{T.openEnded.setEffort}
 			</button>
 		</div>
 	{/if}
@@ -174,6 +186,11 @@
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
 		gap: var(--space-3);
 		align-items: start;
+	}
+	:global([data-beside]) .value {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: var(--space-2);
 	}
 	.note {
 		margin: 0;

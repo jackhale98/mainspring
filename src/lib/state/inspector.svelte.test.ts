@@ -68,6 +68,24 @@ describe('InspectorState', () => {
 		expect(s).toMatchObject({ link: null, projectOpen: false, source: null, sheet: false });
 	});
 
+	it('Settings beside the view gives the panel to the details; a phone’s sheet is its own', () => {
+		for (const ask of [
+			(s: InspectorState) => s.show(),
+			(s: InspectorState) => s.focus(),
+			(s: InspectorState) => s.askWhy('a', 1),
+			(s: InspectorState) => s.askPick('a', 'predecessor', 1),
+		]) {
+			const s = new InspectorState();
+			s.settingsPanel = s.projectOpen = true;
+			ask(s);
+			expect([s.projectOpen, s.sheet]).toEqual([false, true]);
+			s.settingsPanel = false;
+			s.projectOpen = true;
+			ask(s);
+			expect(s.projectOpen).toBe(true);
+		}
+	});
+
 	it('askPick opens the details without moving the focus, holds the request, and reset drops it', () => {
 		const s = new InspectorState();
 		s.askPick('a', 'successor', 3);

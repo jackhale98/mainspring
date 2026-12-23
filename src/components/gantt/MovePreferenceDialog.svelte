@@ -6,7 +6,7 @@
 	has a driving dependency of its own, else a start. Move stores the answer (through the
 	dispatcher, in the actor) and the same move is sent again; Cancel leaves the plan as it was.
 	A native modal <dialog>: the browser traps the focus, closes it on Escape and returns the focus
-	to what had it (the row). The answer can be changed later in Project settings.
+	to what had it (the row). The answer can be changed later in the settings.
 -->
 <script lang="ts">
 	import type { MoveKind } from '../../lib/gantt/intents';

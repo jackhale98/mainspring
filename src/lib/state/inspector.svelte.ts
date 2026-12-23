@@ -17,7 +17,8 @@
  *   the contract): `AppState.openDependencyPicker` sets it, the open details' "Waits for" or
  *   "Followed by" section takes it (and clears it) when it is the task's own.
  * - `why` is the same for a task's "Why here?" (T18): the Schedule block scrolls to it and focuses it.
- * - `projectOpen` and `source` are the project sheet and the show-source sheet.
+ * - `projectOpen` is Settings beside the view (a tablet: its sheet; `settingsPanel`), and a phone's
+ *   project sheet; `source` is the show-source sheet.
  * - `sheetHeight` is the open sheet's height in px, which the chart keeps clear of (WCAG 2.4.11).
  */
 import type { ScheduleResult } from '../../engine/protocol';
@@ -25,6 +26,7 @@ import type { GanttModel } from '../gantt/model';
 import type { DrivingAnalysis } from '../schedule/critical';
 import type { PropertyKind, TaskId } from '../tjp/index';
 import type { Detent } from '../inspector/detent';
+import type { Section } from '../inspector/sections';
 import type { PickRole } from '../inspector/depends-picker';
 import { SelectionState, type LinkSelection } from './selection.svelte';
 
@@ -39,16 +41,15 @@ export interface GanttView {
 	readonly current: boolean;
 }
 
-/** The project settings' dropdown, for its button's `popovertarget`. */
-export const PROJECT_POPOVER = 'project-settings';
-
 export class InspectorState {
 	view = $state.raw<GanttView | null>(null);
 	sheet = $state(false);
 	detent = $state<Detent>('half');
 	projectOpen = $state(false);
-	/** The project settings' dropdown is mounted (a desktop): their button toggles it itself. */
-	projectReady = $state(false);
+	/** A desktop or a tablet: `projectOpen` is Settings, for the plan and for this browser (ADR-0025 #5). */
+	settingsPanel = $state(false);
+	/** A row Settings is asked to show opened; it takes the request. */
+	settingsRow = $state<Section | null>(null);
 	/** The task whose source the show-source sheet shows. */
 	source = $state<TaskId | null>(null);
 	/** The task or person whose "Move to file…" dialog is open. */
@@ -92,9 +93,15 @@ export class InspectorState {
 	 */
 	secondTapOpens = $state(false);
 
+	/** The details open; Settings gives them the panel. */
+	#details(): void {
+		this.sheet = true;
+		if (this.settingsPanel) this.projectOpen = false;
+	}
+
 	/** A tap or click on a task: the sheet layouts open their sheet. */
 	show(): void {
-		this.sheet = true;
+		this.#details();
 	}
 
 	/**
@@ -109,7 +116,7 @@ export class InspectorState {
 
 	/** Enter on a row: open the details and move the keyboard focus into them. */
 	focus(): void {
-		this.sheet = true;
+		this.#details();
 		this.explicit = true;
 		this.focusNonce++;
 	}
@@ -120,14 +127,14 @@ export class InspectorState {
 	 * selected `task`, so a request that the selection has left is ignored.
 	 */
 	askPick(task: TaskId, role: PickRole, serial: number): void {
-		this.sheet = true;
+		this.#details();
 		this.explicit = true;
 		this.pick = { task, role, serial };
 	}
 
 	/** Opens the details and asks them to show `task`'s "Why here?" (see `why`). */
 	askWhy(task: TaskId, serial: number): void {
-		this.sheet = true;
+		this.#details();
 		this.explicit = true;
 		this.why = { task, serial };
 	}

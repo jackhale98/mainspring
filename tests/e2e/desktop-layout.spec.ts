@@ -7,7 +7,7 @@
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { READY_TIMEOUT_MS, isTouch } from './lib/gantt-rig';
+import { READY_TIMEOUT_MS, Rig, isTouch } from './lib/gantt-rig';
 import { animationsDone, appSettled, pictureReady } from './lib/settle';
 import { busyCell, pointOf } from './lib/workload-heat';
 
@@ -75,6 +75,30 @@ test.describe('the desktop layout', () => {
 		await expect(panel(page)).toBeVisible();
 	});
 
+	test('a bar clicked where the panel opens stays in view', async ({ page }, info) => {
+		await page.setViewportSize({ width: 1440, height: 900 });
+		const rig = await Rig.open(page, info, 'week', 'visual', 'ui-people');
+		const pane = (await page.getByTestId('gantt').boundingBox())!;
+		const right = pane.x + pane.width;
+		// A task whose bar starts in the last 370 px, which the panel takes.
+		const keys = await page
+			.locator('[role="treegrid"] [role="row"][data-key^="task:"]')
+			.evaluateAll((els) => els.map((e) => e.getAttribute('data-key')!.slice('task:'.length)));
+		let at: { task: string; x: number; y: number } | null = null;
+		for (const task of keys) {
+			const { box } = await rig.peek(task).catch(() => ({ box: null }));
+			if (box && box.x > right - 370 && box.x < right - 20)
+				at = { task, x: box.x + 4, y: box.y + box.h / 2 };
+		}
+		expect(at).not.toBeNull();
+		await page.mouse.click(at!.x, at!.y);
+		await expect(panel(page)).toBeVisible();
+		await rig.layoutSettled();
+		const { box } = await rig.peek(at!.task);
+		const edge = (await panel(page).boundingBox())!.x;
+		expect(box.x).toBeLessThan(edge - 20);
+	});
+
 	test('the cursor in the text selects without opening the panel', async ({ page }) => {
 		await page.setViewportSize({ width: 1600, height: 900 });
 		await open(page, 'sample=gantt-manipulation&mode=split');
@@ -107,9 +131,13 @@ test.describe('the desktop layout', () => {
 		await keys(page, 'd');
 		await expect(panel(page)).toHaveCount(0);
 		await keys(page, 'g', 's');
-		const settings = page.getByRole('dialog', { name: 'Project settings' });
-		await expect(settings).toBeVisible();
-		await keys(page, 'Escape', '/');
+		await expect(panel(page).getByRole('heading', { name: 'This plan' })).toBeVisible();
+		// Its first row has the focus, and Escape gives it back to the button.
+		await expect(panel(page).locator('summary').first()).toBeFocused();
+		await keys(page, 'Escape');
+		await expect(panel(page)).toHaveCount(0);
+		await expect(page.getByTestId('settings-button')).toBeFocused();
+		await keys(page, '/');
 		await expect(page.getByTestId('filter-panel')).toBeVisible();
 		await keys(page, 'Escape');
 
@@ -194,7 +222,7 @@ test.describe('the desktop layout', () => {
 		await keys(page, 'g', 'p');
 		await expect(page.getByTestId('add-person-row')).toBeVisible({ timeout: READY_TIMEOUT_MS });
 		await keys(page, 'n');
-		await expect(page.locator('[data-testid="resource-table"] input:focus')).toHaveCount(1);
+		await expect(page.locator('[data-testid="add-form"] input:focus')).toHaveCount(1);
 		await keys(page, 'Escape', 'g', 'c');
 		await expect(page.getByTestId('cal-mode-paint')).toBeVisible({ timeout: READY_TIMEOUT_MS });
 		await keys(page, 'n');
