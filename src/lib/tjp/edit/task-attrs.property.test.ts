@@ -385,7 +385,20 @@ describe('task attribute intents on the corpora', () => {
 		for (const t of ['setAttr', 'removeAttr', 'renameTask', 'declareFlag']) {
 			expect(counts.get(`${t}:edit:`) ?? 0, t).toBeGreaterThanOrEqual(5);
 		}
-		const textOnly = [...counts].filter(([k]) => k.endsWith(':refused:text-only'));
-		expect(textOnly.reduce((n, [, v]) => n + v, 0)).toBeGreaterThanOrEqual(5);
 	}, 300_000);
+
+	it('refuse what only the text can change, on every plan that has such tasks', () => {
+		// Not left to the random cases above: too few of them may aim at one.
+		const seen = new Map<string, number>();
+		for (const c of TEXT_ONLY)
+			for (let i = 0; i < 12; i++) {
+				const intent = intentFor(c, 7, i, i);
+				const r = applyIntent(c.snap, c.index, intent);
+				const key = r.status === 'refused' ? r.reason : r.status;
+				seen.set(key, (seen.get(key) ?? 0) + 1);
+				check(c, intent, r);
+			}
+		expect(TEXT_ONLY.length).toBeGreaterThan(4);
+		expect(seen.get('text-only') ?? 0, JSON.stringify([...seen])).toBeGreaterThanOrEqual(5);
+	});
 });
