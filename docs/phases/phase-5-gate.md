@@ -10,8 +10,8 @@ One gate at the end of the phase; each release goes live by itself. Each release
 | 4. Tracking | Live since 2026-12-22 (CI green); evidence below |
 | 4d. Desktop layout | Live: step 1 since 2026-12-22 (`55babab`), step 2 since 2026-12-23 (`5f07cf8`, CI green: 42 passed, 1 skipped); evidence below |
 | 4a. Ask for updates | Live since 2026-12-23 (`4debdd4`, CI green: 44 passed, 1 skipped); evidence below |
-| 5. Scenarios and baseline | Built; evidence below |
-| 6 | Not started |
+| 5. Scenarios and baseline | Live since 2026-12-23 (`a61ef15`, CI green: 44 passed, 1 skipped); evidence below |
+| 6 | T17 (the edits) in progress |
 
 ## Release 1: Board and My work (ADR-0022)
 
