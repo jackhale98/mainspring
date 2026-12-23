@@ -8,6 +8,7 @@
 // each state that has one: the task details, the new-plan sheet, the calendar's day details, a
 // heatmap cell's details, a health finding, and the file switcher. Desktop, Pixel 7 and iPhone 14;
 // light and dark. tests/e2e/primitives/select.spec.ts is the contract of the primitive itself.
+import { openTask } from './lib/rebalance-rig';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { openCalendar, showDay, tapDay } from './lib/calendar-rig';
 import { appSettled, panelSettled, settledValue } from './lib/settle';
@@ -168,8 +169,10 @@ for (const scheme of ['dark', 'light'] as const) {
 			);
 			if (!at) throw new Error('no cell');
 			await tap(page, info, at);
-			if (isTouch(info)) await tap(page, info, at);
-			await expect(page.getByTestId('cell-details')).toBeVisible();
+			const details = page.getByTestId('cell-details');
+			await expect(details).toBeVisible();
+			const task = await details.getByTestId('detail-task').first().getAttribute('data-task');
+			await openTask(details, task ?? '');
 			await panelSettled(page.getByTestId('cell-details'));
 			await expectArrows(page, 'cell details');
 		});

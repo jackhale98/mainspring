@@ -128,8 +128,8 @@ export interface CellTask {
 	readonly kind: 'booked' | 'held' | 'unmet';
 	/**
 	 * Whether a rebalance drag (W1, W2) may start from it. Always false on a group row, and on held
-	 * and unmet entries. It governs the drag only, not the cell details' menu: 9.3 offers "Move to
-	 * person…" and "Move to week…" for every task there, and the planner (T12) answers each.
+	 * and unmet entries. It governs the drag only, not the cell details' fields: 9.3 has the
+	 * person and the week for every task there, and the planner (T12) answers each.
 	 */
 	readonly movable: boolean;
 }

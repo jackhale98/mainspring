@@ -147,7 +147,7 @@ export interface CellDetails {
 	/** Booked time times efficiency, summed over the people of the row. */
 	readonly effective: number;
 	readonly tasks: readonly DetailTask[];
-	/** Why the band is what it is: the sentences for an over cell, else one for the others. */
+	/** Why an over cell is over; the other bands say it with their numbers. */
 	readonly why: readonly string[];
 }
 
@@ -186,12 +186,7 @@ export function cellDetails(i: DetailsInput): CellDetails {
 		effective: c.kind === 'booked' ? (effectiveBy.get(c.task) ?? 0) : null,
 		movable: c.movable,
 	}));
-	const why: string[] = [];
-	if (info.band === 'over') why.push(...overReasons(info, i.thresholds));
-	else if (info.band === 'off') why.push(W.details.noWorkingTime);
-	else if (info.band === 'spare') {
-		why.push(W.details.spareWhy(Math.round(info.percent ?? 0), i.thresholds.spareBelow));
-	} else why.push(W.details.fullWhy(Math.round(info.percent ?? 0)));
+	const why = info.band === 'over' ? overReasons(info, i.thresholds) : [];
 	return {
 		info,
 		group: model.rows[row]?.group ?? false,

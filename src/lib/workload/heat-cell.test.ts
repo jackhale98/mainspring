@@ -227,14 +227,10 @@ describe('cell details', () => {
 		expect(d.tasks.every((t) => !t.movable)).toBe(true);
 	});
 
-	it('explains the other bands in one sentence', () => {
+	it('gives a reason for an over cell only', () => {
 		const { model, labels, availability } = build('week', null);
 		const input = { model, labels, availability, thresholds: T, taskName: (id: string) => id };
-		expect(cellDetails({ ...input, row: rowOf(model, 'dev3'), col: 0 }).why).toEqual([
-			'15% of available time, below 80%.',
-		]);
-		expect(cellDetails({ ...input, row: rowOf(model, 'dev1'), col: 0 }).why).toEqual([
-			'100% of available time.',
-		]);
+		expect(cellDetails({ ...input, row: rowOf(model, 'dev3'), col: 0 }).why).toEqual([]);
+		expect(cellDetails({ ...input, row: rowOf(model, 'dev1'), col: 0 }).why).toEqual([]);
 	});
 });

@@ -6,6 +6,7 @@
 // writes the pictures the gate shows.
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
+import { closeCell } from './lib/rebalance-rig';
 import { expect, test, type Page } from '@playwright/test';
 import { READY_TIMEOUT_MS, Rig, isTouch } from './lib/gantt-rig';
 import { animationsDone, appSettled, pictureReady } from './lib/settle';
@@ -160,9 +161,7 @@ test.describe('the desktop layout', () => {
 		await expect(view(page, 'Workload')).toBeChecked();
 	});
 
-	test('a cell of the Workload opens no details, then or when the cursor is in the text', async ({
-		page,
-	}) => {
+	test('a cell of the Workload has the panel until the view is left', async ({ page }) => {
 		await page.setViewportSize({ width: 1600, height: 900 });
 		await open(page, 'sample=gantt-manipulation&mode=split&hooks=edits,gantt,workload');
 		await taskRow(page, 2).locator('[data-col="name"]').click();
@@ -183,6 +182,35 @@ test.describe('the desktop layout', () => {
 			.click();
 		await expect(page.locator('[role="treegrid"] [aria-selected="true"]')).toHaveCount(1);
 		await expect(panel(page)).toHaveCount(0);
+	});
+
+	test('a cell of the Workload shares the panel with Health, and leads to the person', async ({
+		page,
+	}) => {
+		await open(page, 'sample=ui-people&mode=visual&view=workload&hooks=workload');
+		await expect(page.getByTestId('heat-cell').first()).toBeAttached({ timeout: READY_TIMEOUT_MS });
+		const at = await pointOf(page, 'ben', 2);
+		await page.mouse.click(at.x, at.y);
+		const details = panel(page).getByTestId('cell-details');
+		await expect(details.getByRole('heading', { level: 2 })).toContainText('Ben');
+		await panel(page).getByTestId('tab-health').click();
+		await expect(details).toBeHidden();
+		// Another cell takes the panel back.
+		const next = await pointOf(page, 'ana', 0);
+		await page.mouse.click(next.x, next.y);
+		await expect(details.getByRole('heading', { level: 2 })).toContainText('Ana');
+		await closeCell(page);
+		await expect(panel(page)).toHaveCount(0);
+		await page.mouse.click(next.x, next.y);
+		await details.getByTestId('cell-person').click();
+		await expect(view(page, 'People')).toBeChecked();
+		await expect(panel(page)).toContainText(/\bana\b/);
+		await expect(details).toHaveCount(0);
+		// The name beside the cells leads there too.
+		await view(page, 'Workload').click();
+		await page.getByTestId('heat-names').getByRole('button', { name: 'Ben' }).click();
+		await expect(view(page, 'People')).toBeChecked();
+		await expect(panel(page)).toContainText(/\bben\b/);
 	});
 
 	test('N waits while a link is made, and leaving the Gantt ends the link', async ({ page }) => {

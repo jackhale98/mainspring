@@ -70,6 +70,20 @@ describe('heat layout', () => {
 		expect(l.minuteAtX(axis, 9999)).toBe(22000);
 	});
 
+	it('keeps room under an open row, which is no cell', () => {
+		const o = heatLayout(4, 3, { rowHeight: 28, colWidth: 56, gap: { after: 1, height: 100 } });
+		expect(o.height).toBe(212);
+		expect([0, 1, 2, 3].map(o.rowTop)).toEqual([0, 28, 156, 184]);
+		expect(o.box({ row: 2, col: 0 }).y).toBe(156);
+		expect([55, 56, 155, 156, 211, 212].map(o.rowAt)).toEqual([1, -1, -1, 2, 3, -1]);
+		// A window that starts or ends in the room has the rows around it.
+		expect(o.range({ x: 0, y: 60, w: 10, h: 200 }, 0, 0)).toMatchObject({ r0: 2, r1: 4 });
+		expect(o.range({ x: 0, y: 0, w: 10, h: 80 }, 0, 0)).toMatchObject({ r0: 0, r1: 2 });
+		// Without a height or a row there is no room.
+		for (const gap of [{ after: 1, height: 0 }, { after: 4, height: 50 }, null])
+			expect(heatLayout(4, 3, { rowHeight: 28, colWidth: 56, gap }).height).toBe(112);
+	});
+
 	it('handles an empty grid', () => {
 		const e = heatLayout(0, 0, { rowHeight: 28, colWidth: 56 });
 		expect(e.cellAt(0, 0)).toBeNull();

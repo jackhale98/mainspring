@@ -10,6 +10,7 @@ import { lanesStrings as L } from '../../src/lib/strings-lanes';
 import { trackingStrings as T } from '../../src/lib/strings-tracking';
 import { workStrings as W } from '../../src/lib/strings-work';
 import { Rig } from './lib/gantt-rig';
+import { closeCell } from './lib/rebalance-rig';
 import { LanesRig } from './lib/lanes-rig';
 import { READY_TIMEOUT_MS, phone, press, text } from './lib/new-file-rig';
 
@@ -145,13 +146,9 @@ test.describe('tracking', () => {
 		const rig = await LanesRig.openLanes(page, info, 'ui-people');
 		const bar = await rig.barPoint('dee', 'discover.survey');
 		await rig.tap(bar);
-		// A finger's first tap selects.
-		if (rig.touch) await rig.tap(bar);
-		const details = rig.root.getByTestId('cell-details');
+		const details = page.getByTestId('cell-details');
 		await expect(details).toBeVisible();
-		// Opened straight on this view, the side panel shows the task as well (it waited for the Gantt).
-		if (!rig.touch) await expect(page.locator('body')).toContainText('discover.survey');
-		await press(info, details.getByRole('button', { name: `${W.record}, Survey` }));
+		await press(info, details.getByRole('button', { name: W.record, exact: true }));
 		const form = details.getByTestId('record-work');
 		await expect(form.getByLabel(R.from, { exact: true })).toHaveValue('2026-03-02');
 		// The lane is the person: there is nobody else to pick.
@@ -165,14 +162,14 @@ test.describe('tracking', () => {
 			.poll(() => text(page))
 			.toContain('booking dee 2026-03-02 - 2026-03-04 { sloppy 2 }');
 		await expect(form.getByRole('list', { name: R.recorded })).toContainText('Mar 2 – Mar 3');
-		await press(info, details.getByRole('button', { name: 'Close', exact: true }));
+		await closeCell(page);
 		await rig.barPoint('dee', 'discover.survey');
 		await shot(page, info, 'lane');
 		if (rig.touch) return;
 		// The recorded days move Findings to the next week: the lanes are the new schedule's first.
 		await engineIdle(page);
 		// The form is one person's: the days typed for one are not kept for another.
-		const findings = details.getByRole('button', { name: `${W.record}, Findings` });
+		const findings = details.getByRole('button', { name: W.record, exact: true });
 		await rig.tap(await rig.barPoint('ana', 'discover.findings'));
 		await findings.click();
 		await expect(form.getByRole('heading')).toHaveText(R.titleFor('Ana'));

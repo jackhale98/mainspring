@@ -2,17 +2,15 @@
 <!--
 	The bands of the heatmap with their swatches (phase-3.md 9.2): spare, full, over, no working
 	time, and leave. Each swatch carries its cue besides colour (WCAG 1.4.1): over is hatched like
-	its cells, leave is striped, and every row says its name. With `rules` each band also says when
-	a cell is in it, from the thresholds (the thresholds panel); without it the row is the
-	toolbar's compact legend. Decorative repeat of what the cells say in words: a plain list.
+	its cells, leave is striped, and every row says its name and, from the thresholds, when a cell is in it.
+	Decorative repeat of what the cells say in words: a plain list, in the legend's card (HeatLegend.svelte).
 -->
 <script lang="ts">
 	import { workloadStrings as W } from '../../lib/strings-workload';
 	import type { Band, Thresholds } from '../../lib/workload/types';
 
 	interface Props {
-		/** When given, each band says its rule. */
-		rules?: Thresholds | undefined;
+		rules: Thresholds;
 	}
 	let { rules }: Props = $props();
 
@@ -27,49 +25,32 @@
 					: W.rule.off;
 </script>
 
-<ul class="legend" class:rules={rules !== undefined} aria-label={W.legend}>
+<ul class="legend" aria-label={W.legend}>
 	{#each BANDS as b (b)}
 		<li>
 			<i class="sw {b}"></i><span class="text"
-				><span class="name">{W.band[b]}</span>{#if rules}<span class="rule">{rule(b, rules)}</span
-					>{/if}</span
+				><span class="name">{W.band[b]}</span><span class="rule">{rule(b, rules)}</span></span
 			>
 		</li>
 	{/each}
 	<li>
 		<i class="sw leave"></i><span class="text"
-			><span class="name">{W.legendLeave}</span>{#if rules}<span class="rule">{W.rule.leave}</span
-				>{/if}</span
+			><span class="name">{W.legendLeave}</span><span class="rule">{W.rule.leave}</span></span
 		>
 	</li>
 </ul>
 
 <style>
 	.legend {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-1) var(--space-3);
+		display: grid;
+		gap: var(--space-1);
 		margin: 0;
 		padding: 0;
 		list-style: none;
 	}
 	li {
 		display: flex;
-		align-items: center;
-		gap: var(--space-1);
-		white-space: nowrap;
-	}
-	.rules {
-		flex-direction: column;
-		flex-wrap: nowrap;
-		gap: var(--space-1);
-	}
-	.rules li {
-		white-space: normal;
-		align-items: flex-start;
-	}
-	.rules .sw {
-		margin-block-start: 2px;
+		gap: var(--space-2);
 	}
 	.name {
 		font-weight: 500;
@@ -87,6 +68,7 @@
 		block-size: 12px;
 		border: 1px solid var(--color-gantt-border-strong);
 		border-radius: 3px;
+		margin-block-start: 4px;
 	}
 	.sw.spare {
 		background: var(--load-spare);

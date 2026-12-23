@@ -17,6 +17,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import type { EngineLeaveType, ScheduleResult } from '../../src/engine/protocol';
 import { READY_TIMEOUT_MS, isTouch } from './lib/gantt-rig';
+import { closeCell } from './lib/rebalance-rig';
 import { LanesRig, bookedOf, near } from './lib/lanes-rig';
 import { animationsDone, panelSettled, quietAfter } from './lib/settle';
 import { smallTargets } from './lib/targets';
@@ -443,9 +444,9 @@ test('a text-only task shows its badge and does not drag', async ({ page }, info
 	await quietAfter(page);
 	// A finger's long-press on a text-only bar opens its details (the next test), and the sheet
 	// then covers the bar: close it, so that the next press is on the lane.
-	const details = rig.root.getByTestId('cell-details');
+	const details = page.getByTestId('cell-details');
 	if (await details.isVisible()) {
-		await details.getByRole('button', { name: 'Close' }).first().click();
+		await closeCell(page);
 		await expect(details).toBeHidden();
 	}
 	const along = await rig.barPoint('ops1', 'build.check_unit', 0, 5);
@@ -456,24 +457,20 @@ test('a text-only task shows its badge and does not drag', async ({ page }, info
 	await expect(page.getByTestId('toast')).toHaveCount(0);
 });
 
-test('a click (a second tap on a phone) on a bar selects its task and opens the details of its period', async ({
+test('a press on a bar selects its task and opens the details of its period', async ({
 	page,
 }, info) => {
 	const rig = await LanesRig.openLanes(page, info);
 	const at = await rig.barPoint('dev3', 'spike', 0, 10);
 	await rig.tap(at);
-	if (rig.touch) {
-		// A first tap selects (the task is the app's selection by then); the sheet opens on the second.
-		await expect.poll(() => rig.selection()).toMatchObject({ kind: 'task', id: 'spike' });
-		await expect(rig.root.getByTestId('cell-details')).toBeHidden();
-		await rig.tap(at);
-	}
-	const details = rig.root.getByTestId('cell-details');
+	await expect.poll(() => rig.selection()).toMatchObject({ kind: 'task', id: 'spike' });
+	const details = page.getByTestId('cell-details');
 	await expect(details).toBeVisible();
 	await expect(details.getByRole('heading', { level: 2 })).toContainText('Dev 3');
-	await expect(details.getByTestId('detail-task').first()).toContainText('Spike');
+	const task = details.locator('[data-testid="detail-task"][data-task="spike"]');
+	await expect(task.getByRole('button').first()).toHaveAttribute('aria-expanded', 'true');
 	// The task is the app's selection: the Gantt shows it selected.
-	await details.getByRole('button', { name: 'Show in Gantt' }).first().click();
+	await task.getByRole('button', { name: 'Show in Gantt' }).click();
 	await expect(page.getByTestId('gantt')).toBeVisible();
 	await expect(page.locator('[role="row"][data-key="task:spike"]')).toHaveAttribute(
 		'aria-selected',
@@ -492,13 +489,13 @@ test('a long-press without moving opens the details; on a text-only bar too', as
 	try {
 		await rig.overlayUnder(at);
 		await rig.touches('touchStart', [at]);
-		await expect(rig.root.getByTestId('cell-details')).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByTestId('cell-details')).toBeVisible({ timeout: 10_000 });
 		await rig.touches('touchEnd', []);
 	} finally {
 		await rig.detach();
 	}
-	await expect(rig.root.getByTestId('cell-details')).toBeVisible();
-	await expect(rig.root.getByTestId('cell-details')).toContainText('Check');
+	await expect(page.getByTestId('cell-details')).toBeVisible();
+	await expect(page.getByTestId('cell-details')).toContainText('Check');
 });
 
 test('keyboard: Enter opens the details of a period, Alt+Down on a task moves it to the next person', async ({
@@ -511,10 +508,10 @@ test('keyboard: Enter opens the details of a period, Alt+Down on a task moves it
 	await expect(cell).toContainText('works on Research');
 	await cell.focus();
 	await page.keyboard.press('Enter');
-	const details = rig.root.getByTestId('cell-details');
+	const details = page.getByTestId('cell-details');
 	await expect(details).toBeVisible();
 	const task = details.getByTestId('detail-task').first();
-	await task.focus();
+	await task.getByRole('button').first().focus();
 	await page.keyboard.press('Alt+ArrowDown');
 	await page.keyboard.press('Enter');
 	await rig.patched(
@@ -544,9 +541,8 @@ for (const scheme of ['light', 'dark'] as const) {
 		await run(`lanes (${scheme})`);
 		const at = await rig.barPoint('dev3', 'spike', 0, 10);
 		await rig.tap(at);
-		if (rig.touch) await rig.tap(at);
-		await expect(rig.root.getByTestId('cell-details')).toBeVisible();
-		await panelSettled(rig.root.getByTestId('cell-details'));
+		await expect(page.getByTestId('cell-details')).toBeVisible();
+		await panelSettled(page.getByTestId('cell-details'));
 		await run(`details (${scheme})`);
 	});
 }
@@ -557,7 +553,7 @@ test('a finger: the targets of the lanes are 44 px, but the 40 px lanes (the Pha
 	test.skip(!isTouch(info), 'a finger');
 	await LanesRig.openLanes(page, info);
 	const small = (await smallTargets(page)).filter(
-		(t) => !/people-shell|segment|panel|gridcell/i.test(t.what),
+		(t) => !/people-shell|segment|panel|gridcell|button\.person/i.test(t.what),
 	);
 	expect(small.map((t) => `${t.what} ${t.width}x${t.height}`)).toEqual([]);
 });

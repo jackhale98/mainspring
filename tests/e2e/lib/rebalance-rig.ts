@@ -5,11 +5,11 @@
  * cell (a mouse, or a finger's long-press and drag; dispatched events on WebKit).
  */
 import { expect, type Locator, type Page, type TestInfo } from '@playwright/test';
-import { Rig, isTouch } from './gantt-rig';
+import { Rig } from './gantt-rig';
 import { animationsDone } from './settle';
 import { pointOf, tapAt } from './workload-heat';
 
-/** Opens the details of a cell: a click, or a tap and a second tap (7.2). */
+/** Opens the details of a cell: a click or a tap. */
 export async function openCell(
 	page: Page,
 	info: TestInfo,
@@ -18,13 +18,30 @@ export async function openCell(
 ): Promise<Locator> {
 	const at = await pointOf(page, person, col);
 	await tapAt(page, info, at);
-	if (isTouch(info)) await tapAt(page, info, at);
 	const details = page.getByTestId('cell-details');
 	await expect(details).toBeVisible();
 	return details;
 }
 export const taskIn = (details: Locator, id: string): Locator =>
 	details.locator(`[data-testid="detail-task"][data-task="${id}"]`);
+
+/** A task of the details with its fields and actions showing; its row is the first button. */
+export async function openTask(details: Locator, id: string): Promise<Locator> {
+	const task = taskIn(details, id);
+	const row = task.getByRole('button').first();
+	if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click();
+	await expect(row).toHaveAttribute('aria-expanded', 'true');
+	return task;
+}
+
+/** Closes a cell's details: their own cross, or the desktop's side panel's. */
+export async function closeCell(page: Page): Promise<void> {
+	const details = page.getByTestId('cell-details');
+	const own = details.getByRole('button', { name: 'Close', exact: true });
+	if (await own.count()) await own.click();
+	else await page.getByRole('button', { name: 'Hide details' }).click();
+	await expect(details).toBeHidden();
+}
 
 /** A drag from a cell: a mouse, or a finger's long-press and drag (dispatched events on WebKit). */
 export async function dragCell(

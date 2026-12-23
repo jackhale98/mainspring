@@ -46,11 +46,14 @@ export interface CellsFrame {
 	readonly fontSans: string;
 }
 
-const BANDS: readonly Band[] = ['off', 'spare', 'full', 'over'];
-const FILL: readonly (keyof HeatTheme)[] = ['off', 'spare', 'full', 'over'];
-const INK: readonly (keyof HeatTheme)[] = ['offInk', 'spareInk', 'fullInk', 'overInk'];
+/** The last code is a spare cell with nothing booked, which is drawn quieter than one with work. */
+const BANDS: readonly Band[] = ['off', 'spare', 'full', 'over', 'spare'];
+const FILL: readonly (keyof HeatTheme)[] = ['off', 'spare', 'full', 'over', 'none'];
+const INK: readonly (keyof HeatTheme)[] = ['offInk', 'spareInk', 'fullInk', 'overInk', 'noneInk'];
 const OFF = 0;
+const SPARE = 1;
 const OVER = 3;
+const NONE = 4;
 const codeOf = (b: Band): number => BANDS.indexOf(b);
 
 /** The band code of every cell of the window being painted, row by row (reused between frames). */
@@ -142,7 +145,8 @@ export function paintCells(f: CellsFrame): PaintStats {
 		let runStart = c0;
 		let runBand = -1;
 		for (let c = c0; c <= c1; c++) {
-			const band = c < c1 ? codeOf(model.band(r, c, f.thresholds)) : -1;
+			let band = c < c1 ? codeOf(model.band(r, c, f.thresholds)) : -1;
+			if (band === SPARE && (model.booked[r]?.[c] ?? 0) === 0) band = NONE;
 			if (c < c1) code[base + c - c0] = band;
 			if (band === runBand) continue;
 			if (runBand >= 0) {

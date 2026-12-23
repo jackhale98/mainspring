@@ -49,21 +49,18 @@ export const workloadStrings = {
 	unitHint: { hours: 'Show hours booked', percent: 'Show percent of available time' },
 	today: 'Today',
 	todayOff: 'Today is outside the plan',
-	thresholds: 'Thresholds',
-	thresholdsTitle: 'When a cell is spare, full or over',
 	spareBelow: 'Spare below',
 	overAbove: 'Over above',
 	thresholdsReset: 'Reset to 80 and 100',
-	thresholdsNote: 'A cell is also over when work is held or unmet. Saved with this plan.',
 	thresholdsError: 'Spare must be below over, both between 1 and 500.',
 	legend: 'Legend',
 	/** The button that opens the legend, and its panel's title. */
 	legendTitle: 'Legend',
-	/** What puts a cell in a band, beside its swatch in the thresholds panel. */
+	/** What puts a cell in a band, beside its swatch in the heatmap's legend. */
 	rule: {
 		spare: (below: number) => `below ${below}% of available time`,
 		full: (from: number, to: number) => `${from}% to ${to}%`,
-		over: (above: number) => `above ${above}%, or work is held or unmet`,
+		over: (above: number) => `above ${above}%, or work held or unmet`,
 		off: 'nothing available to book',
 		leave: 'working time lost to leave',
 	},
@@ -107,11 +104,16 @@ export const workloadStrings = {
 	details: {
 		region: 'Cell details',
 		close: 'Close',
-		booked: 'Booked',
-		available: 'Available',
-		effective: 'Effective effort',
-		leave: 'Leave',
-		band: 'Band',
+		/** "38 of 40 h", and a bar of it. */
+		ofHours: (booked: string, available: string) => `${booked} of ${available} h`,
+		/** What is left of a cell that is not full. */
+		free: (n: string) => `${n} h free`,
+		effective: (n: string) => `${n} h effective`,
+		efficiency: (n: number) => `efficiency ${n}`,
+		leave: (n: string) => `${n} h leave`,
+		before: { day: 'Previous day', week: 'Previous week', month: 'Previous month' },
+		after: { day: 'Next day', week: 'Next week', month: 'Next month' },
+		person: (name: string) => `${name}'s details`,
 		hoursValue: (n: string) => `${n} h`,
 		why: {
 			booked: 'Booked time is above available time.',
@@ -122,26 +124,19 @@ export const workloadStrings = {
 			unmet: (n: number, who: string) =>
 				n === 1 ? `1 task runs without ${who}.` : `${n} tasks run without ${who}.`,
 		},
-		noWorkingTime: 'No working time in this period.',
-		spareWhy: (pct: number, limit: number) => `${pct}% of available time, below ${limit}%.`,
-		fullWhy: (pct: number) => `${pct}% of available time.`,
 		kind: {
-			booked: 'Booked',
+			booked: 'Tasks',
 			held: (who: string) => `Waiting for ${who}`,
 			unmet: (who: string) => `Running without ${who}`,
 		},
-		kindNote:
-			'Waiting and running-without tasks are read from the schedule; their hours are about.',
-		noTasks: 'No tasks in this period.',
-		taskEffective: (n: string) => `${n} h effective`,
-		movePerson: 'Move to person…',
-		moveWeek: 'Move to week…',
+		noTasks: 'Nothing booked.',
+		/** A task's two fields: choosing another person or period moves it. */
+		movePerson: 'Person',
 		showInGantt: 'Show in Gantt',
 		/** Opens the explainer under the task (phase-3.md 9.3, 9.7). */
 		whyHere: 'Why here?',
-		whyFor: (task: string): string => `Why here? ${task}`,
-		moveHint: 'Alt and the arrow keys move a task: up and down by person, left and right by week.',
-		group: 'A group sums its members. Open a person to move their tasks.',
+		/** The tooltip of a task that can move. */
+		moveHint: 'Alt and the arrow keys move it: up and down by person, left and right by time',
 	},
 	rebalance: {
 		dropOnPerson: 'Drop on a person',

@@ -7,6 +7,7 @@
 //   the Gantt's, gantt-a11y.spec.ts), with the cell details open as well;
 // - W10 by the keyboard: a health fix button takes the focus and Enter does the edit, which Undo
 //   takes back byte for byte.
+import { closeCell } from './lib/rebalance-rig';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { READY_TIMEOUT_MS, isTouch } from './lib/gantt-rig';
 import { findings, openHealth, openPlan, rowOf, settled, textOf } from './lib/health-rig';
@@ -67,7 +68,7 @@ test('reduced motion: nothing in the People views animates or transitions', asyn
 	await expect(page.getByTestId('cell-details')).toBeVisible();
 	await animationsDone(page, 3);
 	expect.soft(await moving(page), 'the cell details').toEqual([]);
-	await page.getByTestId('cell-details').getByRole('button', { name: 'Close' }).first().click();
+	await closeCell(page);
 	for (const view of ['Lanes', 'Calendar', 'Team'] as const) {
 		// A desktop has no separate Team view: its Resources view holds the table beside the lanes.
 		if (view === 'Team' && !isTouch(info)) continue;

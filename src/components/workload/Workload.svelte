@@ -2,17 +2,20 @@
 <!--
 	The workload heatmap (phase-3.md 9.3, 8.1, 10; T14): people (rows) by day, week or month
 	(columns), hours or percent per cell, bands from the design tokens, group rows that sum their
-	members. One native scroll container holds a grid of three cells, which keeps the header and the
+	members. One native scroll container holds a grid of four cells, which keeps the header and the
 	name column in place with `position: sticky` (as the Gantt does): the time header on top (DOM
 	text), the name column on the left (DOM, the visible rows only), the plot in the middle (two
 	canvases holding a window of the content, heat-paint.ts) with the ARIA mirror over it.
 
 	The heatmap never changes the schedule or the text. It draws the load model of the newest good
 	result (heat-state.svelte.ts builds it in an idle task) and sends intents: a tap or click
-	selects a cell (a desktop click, and a phone's second tap or long-press, also open its details),
-	and a rebalance drag, the details' menus and the Alt+arrow keys become `RebalanceAction`s for
+	selects a cell and opens its details, and a rebalance drag, the details' menus and the Alt+arrow keys become `RebalanceAction`s for
 	the planner through rebalance-adapter.ts. While a newer schedule runs the picture dims, with no
 	rebuild (`withDimmed`).
+
+	The details (CellDetails.svelte) are in the desktop's shared side panel; on a tablet with the room, in a
+	column beside the plot; else in the grid itself, right under the cell's row, where the layout keeps
+	room for them (heat-layout.ts `gap`) and a second tap closes them (phase-5.md, release 5c).
 
 	Zoom is the bucket (Day, Week, Month): the toolbar, Ctrl+wheel and a trackpad pinch over the plot,
 	a pinch of two fingers, and + and - in the grid. The cell under the pointer, or the middle of the
@@ -29,9 +32,11 @@
 	import { ctrlWheel } from '../gantt/ctrl-wheel';
 	import { OVERSCAN_ROWS, OVERSCAN_X, paintWindow, type PaintWindow } from '../../lib/gantt/layout';
 	import { todayOf } from '../../lib/gantt/model';
+	import { resourceOrder } from '../../lib/gantt/resource-order';
 	import type { GanttCalendar } from '../../lib/gantt/ticks';
 	import type { MoveKind } from '../../lib/gantt/intents';
 	import type { AppState } from '../../lib/state/app.svelte';
+	import { originOf } from '../../lib/state/selection.svelte';
 	import { workloadStrings as W } from '../../lib/strings-workload';
 	import { cellDetails, cellInfo, cellName, type DetailTask } from '../../lib/workload/heat-cell';
 	import { axisLabels } from '../../lib/workload/heat-labels';
@@ -67,6 +72,8 @@
 	}
 	let { app, phone, active, setBar }: Props = $props();
 
+	/** The view's width from which a tablet has the details beside the plot. */
+	const BESIDE_MIN = 760;
 	const loads = new HeatState();
 	const env = new GanttEnv();
 	let root: HTMLDivElement | undefined = $state();
@@ -76,9 +83,9 @@
 	let scrollTop = $state(0);
 	let scrollerW = $state(0);
 	let scrollerH = $state(0);
-	/** The name column's width (a probe of its token), and the details sheet's height. */
+	/** The name column's width (a probe of its token), and the view's. */
 	let namesW = $state(0);
-	let sheetH = $state(0);
+	let mainW = $state(0);
 
 	// The plan's preferences; the model from the newest good result, built in an idle task.
 	const follow = followPlan(
@@ -122,12 +129,38 @@
 	const labels = $derived(model && cal ? axisLabels(cal, model.axis) : null);
 	const taskNames = $derived(new Map((result?.tasks ?? []).map((t) => [t.id, t.name])));
 
+	// --- Selection and focus, by person and column; the row follows the model (a collapse moves it).
+	let sel = $state.raw<{ id: string; col: number } | null>(null);
+	let focusRef = $state.raw<{ id: string; col: number } | null>(null);
+	let focusVisible = $state(false);
+	let focusNonce = $state(0);
+	let detailsOpen = $state(false);
+	const rowOf = $derived(new Map((model?.rows ?? []).map((r, i) => [r.id, i])));
+	const cellOf = (r: { id: string; col: number } | null): Cell | null => {
+		const row = r ? rowOf.get(r.id) : undefined;
+		return r && row !== undefined && r.col < (model?.axis.count ?? 0) ? { row, col: r.col } : null;
+	};
+	const selected = $derived(cellOf(sel));
+	const focus = $derived(cellOf(focusRef));
+	/** The row whose cell is open. */
+	const openRow = $derived(detailsOpen && selected ? selected.row : null);
+
+	// --- Where a cell's details are: the desktop's side panel, a column beside the plot where a tablet has
+	// the room, else in the grid, under the cell's row (the rows below move down).
+	const place = $derived<'panel' | 'beside' | 'inline'>(
+		app.inspector.panel ? 'panel' : mainW >= BESIDE_MIN ? 'beside' : 'inline',
+	);
+	/** The height of the card in the grid, once it is measured. */
+	let cardH = $state(0);
+
 	const layout = $derived(
 		heatLayout(model?.rows.length ?? 0, model?.axis.count ?? 0, {
 			rowHeight: heat.rowHeight,
 			colWidth: colWidthOf(heat, prefs.zoom),
+			gap: place === 'inline' && openRow !== null ? { after: openRow, height: cardH } : null,
 		}),
 	);
+
 	const headerH = $derived(2 * heat.headerRow);
 	const viewW = $derived(Math.max(0, scrollerW - namesW));
 	const viewH = $derived(Math.max(0, scrollerH - headerH));
@@ -144,10 +177,10 @@
 		);
 		if (next !== prev) paintWin = next;
 	});
-	const firstRow = $derived(Math.max(0, Math.floor(scrollTop / heat.rowHeight) - OVERSCAN_ROWS));
-	const lastRow = $derived(
-		Math.min(layout.rows, Math.ceil((scrollTop + viewH) / heat.rowHeight) + OVERSCAN_ROWS),
-	);
+	const near = $derived(layout.range({ x: 0, y: scrollTop, w: 1, h: viewH }, OVERSCAN_ROWS, 0));
+	const firstRow = $derived(near.r0);
+	const lastRow = $derived(near.r1);
+	const order = $derived(resourceOrder(result));
 
 	// Today and the status date, as the Gantt's lines are: today solid, the status date dashed, one
 	// solid line when they are within an hour. The clock is not in the model.
@@ -178,19 +211,6 @@
 		at === null || !model ? null : layout.xOfMinute(model.axis, at) === null ? 'off' : 'on';
 	const todayCol = $derived(todayMin !== null && model ? model.axis.indexOf(todayMin) : -1);
 
-	// --- Selection and focus, by person and column; the row follows the model (a collapse moves it).
-	let sel = $state.raw<{ id: string; col: number } | null>(null);
-	let focusRef = $state.raw<{ id: string; col: number } | null>(null);
-	let focusVisible = $state(false);
-	let focusNonce = $state(0);
-	let detailsOpen = $state(false);
-	const rowOf = $derived(new Map((model?.rows ?? []).map((r, i) => [r.id, i])));
-	const cellOf = (r: { id: string; col: number } | null): Cell | null => {
-		const row = r ? rowOf.get(r.id) : undefined;
-		return r && row !== undefined && r.col < layout.cols ? { row, col: r.col } : null;
-	};
-	const selected = $derived(cellOf(sel));
-	const focus = $derived(cellOf(focusRef));
 	const refOf = (c: Cell): { id: string; col: number } => ({
 		id: model?.rows[c.row]?.id ?? '',
 		col: c.col,
@@ -270,6 +290,14 @@
 		mirrorTimer = setTimeout(rebuildMirror, 150);
 	}
 
+	/** How much of the plot the side panel lies over, when it is a drawer. */
+	function covered(): number {
+		const drawer = document.querySelector('[data-testid="inspector"][data-drawer]');
+		if (!drawer || !scroller) return 0;
+		const over = scroller.getBoundingClientRect().right - drawer.getBoundingClientRect().left;
+		return Math.max(0, Math.min(over, viewW - layout.colWidth));
+	}
+
 	/** Scrolls a cell into the visible part of the plot, with a little room. */
 	function reveal(c: Cell): void {
 		if (!scroller) return;
@@ -277,8 +305,9 @@
 		const pad = 4;
 		let left = scroller.scrollLeft;
 		let top = scroller.scrollTop;
+		const width = viewW - covered();
 		if (b.x < left) left = b.x - pad;
-		else if (b.x + b.w > left + viewW) left = b.x + b.w - viewW + pad;
+		else if (b.x + b.w > left + width) left = b.x + b.w - width + pad;
 		if (b.y < top) top = b.y - pad;
 		else if (b.y + b.h > top + viewH) top = b.y + b.h - viewH + pad;
 		scroller.scrollLeft = Math.max(0, left);
@@ -402,13 +431,50 @@
 		});
 	});
 
-	function tap(c: Cell | null, touch: boolean): void {
+	/** A press opens the cell's details; in the grid a second one closes them. */
+	function tap(c: Cell | null): void {
 		if (!c) return;
-		const again = selected?.row === c.row && selected.col === c.col;
-		select(c);
-		// A click selects and shows the details; a finger's first tap selects, the second opens them.
-		if (!touch || again || detailsOpen) detailsOpen = true;
+		const again = detailsOpen && selected?.row === c.row && selected.col === c.col;
+		if (again && place === 'inline') closeDetails();
+		else openDetails(c);
 	}
+
+	/** The period before or after, of the same person. */
+	function step(by: -1 | 1): void {
+		if (!selected) return;
+		const c = { row: selected.row, col: selected.col + by };
+		select(c);
+		reveal(c);
+	}
+
+	// The card in the grid is brought into view as it opens or grows, with its row above it.
+	$effect(() => {
+		if (place !== 'inline' || openRow === null || cardH === 0) return;
+		const row = layout.rowTop(openRow);
+		const foot = row + layout.rowHeight + cardH;
+		untrack(() => {
+			if (!scroller || foot <= scrollTop + viewH) return;
+			scroller.scrollTop = Math.min(row, foot - viewH);
+			scrollTop = scroller.scrollTop;
+		});
+	});
+
+	// A desktop: the side panel shows them, while this view is on screen. What is selected after the cell
+	// (a person in the bar on the left) has the panel instead.
+	$effect(() => {
+		if (!active || !details || place !== 'panel') return;
+		const pane = { body: cellDetailsPane, close: closeDetails };
+		app.inspector.cell = pane;
+		// The panel takes room, or lies over the plot: the cell stays in view.
+		void tick().then(() => untrack(() => selected && reveal(selected)));
+		return () => {
+			if (app.inspector.cell === pane) app.inspector.cell = null;
+		};
+	});
+	$effect(() => {
+		const s = app.selection.current;
+		if (s?.kind === 'resource' && originOf(s) === 'visual') untrack(() => (detailsOpen = false));
+	});
 
 	function closeDetails(): void {
 		const inside = !!document.activeElement?.closest('[data-testid="cell-details"]');
@@ -487,12 +553,11 @@
 	function visibleBox(): Box {
 		const r = scroller?.getBoundingClientRect();
 		if (!r) return { x: 0, y: 0, w: 0, h: 0 };
-		const sheet = detailsOpen && sheetH > 0 ? sheetH : 0;
 		return {
 			x: r.left + namesW,
 			y: r.top + headerH,
 			w: Math.max(0, r.width - namesW),
-			h: Math.max(0, r.height - headerH - sheet),
+			h: Math.max(0, r.height - headerH),
 		};
 	}
 
@@ -516,8 +581,6 @@
 		zoomStep: stepZoom,
 		announce,
 	});
-
-	const hoverLine = $derived(lineOf(gestures.hover));
 
 	onMount(() => {
 		const stop = root ? env.attach(root) : () => undefined;
@@ -566,11 +629,37 @@
 		ontoday={goToday}
 		hasToday={todayCol >= 0}
 		dimmed={model?.dimmed ?? false}
-		hover={hoverLine}
 		selected={selectedLine}
 		lines={{ today: lineState(todayMin), status: lineState(statusMin), merged: marks.merged }}
 		scope={phone ? 'phone' : 'bar'}
 	/>
+{/snippet}
+
+{#snippet cellDetailsPane()}
+	{#if details}
+		{@const row = model?.rows[details.info.row]}
+		<CellDetails
+			{app}
+			{result}
+			index={loads.built?.index ?? null}
+			{details}
+			person={row && !row.group
+				? { id: row.id, name: row.name, index: order.get(row.id) ?? details.info.row }
+				: null}
+			unit={prefs.unit}
+			zoom={prefs.zoom}
+			{people}
+			{periods}
+			place={place === 'panel' ? 'panel' : 'card'}
+			note={rebalance.note}
+			onclose={closeDetails}
+			onperiod={step}
+			onmove={moveTask}
+			onnudge={nudge}
+			onnudgeend={() => nudges.end()}
+			onshow={showInGantt}
+		/>
+	{/if}
 {/snippet}
 
 <div
@@ -585,8 +674,7 @@
 	hidden={!active}
 >
 	<span class="probes" aria-hidden="true"><i bind:clientWidth={namesW}></i></span>
-	{#if phone}{@render toolbar()}{/if}
-	<div class="main" style:--sheet-h="{sheetH}px">
+	<div class="main" bind:clientWidth={mainW}>
 		<div
 			class="scroller"
 			bind:this={scroller}
@@ -613,15 +701,19 @@
 							{lines}
 						/>
 					</div>
+					<div class="corner" aria-hidden="true">{phone ? '' : W.people}</div>
 					<div class="names">
 						<HeatNames
 							rows={model.rows}
 							first={firstRow}
 							last={lastRow}
 							rowHeight={heat.rowHeight}
-							headerHeight={headerH}
+							rowTop={layout.rowTop}
+							height={layout.height}
+							order={phone ? null : order}
 							selectedRow={selected?.row ?? null}
 							ontoggle={(id) => loads.toggleGroup(id)}
+							onperson={(id) => app.openPerson(id)}
 						/>
 					</div>
 					<div class="plot" class:dimmed={model.dimmed} bind:this={plotCell}>
@@ -654,33 +746,27 @@
 							/>
 						{/if}
 					</div>
+					{#if details && place === 'inline' && openRow !== null}
+						<div class="under">
+							<div
+								class="card"
+								style:margin-block-start="{(openRow + 1) * heat.rowHeight}px"
+								style:inline-size="{scrollerW}px"
+								bind:offsetHeight={cardH}
+							>
+								{@render cellDetailsPane()}
+							</div>
+						</div>
+					{/if}
 				</div>
 			{:else}
 				<p class="scheduling" role="status" data-testid="heat-scheduling">
 					<Mark size={44} busy />{W.scheduling}
 				</p>
 			{/if}
-			<div class="inset" aria-hidden="true"></div>
 		</div>
-		{#if details}
-			<div class="sheet" bind:clientHeight={sheetH}>
-				<CellDetails
-					{app}
-					result={loads.built?.result ?? null}
-					index={loads.built?.index ?? null}
-					{details}
-					resource={details.group || !selected ? null : (model?.rows[selected.row]?.id ?? null)}
-					unit={prefs.unit}
-					{people}
-					{periods}
-					note={rebalance.note}
-					onclose={closeDetails}
-					onmove={moveTask}
-					onnudge={nudge}
-					onnudgeend={() => nudges.end()}
-					onshow={showInGantt}
-				/>
-			</div>
+		{#if details && place === 'beside'}
+			<div class="beside">{@render cellDetailsPane()}</div>
 		{/if}
 		{#if rebalance.which}
 			<WhichTask
@@ -691,6 +777,7 @@
 			/>
 		{/if}
 	</div>
+	{#if phone}<div class="foot">{@render toolbar()}</div>{/if}
 	<p class="sr-only" role="status" aria-live="polite" data-testid="heat-live">{liveText}</p>
 	<LazyMount
 		when={rebalance.moveAsk !== null}
@@ -705,7 +792,6 @@
 
 <style>
 	.workload {
-		container: workload / inline-size;
 		--load-names: 12rem;
 		position: relative;
 		display: flex;
@@ -744,13 +830,31 @@
 		grid-area: 1 / 2;
 		position: sticky;
 		inset-block-start: 0;
-		z-index: 3;
+		z-index: 6;
 		overflow: clip;
 		border-block-end: 1px solid var(--color-gantt-border);
 		background: var(--color-gantt-surface-header);
 	}
+	.corner {
+		grid-area: 1 / 1;
+		position: sticky;
+		inset-block-start: 0;
+		inset-inline-start: 0;
+		z-index: 7;
+		box-sizing: border-box;
+		display: flex;
+		align-items: flex-end;
+		padding: 0 8px 6px;
+		border-block-end: 1px solid var(--color-gantt-border);
+		border-inline-end: 1px solid var(--color-gantt-border);
+		background: var(--color-gantt-surface-header);
+		color: var(--color-gantt-text-faint);
+		font-size: 11px;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+	}
 	.names {
-		grid-area: 1 / 1 / 3 / 2;
+		grid-area: 2 / 1;
 		position: sticky;
 		inset-inline-start: 0;
 		z-index: 4;
@@ -786,46 +890,31 @@
 		block-size: 0;
 		inline-size: var(--load-names);
 	}
-	.inset {
-		display: none;
+	/* A tablet with the room: a column beside the plot. */
+	.beside {
+		flex: none;
+		inline-size: 22rem;
+		overflow: auto;
+		border-inline-start: 1px solid var(--color-gantt-border);
 	}
-	.sheet {
-		display: flex;
-		flex-direction: column;
-		min-block-size: 0;
+	/* In the grid: over the names and the plot, in the room the layout keeps under the row. It is as wide
+	   as the view and stays there when the grid is scrolled sideways. */
+	.under {
+		grid-area: 2 / 1 / 3 / 3;
+		z-index: 5;
+		pointer-events: none;
 	}
-	.sheet :global(.details) {
-		flex: 1 1 auto;
+	.card {
+		box-sizing: border-box;
+		position: sticky;
+		inset-inline-start: 0;
+		border-block: 2px solid var(--color-steel);
+		background: var(--color-surface);
+		pointer-events: auto;
 	}
-	/* Wide: the details are a column beside the plot. Narrower: a bottom sheet over its foot. */
-	@container workload (min-width: 760px) {
-		.sheet {
-			flex: none;
-			inline-size: 22rem;
-		}
-	}
-	@container workload (max-width: 759px) {
-		.sheet {
-			position: absolute;
-			z-index: 12;
-			inset-inline: 0;
-			inset-block-end: 0;
-			max-block-size: 55%;
-			border-start-start-radius: var(--radius-sheet);
-			border-start-end-radius: var(--radius-sheet);
-			box-shadow: var(--shadow-raised);
-			background: var(--color-surface);
-			overflow: hidden;
-		}
-		.sheet :global(.details) {
-			border-inline-start: 0;
-			max-block-size: 100%;
-		}
-		/* Room to scroll the last rows above the sheet (WCAG 2.4.11). */
-		.inset {
-			display: block;
-			block-size: var(--sheet-h);
-		}
+	.foot {
+		flex: none;
+		border-block-start: 1px solid var(--color-gantt-border);
 	}
 	@media (max-width: 1023px) {
 		.workload {

@@ -127,7 +127,6 @@ for (const scheme of ['light', 'dark'] as const) {
 			const at = await hook();
 			if (!at) throw new Error('no cell');
 			await page.touchscreen.tap(at.x, at.y);
-			await page.touchscreen.tap(at.x, at.y);
 			await expect(page.getByTestId('cell-details')).toBeVisible();
 			await pictureReady(page);
 			await page.screenshot({ path: file('heat-move-pills', info, scheme) });

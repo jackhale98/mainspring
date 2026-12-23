@@ -21,6 +21,7 @@
  *   project sheet; `source` is the show-source sheet.
  * - `sheetHeight` is the open sheet's height in px, which the chart keeps clear of (WCAG 2.4.11).
  */
+import type { Snippet } from 'svelte';
 import type { ScheduleResult } from '../../engine/protocol';
 import type { GanttModel } from '../gantt/model';
 import type { DrivingAnalysis } from '../schedule/critical';
@@ -41,9 +42,19 @@ export interface GanttView {
 	readonly current: boolean;
 }
 
+/** The details of a workload cell (or a period of the lanes), drawn by the view that has it. */
+export interface CellPane {
+	readonly body: Snippet;
+	close(): void;
+}
+
 export class InspectorState {
 	view = $state.raw<GanttView | null>(null);
 	sheet = $state(false);
+	/** A desktop: every view's details are in the one side panel. */
+	panel = $state(false);
+	/** What the side panel shows of the workload: a cell is not a task or a person (CellPane). */
+	cell = $state.raw<CellPane | null>(null);
 	detent = $state<Detent>('half');
 	projectOpen = $state(false);
 	/** A desktop or a tablet: `projectOpen` is Settings, for the plan and for this browser (ADR-0025 #5). */

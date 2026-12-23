@@ -27,7 +27,7 @@
  *
  * ## How T12 reads it
  *
- * - The cell details offer "Move to person…" and "Move to week…" for every task of a cell, held
+ * - The cell details offer the person and the week for every task of a cell, held
  *   and unmet ones included (`CellTask.movable` governs the drag only), and this planner answers
  *   each. A held or unmet task asked for `from` without being booked in the cell, so it moves like
  *   a booked one.

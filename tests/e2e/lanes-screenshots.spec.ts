@@ -53,8 +53,7 @@ for (const scheme of ['light', 'dark'] as const) {
 		await expect.poll(() => rig.text()).not.toContain('allocate dev2\n    complete 40');
 		const bar = await rig.barPoint('dev3', 'spike', 0, 10);
 		await rig.tap(bar);
-		if (rig.touch) await rig.tap(bar);
-		await expect(rig.root.getByTestId('cell-details')).toBeVisible();
+		await expect(page.getByTestId('cell-details')).toBeVisible();
 		await shot('lanes-details');
 	});
 }

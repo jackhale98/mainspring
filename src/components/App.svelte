@@ -541,12 +541,14 @@
 	 * A view asked for by another one (a finding's "Open in Workload", "Show in Gantt"): the Gantt,
 	 * the heatmap or the calendar, on the phone's tab and segment or in the chart panel's switcher.
 	 */
-	function showView(view: 'gantt' | 'workload' | 'calendar'): void {
+	function showView(view: View): void {
 		if (phone) {
 			if (view === 'gantt') app.phoneTab = 'gantt';
 			else {
 				app.phoneTab = 'people';
-				people.setSegment(view === 'workload' ? 'load' : 'calendar');
+				people.setSegment(
+					view === 'workload' ? 'load' : view === 'resources' ? 'team' : 'calendar',
+				);
 			}
 			return;
 		}
@@ -764,6 +766,7 @@
 			layout={kind}
 			{dock}
 			active={showDetails}
+			people={showPeople}
 			onshowtext={showInText}
 			onshowcalendar={() => (phone ? people.setSegment('calendar') : people.setView('calendar'))}
 		/>

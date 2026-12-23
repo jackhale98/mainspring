@@ -48,12 +48,15 @@
 		dock: boolean;
 		/** A view that has details is on screen (not the Text mode, not the phone's Text tab). */
 		active: boolean;
+		/** The People area is on screen: its views may have a cell's details for the panel. */
+		people: boolean;
 		/** Shows a range in the text: the shell switches the mode, then reveals it. */
 		onshowtext: (at: SourceRange) => void;
 		/** Opens the Calendar with a person (their details' "Add leave"): the shell's. */
 		onshowcalendar?: (resource: ResourceId) => void;
 	}
-	let { app, theme, updates, layout, dock, active, onshowtext, onshowcalendar }: Props = $props();
+	let { app, theme, updates, layout, dock, active, people, onshowtext, onshowcalendar }: Props =
+		$props();
 
 	// The app is one object for the life of the shell; the closures read it live.
 	// svelte-ignore state_referenced_locally
@@ -84,14 +87,16 @@
 	const selected = $derived(
 		inspector.link !== null || app.selectedTask !== null || person !== null,
 	);
+	/** A cell of the workload: its view draws the details and closes them. */
+	const cell = $derived(desktop && people ? inspector.cell : null);
 	/** A desktop's panel: the details of what is selected, or plan health (its other tab). */
-	const details = $derived(active && inspector.sheet && selected);
+	const details = $derived((active && inspector.sheet && selected) || cell !== null);
 	/** Settings has the panel (a tablet: a sheet of its own) until something is selected or it is closed. */
 	const settings = $derived(layout !== 'phone' && inspector.projectOpen);
 	/** What moved between two scenarios has the panel, until it is closed or the details are asked for. */
 	const moved = $derived(desktop && app.scenarios.open && !settings);
 	const open = $derived(desktop && (details || health.open || settings || moved));
-	const tabs = $derived(active && selected && !settings && !moved);
+	const tabs = $derived((cell !== null || (active && selected)) && !settings && !moved);
 	const drawer = $derived(open && !dock);
 	const title = $derived(
 		settings
@@ -119,6 +124,17 @@
 
 	$effect.pre(() => {
 		inspector.settingsPanel = layout !== 'phone';
+		inspector.panel = desktop;
+	});
+	// A cell pressed while Health, Settings or the list of what moved has the panel: its details take it.
+	$effect(() => {
+		void app.selection.serial;
+		if (cell === null) return;
+		untrack(() => {
+			health.hide();
+			app.scenarios.open = false;
+			if (inspector.settingsPanel) inspector.projectOpen = false;
+		});
 	});
 	// A phone turned or a window widened with its sheet of settings open: the panel takes over.
 	$effect(() => {
@@ -212,8 +228,12 @@
 		const at = document.activeElement;
 		const inside = at?.closest('[data-testid="inspector"], dialog[open]') != null;
 		const button = settings ? 'settings-button' : 'health-button';
+		const shown = health.open || settings || moved ? null : cell;
 		health.hide();
 		if (settings) inspector.projectOpen = false;
+		// The view gives the focus back to the cell.
+		if (cell) cell.close();
+		if (shown) return inspector.hide();
 		if (moved) {
 			app.scenarios.open = false;
 			document.querySelector<HTMLElement>('[data-testid="scenario-chip"]')?.focus();
@@ -289,7 +309,9 @@
 		role={tabs ? 'tabpanel' : undefined}
 		aria-labelledby={tabs ? `inspector-panel-tab-${health.open ? 'health' : 'details'}` : undefined}
 	>
-		{#if active && selected}
+		{#if cell}
+			<div class="pane" hidden={health.open || settings || moved}>{@render cell.body()}</div>
+		{:else if active && selected}
 			<div class="pane" hidden={health.open || settings || moved}>
 				{@render content()}
 			</div>

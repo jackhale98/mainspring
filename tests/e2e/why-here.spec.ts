@@ -32,6 +32,7 @@ import {
 	setPlan,
 	TAGS,
 } from './lib/health-rig';
+import { openTask } from './lib/rebalance-rig';
 import { settledValue } from './lib/settle';
 import { contextOfText, smallContext } from './lib/small-plan';
 import type { ExplainContext } from '../../src/lib/schedule/explain-types';
@@ -253,7 +254,7 @@ async function bookedCell(page: Page): Promise<{ person: string; col: number; ta
 	throw new Error('no cell has a booked task');
 }
 
-/** Opens a cell's details as a click, or a finger's two taps, does. */
+/** Opens a cell's details with a click or a tap. */
 async function openCell(page: Page, info: TestInfo, person: string, col: number): Promise<Locator> {
 	await page.evaluate(
 		([p, c]) =>
@@ -284,14 +285,8 @@ async function openCell(page: Page, info: TestInfo, person: string, col: number)
 		[person, col] as const,
 	);
 	if (!at) throw new Error('no cell point');
-	if (isTouch(info)) {
-		await page.touchscreen.tap(at.x, at.y);
-		// The first tap has selected the cell (its line reads hours), so the second is a second tap.
-		await expect(page.getByTestId('heat-line')).toContainText('hours');
-		await page.touchscreen.tap(at.x, at.y);
-	} else {
-		await page.mouse.click(at.x, at.y);
-	}
+	if (isTouch(info)) await page.touchscreen.tap(at.x, at.y);
+	else await page.mouse.click(at.x, at.y);
 	const dialog = page.getByTestId('cell-details');
 	await expect(dialog).toBeVisible();
 	return dialog;
@@ -305,7 +300,7 @@ test.describe("in the heatmap's cell details", () => {
 		await openHeatmap(page, info, 'ui-people');
 		const { person, col, task } = await bookedCell(page);
 		const cell = await openCell(page, info, person, col);
-		const row = cell.locator(`[data-testid="detail-task"][data-task="${task}"]`);
+		const row = await openTask(cell, task);
 		const toggle = row.getByTestId('why-toggle');
 		await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 		await toggle.click();
@@ -326,10 +321,7 @@ test.describe("in the heatmap's cell details", () => {
 		const result = await resultOf(page);
 		const name = result?.resources.find((r) => r.id === person)?.name ?? person;
 		const cell = await openCell(page, info, person, col);
-		await cell
-			.locator(`[data-testid="detail-task"][data-task="${task}"]`)
-			.getByRole('button', { name: 'Show in Gantt' })
-			.click();
+		await (await openTask(cell, task)).getByRole('button', { name: 'Show in Gantt' }).click();
 		// The Gantt is on screen, filtered to the person, and the task is the selection.
 		await expect(page.getByTestId('filter-note')).toContainText(name, { timeout: 30_000 });
 		await expect(page.getByTestId('filter-button')).toHaveAttribute(

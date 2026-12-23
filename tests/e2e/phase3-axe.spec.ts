@@ -185,13 +185,13 @@ test('focus: Escape on the "Move which task?" chooser cancels and the focus stay
 		.toBe(true);
 });
 
-test('focus: the Thresholds popover closes with Escape onto its chip', async ({ page }, info) => {
+test('focus: the legend closes with Escape onto its chip', async ({ page }, info) => {
 	test.skip(isTouch(info), 'a keyboard');
 	await openHeatmap(page, info, 'ui-people');
-	const chip = page.getByTestId('heat-thresholds-chip');
+	const chip = page.getByTestId('heat-legend-chip');
 	await chip.focus();
 	await page.keyboard.press('Enter');
-	await expect(page.getByRole('dialog').or(page.getByTestId('heat-thresholds'))).toBeVisible();
+	await expect(page.getByRole('dialog').or(page.getByTestId('heat-legend'))).toBeVisible();
 	await page.keyboard.press('Escape');
 	await expect(chip).toBeFocused();
 });
@@ -205,7 +205,7 @@ test('focus: Enter on a lane period opens the details, Escape returns to that pe
 	await cell.focus();
 	const at = await cell.getAttribute('data-col');
 	await page.keyboard.press('Enter');
-	const details = rig.root.getByTestId('cell-details');
+	const details = page.getByTestId('cell-details');
 	await expect(details).toBeVisible();
 	await expect(details.getByRole('heading', { level: 2 })).toBeFocused();
 	await page.keyboard.press('Escape');

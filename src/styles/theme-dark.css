@@ -143,6 +143,9 @@
 
 	/* Workload heatmap, as in theme-light.css. Here load is lighter as it grows, up to the brass
 	   of a full cell, and over is the ruby with its hatch and corner mark. */
+	/* Nothing booked: quieter than a cell with work. */
+	--load-none: #1b1e22;
+	--load-none-ink: #948c7b;
 	--load-spare: #2a2517;
 	--load-spare-ink: #eee7d7;
 	--load-full: #c9a24d;

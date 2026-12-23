@@ -151,17 +151,17 @@ describe('paintCells', () => {
 		const m = model('week');
 		const { calls, layout } = frameOf(m, 56);
 		const heat = FALLBACK_HEAT_THEME;
-		// Dev 1: full for week 0, then spare (nothing booked) for the rest: two runs.
+		// Dev 1: full for week 0, then nothing booked (quieter than spare) for the rest: two runs.
 		const row0 = calls.filter(
 			(c) =>
 				c.op === 'fillRect' &&
 				(c.args[1] as number) === layout.rowTop(0) &&
 				(c.args[3] as number) === 28,
 		);
-		const bands = row0.filter((c) => c.fill === heat.full || c.fill === heat.spare);
+		const bands = row0.filter((c) => c.fill === heat.full || c.fill === heat.none);
 		expect(bands.map((c) => [c.fill, c.args[0], c.args[2]])).toEqual([
 			[heat.full, 0, 56],
-			[heat.spare, 56, 56 * 7],
+			[heat.none, 56, 56 * 7],
 		]);
 	});
 

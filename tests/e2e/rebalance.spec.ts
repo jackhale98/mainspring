@@ -16,7 +16,7 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { READY_TIMEOUT_MS, isTouch } from './lib/gantt-rig';
 import { modKey } from './lib/keys';
-import { dragCell, openCell, taskIn } from './lib/rebalance-rig';
+import { closeCell, dragCell, openCell, openTask, taskIn } from './lib/rebalance-rig';
 import { redo } from './lib/calendar-rig';
 import { quietAfter, resultAfter, resultRevision } from './lib/settle';
 import { pointOf, text } from './lib/workload-heat';
@@ -98,7 +98,7 @@ const INTERVIEWS = 'effort 6d\n    allocate ana\n    complete 100';
 const SURVEY = 'task survey "Survey" {\n    effort 4d';
 const FINDINGS = 'allocate ana, dee';
 
-test('W1 from the details: Move to person… is one exact patch; Undo, Redo, and the heatmap follows', async ({
+test('W1 from the details: Person is one exact patch; Undo, Redo, and the heatmap follows', async ({
 	page,
 }, info) => {
 	await open(page, info);
@@ -107,9 +107,14 @@ test('W1 from the details: Move to person… is one exact patch; Undo, Redo, and
 	const was = await bookedOf(page, 'ana', 0);
 	expect(was).toBeGreaterThan(0);
 	const details = await openCell(page, info, 'ana', 0);
-	await taskIn(details, 'discover.interviews').getByRole('combobox').first().selectOption({
-		label: 'Ben',
-	});
+	await (
+		await openTask(details, 'discover.interviews')
+	)
+		.getByRole('combobox')
+		.first()
+		.selectOption({
+			label: 'Ben',
+		});
 	// Interviews is `allocate ana`, written once: the one id token changes, nothing else.
 	const after = swap(before, INTERVIEWS, INTERVIEWS.replace('allocate ana', 'allocate ben'));
 	await becomes(page, after);
@@ -138,7 +143,7 @@ test('W1 by the keys: Alt+Down twice and Enter is one cumulative edit, one undo 
 	const rev = await resultRevision(page);
 	const details = await openCell(page, info, 'ana', 0);
 	const task = taskIn(details, 'discover.interviews');
-	await task.focus();
+	await task.getByRole('button').first().focus();
 	// Ana, Ben, Cy: two presses are two people down, written once on Enter.
 	await page.keyboard.press('Alt+ArrowDown');
 	await page.keyboard.press('Alt+ArrowDown');
@@ -157,14 +162,14 @@ test('W1 by the keys: Alt+Down twice and Enter is one cumulative edit, one undo 
 	]);
 });
 
-test('W2 from the details: Move to week… asks the preference once, then writes the start', async ({
+test('W2 from the details: Week asks the preference once, then writes the start', async ({
 	page,
 }, info) => {
 	await open(page, info);
 	const before = await text(page);
 	const rev = await resultRevision(page);
 	const details = await openCell(page, info, 'dee', 0);
-	await taskIn(details, 'discover.survey').getByRole('combobox').nth(1).selectOption('2');
+	await (await openTask(details, 'discover.survey')).getByRole('combobox').nth(1).selectOption('2');
 	// Monday 2 March to Monday 16 March: ten working days later, written as `start` above the effort.
 	const after = swap(before, SURVEY, 'task survey "Survey" {\n    start 2026-03-16\n    effort 4d');
 	await becomes(page, after);
@@ -193,7 +198,7 @@ test('W2 by the keys: Alt+Right twice and Enter is one edit, one undo step', asy
 	const rev = await resultRevision(page);
 	const details = await openCell(page, info, 'dee', 0);
 	const task = taskIn(details, 'discover.survey');
-	await task.focus();
+	await task.getByRole('button').first().focus();
 	await page.keyboard.press('Alt+ArrowRight');
 	await page.keyboard.press('Alt+ArrowRight');
 	await page.keyboard.press('Enter');
@@ -277,7 +282,7 @@ test('refusals: a task booked through a group, and a drop on a group row', async
 	const before = await text(page);
 	// Team training is `allocate team`: Ben works on it through the group, so it is not his to move.
 	const details = await openCell(page, info, 'ben', 5);
-	await taskIn(details, 'rollout.train').getByRole('combobox').first().selectOption({
+	await (await openTask(details, 'rollout.train')).getByRole('combobox').first().selectOption({
 		label: 'Eli',
 	});
 	await refused(page, "Booked through Team. Change the task's people in its details.", before);
@@ -289,7 +294,7 @@ test('refusals: a task booked through a group, and a drop on a group row', async
 			.first()
 			.locator('option', { hasText: /^Team$/ }),
 	).toHaveCount(0);
-	await page.getByRole('button', { name: 'Close' }).first().click();
+	await closeCell(page);
 	// A drop on the Team row goes through the same planner as any drop: the standard refusal toast
 	// says work moves to a person, and the drop changes nothing and starts no edit.
 	const rev = await resultRevision(page);
@@ -374,7 +379,9 @@ test('refusal: an allocation with alternatives cannot be edited here, and says s
 	}).toPass({ timeout: 30_000 });
 	expect(who, 'someone is booked on Survey in the first week').not.toBe('');
 	const details = await openCell(page, info, who, 0);
-	await taskIn(details, 'discover.survey')
+	await (
+		await openTask(details, 'discover.survey')
+	)
 		.getByRole('combobox')
 		.first()
 		.selectOption({

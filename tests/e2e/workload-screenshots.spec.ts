@@ -74,7 +74,6 @@ test.describe('workload screenshots', () => {
 			const { person, col } = await busy(page);
 			const at = await pointOf(page, person, col);
 			await page.touchscreen.tap(at.x, at.y);
-			await page.touchscreen.tap(at.x, at.y);
 			await expect(page.getByTestId('cell-details')).toBeVisible();
 			await shoot(page, device, 'details');
 			await page.getByRole('button', { name: 'Close' }).tap();
@@ -88,7 +87,7 @@ test.describe('workload screenshots', () => {
 		await shoot(page, device, 'details');
 		await page.getByRole('button', { name: 'Close' }).click();
 		// Thresholds at 90 %: the full weeks turn over (hatched, with the corner mark).
-		await page.getByTestId('heat-thresholds-chip').click();
+		await page.getByTestId('heat-legend-chip').click();
 		await shoot(page, device, 'thresholds');
 		await page.getByLabel('Over above', { exact: true }).fill('90');
 		await page.getByLabel('Over above', { exact: true }).press('Enter');

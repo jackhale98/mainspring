@@ -133,7 +133,7 @@
 
 	/* Workload heatmap (phase-3.md 9.2): 28 px rows and 56 px week cells on a desktop; a finger gets
 	   44 px rows and cells (below). The name column is frozen; its width is per layout. */
-	--load-row-height: 28px;
+	--load-row-height: 32px;
 	--load-header-row: 28px;
 	--load-col-day: 32px;
 	--load-col-week: 56px;

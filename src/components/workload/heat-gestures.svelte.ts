@@ -12,7 +12,7 @@
  * - **Mouse and pen:** a press on a cell with a movable task drags after 3 px; a click selects the
  *   cell and opens its details; a hover outlines the cell.
  * - **Touch:** `touch-action: pan-x pan-y` keeps one-finger panning native; a press that moves
- *   first is a pan. A tap selects, a second tap opens the details; a long-press lifts the cell,
+ *   first is a pan. A tap is the owner's (it opens the details); a long-press lifts the cell,
  *   then a drag rebalances, and letting go without moving opens the details. A cell with no
  *   movable task opens its details at the long-press.
  * - **Pinch** steps the zoom one level per `PINCH_STEP` of scale (day, week, month).

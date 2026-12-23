@@ -1,24 +1,17 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
-	The Workload toolbar (phase-3.md 9.2, 9.3): the zoom (Day, Week, Month), the unit (Hours or %),
-	the thresholds, Today, and the legend of the bands. On a desktop and a tablet these chips sit
-	in the view's one row of tools; on a phone they are one compact row above the
-	heatmap (the zoom is a menu, the thresholds an icon that opens a sheet, Today an icon). Between
-	them and the legend is the cell line: the hovered cell (not announced) or the selected one (a
-	polite live region), in the words of its accessible name; on a phone it floats at the foot of
-	the heatmap, as the Gantt's task line does.
+	The Workload toolbar (phase-3.md 9.2, 9.3; phase-5.md, release 5c): the zoom (Day, Week, Month) and the
+	unit (Hours or %) on the left, the legend, which has the thresholds (HeatLegend.svelte), and Today on the
+	right. On a desktop and a tablet they sit in the view's one row of tools; on a phone they are one row at
+	the foot of the heatmap (the zoom is a menu, the unit one button). The selected cell's sentence is a
+	polite live region that is not drawn: the cell and its details show it.
 
-	The Resources lanes (T15) use the same bar with `variant="lanes"`: the zoom, Today and the line,
-	without the unit and the thresholds (the lanes draw no numbers, and the thresholds are the
-	heatmap's: one rule for "over"), and their own legend (LanesLegend.svelte).
+	The Resources lanes (T15) use the same bar with `variant="lanes"`: the zoom, Today and the line of the
+	period (hovered, not announced, or selected; on a phone it floats at the foot, as the Gantt's task line
+	does), without the unit and the thresholds, and their own legend (LanesLegend.svelte).
 
-	On a desktop and a tablet the row reads as every view's does (ADR-0025 #6): what adds or changes
-	on the left (the People view's own buttons come first in the bar), what changes the picture on the
-	right. The heatmap adds nothing, so its legend stands on the left where the bar is wide enough.
-
-	The legend says what each band looks like, with its cue besides colour (over is hatched and has
-	a corner mark), and shows the today and status-date lines when they are on the chart, as the
-	Gantt's does. Where the bar has no room for it, a Legend button opens it (LegendPopover.svelte).
+	The legend shows the today and status-date lines when they are on the chart, as the Gantt's does. Where
+	the lanes' bar has no room for theirs, a Legend button opens it (LegendPopover.svelte).
 	It holds no state: the heatmap owns the choices.
 -->
 <script lang="ts">
@@ -31,9 +24,8 @@
 	import Select from '../ui/Select.svelte';
 	import SegmentTabs from '../people/SegmentTabs.svelte';
 	import LanesLegend from '../resources/LanesLegend.svelte';
-	import BandLegend from './BandLegend.svelte';
 	import LegendPopover from './LegendPopover.svelte';
-	import ThresholdsPopover from './ThresholdsPopover.svelte';
+	import HeatLegend from './HeatLegend.svelte';
 
 	type Line = 'on' | 'off' | null;
 	interface Props {
@@ -53,8 +45,8 @@
 		/** Whether Today has a column to go to. */
 		hasToday: boolean;
 		dimmed: boolean;
-		/** The hovered cell's sentence (shown, not announced). */
-		hover: string;
+		/** The lanes: the hovered period's sentence (shown, not announced). */
+		hover?: string;
 		/** The selected cell's sentence (announced). */
 		selected: string;
 		lines: { today: Line; status: Line; merged: boolean };
@@ -74,7 +66,7 @@
 		ontoday,
 		hasToday,
 		dimmed,
-		hover,
+		hover = '',
 		selected,
 		lines,
 		scope,
@@ -95,7 +87,7 @@
 </script>
 
 <div
-	class="chips"
+	class="chips {variant}"
 	data-toolbar="workload"
 	role="group"
 	aria-label={heat ? W.toolbar : L.toolbar}
@@ -145,26 +137,27 @@
 		>
 			{unit === 'hours' ? W.unitHours : W.unitPercent}
 		</button>
-		<ThresholdsPopover {thresholds} onchange={onthresholds} />
+		<HeatLegend {thresholds} onchange={onthresholds}>{@render marks()}</HeatLegend>
 	{/if}
 	<button
 		type="button"
 		class="chip today"
-		data-narrow="icon"
+		data-narrow={heat ? undefined : 'icon'}
 		onclick={ontoday}
 		disabled={!hasToday}
 		aria-label={hasToday ? W.today : W.todayOff}
 	>
-		<Icon name="today" size={14} /><span class="lbl">{W.today}</span>
+		{#if !heat}<Icon name="today" size={14} />{/if}<span class="lbl">{W.today}</span>
 	</button>
-	<span class="legend-button {variant}"><LegendPopover {id}>{@render legend()}</LegendPopover></span
-	>
+	{#if !heat}
+		<span class="legend-button"><LegendPopover {id}>{@render legend()}</LegendPopover></span>
+	{/if}
 </div>
 
 <!-- The selected cell's line is a live region that always exists; its pill shows only with text. -->
 <p
 	class="line"
-	class:sr-only={selected === '' || hover !== ''}
+	class:sr-only={heat || selected === '' || hover !== ''}
 	role="status"
 	data-testid="{id}-line"
 >
@@ -172,11 +165,15 @@
 </p>
 {#if hover !== ''}<p class="line hover" aria-hidden="true">{hover}</p>{/if}
 
-<div class="legend {variant}">{@render legend()}</div>
+{#if !heat}<div class="legend">{@render legend()}</div>{/if}
 {#if dimmed}<p class="stale" title={W.lastGood}>{W.lastGood}</p>{/if}
 
 {#snippet legend()}
-	{#if heat}<BandLegend />{:else}<LanesLegend types={leaveTypes} {recorded} />{/if}
+	<LanesLegend types={leaveTypes} {recorded} />
+	{@render marks()}
+{/snippet}
+
+{#snippet marks()}
 	<ul class="lines" aria-label={W.legendLines}>
 		{#if lines.merged}
 			<li class:off={lines.today === 'off'}><i class="ln today"></i>{W.legendBoth}</li>
@@ -255,8 +252,7 @@
 	.line:empty {
 		display: none;
 	}
-	/* The legend: the bands, the leave stripes and the lines, in one pill. It needs a wide bar (below);
-	   the thresholds panel has the bands with their rules at any width. */
+	/* The lanes' legend in the bar, which needs a wide one (below). */
 	.legend {
 		flex: none;
 		display: flex;
@@ -265,7 +261,8 @@
 		color: var(--color-gantt-text-muted);
 		font-size: var(--text-xs);
 	}
-	/* What changes the picture is on the right; the heatmap's legend is on the left. */
+	/* What changes the picture is on the right. The heatmap has the row to itself: its two choices are on
+	   the left. */
 	.chips {
 		order: 3;
 		margin-inline-start: auto;
@@ -273,11 +270,15 @@
 	.line {
 		order: 1;
 	}
-	.legend.heat {
-		order: 0;
-	}
-	.legend.lanes {
+	.legend {
 		order: 2;
+	}
+	.chips.heat {
+		flex: 1 1 auto;
+		margin-inline-start: 0;
+	}
+	.chips.heat > :global(.host) {
+		margin-inline-start: auto;
 	}
 	.lines {
 		display: flex;
@@ -339,24 +340,16 @@
 			min-block-size: var(--size-tap);
 		}
 	}
-	/* The legend needs a wide bar: beside the lanes' buttons and period line about 2100 px, and for
-	   the heatmap, which has the left to itself, 1200 px. Under that the button opens it. */
+	/* The lanes' legend needs about 2100 px beside their buttons and period line. Under that the button
+	   opens it. */
 	.legend-button {
 		display: none;
 	}
 	@container (max-width: 2099px) {
-		.legend.lanes {
+		.legend {
 			display: none;
 		}
-		.legend-button.lanes {
-			display: inline-flex;
-		}
-	}
-	@container (max-width: 1199px) {
-		.legend.heat {
-			display: none;
-		}
-		.legend-button.heat {
+		.legend-button {
 			display: inline-flex;
 		}
 	}
@@ -376,7 +369,7 @@
 			display: inline-flex;
 		}
 	}
-	/* A phone: one compact row; the line floats at the foot of the heatmap (Workload.svelte). */
+	/* A phone: one compact row. The lanes' line floats at the foot of their plot. */
 	@media (max-width: 599px) {
 		/* Clear of the panel's edge and the rule above (a real iPhone, 2026-12-17). */
 		.chips {

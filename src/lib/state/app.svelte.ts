@@ -162,7 +162,7 @@ export interface Shell {
 	/** Brings the editor on screen, then reveals the range in it. */
 	showInText(at: SourceRange): void;
 	/** Shows a chart view: the Gantt, the heatmap or the calendar (a phone: the tab or segment). */
-	showView?(view: 'gantt' | 'workload' | 'calendar'): void;
+	showView?(view: 'gantt' | 'workload' | 'resources' | 'calendar'): void;
 	/**
 	 * A person was picked in the outline: a desktop on the Gantt, which cannot show one, goes to the
 	 * Resources view; a view that follows the selected person (Workload, Calendar, Resources) stays.
@@ -1292,6 +1292,13 @@ export class AppState implements AppStorageState {
 		this.selection.selectResource(resource, 'visual');
 		this.shell?.showView?.('workload');
 		this.peopleGoto = { resource, at, serial: ++this.#gotoSerial };
+	}
+
+	/** Shows a person's details, in the view of the people. */
+	openPerson(resource: ResourceId): void {
+		this.shell?.showView?.('resources');
+		this.selection.selectResource(resource, 'visual');
+		this.inspector.show();
 	}
 
 	/**

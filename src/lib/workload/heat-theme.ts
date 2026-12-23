@@ -10,6 +10,8 @@
 import type { BucketKind } from './types';
 
 const COLOURS = {
+	none: ['--load-none', '#fcf8ee'],
+	noneInk: ['--load-none-ink', '#746c5e'],
 	spare: ['--load-spare', '#f6eeda'],
 	spareInk: ['--load-spare-ink', '#1c1a17'],
 	full: ['--load-full', '#e2c070'],
@@ -24,7 +26,7 @@ const COLOURS = {
 } as const;
 
 const NUMBERS = {
-	rowHeight: ['--load-row-height', 28],
+	rowHeight: ['--load-row-height', 32],
 	headerRow: ['--load-header-row', 28],
 	colDay: ['--load-col-day', 32],
 	colWeek: ['--load-col-week', 56],

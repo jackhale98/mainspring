@@ -179,11 +179,8 @@ for (const scheme of ['light', 'dark'] as const) {
 			[pick.person, pick.col] as const,
 		);
 		if (!at) throw new Error('no cell point');
-		if (isTouch(info)) {
-			await page.touchscreen.tap(at.x, at.y);
-			await pictureReady(page);
-			await page.touchscreen.tap(at.x, at.y);
-		} else await page.mouse.click(at.x, at.y);
+		if (isTouch(info)) await page.touchscreen.tap(at.x, at.y);
+		else await page.mouse.click(at.x, at.y);
 		const cell = page.getByTestId('cell-details');
 		await expect(cell).toBeVisible();
 		const task = cell.locator(`[data-testid="detail-task"][data-task="${pick.task}"]`);

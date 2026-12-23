@@ -170,6 +170,9 @@
 	   alone (WCAG 1.4.1): over has a diagonal hatch and a corner mark, spare is the lightest, every
 	   cell says its band in text and in its accessible name. Leave is drawn as thin stripes over
 	   the working time it removes; `--held` marks tasks that wait for a person. */
+	/* Nothing booked: quieter than a cell with work. */
+	--load-none: #fcf8ee;
+	--load-none-ink: #746c5e;
 	--load-spare: #f6eeda;
 	--load-spare-ink: #1c1a17;
 	--load-full: #e2c070;

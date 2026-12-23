@@ -11,6 +11,7 @@
 // - axe passes in light and dark, with the details open, and a finger's targets are 44 px.
 import { expect, test } from '@playwright/test';
 import { READY_TIMEOUT_MS, Rig, isTouch } from './lib/gantt-rig';
+import { openTask } from './lib/rebalance-rig';
 import { smallTargets } from './lib/targets';
 import {
 	axe,
@@ -36,29 +37,28 @@ test('details: the tasks of a cell with hours and effective effort; the move men
 	const at = await pointOf(page, person, col);
 	const before = await text(page);
 	await tapAt(page, info, at);
-	if (isTouch(info)) await tapAt(page, info, at);
 	const details = page.getByTestId('cell-details');
 	await expect(details).toBeVisible();
-	await expect(details.getByRole('heading', { level: 2 })).toContainText('week of');
+	await expect(details.getByRole('heading', { level: 2 })).toContainText('Week of');
 	await expect(page.getByTestId('cell-band')).toBeVisible();
-	await expect(details.getByText('Effective effort')).toBeVisible();
-	const task = details.getByTestId('detail-task').first();
+	await expect(details).toContainText(/\d+(\.\d+)? of \d+(\.\d+)? h/);
+	const id = await details.getByTestId('detail-task').first().getAttribute('data-task');
+	const task = await openTask(details, id ?? '');
 	await expect(task).toContainText(/\d+(\.\d+)? h/);
-	await expect(task).toContainText(/h effective/);
 
-	// Move to person…, from the menu: T12's planner makes it one edit (undone here) or refuses it.
+	// Person, from the menu: T12's planner makes it one edit (undone here) or refuses it.
 	const menu = task.getByRole('combobox').first();
 	const value = await menu.locator('option:not([disabled])').last().getAttribute('value');
 	const toPerson = await moved(page, () => menu.selectOption(value ?? '').then(() => undefined));
 	console.log('Move to person:', toPerson);
-	// And Move to week….
+	// And Week.
 	const weeks = task.getByRole('combobox').nth(1);
 	const weekValue = await weeks.locator('option:not([disabled])').last().getAttribute('value');
 	const week = await moved(page, () => weeks.selectOption(weekValue ?? '').then(() => undefined));
 	console.log('Move to week:', week);
 	// The keys: Alt and the arrows on the task, one undo step for a run of presses.
 	const keyed = await moved(page, async () => {
-		await task.focus();
+		await task.getByRole('button').first().focus();
 		await page.keyboard.press('Alt+ArrowDown');
 		await page.keyboard.press('Alt+ArrowDown');
 		await page.keyboard.press('Enter');
@@ -72,11 +72,13 @@ test('details: the tasks of a cell with hours and effective effort; the move men
 	await expect(page.getByTestId('gantt')).toBeVisible();
 });
 
-test('thresholds: stored per plan, a bad pair refused, bands follow', async ({ page }, info) => {
+test('thresholds in the legend: stored per plan, a bad pair refused, bands follow', async ({
+	page,
+}, info) => {
 	await openHeatmap(page, info, PLAN);
 	const bands = async () => (await mirrorCells(page)).filter((c) => c.band === 'over').length;
 	const before = await bands();
-	await page.getByTestId('heat-thresholds-chip').click();
+	await page.getByTestId('heat-legend-chip').click();
 	const over = page.getByLabel('Over above', { exact: true });
 	const spare = page.getByLabel('Spare below', { exact: true });
 	await spare.fill('120');
@@ -98,13 +100,13 @@ test('thresholds: stored per plan, a bad pair refused, bands follow', async ({ p
 	if (isTouch(info))
 		await page.getByRole('tablist', { name: 'Panels' }).getByRole('tab', { name: 'People' }).tap();
 	await expect(page.getByTestId('heat-cell').first()).toBeAttached({ timeout: 60_000 });
-	await page.getByTestId('heat-thresholds-chip').click();
+	await page.getByTestId('heat-legend-chip').click();
 	await expect(page.getByLabel('Over above', { exact: true })).toHaveValue('90');
 	await expect(page.getByLabel('Spare below', { exact: true })).toHaveValue('50');
 	await page.getByRole('button', { name: 'Reset to 80 and 100' }).click();
 	await expect(page.getByLabel('Over above', { exact: true })).toHaveValue('100');
 	await page.keyboard.press('Escape');
-	await expect(page.getByTestId('heat-thresholds')).toBeHidden();
+	await expect(page.getByTestId('heat-legend')).toBeHidden();
 });
 
 test('rebalance: a mouse drag to another person or week is one edit that Undo takes back, or a refusal', async ({
@@ -160,20 +162,40 @@ test('rebalance: a mouse drag to another person or week is one edit that Undo ta
 	expect(await text(page)).toBe(before);
 });
 
-test('a long-press on a finger opens the cell details; a tap selects, a second tap opens', async ({
+test('a tap opens the details under the row, a second tap closes them; a long-press opens them too', async ({
 	page,
 }, info) => {
 	test.skip(!isTouch(info), 'a finger');
 	await openHeatmap(page, info, PLAN);
 	const { person, col } = await movableCell(page, true);
-	const at = await pointOf(page, person, col);
+	let at = await pointOf(page, person, col);
+	const cellAt = (c = col) =>
+		page.evaluate(
+			([p, n]) => (window as unknown as Win).__mainspringWorkload.cell(p as string, n as number),
+			[person, c] as const,
+		);
+	const details = page.getByTestId('cell-details');
 	await page.touchscreen.tap(at.x, at.y);
-	await expect(page.getByTestId('cell-details')).toBeHidden();
+	await expect(details).toBeVisible();
 	await expect(page.getByTestId('heat-line')).toContainText('hours');
+	// The row is still on screen, with its details right under it and the next row under them.
+	await expect
+		.poll(async () => {
+			const row = await cellAt();
+			const box = await details.boundingBox();
+			return row && box ? Math.abs(box.y - 2 - (row.y + 22)) : 99;
+		})
+		.toBeLessThan(3);
+	const heading = details.getByRole('heading', { level: 2 });
+	const week = await heading.textContent();
+	await details.getByRole('button', { name: 'Next week' }).tap();
+	await expect(heading).not.toHaveText(week ?? '');
+	await details.getByRole('button', { name: 'Previous week' }).tap();
+	await expect(heading).toHaveText(week ?? '');
+	at = (await cellAt()) ?? at;
 	await page.touchscreen.tap(at.x, at.y);
-	await expect(page.getByTestId('cell-details')).toBeVisible();
-	await page.getByRole('button', { name: 'Close' }).tap();
-	await expect(page.getByTestId('cell-details')).toBeHidden();
+	await expect(details).toBeHidden();
+	at = await pointOf(page, person, col);
 	// Long-press, let go without moving: a finger down for 550 ms and lifted in place (real touch
 	// events on the Pixel 7, dispatched touch pointers on the iPhone).
 	const rig = new Rig(page, info);
@@ -186,21 +208,22 @@ test('a long-press on a finger opens the cell details; a tap selects, a second t
 	} finally {
 		await rig.detach();
 	}
-	await expect(page.getByTestId('cell-details')).toBeVisible();
+	await expect(details).toBeVisible();
+	await details.getByRole('button', { name: 'Close' }).tap();
+	await expect(details).toBeHidden();
 });
 
 for (const scheme of ['light', 'dark'] as const) {
-	test(`axe: the heatmap, the thresholds and the details (${scheme})`, async ({ page }, info) => {
+	test(`axe: the heatmap, the legend and the details (${scheme})`, async ({ page }, info) => {
 		await page.emulateMedia({ colorScheme: scheme });
 		await openHeatmap(page, info, PLAN);
 		await axe(page, `heatmap (${scheme})`);
-		await page.getByTestId('heat-thresholds-chip').click();
-		await axe(page, `thresholds (${scheme})`);
+		await page.getByTestId('heat-legend-chip').click();
+		await axe(page, `legend (${scheme})`);
 		await page.keyboard.press('Escape');
 		const { person, col } = await busyCell(page);
 		const at = await pointOf(page, person, col);
 		await tapAt(page, info, at);
-		if (isTouch(info)) await tapAt(page, info, at);
 		await expect(page.getByTestId('cell-details')).toBeVisible();
 		await axe(page, `details (${scheme})`);
 	});

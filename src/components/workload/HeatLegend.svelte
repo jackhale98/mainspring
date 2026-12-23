@@ -1,32 +1,32 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
-	The thresholds control of the Workload toolbar (phase-3.md 9.3, 18.3): two number fields with
-	steppers, "Spare below" (default 80) and "Over above" (default 100), in percent of available
-	time. They are stored per plan (heat-state.svelte.ts). A value that would make the pair invalid
-	(spare above over, or outside 1 to 500) is refused with a sentence and the fields keep what they
-	had. It is a disclosure: the chip is a button with `aria-expanded` that opens the shared Popover
-	(ui/Popover.svelte: beside the chip on a desktop, a panel at the foot on a phone, inside the
-	viewport, Escape and a press outside close it and the focus returns to the chip).
+	The heatmap's Legend button and its card (phase-3.md 9.3, 18.3; phase-5.md, release 5c): what a cell's
+	colour means, each band beside the threshold that sets it. The two thresholds are number fields with
+	steppers, "Spare below" (default 80) and "Over above" (default 100), in percent of available time,
+	stored per plan (heat-state.svelte.ts). A value that would make the pair invalid (spare above over, or
+	outside 1 to 500) is refused with a sentence and the fields keep what they had. The lines on the chart
+	(today, the status date) are the owner's (`children`).
+	The chip opens the shared Popover (ui/Popover.svelte: beside the chip on a desktop, a panel at the foot
+	on a phone, inside the viewport; Escape and a press outside close it and the focus returns to the chip).
 -->
 <script lang="ts">
-	import { tick } from 'svelte';
+	import type { Snippet } from 'svelte';
 	import { THRESHOLD_MAX, THRESHOLD_MIN, validThresholds } from '../../lib/workload/heat-prefs';
 	import { DEFAULT_THRESHOLDS, type Thresholds } from '../../lib/workload/types';
 	import { workloadStrings as W } from '../../lib/strings-workload';
 	import BandLegend from './BandLegend.svelte';
-	import Icon from '../Icon.svelte';
 	import Popover from '../ui/Popover.svelte';
 
 	interface Props {
 		thresholds: Thresholds;
 		/** Returns false when the pair is not valid. */
 		onchange: (t: Thresholds) => boolean;
+		children: Snippet;
 	}
-	let { thresholds, onchange }: Props = $props();
+	let { thresholds, onchange, children }: Props = $props();
 
 	let open = $state(false);
 	let error = $state(false);
-	let panel: HTMLElement | undefined = $state();
 	let spare = $state('');
 	let over = $state('');
 
@@ -35,10 +35,9 @@
 		over = String(thresholds.overAbove);
 	});
 
-	// Opened (by the chip: popovertarget): the first field takes the focus; closed: a stale refusal goes.
+	// A stale refusal goes with the card.
 	$effect(() => {
-		error = false;
-		if (open) void tick().then(() => panel?.querySelector<HTMLInputElement>('input')?.focus());
+		if (!open) error = false;
 	});
 
 	function commit(): void {
@@ -72,37 +71,34 @@
 	<button
 		type="button"
 		class="chip"
-		data-narrow="icon-phone"
-		popovertarget="heat-thresholds"
+		popovertarget="heat-legend"
 		aria-expanded={open}
-		aria-controls="heat-thresholds"
+		aria-controls="heat-legend"
 		aria-haspopup="true"
-		aria-label={W.thresholds}
-		data-testid="heat-thresholds-chip"
+		data-testid="heat-legend-chip"
 	>
-		<Icon name="sliders" size={14} /><span class="lbl">{W.thresholds}</span>
+		{W.legendTitle}
 	</button>
 	<Popover
-		id="heat-thresholds"
-		label={W.thresholdsTitle}
-		testid="heat-thresholds"
+		id="heat-legend"
+		label={W.legendTitle}
+		testid="heat-legend"
 		placement="anchor"
 		foot
-		width="17rem"
+		width="19rem"
 		bind:open
-		bind:popover={panel}
 	>
 		<div class="panel">
-			<p class="title">{W.thresholdsTitle}</p>
-			{@render field('spare', W.spareBelow, spare)}
-			{@render field('over', W.overAbove, over)}
-			{#if error}
-				<p id="heat-thresholds-error" class="error" role="alert">{W.thresholdsError}</p>
-			{:else}
-				<p id="heat-thresholds-note" class="note">{W.thresholdsNote}</p>
-			{/if}
 			<BandLegend rules={thresholds} />
-			<button type="button" class="reset" onclick={reset}>{W.thresholdsReset}</button>
+			{@render children()}
+			<div class="limits">
+				{@render field('spare', W.spareBelow, spare)}
+				{@render field('over', W.overAbove, over)}
+				{#if error}
+					<p id="heat-thresholds-error" class="error" role="alert">{W.thresholdsError}</p>
+				{/if}
+				<button type="button" class="reset" onclick={reset}>{W.thresholdsReset}</button>
+			</div>
 		</div>
 	</Popover>
 </span>
@@ -121,7 +117,7 @@
 				step="5"
 				{value}
 				aria-invalid={error}
-				aria-describedby={error ? 'heat-thresholds-error' : 'heat-thresholds-note'}
+				aria-describedby={error ? 'heat-thresholds-error' : undefined}
 				oninput={(e) => {
 					if (id === 'spare') spare = e.currentTarget.value;
 					else over = e.currentTarget.value;
@@ -172,12 +168,14 @@
 	.panel {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-2);
+		gap: var(--space-3);
 		font-size: var(--text-sm);
 	}
-	.title {
-		margin: 0;
-		font-weight: 600;
+	.limits {
+		display: grid;
+		gap: var(--space-2);
+		padding-block-start: var(--space-3);
+		border-block-start: 1px solid var(--color-border);
 	}
 	.field {
 		display: flex;
@@ -223,19 +221,13 @@
 		margin-inline-start: 4px;
 		color: var(--color-text-muted);
 	}
-	.note,
 	.error {
 		margin: 0;
 		font-size: var(--text-xs);
-	}
-	.note {
-		color: var(--color-text-muted);
-	}
-	.error {
 		color: var(--color-ruby-ink);
 	}
 	.reset {
-		align-self: flex-start;
+		justify-self: start;
 		padding: 4px 10px;
 		border: 1px solid var(--color-border-strong);
 		border-radius: var(--radius-pill);
@@ -260,5 +252,4 @@
 			min-block-size: var(--size-tap);
 		}
 	}
-	/* A phone: the card is a panel at the foot of the screen (the Popover's `foot`); the chip is its icon (data-narrow). */
 </style>

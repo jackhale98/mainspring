@@ -10,7 +10,7 @@
 	canvases with the ARIA mirror over it), the same load state (`HeatState`, with the lanes' zoom
 	kept apart), the same gestures (`HeatGestures`, aimed at bars instead of cells), the same
 	rebalance host (`RebalanceHost`: the planner, the dry run, the dispatcher) and the same details
-	(`CellDetails`, for the period and person under a bar). The lanes never change the schedule or
+	(`CellDetails`, for the period and person under a bar; on a desktop in the shared side panel). The lanes never change the schedule or
 	the text: a bar dragged to another lane is W1 (`reassign`) and along its lane W2 (`shift`),
 	planned by T12's planner and sent to the dispatcher as one undo step with a toast; a text-only
 	task shows the badge and does not drag.
@@ -45,7 +45,9 @@
 	import { paintLanes, paintLanesOverlay } from '../../lib/lanes/lane-paint';
 	import { laneCellTasks } from '../../lib/lanes/lane-text';
 	import { FALLBACK_LANE_THEME, laneColWidth, laneThemeOf } from '../../lib/lanes/lane-theme';
+	import { resourceOrder } from '../../lib/gantt/resource-order';
 	import type { AppState } from '../../lib/state/app.svelte';
+	import { originOf } from '../../lib/state/selection.svelte';
 	import { browserStorage } from '../../lib/state/storage';
 	import { lanesStrings as L } from '../../lib/strings-lanes';
 	import { resourceStrings as R } from '../../lib/strings-resources';
@@ -441,28 +443,57 @@
 	}
 
 	// --- Details, taps and keys
+	/** The task of the bar that was pressed. */
+	let tapped = $state<string | null>(null);
 	function openDetails(c: Cell): void {
+		tapped = null;
 		select(c);
 		detailsOpen = true;
 	}
 
-	function tap(c: Cell | null, touch: boolean, hit?: PressTarget | null): void {
+	/** A press opens the period's details, at the task of the bar under it. */
+	function tap(c: Cell | null, _touch: boolean, hit?: PressTarget | null): void {
 		if (!c) return;
-		const again = selected?.row === c.row && selected.col === c.col;
-		select(c);
+		openDetails(c);
 		const bar = (hit?.ref as { bar: LaneBar } | undefined)?.bar;
 		if (bar) {
 			// The task is the shared selection (the Gantt and the text follow it), after the period.
 			app.selection.selectTask(bar.task, 'visual');
+			tapped = bar.task;
 			if (bar.textOnly) announce(L.textOnlyHint(taskNames.get(bar.task) ?? bar.task));
 		}
-		// A click selects and shows the details; a finger's first tap selects, the second opens them.
-		if (!touch || again || detailsOpen) detailsOpen = true;
 	}
+
+	const order = $derived(resourceOrder(loads.built?.result ?? null));
+	/** The period before or after, of the same person. */
+	function step(by: -1 | 1): void {
+		if (!selected) return;
+		const c = { row: selected.row, col: selected.col + by };
+		select(c);
+		reveal(c);
+	}
+
+	// A desktop: the shared side panel shows them, as the heatmap's (Workload.svelte). What is selected
+	// after the period (a person in the table) has the panel instead.
+	$effect(() => {
+		if (!active || !details || !app.inspector.panel) return;
+		const pane = { body: cellDetailsPane, close: closeDetails };
+		app.inspector.cell = pane;
+		return () => {
+			if (app.inspector.cell === pane) app.inspector.cell = null;
+		};
+	});
+	$effect(() => {
+		const s = app.selection.current;
+		if (app.inspector.panel && s?.kind === 'resource' && originOf(s) === 'visual')
+			untrack(() => (detailsOpen = false));
+	});
 
 	function closeDetails(): void {
 		const inside = !!document.activeElement?.closest('[data-testid="cell-details"]');
 		detailsOpen = false;
+		// The task of the bar has not the panel after them: closed is closed.
+		if (app.inspector.panel) app.inspector.hide();
 		nudges.end();
 		if (inside) focusNonce++;
 	}
@@ -703,6 +734,34 @@
 	/>
 {/snippet}
 
+{#snippet cellDetailsPane()}
+	{#if details}
+		{@const row = model?.rows[details.info.row]}
+		<CellDetails
+			{app}
+			result={loads.built?.result ?? null}
+			index={loads.built?.index ?? null}
+			{details}
+			person={row && !row.group
+				? { id: row.id, name: row.name, index: order.get(row.id) ?? details.info.row }
+				: null}
+			unit={prefs.unit}
+			zoom={prefs.zoom}
+			{people}
+			{periods}
+			place={app.inspector.panel ? 'panel' : 'card'}
+			task={tapped}
+			note={rebalance.note}
+			onclose={closeDetails}
+			onperiod={step}
+			onmove={moveTask}
+			onnudge={nudge}
+			onnudgeend={() => nudges.end()}
+			onshow={showInGantt}
+		/>
+	{/if}
+{/snippet}
+
 {#snippet scheduling()}
 	<p class="scheduling" role="status" data-testid="lanes-scheduling">
 		<Mark size={44} busy />{W.scheduling}
@@ -767,14 +826,18 @@
 								}}
 							/>
 						{:else if model}
+							<div class="corner" aria-hidden="true" style:block-size="{headerH}px"></div>
 							<HeatNames
 								rows={model.rows}
 								first={firstRow}
 								last={lastRow}
 								rowHeight={lane.rowHeight}
-								headerHeight={headerH}
+								rowTop={layout.rowTop}
+								height={layout.height}
+								order={null}
 								selectedRow={selected?.row ?? null}
 								ontoggle={(id) => loads.toggleGroup(id)}
+								onperson={(id) => app.openPerson(id)}
 							/>
 						{/if}
 					</div>
@@ -834,25 +897,8 @@
 				/>
 			</div>
 		{/if}
-		{#if details}
-			<div class="sheet" bind:clientHeight={sheetH}>
-				<CellDetails
-					{app}
-					result={loads.built?.result ?? null}
-					index={loads.built?.index ?? null}
-					{details}
-					resource={details.group || !selected ? null : (model?.rows[selected.row]?.id ?? null)}
-					unit={prefs.unit}
-					{people}
-					{periods}
-					note={rebalance.note}
-					onclose={closeDetails}
-					onmove={moveTask}
-					onnudge={nudge}
-					onnudgeend={() => nudges.end()}
-					onshow={showInGantt}
-				/>
-			</div>
+		{#if details && !app.inspector.panel}
+			<div class="sheet" bind:clientHeight={sheetH}>{@render cellDetailsPane()}</div>
 		{/if}
 		{#if rebalance.which}
 			<WhichTask
@@ -926,10 +972,23 @@
 		position: sticky;
 		inset-inline-start: 0;
 		z-index: 4;
+		display: flex;
+		flex-direction: column;
 		background: var(--color-gantt-surface);
 	}
 	.joined {
 		--lane-row-height: 44px;
+	}
+	/* The names' corner stays above them as they scroll. */
+	.corner {
+		flex: none;
+		position: sticky;
+		inset-block-start: 0;
+		z-index: 2;
+		box-sizing: border-box;
+		border-block-end: 1px solid var(--color-gantt-border);
+		border-inline-end: 1px solid var(--color-gantt-border);
+		background: var(--color-gantt-surface-header);
 	}
 	.joined .names {
 		box-sizing: border-box;
