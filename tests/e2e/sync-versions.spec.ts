@@ -66,7 +66,18 @@ test('another branch keeps its own changes: switch with one not committed, and f
 	await expect(list.locator('[data-branch="main"]')).toHaveAttribute('aria-current', 'true');
 	await axeClean(page, 'the branches');
 	await shot(page, 'branches');
+	// What is not committed stays behind: that is said before anything closes.
 	await list.locator('[data-branch="later"]').click();
+	const stay = list.getByRole('group', { name: 'Uncommitted changes' });
+	await expect(stay).toContainText('stay on main');
+	await expect(stay.getByRole('button', { name: 'Switch' })).toBeFocused();
+	await axeClean(page, 'the question before a switch');
+	await shot(page, 'branch-stay');
+	await stay.getByRole('button', { name: 'Cancel' }).click();
+	await expect(stay).toHaveCount(0);
+	expect(await plan(page)).toContain('effort 5d');
+	await list.locator('[data-branch="later"]').click();
+	await stay.getByRole('button', { name: 'Switch' }).click();
 	await expect(panel(page)).toBeHidden();
 	await status(page, 'saved');
 	expect(await plan(page)).toContain('effort 9d');
@@ -74,7 +85,11 @@ test('another branch keeps its own changes: switch with one not committed, and f
 
 	await openPanel(page);
 	await expect(panel(page).locator('[data-list="branches"]')).toContainText('later');
-	await (await openList(page, 'branches')).locator('[data-branch="main"]').click();
+	const back = await openList(page, 'branches');
+	await expect(back.locator('[data-branch="main"]')).toContainText('Uncommitted changes');
+	await expect(back.locator('[data-branch="later"]')).not.toContainText('Uncommitted');
+	// Nothing is left behind on this one: no question.
+	await back.locator('[data-branch="main"]').click();
 	await status(page, 'changes');
 	expect(await plan(page)).toContain('effort 5d');
 });

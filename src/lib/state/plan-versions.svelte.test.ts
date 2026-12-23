@@ -70,8 +70,12 @@ describe('another branch', () => {
 		const { r, b, app } = await setup();
 		r.gh.branch(REPO, 'later');
 		r.gh.commit(REPO, { branch: 'later', files: { 'demo/a.tji': '# later\n' } });
+		const waiting = async () => [...(await app.versions((m, h) => m.uncommitted(h)))];
+		expect(await waiting()).toEqual([]);
 		type(app, 'a.tji', '# mine\n');
+		expect(await waiting()).toEqual(['main']);
 		expect(await app.versions((m, h) => m.switchBranch(h, 'later'))).toEqual({ kind: 'done' });
+		expect(await waiting()).toEqual(['main']);
 		expect([branchOf(app), text(app, 'a.tji')]).toEqual(['later', '# later\n']);
 		expect(b.confirm).not.toHaveBeenCalled();
 		await settled(app);

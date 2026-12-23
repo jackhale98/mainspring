@@ -20,8 +20,14 @@ export const versionStrings = {
 	retry: 'Try again',
 	failed,
 	branches: {
-		hint: 'Each branch keeps its own changes on this device. Switching never discards them.',
+		hint: 'Uncommitted changes stay on their branch, on this device.',
 		current: 'Open now',
+		uncommitted: 'Uncommitted changes',
+		/** Before switching from a branch that has some. */
+		stay: (from: string) =>
+			`Your uncommitted changes stay on ${from} and are there when you switch back. To take them along, make a new branch.`,
+		switch: 'Switch',
+		commit: 'Commit first',
 		main: 'Default',
 		make: 'New branch…',
 		name: 'Name of the new branch',
@@ -38,6 +44,8 @@ export const versionStrings = {
 			busy: 'Something is still waiting to be sent or merged. Finish that first, then make the branch.',
 		},
 		now: (name: string) => `Now on the branch ${name}.`,
+		nowLeft: (name: string, from: string) =>
+			`Now on the branch ${name}. Your uncommitted changes are on ${from}.`,
 		noPlan: (name: string) => `The branch ${name} has no plan in this folder.`,
 		github: 'Merge or compare on GitHub',
 		newTab: '(opens in a new tab)',

@@ -33,6 +33,10 @@
 	let nameProblem = $state('');
 	let field: HTMLInputElement | undefined = $state();
 	let newButton: HTMLButtonElement | undefined = $state();
+	/** The branches with something not committed, and the one pressed while the open one is such. */
+	let uncommitted = $state.raw<ReadonlySet<string>>(new Set());
+	let asking = $state<string | null>(null);
+	let root: HTMLElement | undefined = $state();
 	const abort = new AbortController();
 	onMount(() => {
 		void load();
@@ -43,20 +47,43 @@
 		problem = '';
 		try {
 			list = await app.versions((m, h) => m.branches(h, abort.signal));
+			uncommitted = await app.versions((m, h) => m.uncommitted(h)).catch(() => uncommitted);
 			main = await list.main;
 		} catch (e) {
 			if (!abort.signal.aborted) problem = versionProblem(errorOf(e).kind);
 		}
 	}
 
+	/** A press on a branch: what is not committed stays behind, so that is said first. */
+	async function press(branch: string): Promise<void> {
+		if (busy !== null) return;
+		if (branch === location.branch) return open(branch);
+		busy = branch;
+		uncommitted = await app.versions((m, h) => m.uncommitted(h)).catch(() => uncommitted);
+		busy = null;
+		if (!uncommitted.has(location.branch)) return open(branch);
+		asking = branch;
+		await tick();
+		root?.querySelector<HTMLElement>('.stay .primary')?.focus();
+	}
+
+	async function stay(): Promise<void> {
+		const at = asking;
+		asking = null;
+		await tick();
+		root?.querySelector<HTMLElement>(`[data-branch="${CSS.escape(at ?? '')}"]`)?.focus();
+	}
+
 	async function open(branch: string): Promise<void> {
 		if (busy !== null) return;
+		const from = asking === null ? null : location.branch;
 		busy = branch;
 		problem = '';
 		try {
 			const r = await app.versions((m, h) => m.switchBranch(h, branch));
 			if (r.kind === 'done') {
-				if (branch !== location.branch) app.edits?.say(B.now(branch), true);
+				if (from !== null) app.edits?.say(B.nowLeft(branch, from), true);
+				else if (branch !== location.branch) app.edits?.say(B.now(branch), true);
 				close?.();
 			} else if (r.kind === 'no-plan') problem = B.noPlan(branch);
 			else if (r.kind === 'failed') problem = versionProblem(r.error.kind);
@@ -115,7 +142,7 @@
 	);
 </script>
 
-<div class="list-view" data-testid="branches">
+<div class="list-view" data-testid="branches" bind:this={root}>
 	<p class="hint">{B.hint}</p>
 	{#if making}
 		<form onsubmit={make} novalidate>
@@ -159,13 +186,39 @@
 						data-branch={b.name}
 						aria-current={here ? 'true' : undefined}
 						aria-disabled={busy !== null ? 'true' : undefined}
-						onclick={() => open(b.name)}
+						onclick={() => void press(b.name)}
 					>
-						<span class="name">{b.name}</span>
+						<span class="name"
+							>{b.name}{#if uncommitted.has(b.name)}<span class="sub">{B.uncommitted}</span
+								>{/if}</span
+						>
 						{#if b.name === main}<span class="tag">{B.main}</span>{/if}
 						{#if here}<span class="tag on">{B.current}</span>
 						{:else if busy === b.name}<span class="tag" role="status">{V.loading}</span>{/if}
 					</button>
+					{#if asking === b.name}
+						<div class="stay" role="group" aria-label={B.uncommitted}>
+							<p>{B.stay(location.branch)}</p>
+							<div class="buttons">
+								<button
+									type="button"
+									class="primary"
+									aria-disabled={busy !== null ? 'true' : undefined}
+									onclick={() => void open(b.name)}>{B.switch}</button
+								>
+								{#if !app.past && !app.readOnly}
+									<button
+										type="button"
+										onclick={() => {
+											close?.();
+											app.commitOpen = true;
+										}}>{B.commit}</button
+									>
+								{/if}
+								<button type="button" onclick={() => void stay()}>{B.cancel}</button>
+							</div>
+						</div>
+					{/if}
 				</li>
 			{/each}
 		</ul>
@@ -182,6 +235,19 @@
 </div>
 
 <style>
+	.stay {
+		display: grid;
+		gap: var(--space-3);
+		padding: var(--space-2) var(--space-3) var(--space-3);
+	}
+	.stay p {
+		margin: 0;
+		line-height: var(--leading);
+	}
+	/* The three fit on one line of the desktop's panel. */
+	.stay .buttons button {
+		padding-inline: var(--space-3);
+	}
 	form {
 		display: flex;
 		flex-direction: column;

@@ -1392,6 +1392,9 @@ For a plan on GitHub. The user agreed to have this before Phase 5; the design be
 - **Switching never loses work.** Each branch of a plan is its own kept plan on the device, as two places already
   are. Choosing another branch opens that one; changes that were not committed stay with the branch they were
   made on, and are there on the way back. So there is no "discard your changes?" question.
+  Amended on 2026-12-23: the user took the changes for lost, because nothing said where they went. A branch with something
+  not committed now says "Uncommitted changes" in the list, and a switch away from one says first that they stay there, with
+  Switch, "Commit first" and Cancel.
 - **New branch.** "New branch…" asks for a name and starts from the commit the plan is based on. Changes that were not
   committed go along to it. It needs a connection.
 - **Past versions.** "Past versions" lists the commits that touched the plan's folder: message, who, when. A press opens

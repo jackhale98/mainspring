@@ -6,7 +6,7 @@
  *
  * - **Another branch** (`switchBranch`) is another kept plan: the one kept for the branch opens as it was
  *   left, else the folder is read there (plan-files-github.ts). What was not committed stays with the
- *   plan that closes, so nothing is asked.
+ *   plan that closes (`uncommitted` says which branches have some; the list asks before it leaves them).
  * - **A new branch** (`newBranch`) starts at the commit the plan is based on, and what is not committed goes
  *   along: the open plan, its undo history and its base move to the branch (`keepAt`). The branch it
  *   came from is kept again as its base has it, so it is there offline too. It runs between syncs, with
@@ -45,6 +45,7 @@ import { asking, entryOf, errorOf, keepAt, type OpenPlan, type PlanFilesHost } f
 import { openGitHubFolder, sameRepoFolder, whereOf } from './plan-files-github';
 import { notIncluded } from '../workspace/includes';
 import { copyPlanPrefs } from './plan-keeper';
+import { uncommittedBranches } from './plan-uncommitted';
 
 /** The past version that is open (`AppState.past`). */
 export interface PastVersion {
@@ -114,6 +115,12 @@ export async function branches(h: PlanFilesHost, signal?: AbortSignal): Promise<
 			() => null,
 		),
 	};
+}
+
+/** The branches with something not committed on this device (plan-uncommitted.ts). */
+export async function uncommitted(h: PlanFilesHost): Promise<ReadonlySet<string>> {
+	const s = subject(h);
+	return s ? uncommittedBranches(h, s.location) : new Set();
 }
 
 /** Whether the workspace open now is still the open one: a slow read never opens over another plan. */
