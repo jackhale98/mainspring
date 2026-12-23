@@ -235,6 +235,7 @@
 				current,
 			}),
 			analysis: critical.drawn,
+			reference: app.scenarios.reference,
 			zones,
 		});
 	});
@@ -763,7 +764,7 @@
 			onexport: exportAs,
 			prefetch: () => void exportLib().catch(() => undefined),
 		}}
-		onbaseline={() => app.scenarios.show()}
+		onbaseline={() => app.scenarios.manage()}
 		onpill={(h) => (pillH = h)}
 	/>
 	<!-- Link mode (R3): what to do, and the way out for a pointer that has no Escape. It floats

@@ -8,6 +8,7 @@
 // fresh browser context, so nothing stored leaks from one test to the next.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { kept, storedTexts } from './lib/stored';
 import { historyStrings, strings } from '../../src/lib/strings';
 import { storageStrings } from '../../src/lib/strings-storage';
 import { READY_TIMEOUT_MS, editor, openApp } from './lib/text-mode';
@@ -32,33 +33,6 @@ async function typeAtStart(page: Page, line: string): Promise<void> {
 async function stored(page: Page): Promise<void> {
 	await expect(page).not.toHaveURL(/[?&]sample=/, { timeout: 10_000 });
 	await expect(currentPlan(page)).toHaveText(COPY);
-}
-
-/**
- * The file texts the local store holds now, read from IndexedDB in the page (once the plan is
- * stored: before that, opening the database here would make an empty one).
- */
-function storedTexts(page: Page): Promise<string[]> {
-	return page.evaluate(
-		() =>
-			new Promise<string[]>((resolve) => {
-				const r = indexedDB.open('mainspring');
-				r.onerror = () => resolve([]);
-				r.onsuccess = () => {
-					const db = r.result;
-					const q = db.transaction('files').objectStore('files').getAll();
-					q.onsuccess = () => {
-						db.close();
-						resolve(q.result as string[]);
-					};
-				};
-			}),
-	);
-}
-
-/** Waits until autosave has stored a file holding `text`. */
-async function kept(page: Page, text: string): Promise<void> {
-	await expect.poll(async () => (await storedTexts(page)).some((t) => t.includes(text))).toBe(true);
 }
 
 async function ready(page: Page): Promise<void> {

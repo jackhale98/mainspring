@@ -23,7 +23,8 @@ import { buildIndex, hintsFromResult } from '../tjp/index';
 import { golden } from '../tjp/index/testing';
 import { workItems } from '../work/items';
 import { analyseResult } from './critical';
-import { compareScenarios } from './scenarios';
+import { compareScenarios } from './compare';
+import { baselineOf, scenarioReference } from './scenarios';
 import { finishOf, finishScenario, showing, shownScenario } from './finish';
 
 const zones = createTimeZoneHost();
@@ -113,6 +114,7 @@ it('gives the chart the baseline of every task that moved, and only of those', (
 	const r = goldenResult(id);
 	const index = buildIndex(golden(id).snapshot(), undefined, { cache: null });
 	const of = (scenario: string | null) => {
+		const base = baselineOf(r, scenario);
 		const m = buildGanttModel({
 			nodes: buildOutline(index).tasks,
 			collapsed: new Set(),
@@ -120,13 +122,15 @@ it('gives the chart the baseline of every task that moved, and only of those', (
 			dimmed: false,
 			links: [],
 			analysis: null,
+			reference: base === null ? null : scenarioReference(r, base),
 			zones,
 		});
 		return [m.baseline, m.rows.flatMap((x) => (x.baseline ? [[x.id, x.baseline.end]] : []))];
 	};
 	expect(of(null)).toEqual([null, []]);
-	const moved = compareScenarios(r, 'plan', 'delayed').map((d) => [d.task, d.a.end]);
-	expect(of('delayed')).toEqual(['plan', moved]);
+	const moved = compareScenarios(r, 'plan', 'delayed').map((d) => [d.task, d.a?.end]);
+	const name = r.project?.scenarios.find((s) => s.id === 'plan')?.name;
+	expect(of('delayed')).toEqual([name, moved]);
 });
 
 it('falls back to the plan’s own scenario for one that is gone or switched off', () => {

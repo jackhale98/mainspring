@@ -98,7 +98,7 @@ for (const scheme of ['light', 'dark'] as const) {
 		await expect(menu.getByRole('menuitem')).toHaveText([
 			'Copy Gantt as image',
 			'Export tasks as CSV',
-			'Baseline',
+			'Baselines',
 			'Keyboard shortcuts',
 		]);
 		await axe(page, `the menu with the exports (${scheme})`);
@@ -121,7 +121,7 @@ test('with a task selected the row actions come first and the exports after them
 	const count = await items.count();
 	await expect(items.nth(count - 4)).toHaveText('Copy Gantt as image');
 	await expect(items.nth(count - 3)).toHaveText('Export tasks as CSV');
-	await expect(items.nth(count - 2)).toHaveText('Baseline');
+	await expect(items.nth(count - 2)).toHaveText('Baselines');
 	await expect(items.nth(count - 1)).toHaveText('Keyboard shortcuts');
 	await expect(menu.getByRole('menuitem', { name: 'Indent' })).toBeVisible();
 });

@@ -1,17 +1,15 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
-	The scenario on screen, beside the plan's name or on a phone over its finish date (phase-5.md sections 5.5 and 12), only for a plan with
-	more than one: every view shows it and edits are made in it, so it is always in sight. It opens a card
-	with every scenario and the day it finishes, and the way to the list of what moved.
+	The scenario on screen, beside the plan's name or on a phone over its finish date (phase-5.md sections 5.5
+	and 12): every view shows it and edits are made in it, so it is always in sight. A plan with one scenario
+	has it once it has a baseline, and then it says what it is compared with. It opens a card with every
+	scenario and the day it finishes, "Compare with" (ADR-0026 #7), and the way to the list of what moved.
 -->
 <script lang="ts">
 	import type { AppState } from '../../lib/state/app.svelte';
-	import { finishMinutes, finishOf, formatFinish, showing } from '../../lib/schedule/finish';
-	import { shift } from '../../lib/schedule/moved-text';
-	import { baselineOf, compareScenarios } from '../../lib/schedule/scenarios';
-	import { strings } from '../../lib/strings';
-	import { scenariosStrings as S } from '../../lib/strings-scenarios';
+	import { chipStrings as S, strings } from '../../lib/strings';
 	import Icon from '../Icon.svelte';
+	import LazyMount from '../app/LazyMount.svelte';
 	import Popover from '../ui/Popover.svelte';
 
 	interface Props {
@@ -23,30 +21,11 @@
 	let { app, finish, outdated = false }: Props = $props();
 	const id = $props.id();
 	const s = $derived(app.scenarios);
-	const result = $derived(app.run?.lastGood?.result ?? null);
 	let open = $state(false);
 
-	const rows = $derived(
-		s.list.map((x) => {
-			const finish = result && finishOf(showing(result, x.id));
-			const from = result && baselineOf(result, x.id);
-			const [a, b] = result
-				? [from && finishMinutes(result, from), finishMinutes(result, x.id)]
-				: [];
-			const by = typeof a === 'number' && typeof b === 'number' ? shift(a, b) : null;
-			return {
-				id: x.id,
-				name: x.name,
-				finish: finish
-					? S.finishes(formatFinish(finish, undefined, { dateStyle: 'medium' }))
-					: S.noFinish,
-				by,
-			};
-		}),
-	);
-	const moved = $derived(
-		result && s.shown && s.baseline ? compareScenarios(result, s.baseline, s.shown).length : 0,
-	);
+	const many = $derived(s.list.length > 1);
+	const to = $derived(s.reference);
+	const label = $derived(many ? s.nameOf(s.shown) : to ? S.versus(to.name) : S.compareShort);
 </script>
 
 <button
@@ -59,8 +38,8 @@
 	popovertarget="scenario-{id}"
 >
 	<span class="box">
-		<span class="sr-only">{S.chip}</span>
-		<span class="name">{s.nameOf(s.shown)}</span>
+		{#if many}<span class="sr-only">{S.chip}</span>{/if}
+		<span class="name">{label}</span>
 		<Icon name="chevronDown" size={13} />
 	</span>
 	{#if finish}
@@ -72,41 +51,19 @@
 </button>
 <Popover
 	id="scenario-{id}"
-	title={S.title}
+	title={many ? S.title : S.compare}
 	dialog
 	testid="scenario-card"
 	placement="anchor"
 	width="20rem"
 	bind:open
 >
-	<div class="list" role="radiogroup" aria-label={S.title}>
-		{#each rows as r (r.id)}
-			<label>
-				<input
-					type="radio"
-					name="{id}-scenario"
-					value={r.id}
-					checked={r.id === s.shown}
-					onchange={() => s.choose(r.id)}
-				/>
-				<span>
-					<strong>{r.name}</strong>
-					<span class="facts">{r.finish}{r.by ? ` (${r.by})` : ''}</span>
-				</span>
-			</label>
-		{/each}
-	</div>
-	{#if s.baseline !== null}
-		<button
-			type="button"
-			class="moved"
-			data-testid="scenario-moved"
-			onclick={() => {
-				open = false;
-				s.open = true;
-			}}>{S.variance(moved)}</button
-		>
-	{/if}
+	<!-- Its content comes when it is first opened: the first load needs the button alone. -->
+	<LazyMount
+		when={open}
+		load={() => import('./ScenarioCard.svelte')}
+		props={{ app, close: () => (open = false) }}
+	/>
 </Popover>
 
 <style>
@@ -197,54 +154,11 @@
 		flex: none;
 		color: var(--color-text-muted);
 	}
-	.chip:hover .box,
-	.moved:hover {
+	.chip:hover .box {
 		background: var(--color-row-hover);
 	}
-	button:focus-visible,
-	label:has(input:focus-visible) {
+	button:focus-visible {
 		outline: 2px solid var(--color-focus);
 		outline-offset: 2px;
-	}
-	.list {
-		display: grid;
-		gap: var(--space-1);
-	}
-	label {
-		display: flex;
-		align-items: center;
-		gap: var(--space-3);
-		min-block-size: var(--size-tap);
-		border-radius: var(--radius-md);
-		font-size: var(--text-sm);
-		cursor: pointer;
-	}
-	label > span,
-	.facts {
-		display: block;
-		min-inline-size: 0;
-		overflow-wrap: anywhere;
-	}
-	.facts {
-		color: var(--color-text-muted);
-		font-size: var(--text-xs);
-	}
-	input {
-		flex: none;
-		inline-size: 1.25rem;
-		block-size: 1.25rem;
-		margin: 0;
-		accent-color: var(--color-accent);
-	}
-	.moved {
-		inline-size: 100%;
-		min-block-size: var(--size-tap);
-		margin-block-start: var(--space-3);
-		border: 1px solid var(--color-border-strong);
-		border-radius: var(--radius-md);
-		background: var(--color-surface);
-		font-size: var(--text-sm);
-		font-weight: 600;
-		text-align: center;
 	}
 </style>

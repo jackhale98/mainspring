@@ -16,7 +16,7 @@
 	import ProjectEditor from './ProjectEditor.svelte';
 	import ProjectOff from './ProjectOff.svelte';
 	import DetailRow from './DetailRow.svelte';
-	import SetBaseline from '../scenarios/SetBaseline.svelte';
+	import ManageList from '../scenarios/ManageList.svelte';
 	import ShortRows from './ShortRows.svelte';
 
 	const { app } = getInspector();
@@ -26,19 +26,20 @@
 	// Each opening starts with all rows closed, and with the move preference as it is stored now.
 	const opened = new SvelteSet<ProjectRow>();
 	const added = new SvelteSet<ProjectRow>();
-	let baseline = $state(false);
+	const managed = new SvelteSet<'set-baseline' | 'set-scenarios'>();
 	$effect(() => {
 		if (open) {
 			frame.load();
-			if (untrack(() => app.inspector.settingsRow) === 'set-baseline') {
-				baseline = true;
+			const row = untrack(() => app.inspector.settingsRow);
+			if (row === 'set-baseline' || row === 'set-scenarios') {
+				managed.add(row);
 				app.inspector.settingsRow = null;
 			}
 			return;
 		}
 		opened.clear();
 		added.clear();
-		baseline = false;
+		managed.clear();
 	});
 </script>
 
@@ -54,16 +55,20 @@
 		<ProjectEditor key="move" {frame} named />
 	{:else}
 		<div class="who" data-beside="sheet"><ProjectEditor key="name" {frame} /></div>
-		<DetailRow
-			label={X.baseline}
-			value={app.scenarios.list.length > 1 ? X.isSet : X.notSet}
-			muted
-			name="baseline"
-			open={baseline}
-			onopen={(on) => (baseline = on)}
-		>
-			<SetBaseline {app} ondone={() => (app.inspector.projectOpen = false)} />
-		</DetailRow>
+		{#snippet manage(row: 'set-baseline' | 'set-scenarios', label: string, n: number)}
+			<DetailRow
+				{label}
+				value={X.count(n)}
+				muted
+				name={row.slice('set-'.length)}
+				open={managed.has(row)}
+				onopen={(on) => (on ? managed.add(row) : managed.delete(row))}
+			>
+				<ManageList {app} kind={row === 'set-baseline' ? 'baseline' : 'scenario'} />
+			</DetailRow>
+		{/snippet}
+		{@render manage('set-baseline', X.baselines, app.scenarios.baselines.length)}
+		{@render manage('set-scenarios', X.scenarios, app.index?.scenarios.length ?? 0)}
 		<ShortRows rows={frame.rows} open={opened} {added}>
 			{#snippet editor(key: ProjectRow)}<ProjectEditor {key} {frame} />{/snippet}
 		</ShortRows>

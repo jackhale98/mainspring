@@ -37,9 +37,12 @@ All notable changes to Mainspring are recorded here. The format follows
 - Add to plan: an issue becomes a task with a size, a person and a place, linked to the issue. The issue then says
   "In plan" and leads to its task, and a commit that finishes the task can close the issue. A person's GitHub name can be
   kept in the plan, so that their issues go to them.
-- Baseline: "Set baseline" in the plan's settings keeps the schedule as it is, and later changes to dates, effort and progress
-  go to a scenario "Actual". The Gantt draws the baseline under each bar, a button in the top bar switches the scenario, and
-  Variance lists every task whose dates differ. New tasks, links and assignments change the baseline too, and say so.
+- Baselines: "Set baseline" in the plan's settings keeps the schedule's dates under a name, as often as you like. A baseline
+  does not change with the plan, and it is saved to Git with it.
+- Scenarios for what-if: "Add scenario" makes a copy of the schedule to try other sizes, dates and priorities in. A button in
+  the top bar switches between them.
+- "Compare with" in the top bar's card: pick a baseline or a scenario. The Gantt draws its dates under each bar and says how
+  far the task moved, and Variance lists every task that moved, was added or was removed.
 - Fixed: on an iPhone, cards of the board could stay empty and not take a press. A big plan's board also opens faster.
 - Fixed: on a smaller desktop window the Workload view's Day, Week, Month and % buttons lost their words.
 - Project settings are a dropdown on a desktop, with everything in view, and short rows on a phone. Its dates use the date

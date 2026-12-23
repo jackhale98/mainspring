@@ -5,7 +5,9 @@ import { describe, expect, it } from 'vitest';
 import type { ScheduleResult } from '../../engine/protocol';
 import { loadCorpus } from '../../../tests/golden/corpus';
 import { goldenResult } from '../gantt/intents-testing';
-import { activeScenarios, baselineOf, compareScenarios } from './scenarios';
+import { snapshotOf } from '../baselines/snapshot';
+import { compareScenarios, compareWith, referenceFinish } from './compare';
+import { activeScenarios, baselineOf, baselineReference } from './scenarios';
 
 describe('the baseline', () => {
 	it('is the nearest scheduled scenario above the shown one', () => {
@@ -62,11 +64,39 @@ describe('the compare list', () => {
 
 	it('says both dates', () => {
 		const list = compareScenarios(goldenResult('syn-05-scenarios-tree'), 'plan', 'delayed');
-		expect(list.map((d) => [d.task, d.a.end, d.b.end])).toEqual([
+		expect(list.map((d) => [d.task, d.a?.end, d.b?.end])).toEqual([
 			['launch', 25500, 34140],
 			['launch.build', 16860, 22620],
 			['launch.test', 25500, 34140],
 			['launch.ship', 25500, 34140],
+		]);
+	});
+});
+
+describe('a baseline', () => {
+	const r = goldenResult('syn-05-scenarios-tree');
+	const set = (tasks = snapshotOf(r)) => {
+		const at = { from: 0, to: 0 };
+		return baselineReference(r, { id: 'b1', name: 'B', at: 0, tasks, ...at, nameAt: at });
+	};
+
+	it('has the dates it was set with: the same differences as the scenario it was taken from', () => {
+		expect(compareWith(r, set(), 'plan')).toEqual([]);
+		const same = compareScenarios(r, 'plan', 'delayed');
+		expect(same.length).toBeGreaterThan(3);
+		expect(compareWith(r, set(), 'delayed').map((d) => [d.task, d.a?.end, d.b])).toEqual(
+			same.map((d) => [d.task, d.a?.end, d.b]),
+		);
+		expect(referenceFinish(set())).toBe(25500);
+	});
+
+	it('says what was added and removed since, the removed ones last with their name', () => {
+		const [first, ...rest] = snapshotOf(r);
+		if (!first) throw new Error('no task');
+		const list = compareWith(r, set([{ ...first, id: 'gone', name: 'Gone' }, ...rest]), 'plan');
+		expect(list.map((d) => [d.task, d.name, d.a === null, d.b === null])).toEqual([
+			[first.id, first.name, true, false],
+			['gone', 'Gone', false, true],
 		]);
 	});
 });

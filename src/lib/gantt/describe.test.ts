@@ -30,7 +30,7 @@ describe('describeRow', () => {
 	});
 
 	it('says where the baseline has it', () => {
-		const at = { start: 0, end: 2 * D };
+		const at = { start: 0, end: 2 * D, by: '+1 day' };
 		const m = modelOf(
 			[
 				row(0, D, 3 * D, 'task', { name: 'Code', baseline: at }),
@@ -39,16 +39,16 @@ describe('describeRow', () => {
 			[],
 			{
 				calendar,
-				baseline: 'plan',
+				baseline: 'Approved',
 				project: project({
 					scenarios: [{ id: 'plan', name: 'Plan', parent: null, active: true }],
 				}),
 			},
 		);
 		expect(describeRow(m, 0)).toBe(
-			'Code: Tue, Jan 6, 2026 to Wed, Jan 7, 2026. Baseline: Jan 5 to Jan 6',
+			'Code: Tue, Jan 6, 2026 to Wed, Jan 7, 2026. Approved: Jan 5 to Jan 6 (+1 day)',
 		);
-		expect(describeRow(m, 1)).toBe('Ship: milestone on Thu, Jan 8, 2026. Baseline: Jan 6');
+		expect(describeRow(m, 1)).toBe('Ship: milestone on Thu, Jan 8, 2026. Approved: Jan 6');
 	});
 
 	it('says once that a critical task is on the critical path, not by colour alone', () => {

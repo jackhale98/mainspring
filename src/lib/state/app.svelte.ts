@@ -87,6 +87,7 @@ import {
 import type { ScheduleCheck, Timers } from '../workspace/run-types';
 import { afterAndroidKey } from '../tjp/cm/android-key';
 import { createHistory, type HistoryOutcome, type WorkspaceHistory } from '../workspace/history';
+import { isBaselinesPath } from '../baselines/path';
 import { notIncluded } from '../workspace/includes';
 import { createWorkspace, type Workspace } from '../workspace/workspace';
 import type { PickRole } from '../inspector/depends-picker';
@@ -1121,13 +1122,17 @@ export class AppState implements AppStorageState {
 	 * when there is such a file at all.
 	 */
 	#syncFiles(ws: Workspace | null): void {
+		this.scenarios.follow(ws);
 		const snap = ws?.snapshot() ?? null;
 		const order = snap ? snap.includes.order : [];
 		const reached = new Set(order);
 		// A .tji nothing includes may be part of this plan; another .tjp file is another plan (reached
 		// through the chooser's "which plan?"), so it is not listed.
+		// Baselines have their own place (ADR-0026).
 		const rest = snap
-			? [...snap.files.keys()].filter((p) => !reached.has(p) && p.endsWith('.tji')).sort()
+			? [...snap.files.keys()]
+					.filter((p) => !reached.has(p) && p.endsWith('.tji') && !isBaselinesPath(p))
+					.sort()
 			: [];
 		const list = [...order, ...rest];
 		const same = list.length === this.files.length && list.every((p, i) => p === this.files[i]);

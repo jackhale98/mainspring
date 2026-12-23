@@ -4,17 +4,33 @@
  * runner puts the choice into every result it shows (`ScheduleRunner.show`), so the views need not ask
  * here; the switcher, the list of what moved and the edits do. A choice that is not in the plan (it was
  * undone, or another branch has it not) shows the plan's own scenario and is kept.
+ *
+ * Also what it is compared with, and the plan's baselines (ADR-0026).
  */
+import type { Text } from '@codemirror/state';
+import type { Baseline } from '../baselines/file';
+import { baselinesPath } from '../baselines/path';
+import type { Workspace } from '../workspace/workspace';
 import type { ScheduleRunner } from '../workspace/schedule-runner';
 import type { Target } from '../gantt/intents-scenario';
 import { shownScenario } from '../schedule/finish';
-import { scenarioEditStrings as S } from '../strings';
-import { activeScenarios, baselineOf, derivedScenario } from '../schedule/scenarios';
+import {
+	activeScenarios,
+	baselineOf,
+	baselineReference,
+	derivedScenario,
+	scenarioReference,
+	type Reference,
+} from '../schedule/scenarios';
 import type { AppState } from './app.svelte';
 import { browserStorage, readPref, writePref, type PrefStorage } from './storage';
 
-type Host = Pick<AppState, 'run' | 'index' | 'edits' | 'planKey' | 'fresh' | 'inspector'>;
+type Host = Pick<
+	AppState,
+	'run' | 'index' | 'edits' | 'planKey' | 'fresh' | 'inspector' | 'workspace'
+>;
 const key = (plan: string): string => `mainspring.scenario.${plan}`;
+const compareKey = (plan: string): string => `mainspring.compare.${plan}`;
 
 export class ScenarioState {
 	readonly #app: Host;
@@ -36,13 +52,39 @@ export class ScenarioState {
 		this.open = false;
 		this.#choice = (!this.#app.fresh && readPref(this.#storage, key(plan))) || null;
 		runner.show(this.#choice);
+		this.#compared = (!this.#app.fresh && readPref(this.#storage, compareKey(plan))) || null;
+		this.#text = null;
+		this.baselines = [];
 	}
 
 	readonly #result = $derived.by(() => this.#app.run?.lastGood?.result ?? null);
 	/** Every scenario with a schedule; one alone is not worth a word. */
 	readonly list = $derived.by(() => activeScenarios(this.#result));
 	readonly shown = $derived.by(() => (this.#result ? shownScenario(this.#result) : null));
-	readonly baseline = $derived.by(() => baselineOf(this.#result, this.shown));
+	/** The plan's baselines, in the order they were set. */
+	baselines = $state.raw<readonly Baseline[]>([]);
+	/** The text they were read from. */
+	#text: Text | null = null;
+	/** What was chosen to compare with: 'none', 'baseline:b1' or 'scenario:plan'. */
+	#compared = $state<string | null>(null);
+	/**
+	 * What the schedule on screen is compared with (ADR-0026 #7): what was chosen, while the plan has it and
+	 * it is not the one on screen itself; else the scenario above it; else the newest baseline.
+	 */
+	readonly reference = $derived.by((): Reference | null => {
+		const r = this.#result;
+		if (!r?.project || this.#compared === 'none') return null;
+		const [kind, id] = this.#compared?.split(':') ?? [];
+		const chosen = kind === 'baseline' ? this.baselines.find((b) => b.id === id) : undefined;
+		if (chosen) return baselineReference(r, chosen);
+		const other =
+			kind === 'scenario' && id !== this.shown && this.list.some((s) => s.id === id)
+				? (id ?? null)
+				: baselineOf(r, this.shown);
+		if (other !== null) return scenarioReference(r, other);
+		const last = this.baselines[this.baselines.length - 1];
+		return last ? baselineReference(r, last) : null;
+	});
 	/** The scenario edits are written for; null for the top one, whose values have no prefix. */
 	readonly writes = $derived.by((): string | null => {
 		const { index } = this.#app;
@@ -66,7 +108,8 @@ export class ScenarioState {
 			return at.parent === null ? null : { id, name: at.name ?? id };
 		};
 	}
-	get #top(): string {
+	/** The plan's own scenario; TaskJuggler calls one that is not declared `plan`. */
+	get top(): string {
 		return this.#app.index?.scenarios[0]?.id ?? 'plan';
 	}
 
@@ -80,32 +123,31 @@ export class ScenarioState {
 		writePref(this.#storage, key(this.#app.planKey), id);
 	}
 
-	/** What moved, or how to start: the plan's settings, at their row. */
-	show(): void {
-		if (this.baseline !== null) this.open = true;
-		else {
-			this.#app.inspector.settingsRow = 'set-baseline';
-			this.#app.inspector.projectOpen = true;
-		}
+	/** What is chosen to compare with; null for the choice by itself (`reference`). */
+	compare(choice: string): void {
+		this.#compared = choice;
+		writePref(this.#storage, compareKey(this.#app.planKey), choice);
 	}
 
-	/** Keeps the plan as it is as the baseline: what changes from now on goes into a scenario below it. */
-	async setBaseline(name: string, baseline: string): Promise<boolean> {
-		try {
-			// Registers the edit (tjp/edit/scenarios.ts); a chunk, as few plans ask for it.
-			await import('../tjp/edit/scenarios');
-		} catch {
-			return false;
-		}
-		const taken = new Set(this.#app.index?.scenarios.map((s) => s.id));
-		let id = 'actual';
-		for (let n = 2; taken.has(id); n++) id = `actual${n}`;
-		const o = await this.#app.edits?.dispatch(
-			{ type: 'addScenario', id, name, parent: this.#top, top: baseline },
-			{ label: { text: S.set, approx: false } },
-		);
-		if (o?.status !== 'applied') return false;
-		this.choose(id);
-		return true;
+	/** Baselines or scenarios, in the plan's settings. */
+	manage(row: 'set-baseline' | 'set-scenarios' = 'set-baseline'): void {
+		this.#app.inspector.settingsRow = row;
+		this.#app.inspector.projectOpen = true;
+	}
+
+	/** The plan's text changed: its baselines are read again, when their file did. The reader is a chunk. */
+	follow(ws: Workspace | null): void {
+		const snap = ws?.snapshot() ?? null;
+		const text = snap?.files.get(baselinesPath(snap.entry))?.text ?? null;
+		if (text === this.#text) return;
+		this.#text = text;
+		if (text === null) this.baselines = [];
+		else
+			void import('../baselines/file').then(
+				(m) => {
+					if (this.#text === text) this.baselines = m.parseBaselines(text.sliceString(0));
+				},
+				() => (this.#text = null),
+			);
 	}
 }

@@ -6,24 +6,17 @@
 const many = (n: number, one: string, more: string): string => `${n} ${n === 1 ? one : more}`;
 
 export const scenariosStrings = {
-	/** The names "Set baseline" gives the plan as it is and the scenario it adds. */
-	baseline: 'Baseline',
-	actual: 'Actual',
-	chip: 'Scenario:',
-	title: 'Scenario',
 	finishes: (day: string) => `Finish ${day}`,
 	noFinish: 'Not scheduled',
 	variance: (n: number) => (n === 0 ? 'No variance' : `Variance: ${many(n, 'task', 'tasks')}`),
 	/** The list. */
 	listOf: (shown: string, base: string) => `${shown} vs ${base}`,
 	none: 'No variance.',
-	atBaseline: 'This is the baseline. Switch scenario to see the variance.',
+	nothing: 'Nothing to compare with.',
+	new: 'New',
+	removed: 'Removed',
 	waiting: 'Scheduling…',
 	finish: 'Finish',
-	/** "+3 days", "−2 hours". */
-	shift: (n: number, unit: 'day' | 'hour', later: boolean) =>
-		`${later ? '+' : '−'}${many(n, unit, `${unit}s`)}`,
-	soon: (later: boolean) => `${later ? '+' : '−'}<1 hour`,
 	same: '0 days',
 	starts: (how: string) => `Start ${how}`,
 	onlyIn: (name: string) => `${name} only`,
@@ -35,16 +28,39 @@ export const scenariosStrings = {
 	chart: 'Show in Gantt',
 	details: 'Details',
 	more: (n: number) => `Show ${n} more`,
-	/** The plan's settings. */
-	about:
-		'Saves the current schedule as the baseline. Dates, effort and progress then change in Actual.',
-	note: 'New tasks, links and assignments also change the baseline.',
-	noteTracked: 'New tasks, links, assignments and recorded work also change the baseline.',
+	nobody: 'None',
+	baselines: 'Baselines',
+	scenarios: 'Scenarios',
+	/** The plan's settings: its baselines and scenarios. */
+	manage: { baseline: 'Baselines…', scenarios: 'Scenarios…' },
+	count: (n: number) => (n === 0 ? 'None' : String(n)),
+	name: 'Name',
+	setOn: (day: string) => `Set ${day}`,
+	under: (name: string) => `Based on ${name}`,
 	set: 'Set baseline',
-	/** The labels of the edits, for the toast and Undo. */
-	renamed: 'Rename scenario',
-	deleted: (name: string) => `Delete scenario ${name}`,
-	failed: 'The baseline could not be set.',
-	isSet: 'Set',
-	notSet: 'Not set',
+	add: 'Add scenario',
+	newOne: { baseline: 'New baseline', scenario: 'New scenario' },
+	newBaseline: (n: number) => `Baseline ${n}`,
+	newScenario: (n: number) => `Scenario ${n}`,
+	rename: 'Rename',
+	delete: 'Delete',
+	taken: 'This name is already used.',
+	wait: 'The plan is being scheduled. Try again in a moment.',
+	failed: 'This could not be saved.',
+	/** Why an edit was refused, by the edit API's reason. */
+	refused: {
+		'id-collision': 'This name is already used.',
+		inherited: 'Other scenarios are based on this one. Delete them first.',
+		'conflicting-attribute': 'The plan records its progress in this scenario.',
+		'inherits-bookings': 'The plan records its progress in this scenario.',
+		'unfixable-reference': 'A report in the plan uses this scenario.',
+		'unsafe-text': 'This name has characters TaskJuggler cannot take.',
+	},
+	/** The edits, in the toast and for Undo. */
+	edit: {
+		set: (name: string) => `Set baseline “${name}”`,
+		added: (name: string) => `Added scenario “${name}”`,
+		deleted: (name: string) => `Deleted “${name}”`,
+		renamed: (from: string, to: string) => `Renamed “${from}” to “${to}”`,
+	},
 };

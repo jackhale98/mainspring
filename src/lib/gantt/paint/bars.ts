@@ -295,7 +295,7 @@ function drawAvatar(f: PaintFrame, x: number, cy: number, name: string, colour: 
 /** Where `drawBeside` put the avatars: x of the first ring and of the end; NaN for none. */
 const span = { x0: NaN, x1: NaN };
 
-/** The label beside a bar: the name when it did not fit, then the avatars, from `x`. */
+/** The label beside a bar: the name when it did not fit, the avatars, then how far it moved, from `x`. */
 function drawBeside(f: PaintFrame, row: GanttRow, x: number, cy: number, withName: boolean): void {
 	const { ctx, theme } = f;
 	let at = x;
@@ -321,6 +321,12 @@ function drawBeside(f: PaintFrame, row: GanttRow, x: number, cy: number, withNam
 		ctx.fillText(more, at, cy + 0.5);
 		span.x1 = at + textWidth(ctx, more);
 		at = span.x1 + theme.labelGap;
+	}
+	if (row.baseline?.by) {
+		ctx.font = labelFont(theme);
+		ctx.fillStyle = theme.text;
+		ctx.fillText(row.baseline.by, at, cy + 0.5);
+		at += textWidth(ctx, row.baseline.by) + theme.labelGap;
 	}
 	if (row.expected !== null && row.complete !== null) {
 		ctx.font = labelFont(theme);

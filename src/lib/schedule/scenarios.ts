@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
- * Two scenarios of one result side by side (phase-5.md 5.5): which one the shown one is compared with, and
- * every task whose dates differ. It reads the engine's result; nothing here schedules.
+ * What the schedule on screen is compared with (phase-5.md 5.5, ADR-0026): another scenario of the same
+ * result, or a baseline (compare.ts has what differs). It reads the engine's result; nothing here schedules.
  */
+import type { Baseline } from '../baselines/file';
 import type { Minutes, ProjectInfo, ScenarioInfo, ScheduleResult } from '../../engine/protocol';
 import { shownScenario } from './finish';
 
@@ -10,10 +11,14 @@ export interface Dates {
 	readonly start: Minutes | null;
 	readonly end: Minutes | null;
 }
-export interface TaskDiff {
-	readonly task: string;
-	readonly a: Dates;
-	readonly b: Dates;
+/** What the shown scenario is compared with. */
+export interface Reference {
+	readonly kind: 'baseline' | 'scenario';
+	/** The baseline's id, or the scenario's. */
+	readonly id: string;
+	readonly name: string;
+	/** The dates of its tasks, by id, in its order. */
+	readonly tasks: ReadonlyMap<string, Dates & { readonly name: string }>;
 }
 
 export const activeScenarios = (r: ScheduleResult | null): readonly ScenarioInfo[] =>
@@ -39,12 +44,20 @@ export function datesIn(t: ScheduleResult['tasks'][number], scenario: string): D
 	return { start: s?.start ?? null, end: s?.end ?? null };
 }
 
-/** Every task, groups included, whose start or end is not the same minute; in the plan's order. */
-export function compareScenarios(r: ScheduleResult, a: string, b: string): readonly TaskDiff[] {
-	return r.tasks.flatMap((t) => {
-		const [x, y] = [datesIn(t, a), datesIn(t, b)];
-		return x.start === y.start && x.end === y.end ? [] : [{ task: t.id, a: x, b: y }];
-	});
+export function scenarioReference(r: ScheduleResult, id: string): Reference {
+	const tasks = new Map(r.tasks.map((t) => [t.id, { ...datesIn(t, id), name: t.name }]));
+	const name = r.project?.scenarios.find((s) => s.id === id)?.name ?? id;
+	return { kind: 'scenario', id, name, tasks };
+}
+
+/** A baseline with its times as this result counts them: minutes since the project's start. */
+export function baselineReference(r: ScheduleResult, b: Baseline): Reference {
+	const zero = Date.parse(r.project?.start ?? '') / 60_000;
+	const at = (m: number | null): Minutes | null => (m === null ? null : m - zero);
+	const tasks = new Map(
+		b.tasks.map((t) => [t.id, { start: at(t.start), end: at(t.end), name: t.name }]),
+	);
+	return { kind: 'baseline', id: b.id, name: b.name, tasks };
 }
 
 /**

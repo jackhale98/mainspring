@@ -37,14 +37,14 @@ function note(row: GanttRow, model: GanttModel): string | null {
 	return null;
 }
 
-/** Where the baseline has it: ". Baseline: Mar 3 to Mar 6", or '' when it is there. */
+/** Where what it is compared with has it: ". Approved: Mar 3 to Mar 6 (+3 days)", or '' when it is there. */
 function baseline(r: GanttRow, model: GanttModel): string {
 	const { calendar } = model;
 	if (!r.baseline || !calendar) return '';
-	const { start, end } = r.baseline;
+	const { start, end, by = null } = r.baseline;
 	const day = (at: number): string => formatMinutes(calendar, at, 'month-day');
 	const to = r.kind === 'milestone' ? null : day(Math.max(start, end - 1));
-	return `. ${strings.gantt.inBaseline(day(start), to)}`;
+	return `. ${strings.gantt.compared(model.baseline ?? '', day(start), to, by)}`;
 }
 
 /** The line for a row, with its note apart. */

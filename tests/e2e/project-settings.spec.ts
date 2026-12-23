@@ -51,9 +51,18 @@ test.describe('the project settings', () => {
 					.getByRole('heading', { level: 4 })
 					.allTextContents();
 			expect(await names(S.plan)).toEqual(
-				(['dates', 'now', 'baseline', 'hours', 'timezone', 'format', 'checks'] as const).map(
-					(k) => S.row[k],
-				),
+				(
+					[
+						'dates',
+						'now',
+						'baseline',
+						'scenarios',
+						'hours',
+						'timezone',
+						'format',
+						'checks',
+					] as const
+				).map((k) => S.row[k]),
 			);
 			const browser = await names(S.browser);
 			for (const k of [

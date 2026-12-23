@@ -20,6 +20,7 @@ export const SECTIONS = [
 	'set-dates',
 	'set-now',
 	'set-baseline',
+	'set-scenarios',
 	'set-hours',
 	'set-timezone',
 	'set-format',

@@ -63,8 +63,10 @@ import zlib from 'node:zlib';
  * people answer on, the sheet that asks and reviews, several edits as one); 400 of it is in a first load.
  * Raised from 905,000 to 915,000 (2026-12-23; phase-5.md decision 10): scenarios and the baseline measured 910,804
  * (edits per scenario, the switcher, the variance).
+ * Raised from 915,000 to 930,000 (2026-12-23; phase-5.md decision 10): named baselines and what-if scenarios measured
+ * 922,040 (their file, the edits that rename and delete a scenario, their lists in the settings).
  */
-export const TOTAL_CAP = 915_000;
+export const TOTAL_CAP = 930_000;
 /**
  * Raised from 360,000 and 470,000 by the user (2026-12-23): scenarios measured 363,219 and 476,463. The edits per
  * scenario and the scenario on screen are part of every edit and every view, so they are in the first load.

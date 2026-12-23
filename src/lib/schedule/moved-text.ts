@@ -4,26 +4,19 @@ import type { Minutes, ProjectInfo } from '../../engine/protocol';
 import { formatMinutes, dayOf, yearOf, type GanttCalendar } from '../gantt/ticks';
 import { scenariosStrings as S } from '../strings-scenarios';
 import { isoAt } from './finish';
-import type { TaskDiff } from './scenarios';
+import { shift } from './shift';
+import type { TaskDiff } from './compare';
 
-const DAY = 1440;
-
-/** "+3 days", "−2 hours"; null when it is the same minute. */
-export function shift(from: Minutes, to: Minutes): string | null {
-	const by = Math.abs(to - from);
-	if (by === 0) return null;
-	const later = to > from;
-	if (by >= DAY) return S.shift(Math.round(by / DAY), 'day', later);
-	if (by >= 60) return S.shift(Math.round(by / 60), 'hour', later);
-	return S.soon(later);
-}
-
-/** A task in one line: how far its end moved, else its start; `a` and `b` are the names of the scenarios. */
-export function movedBy(d: TaskDiff, a: string, b: string): string {
-	if (d.a.end === null || d.b.end === null || d.a.start === null || d.b.start === null)
-		return S.onlyIn(d.a.end === null ? b : a);
-	const end = shift(d.a.end, d.b.end);
-	return end ?? S.starts(shift(d.a.start, d.b.start) ?? '');
+/**
+ * A task in one line: how far its end moved, else its start; `a` and `b` name what is compared. One of them
+ * may not have the task: it was added or removed since.
+ */
+export function movedBy({ a: from, b: to }: TaskDiff, a: string, b: string): string {
+	if (!from) return S.new;
+	if (!to) return S.removed;
+	if (from.end === null || to.end === null || from.start === null || to.start === null)
+		return S.onlyIn(from.end === null ? b : a);
+	return shift(from.end, to.end) ?? S.starts(shift(from.start, to.start) ?? S.same);
 }
 
 /**

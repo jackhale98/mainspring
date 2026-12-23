@@ -40,7 +40,8 @@ import type { DependencySite, TaskId } from '../tjp/index';
 import type { ZoneOffsets } from '../tjp/values';
 import { expectedBeside } from '../tracking/expected';
 import { shownScenario } from '../schedule/finish';
-import { baselineOf } from '../schedule/scenarios';
+import { shift } from '../schedule/shift';
+import type { Reference } from '../schedule/scenarios';
 import type { FilterView } from './filter';
 import { rowInfoOf, type RowInfo } from './row-links';
 import { MIN_PER_DAY } from './scale';
@@ -113,8 +114,12 @@ export interface GanttRow {
 	readonly critical: boolean;
 	readonly floatMin: number | null;
 	readonly lateEnd: Minutes | null;
-	/** Its dates in the baseline (scenarios.ts `baselineOf`), where they are others than its own. */
-	readonly baseline: { readonly start: Minutes; readonly end: Minutes } | null;
+	/** Its dates in what the schedule is compared with, where they are others than its own; `by`: how far its end moved. */
+	readonly baseline: {
+		readonly start: Minutes;
+		readonly end: Minutes;
+		readonly by?: string | null;
+	} | null;
 	readonly textOnly: OutlineReason | null;
 	/** Shown only because a task under it matches the filter (filter.ts): drawn muted. */
 	readonly context: boolean;
@@ -153,7 +158,7 @@ export interface GanttModel {
 	/** The plan's status date (`now`) in minutes; null when unknown. It comes from the result. */
 	readonly statusMin: Minutes | null;
 	readonly scenario: string | null;
-	/** The scenario the shown one is compared with, null when the shown one is the baseline itself. */
+	/** The name of the baseline or scenario it is compared with. */
 	readonly baseline: string | null;
 	/** True when the schedule shown is not the newest outcome (errors): draw it dimmed. */
 	readonly dimmed: boolean;
@@ -172,6 +177,8 @@ export interface ModelInput {
 	dimmed: boolean;
 	links: readonly RawLink[];
 	analysis: GanttAnalysis | null;
+	/** What the schedule is compared with (scenarios.svelte.ts `reference`). */
+	reference?: Reference | null;
 	/** The filter's rows (`applyFilter`), or null to show the whole outline. */
 	filter?: FilterView | null;
 	zones?: ZoneOffsets;
@@ -218,19 +225,22 @@ function minutesAt(project: ProjectInfo, iso: string): Minutes {
 /** The extent to draw: the schedule with some air after it, inside the project frame. */
 function extentOf(
 	tasks: readonly TaskResult[],
-	scenarios: ReadonlyArray<string | null>,
+	scenario: string | null,
+	reference: Reference | null,
 	project: ProjectInfo | null,
 ): [Minutes, Minutes] {
 	let first = 0;
 	let last: Minutes | null = null;
-	for (const scenario of scenarios) {
-		if (scenario === null) continue;
-		for (const t of tasks) {
-			const s = t.scenarios[scenario];
-			if (!s?.scheduled || s.start === null || s.end === null) continue;
-			if (s.start < first) first = s.start;
-			if (last === null || s.end > last) last = s.end;
-		}
+	const take = (start: Minutes | null, end: Minutes | null): void => {
+		if (start === null || end === null) return;
+		if (start < first) first = start;
+		if (last === null || end > last) last = end;
+	};
+	for (const t of tasks) {
+		const s = scenario === null ? undefined : t.scenarios[scenario];
+		if (s?.scheduled) take(s.start, s.end);
+		const b = reference?.tasks.get(t.id);
+		if (b) take(b.start, b.end);
 	}
 	const frameEnd = project ? minutesAt(project, project.end) : null;
 	if (last === null) {
@@ -246,7 +256,7 @@ export function buildGanttModel(i: ModelInput): GanttModel {
 	const result = i.result;
 	const project = result?.project ?? null;
 	const scenario = result ? shownScenario(result) : null;
-	const baseline = baselineOf(result, scenario);
+	const reference = i.reference ?? null;
 	// An analysis of another result, or of another scenario, is not drawn over this one.
 	const analysis =
 		i.analysis &&
@@ -275,12 +285,9 @@ export function buildGanttModel(i: ModelInput): GanttModel {
 		const s = task && scenario !== null ? task.scenarios[scenario] : undefined;
 		const dated = !!s?.scheduled && s.start !== null && s.end !== null;
 		const id = n.id;
-		const b = task && baseline !== null ? task.scenarios[baseline] : undefined;
+		const b = task && reference?.tasks.get(task.id);
 		const moved =
-			!!b?.scheduled &&
-			b.start !== null &&
-			b.end !== null &&
-			(b.start !== s?.start || b.end !== s?.end);
+			!!b && b.start !== null && b.end !== null && (b.start !== s?.start || b.end !== s?.end);
 		return {
 			key: n.key,
 			id,
@@ -301,7 +308,13 @@ export function buildGanttModel(i: ModelInput): GanttModel {
 			critical: id !== null && !!analysis?.critical.has(id),
 			floatMin: id === null ? null : (analysis?.floatMin.get(id) ?? null),
 			lateEnd: id === null ? null : (analysis?.lateEnd.get(id) ?? null),
-			baseline: moved ? { start: b.start as Minutes, end: b.end as Minutes } : null,
+			baseline: moved
+				? {
+						start: b.start as Minutes,
+						end: b.end as Minutes,
+						by: dated ? shift(b.end as Minutes, s?.end as Minutes) : null,
+					}
+				: null,
 			textOnly: n.textOnly,
 			context: filter !== null && !filter.matched.has(n.key),
 		};
@@ -358,7 +371,7 @@ export function buildGanttModel(i: ModelInput): GanttModel {
 	}
 	const links = [...merged.values()];
 
-	const [originMin, endMin] = extentOf(result?.tasks ?? [], [scenario, baseline], project);
+	const [originMin, endMin] = extentOf(result?.tasks ?? [], scenario, reference, project);
 	const calendar: GanttCalendar | null = project
 		? {
 				startEpoch: Date.parse(project.start) / 1000,
@@ -375,7 +388,7 @@ export function buildGanttModel(i: ModelInput): GanttModel {
 		endMin,
 		statusMin: project ? minutesAt(project, project.now) : null,
 		scenario,
-		baseline,
+		baseline: reference?.name ?? null,
 		dimmed: i.dimmed,
 		revision: result?.revision ?? null,
 		scheduled: result !== null && scenario !== null,

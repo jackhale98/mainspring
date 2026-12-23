@@ -44,6 +44,7 @@
 	let { app, theme, layout, mode, onmode, updates }: Props = $props();
 
 	const phone = $derived(layout === 'phone');
+	const compared = $derived(app.scenarios.list.length + app.scenarios.baselines.length > 1);
 	/** The finish day; the time of day is in the status card. Null before the first good schedule. */
 	const finish = $derived(
 		app.status?.finish && app.run?.finish
@@ -52,9 +53,9 @@
 	);
 </script>
 
-<!-- Only a plan with more than one scenario has it. -->
+<!-- Only a plan with more than one scenario, or with a baseline, has it. -->
 {#snippet scenario()}
-	{#if app.scenarios.list.length > 1}
+	{#if compared}
 		<LazyMount
 			when
 			load={() => import('../scenarios/ScenarioChip.svelte')}
@@ -67,7 +68,7 @@
 	{#if phone}
 		<h1 class="sr-only">{strings.appName}</h1>
 		<div class="title"><PlanChip {app} title sheet /><HealthButton {app} /></div>
-		{#if app.scenarios.list.length > 1}
+		{#if compared}
 			<!-- The day belongs to the scenario on screen: its name takes the place of "Finish". -->
 			<div class="scenario">{@render scenario()}</div>
 		{:else}

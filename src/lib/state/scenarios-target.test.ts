@@ -4,6 +4,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ProjectInfo, ScenarioInfo } from '../../engine/protocol';
 import { harness, memoryStorage } from './edits-testing';
+import { addScenario } from './scenario-edits';
 import { ScenarioState } from './scenarios.svelte';
 
 const plan = (header: string): string =>
@@ -57,14 +58,14 @@ function world(text: string, chosen?: string) {
 		expect(o.status).toBe('applied');
 		return h.text();
 	};
-	return { h, s, effort };
+	return { h, s, app, effort };
 }
 
 describe('an edit before the schedule has the chosen scenario', () => {
-	it('goes to Actual right after the baseline is set', async () => {
+	it('goes to a new scenario right after it is added', async () => {
 		const w = world(plan(''));
 		await w.h.finish({ project: project([PLAN]) });
-		expect(await w.s.setBaseline('Actual', 'Baseline')).toBe(true);
+		expect(await addScenario({ ...w.app, scenarios: w.s } as never, 'Actual')).toBeNull();
 		expect(await w.effort()).toContain('  effort 2d\n  actual:effort 9d\n');
 		expect(w.h.edits.toasts.map((t) => t.text)).toContain('Size (Actual)');
 	});
