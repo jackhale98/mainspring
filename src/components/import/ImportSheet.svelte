@@ -42,10 +42,10 @@
 	const days = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 	const times = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 	/** The start and the finish, those that differ: as days, with the time when it is the same day. */
-	function moved({ was, now }: DateChange): { what: string; from: string; to: string }[] {
+	function moved({ was, now, differs }: DateChange): { what: string; from: string; to: string }[] {
 		if (!now) return [];
 		return (['start', 'end'] as const).flatMap((k) => {
-			if (was[k] === now[k]) return [];
+			if (!differs[k]) return [];
 			const [a, b] = [new Date(was[k] * 60_000), new Date(now[k] * 60_000)];
 			const f = days.format(a) === days.format(b) ? times : days;
 			return [{ what: k === 'start' ? S.start : S.finish, from: f.format(a), to: f.format(b) }];
