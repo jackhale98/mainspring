@@ -89,6 +89,22 @@
  *   and the head is a commit with this write's tree on this write's parents (`parents ?? [base]`),
  *   an earlier attempt whose answer was lost made it; the write answers `written` at the head, so
  *   the caller never sends it again under a merge.
+ *
+ * Contract notes (T33, OneDrive and Dropbox; ADR-0028, phase-5.md "Release 8"):
+ * - **`revision`** is the provider's own text: each plan file's id and version as listed. Opaque to
+ *   callers. Two listings of the same files have the same revision, whatever their order.
+ * - **`write`** lists first; a plan file that is not at `base`'s version, or is new or gone, is `moved`
+ *   with nothing written. Then one conditional write per file: new files, then changed includes, the
+ *   main file last. The first refusal ends it: `moved` (a version) or `failed` (anything else), with
+ *   the files before it written. `written` carries that first listing with the versions just written,
+ *   so a change someone else made meanwhile still shows in the next `head`.
+ * - **A write's answer can be lost.** The file may then be there, or arrive a moment later. The caller
+ *   knows its own text again by `SyncBase.sending`; the provider reports `failed` (`offline`).
+ * - **`read`** lists, downloads and lists again, and starts over when a version changed in between, at
+ *   most three times; then it is `failed` (`server`), never a mix of two saves.
+ * - **`head`** is one listing per folder that holds plan files. `rate-limited` carries the wait the
+ *   service asked for, and every call of the page waits for it.
+ * - `author` is null; `at` is the newest file's time. `commit` and `parents` are GitHub's alone.
  */
 import type { WorkspacePath } from '../workspace/paths';
 import { hasIncludeSuffix, isProjectFile } from '../workspace/paths';
@@ -130,12 +146,38 @@ export type Location =
 			readonly repo: string;
 			readonly branch: string;
 			readonly dir: string;
+	  }
+	/**
+	 * A folder in OneDrive or SharePoint (ADR-0028). `account` is the signed-in account's key
+	 * (store-types.ts `CloudCredential.account`); `drive` and `folder` are Microsoft's ids, so the
+	 * folder may be renamed or moved; `name` is the folder's name when it was picked, for display.
+	 */
+	| {
+			readonly kind: 'onedrive';
+			readonly account: string;
+			readonly drive: string;
+			readonly folder: string;
+			readonly name: string;
+			/** Saves by itself, unless the person turned that off: on when absent (ADR-0028 #6). */
+			readonly autoSave?: boolean;
+	  }
+	/** A folder in Dropbox (ADR-0028); `folder` is Dropbox's id (`id:…`), '' for the root. */
+	| {
+			readonly kind: 'dropbox';
+			readonly account: string;
+			readonly folder: string;
+			readonly name: string;
+			readonly autoSave?: boolean;
 	  };
 
 export type FolderLocation = Extract<Location, { kind: 'folder' }>;
 export type GitHubLocation = Extract<Location, { kind: 'github' }>;
+export type OneDriveLocation = Extract<Location, { kind: 'onedrive' }>;
+export type DropboxLocation = Extract<Location, { kind: 'dropbox' }>;
+/** The services that keep files, not commits (ADR-0028): one behaviour for both. */
+export type CloudLocation = OneDriveLocation | DropboxLocation;
 /** The locations a provider serves; a browser-only plan has none (the local store keeps it). */
-export type ProviderLocation = FolderLocation | GitHubLocation;
+export type ProviderLocation = FolderLocation | GitHubLocation | CloudLocation;
 
 /** A location's plan files at one revision (6.1). */
 export interface RemoteSnapshot {
@@ -259,9 +301,9 @@ export type Access =
 	| 'granted'
 	/** folder: permission must be asked again, inside a user gesture ("Reconnect", 7.2). */
 	| 'prompt'
-	/** github: no credential for `loc.account`, or one that cannot be refreshed. */
+	/** github, onedrive, dropbox: no credential for `loc.account`, or one that cannot be refreshed. */
 	| 'signed-out'
-	/** folder: the user refused. github: the account has no access to the repository. */
+	/** folder: the user refused. The others: the account may not use this place. */
 	| 'denied';
 
 /**

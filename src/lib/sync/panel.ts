@@ -13,8 +13,10 @@ import type { PendingWrite } from '../storage/store-types';
 import type { Access, Location, StorageErrorKind } from '../storage/types';
 import { canSaveTo, canSaveToGitHub, type Capabilities } from '../state/plan-chooser';
 import { strings } from '../strings';
+import { cloudStrings } from '../strings-cloud';
 import { syncStrings } from '../strings-sync';
 import type { Shown } from './shown';
+import { savesItself } from './traits';
 import type { SyncOutcome } from './types';
 
 const T = syncStrings.state;
@@ -48,13 +50,16 @@ export function locationLine(loc: Location): string {
 			return L.folder(loc.name);
 		case 'github':
 			return L.github(loc.owner, loc.repo, loc.branch, loc.dir);
+		case 'onedrive':
+		case 'dropbox':
+			return cloudStrings.location(cloudStrings.service[loc.kind], loc.name);
 	}
 }
 
 /**
  * How the plan reaches its place (the Saving row): a folder when the person presses Save or, with
  * "Save to the folder automatically" on (18.6, the location's `autoSave`), a moment after each
- * change; GitHub when the person commits. Null for a plan only in this browser, which keeps itself.
+ * change; GitHub when the person commits; the cloud by itself (ADR-0028 #6). Null for a plan only in this browser, which keeps itself.
  */
 export function savingLine(loc: Location): string | null {
 	switch (loc.kind) {
@@ -66,6 +71,9 @@ export function savingLine(loc: Location): string | null {
 				: syncStrings.savingHow.folder;
 		case 'github':
 			return syncStrings.savingHow.github;
+		case 'onedrive':
+		case 'dropbox':
+			return savesItself(loc) ? cloudStrings.saving.auto : cloudStrings.saving.manual;
 	}
 }
 

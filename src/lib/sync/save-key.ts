@@ -10,6 +10,7 @@
  * are the status control's to show. The caller has already stopped the browser's own Save.
  */
 import type { AppState } from '../state/app.svelte';
+import type { Location } from '../storage/types';
 import { syncStrings } from '../strings-sync';
 import { resultNote } from './panel';
 import { locationOf, statusOf, type Shown } from './shown';
@@ -18,11 +19,7 @@ import type { SyncOutcome } from './types';
 export type SaveKeyPlan = 'ignore' | 'panel' | 'save' | 'commit';
 
 /** What the key does in `s` at `place` (module comment). */
-export function planFor(
-	s: Shown,
-	place: 'browser' | 'folder' | 'github',
-	hasController: boolean,
-): SaveKeyPlan {
+export function planFor(s: Shown, place: Location['kind'], hasController: boolean): SaveKeyPlan {
 	if (place === 'browser' || !hasController) return 'panel';
 	switch (s.kind) {
 		case 'working':

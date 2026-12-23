@@ -12,6 +12,7 @@ import {
 	StorageFailure,
 	storageError,
 	type Access,
+	type CloudLocation,
 	type FolderLocation,
 	type GitHubLocation,
 	type Location,
@@ -118,9 +119,13 @@ describe('plan files and ids', () => {
 });
 
 describe('locations and providers (6.1)', () => {
-	it('has the three locations, with providers for folders and GitHub only', () => {
-		expectTypeOf<Location['kind']>().toEqualTypeOf<'browser' | 'folder' | 'github'>();
-		expectTypeOf<ProviderLocation>().toEqualTypeOf<FolderLocation | GitHubLocation>();
+	it('has the five locations, with providers for all but the browser', () => {
+		expectTypeOf<Location['kind']>().toEqualTypeOf<
+			'browser' | 'folder' | 'github' | 'onedrive' | 'dropbox'
+		>();
+		expectTypeOf<ProviderLocation>().toEqualTypeOf<
+			FolderLocation | GitHubLocation | CloudLocation
+		>();
 		expectTypeOf<FolderLocation>().toEqualTypeOf<{
 			readonly kind: 'folder';
 			readonly handle: string;

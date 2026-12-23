@@ -9,11 +9,13 @@ import type { GitHubAsk } from '../state/github-ask';
 import type { PrefStorage } from '../state/storage';
 import type { StoredSync } from '../state/plan-keeper';
 import type { LocalStore } from '../storage/store-types';
-import type {
-	ProviderLocation,
-	StorageProvider,
-	WorkspaceId,
-	WorkspacePath,
+import {
+	StorageFailure,
+	storageError,
+	type ProviderLocation,
+	type StorageProvider,
+	type WorkspaceId,
+	type WorkspacePath,
 } from '../storage/types';
 import type { ZoneOffsets } from '../tjp/values';
 import type { ScheduleRunner } from '../workspace/run-types';
@@ -47,6 +49,9 @@ export async function providerOf(
 		const m = await import('../storage/github/github-shared');
 		return m.githubClient().provider as StorageProvider<ProviderLocation>;
 	}
+	// OneDrive and Dropbox get theirs in T36 and T37; until then no plan can be there.
+	if (loc.kind !== 'folder')
+		throw new StorageFailure(storageError('unsupported', `no provider: ${loc.kind}`));
 	const m = await import('../storage/folder-shared');
 	return m.folderProvider() as StorageProvider<ProviderLocation>;
 }

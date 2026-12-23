@@ -314,7 +314,10 @@ Done when:
 
 - **One behaviour for both services.** Two locations and two providers behind the interface that exists. What differs from GitHub and a folder is a small table of traits in place of the `github` boolean in `sync/core.ts`.
 - **The base of the merge** is the text this device last read from or wrote to the service: `SyncBase.files`, with each file's version in `SyncBase.revision`, in this browser's IndexedDB. It is never at the service. So a save by an editor without the app is simply "theirs", and the base stays right.
-- **`sending`.** Files are written one by one, with no transaction. Before the first upload the texts to be sent are stored. At the next read, a file whose text equals its `sending` text takes that text as its base. This closes a gap the folder path has: a save that landed unnoticed, then more typing, looks like a conflict with oneself.
+- **`sending`.** Files are written one by one, with no transaction, and an answer can be lost. Before the first upload the app stores a
+  fingerprint (SHA-256) of each text it sends, and keeps those of every attempt until a write is answered. At the next read, a file whose text
+  has such a fingerprint is ours and becomes the base. This closes a gap the folder path has: a save that landed unnoticed, then more
+  typing, looks like a conflict with oneself. One attempt is not enough: an upload that was given up can arrive after the next one began.
 - **Reading.** List, download, list again; if a version changed in between, read again, up to three times. So half of someone's save is rarely taken in; if it is, the next check brings the rest.
 - **Writing.** List; if anything differs from the base, merge first. Then one conditional write per file: new files, changed includes, the main file last. The first refusal stops it, and the app reads, merges and goes on (up to four rounds, as for a folder). The new revision is that first list with the versions just written, so another person's change in between still shows at the next check.
 - **When it checks:** on opening, on coming back to the page, when online again, before each save, and every 30 seconds while the page is visible and in use (every 2 minutes after 5 minutes without input), a little spread so that devices do not move in step. Never when hidden.
@@ -324,16 +327,16 @@ Done when:
 - **Copies.** The desktop clients can leave a ["conflicted copy"](https://help.dropbox.com/organize/conflicted-copy). A new `.tjp` or `.tji` that no file includes is reported once ("Another copy is in this folder"), with Open for a `.tjp`. It is never merged by itself.
 - **Large folders.** The walk stops at the limits of `PLAN_LIMITS`, and at 50 folders, and asks for a narrower folder. Later checks list only the folders that hold the plan's files.
 
-#### Interfaces (T33, merged before the rest)
+#### Interfaces (T33, merged on 2026-12-23; the comments in the code are the contract)
 
 ```ts
 // src/lib/storage/types.ts: two more kinds of Location and ProviderLocation
-| { kind: 'onedrive'; account: string; drive: string; folder: string; name: string }  // ids, and the name to show
-| { kind: 'dropbox'; account: string; folder: string; name: string }
+| { kind: 'onedrive'; account: string; drive: string; folder: string; name: string; autoSave?: boolean }  // ids, and the name to show
+| { kind: 'dropbox'; account: string; folder: string; name: string; autoSave?: boolean }
 // WriteResult 'moved': for these two some files may already be written (the comment says none)
 
 // src/lib/storage/store-types.ts
-interface SyncBase { /* as now */ readonly sending?: ReadonlyMap<WorkspacePath, string> | null }
+interface SyncBase { /* as now */ readonly sending?: ReadonlyMap<WorkspacePath, readonly string[]> | null }  // fingerprints
 interface CloudCredential {              // in the `credentials` store beside GitHub's; no database upgrade
   readonly account: string;              // 'ms:…' or 'dbx:…'
   readonly kind: 'microsoft' | 'dropbox';

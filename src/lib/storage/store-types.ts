@@ -151,7 +151,18 @@ export interface SyncBase extends DecodedFiles {
 	readonly summary: ScheduleSummary | null;
 	/** A merge taken in and not written yet (T7, contract notes); absent or null when none. */
 	readonly merge?: StoredMerge | null;
+	/**
+	 * OneDrive and Dropbox only (ADR-0028 #4): the SHA-256 (hex) of each text a write sent and whose
+	 * answer is not known, oldest first, at most `MAX_SENDING` for a file. Set before the first byte goes
+	 * out, and dropped once a write of this plan is `written`. A file that is read back with such a text
+	 * is ours: that text becomes its base. Every attempt is kept, not the last alone, because an upload
+	 * that was given up can still arrive after the next one began.
+	 */
+	readonly sending?: ReadonlyMap<WorkspacePath, readonly string[]> | null;
 }
+
+/** Attempts of one file that `SyncBase.sending` remembers; the oldest go first. */
+export const MAX_SENDING = 20;
 
 /**
  * A merge applied to the workspace whose text is not written yet (sync/types.ts, "History" and
@@ -343,6 +354,24 @@ export interface GitHubCredential {
 	readonly refreshExpiresAt: number | null;
 	/** The permissions GitHub reports (`{ contents: 'write', metadata: 'read' }`), when known. */
 	readonly permissions: Readonly<Record<string, string>> | null;
+}
+
+/**
+ * One Microsoft or Dropbox sign-in (ADR-0028), in the same `credentials` object store under a key that
+ * no GitHub account has. A token goes only to its own service (cloud/net.ts), as GitHub's does.
+ */
+export interface CloudCredential {
+	/** `ms:` or `dbx:` and the service's id of the account. */
+	readonly account: string;
+	readonly kind: 'microsoft' | 'dropbox';
+	readonly access: string;
+	/** ms since the epoch. */
+	readonly expiresAt: number;
+	/** Null when the service gave none: the sign-in then ends with the token. */
+	readonly refresh: string | null;
+	readonly scopes: readonly string[];
+	/** The account's name or address as the service says it, for display. */
+	readonly name: string;
 }
 
 /** A credential without its secrets: what Settings and the sign-in views see. */

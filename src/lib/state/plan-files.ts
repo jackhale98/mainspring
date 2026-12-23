@@ -339,6 +339,9 @@ export async function saveTo(h: PlanFilesHost, target: Location): Promise<SyncOu
 	if (target.kind === 'browser') return { kind: 'browser-only' };
 	if (target.kind === 'github')
 		return (await import('./plan-files-github')).saveToGitHub(h, target);
+	// OneDrive and Dropbox get theirs in T38.
+	if (target.kind !== 'folder')
+		return failed(storageError('unsupported', `save-to: ${target.kind}`));
 	const asked = h.open();
 	if (!asked) return { kind: 'cancelled' };
 	if (asked.readOnly) return failed(storageError('not-owner', 'save-to: read-only'));
