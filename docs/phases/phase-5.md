@@ -176,6 +176,28 @@ Done when:
 Done when: each control writes a minimal patch that native `tj3` accepts, has a fidelity family, and has a golden plan
 that matches native output.
 
+How the controls look (T18). Each is a row of the details as they are now, with an editor under it; the names are the usual
+ones of project management, and what is not set takes no room on a phone (it is in "Add a setting").
+
+- **A person on a task.** The chip's name opens their options under the chips: Alternatives (names, added from a list), Choose by
+  (Least allocated, Least loaded, Most loaded, In this order, Random; only with an alternative), Same person throughout
+  (`persistent`), Required (`mandatory`). The chip says "or Ben" when there is an alternative.
+- **Link type.** A select in the link's options and in its own details: Finish to start, Start to start, Finish to finish.
+  Start to finish is shown and cannot be chosen: TaskJuggler has none. After a change the schedule is awaited; when the engine
+  reports an error for it, the message has Undo.
+- **Limits.** One row for a task and for a person: Per day, Per week, Per month, In total (a task only), each an amount of
+  hours or empty. Limits from a group say where from; the first own one keeps the others (the edit does it). A minimum in the
+  text is shown and left to the text: TaskJuggler does not enforce it. For a group the row says that it holds for each member.
+- **Shifts.** A row of a person: the shifts they are on with their dates, Add (shift, first and last day) and remove; New shift
+  asks for a name and hours, with the editor of working hours.
+- **Limits in the Workload.** A cell of someone with a limit shows it: the cell details say "Limit 20 h", the capacity that Full and
+  Over are measured by stays the working time. A thin line in the cell at the limit when it is under the working time.
+- **Custom fields.** The attributes that the plan's `extend` declares for tasks or people are rows with a field of their kind (text,
+  number, date, link, a list of values), with the plan's own names. The app's own Issue and GitHub fields stay as they are.
+- **Placeholders.** A person can be marked "Placeholder" (the flag `placeholder`, declared on first use). Their initials are drawn as a
+  dashed outline everywhere. "Replace with…" in their details puts someone else on every task they are on, as one edit
+  and one Undo; the placeholder stays in the plan.
+
 ### Release 7: Import from Microsoft Project (ADR-0027)
 
 Added on 2026-12-23 at the user's request, after release 6 and before OneDrive and Dropbox.
