@@ -84,8 +84,8 @@ describe('Gantt actions on the manipulation fixture', () => {
 					expect(index.tasks.has(i.task)).toBe(true);
 				}
 			}),
-			// At least 600: a reorder is valid about one time in seven, and every kind must reach an edit.
-			{ numRuns: Math.max(RUNS, 600), ...SEED },
+			// At least 1500: a reorder is valid about one time in seven, and every kind must reach an edit.
+			{ numRuns: Math.max(RUNS, 1500), ...SEED },
 		);
 		// The generator reaches edits of every kind, not only refusals.
 		for (const t of ['resize', 'move', 'link', 'reorder', 'assign', 'progress', 'add', 'delete']) {

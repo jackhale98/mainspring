@@ -99,6 +99,20 @@ export const anyIntent: fc.Arbitrary<EditIntent> = fc.oneof(
 	}),
 	fc.record({ type: fc.constant('assignShift' as const), ...days }),
 	fc.record({ type: fc.constant('removeShift' as const), ...days }),
+	// One that SHIFTS has: any days at all are seldom those of a shift.
+	fc
+		.tuple(
+			fc.constantFrom('team', 'ana', 'cy'),
+			fc.constantFrom(
+				['early', '2026-01-05', '+1w'] as const,
+				['late', '2026-01-07', '2026-01-09'] as const,
+				['early', '2026-01-12', '+3d'] as const,
+			),
+		)
+		.map(([resource, [shift, start, end]]) => ({
+			type: 'removeShift' as const,
+			...{ resource, shift, start, end },
+		})),
 	fc
 		.record({
 			link: fc.constantFrom(
@@ -159,9 +173,21 @@ export const anyTeamPlan: fc.Arbitrary<Record<string, string>> = fc
 export const anySwap = fc
 	.uniqueArray(person, { minLength: 2, maxLength: 2 })
 	.map(([from = '', to = '']) => ({ type: 'replacePerson' as const, from, to }));
-export const anyFlag = fc.record({
-	type: fc.constant('setResourceFlag' as const),
-	resource: person,
-	flag: fc.constantFrom('ph', 'old', 'odd'),
-	on: fc.boolean(),
-});
+export const anyFlag = fc.oneof(
+	{
+		weight: 3,
+		arbitrary: fc.record({
+			type: fc.constant('setResourceFlag' as const),
+			resource: person,
+			flag: fc.constantFrom('ph', 'old', 'odd'),
+			on: fc.boolean(),
+		}),
+	},
+	// Only the team has flags to take off.
+	fc.record({
+		type: fc.constant('setResourceFlag' as const),
+		resource: fc.constant('team'),
+		flag: fc.constantFrom('ph', 'old'),
+		on: fc.constant(false),
+	}),
+);
