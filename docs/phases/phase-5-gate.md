@@ -14,7 +14,7 @@ One gate at the end of the phase; each release goes live by itself. Each release
 | 5b. Named baselines and what-if | Live since 2026-12-23 (`25a3f85`, CI green: 44 passed, 1 skipped); evidence below |
 | 5c. Desktop sizes, People and Workload | Live since 2026-12-23: step 1 (`dc4b837`) and step 2 (`4c6e074`), CI green each time: 44 passed, 1 skipped; evidence below |
 | 6. Depth | Live since 2026-12-23 (`3602ac5`, CI green: 44 passed, 1 skipped); evidence below |
-| 7. Import from Microsoft Project | Done and reviewed, waiting for CI; evidence below |
+| 7. Import from Microsoft Project | Live since 2026-12-23 (`1a73772`, CI green: 44 passed, 1 skipped); evidence below |
 
 ## Release 1: Board and My work (ADR-0022)
 
