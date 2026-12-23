@@ -62,6 +62,7 @@ const left = {
 	],
 	rates: ['Further rates', 'Only the standard rate is taken over.'],
 	cost: ['Fixed costs', 'Not in the plan.'],
+	'assignment-notes': ['Notes on assignments', 'Not in the plan.'],
 	'person-notes': ['Notes on people', 'Not in the plan.'],
 	'person-group': ['Groups of people', 'Not in the plan.'],
 	'project-notes': ["The project's notes", 'Not in the plan.'],

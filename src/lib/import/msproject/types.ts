@@ -140,6 +140,7 @@ export interface MspAssignment {
 	/** Its work is not spread evenly (`WorkContour`). */
 	readonly contour: boolean;
 	readonly delay: boolean;
+	readonly notes: boolean;
 	/** Times without work between times with work, that the file says itself. */
 	readonly gaps: readonly (readonly [from: Wall, to: Wall])[];
 	readonly fields: readonly number[];
@@ -230,6 +231,7 @@ export type NoteKind =
 	| 'overtime'
 	| 'contour'
 	| 'assignment-delay'
+	| 'assignment-notes'
 	| 'person-never-works'
 	// Calendars
 	| 'no-working-time'

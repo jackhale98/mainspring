@@ -99,7 +99,14 @@ function isUnused(t: MspTask, size: Size, work: Work | undefined, usual: WorkCal
 	const days = size.kind === 'duration' ? (time / DAY) * usual.perDay : time;
 	// Without people it is one of them, whoever that will be.
 	const rate = work ? work.crew.reduce((sum, c) => sum + rateOf(c), 0) : 1;
-	return Math.abs(days * rate - said) > said * 0.05;
+	const isIt = (minutes: number): boolean => Math.abs(minutes - said) <= said * 0.05;
+	if (isIt(days * rate)) return false;
+	// Someone with shorter days or time off does less in it.
+	const { start, finish } = t;
+	if (!work || start === null || finish === null) return true;
+	return !isIt(
+		work.crew.reduce((sum, c) => sum + rateOf(c) * c.person.calendar.between(start, finish), 0),
+	);
 }
 
 export function sizesOf(

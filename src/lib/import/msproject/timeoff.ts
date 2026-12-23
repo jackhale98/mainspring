@@ -10,7 +10,7 @@
  */
 import { slugId } from '../../tjp/values/ids';
 import { sameHours, type WorkCalendar } from './calendar';
-import { holidayWork, leavesOf, type Off } from './leaves';
+import { daysOff, holidayWork, leavesOf, type Off } from './leaves';
 import { Ids, type Person } from './model';
 import type { Notes } from './notes';
 import type { Hours } from './types';
@@ -39,7 +39,8 @@ export function timeOff(
 	to: number,
 	notes: Notes,
 ): TimeOff {
-	const holidays = leavesOf(usual, null, from, to, notes);
+	const holidays = leavesOf(usual, null, () => false, from, to, notes);
+	const isHoliday = daysOff(holidays);
 	const worksThen = holidayWork(holidays);
 
 	/** A calendar and those it stands on, as far as the project's. */
@@ -62,15 +63,16 @@ export function timeOff(
 				}),
 			);
 	const ids = new Ids((name) => slugId(name));
-	const shifts = new Map<WorkCalendar, Shift>();
-	const shiftOf = (c: WorkCalendar): Shift => {
-		const name = c.name;
-		const made = shifts.get(c) ?? {
-			id: ids.take(name),
-			name,
-			week: c.week,
-			leaves: leavesOf(c, usual, from, to, notes),
-		};
+	interface Shared extends Shift {
+		readonly isOff: (day: number) => boolean;
+	}
+	const shifts = new Map<WorkCalendar, Shared>();
+	const shiftOf = (c: WorkCalendar): Shared => {
+		const known = shifts.get(c);
+		if (known) return known;
+		const leaves = leavesOf(c, usual, isHoliday, from, to, notes);
+		const isOff = daysOff(holidays, leaves);
+		const made = { id: ids.take(c.name), name: c.name, week: c.week, leaves, isOff };
 		shifts.set(c, made);
 		return made;
 	};
@@ -87,9 +89,11 @@ export function timeOff(
 			const n = users.get(b) ?? 0;
 			return n > 1 && n * b.exceptions.length > MANY && isMore(c, b);
 		});
+		const shift = base ? shiftOf(base) : null;
+		const isOff = shift?.isOff ?? isHoliday;
 		return {
-			shift: base ? shiftOf(base) : null,
-			leaves: c === usual || c === base ? [] : leavesOf(c, base ?? usual, from, to, notes),
+			shift,
+			leaves: c === usual || c === base ? [] : leavesOf(c, base ?? usual, isOff, from, to, notes),
 			then: worksThen(c),
 		};
 	};

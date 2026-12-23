@@ -22,21 +22,26 @@ const MAX_CHANGED = 62;
 /** Days looked at for people who work on a holiday, in all. */
 const MAX_CHECKS = 500_000;
 
-/** The exceptions of a calendar and its bases down to `stop`; a nearer one hides those below it. */
-function exceptionsOf(calendar: WorkCalendar, stop: WorkCalendar | null): MspException[] {
-	let out: MspException[] = [];
-	for (let c: WorkCalendar | null = calendar; c && c !== stop; c = c.base) {
-		const next: MspException[] = [];
+/** An exception; `shared`: it is one of the calendar for all, or of one that this stands on. */
+type Exception = MspException & { readonly shared: boolean };
+
+/** The exceptions of a calendar and its bases; a nearer one hides those below it. */
+function exceptionsOf(calendar: WorkCalendar, all: WorkCalendar | null): Exception[] {
+	let out: Exception[] = [];
+	let shared = false;
+	for (let c: WorkCalendar | null = calendar; c; c = c.base) {
+		shared ||= c === all;
+		const next: Exception[] = [];
 		let i = 0;
 		for (const e of c.exceptions) {
 			let from = e.from;
 			while (i < out.length && (out[i]?.to ?? 0) < from) i++;
 			for (let k = i; k < out.length && (out[k]?.from ?? 0) <= e.to; k++) {
-				const near = out[k] as MspException;
-				if (near.from > from) next.push({ ...e, from, to: near.from - 1 });
+				const near = out[k] as Exception;
+				if (near.from > from) next.push({ ...e, from, to: near.from - 1, shared });
 				from = near.to + 1;
 			}
-			if (from <= e.to) next.push({ ...e, from });
+			if (from <= e.to) next.push({ ...e, from, shared });
 		}
 		out = [...out, ...next].sort((a, b) => a.from - b.from);
 	}
@@ -46,10 +51,34 @@ function exceptionsOf(calendar: WorkCalendar, stop: WorkCalendar | null): MspExc
 export const labelOf = (calendar: string, exception: string): string =>
 	[clean(calendar), clean(exception)].filter((s) => s !== '').join(': ');
 
-/** The days `first` to `last`, of `calendar`; not those that are off for `all` already. */
+/** Whether a day is off in one of the lists, all of it. */
+export function daysOff(...lists: (readonly Off[])[]): (day: number) => boolean {
+	const spans: [from: Wall, to: Wall][] = [];
+	for (const { from, to } of lists.flat().sort((a, b) => a.from - b.from)) {
+		const prev = spans[spans.length - 1];
+		if (prev && from <= prev[1]) prev[1] = Math.max(prev[1], to);
+		else spans.push([from, to]);
+	}
+	return (day) => {
+		let [lo, hi] = [0, spans.length];
+		while (lo < hi) {
+			const mid = (lo + hi) >> 1;
+			if ((spans[mid]?.[1] ?? 0) < (day + 1) * DAY) lo = mid + 1;
+			else hi = mid;
+		}
+		return (spans[lo]?.[0] ?? Infinity) <= day * DAY;
+	};
+}
+
+/**
+ * The days `first` to `last`, of `calendar`; not those that the plan has off for `all` already (`isOff`).
+ * A holiday on a Saturday is not in the plan for all when the project has no work then, but it is for
+ * someone who works on Saturdays.
+ */
 export function leavesOf(
 	calendar: WorkCalendar,
 	all: WorkCalendar | null,
+	isOff: (day: number) => boolean,
 	first: number,
 	last: number,
 	notes: Notes,
@@ -60,10 +89,10 @@ export function leavesOf(
 		if (prev && prev.name === name && prev.to === from) out[out.length - 1] = { ...prev, to };
 		else out.push({ name, from, to });
 	};
-	const isOff = (day: number): boolean => !!all?.exceptionOn(day) && all.hoursOn(day).length === 0;
 	for (const e of exceptionsOf(calendar, all)) {
 		const [from, to] = [Math.max(first, e.from), Math.min(last, e.to)];
-		if (from > to) continue;
+		// What the plan has of them for all is whole, and other hours hold for all.
+		if (from > to || (e.shared && (e.hours.length > 0 || isOff(from)))) continue;
 		const name = clean(e.name);
 		const usual = (day: number) => calendar.week[weekdayOf(day)] ?? [];
 		if (e.hours.length === 0) {

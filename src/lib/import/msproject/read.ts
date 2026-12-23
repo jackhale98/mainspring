@@ -296,6 +296,7 @@ export function readProject(bytes: Uint8Array): ReadResult {
 				// 0 is flat, and 8 is spread by hand, which Project writes for any it did not spread itself.
 				contour: contour > 0 && contour < 8,
 				delay: (f.number('Delay') ?? 0) !== 0 || (f.number('LevelingDelay') ?? 0) !== 0,
+				notes: f.text('Notes').trim() !== '',
 				gaps,
 				fields: fieldIds(f),
 			});

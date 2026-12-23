@@ -275,6 +275,34 @@ describe.skipIf(NO_ENGINE)('working time', () => {
 		expect(x.plan).toContain('timingresolution 30min');
 	});
 
+	it('has a holiday on a Saturday for those who work on Saturdays', async () => {
+		const six = [weekDay(1), ...SHIFT, weekDay(7, ['08:00', '12:00'], ['13:00', '17:00'])];
+		const holiday = exception(at(7), at(7), off);
+		/** 17:00 on a day of March, in minutes since the project's start on the 2nd. */
+		const end = (day: number): number => ((day - 2) * 24 + 17) * 60;
+		const file = (more: Xml): string =>
+			xml([task('Six days', long(48)), task('Office', long(48))], {
+				head: [['CalendarUID', 1]],
+				calendars: [[...office, holiday], calendar(2, 'Six', six, more)],
+				people: [person(1, [['CalendarUID', 2]]), person(2, [['CalendarUID', 1]])],
+				uses: [1, 2].map((n) =>
+					uses(n, n).map(([k, v]) => [k, k === 'Work' ? 'PT48H0M0S' : v] as const),
+				),
+			});
+		// Theirs stands on the project's, or has the day itself.
+		for (const more of [[['BaseCalendarUID', 1]] satisfies Xml, [holiday] satisfies Xml]) {
+			const x = await run(file(more), 'UTC');
+			expect(x.plan.split('2026-03-07').length - 1).toBe(1);
+			expect(x.plan).toContain('leaves annual "Change" 2026-03-07');
+			expect(x.r.tasks.map((t) => t.scenarios['plan']?.end)).toEqual([end(9), end(9)]);
+			expect(x.notes).toEqual({});
+		}
+		// Who works then in the file does so here, and that is no news.
+		const works = await run(file([]), 'UTC');
+		expect(works.plan).not.toContain('2026-03-07');
+		expect(works.r.tasks[0]?.scenarios['plan']?.end).toBe(end(7));
+	});
+
 	it('shares a calendar of many days off, with hours and own leave as they were', async () => {
 		const day = (n: number): string => new Date(Date.UTC(2026, 2, 3 + 2 * n)).toISOString();
 		const many = Array.from({ length: 100 }, (_, n) =>

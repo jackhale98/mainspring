@@ -138,6 +138,7 @@ export function workOf(
 				notes.add('material-use', `${name}: ${who}`);
 				continue;
 			}
+			if (a.notes) notes.add('assignment-notes', `${name}: ${who.name}`);
 			if (isGroup(item)) {
 				notes.add('group-people', `${name}: ${who.name}`);
 				continue;

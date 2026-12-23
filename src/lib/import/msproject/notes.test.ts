@@ -3,7 +3,21 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_NAMES } from './notes';
 import { importText, notesOf, planOf } from './testing/fixtures';
-import { at, exception, file, link, nine, off, person, task, usual, uses } from './testing/build';
+import {
+	at,
+	calendar,
+	dates,
+	exception,
+	file,
+	link,
+	nine,
+	off,
+	person,
+	task,
+	usual,
+	uses,
+	weekDay,
+} from './testing/build';
 import type { Xml } from './testing/random';
 
 const CASES: readonly (readonly [string, string, Record<string, unknown>])[] = [
@@ -259,6 +273,36 @@ const CASES: readonly (readonly [string, string, Record<string, unknown>])[] = [
 			},
 		),
 		{ 'unused-work': ['Nobody', 'Fixed'] },
+	],
+	[
+		'nothing, where someone on a fixed duration has short days or a day off',
+		file(
+			['Short', 'Away'].map((name) =>
+				task(name, [['Type', 1], ['Duration', 'PT40H0M0S'], ...dates(at(2), at(6, '17:00'))]),
+			),
+			{
+				head: [['CalendarUID', 1]],
+				calendars: [
+					usual,
+					calendar(2, 'Short', [
+						weekDay(1),
+						...[2, 3, 4, 5, 6].map((d) => weekDay(d, ['09:00', '12:00'])),
+						weekDay(7),
+					]),
+					[['UID', 3], ['Name', 'Away'], ['BaseCalendarUID', 1], exception(at(4), at(4), off)],
+				],
+				people: [person(1, [['CalendarUID', 2]]), person(2, [['CalendarUID', 3]])],
+				uses: [15, 32].map((hours, i) =>
+					uses(i + 1, i + 1).map(([k, v]) => [k, k === 'Work' ? `PT${hours}H0M0S` : v] as const),
+				),
+			},
+		),
+		{},
+	],
+	[
+		'a note on an assignment',
+		file([task('A')], { people: [person(1)], uses: [uses(1, 1, 1, [['Notes', 'Call first']])] }),
+		{ 'assignment-notes': ['A: P1'] },
 	],
 	[
 		'nobody at 0 %, and one who leaves',
