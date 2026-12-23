@@ -115,12 +115,16 @@ export function printIdList(ids: readonly string[], opts: IdListOptions = {}): R
  * none at the ends); empty when the name has no ASCII letter or digit.
  */
 export function slugOf(name: string): string {
-	return name
+	const s = name
 		.normalize('NFKD')
 		.replace(/[\u0300-\u036f]/g, '')
 		.toLowerCase()
-		.replace(/[^a-z0-9_]+/g, '_')
-		.replace(/^_+|_+$/g, '');
+		.replace(/[^a-z0-9_]+/g, '_');
+	// Not `/_+$/`: on a long run of `_` with a letter after it, that takes quadratic time.
+	let [from, to] = [0, s.length];
+	while (s[from] === '_') from++;
+	while (to > from && s[to - 1] === '_') to--;
+	return s.slice(from, to);
 }
 
 /**

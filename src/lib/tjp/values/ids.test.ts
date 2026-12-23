@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
 	isId,
@@ -116,5 +117,32 @@ describe('slugId', () => {
 		expect(slugOf('日本語')).toBe('');
 		expect(slugOf('*** __ ***')).toBe('');
 		expect(slugOf('Task')).toBe('task');
+	});
+});
+
+describe('slugOf', () => {
+	const words = fc.array(fc.constantFrom('_', '__', 'a', 'Z', '9', ' ', '-', 'é', 'ß', '工', '\n'));
+	it('has no `_` at the ends, as a pattern would take them off', () => {
+		const old = (name: string): string =>
+			name
+				.normalize('NFKD')
+				.replace(/[\u0300-\u036f]/g, '')
+				.toLowerCase()
+				.replace(/[^a-z0-9_]+/g, '_')
+				.replace(/^_+|_+$/g, '');
+		const names = fc.oneof(
+			words.map((w) => w.join('')),
+			fc.string({ unit: 'binary' }),
+		);
+		fc.assert(
+			fc.property(names, (name) => slugOf(name) === old(name)),
+			{ numRuns: 2000 },
+		);
+	});
+
+	it('is quick with a long run of them', () => {
+		const from = performance.now();
+		expect(slugOf(`a${'_'.repeat(200_000)}b`)).toHaveLength(200_002);
+		expect(performance.now() - from).toBeLessThan(1000);
 	});
 });
