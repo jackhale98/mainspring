@@ -12,7 +12,8 @@ One gate at the end of the phase; each release goes live by itself. Each release
 | 4a. Ask for updates | Live since 2026-12-23 (`4debdd4`, CI green: 44 passed, 1 skipped); evidence below |
 | 5. Scenarios and baseline | Live since 2026-12-23 (`a61ef15`, CI green: 44 passed, 1 skipped); evidence below |
 | 5b. Named baselines and what-if | Live since 2026-12-23 (`25a3f85`, CI green: 44 passed, 1 skipped); evidence below |
-| 6 | T17 (the edits) in progress |
+| 5c. Desktop sizes, People and Workload | Step 1 live since 2026-12-23 (`dc4b837`, CI green: 44 passed, 1 skipped); step 2 waits for its CI run; evidence below |
+| 6. Depth | T17 (the edits) done, not merged; T18 (the controls) in progress |
 
 ## Release 1: Board and My work (ADR-0022)
 
@@ -305,3 +306,26 @@ differ); a task moved to the id of a deleted one took that one's dates; a baseli
 sent to the scheduler; the newest baseline was the last in the file, not the latest set; the commit message named the plan's own scenario
 as added; and "Set baseline" on a plan with errors gave the wrong reason. The ADR now says what a merge and an earlier version do.
 Left: a baseline set within two seconds of an edit's schedule keeps that schedule out of the cache, so the next open schedules again.
+
+## Release 5c: Desktop sizes, and the details of People and Workload
+
+| Done when | Evidence |
+| --- | --- |
+| 1. No dialog on a desktop is larger than its content needs, and none lost a control | `desktop-layout.spec.ts`, and the tests of each dialog |
+| 2. The phone's sheets are unchanged by step 1 | Their own tests, on Pixel 7 and iPhone 14 |
+| 3. Step 2 is as the approved mock-up (`evidence/people-workload-mock-up.html`), with every action of before | `workload.spec.ts`, `workload-edits.spec.ts`, `rebalance.spec.ts`, `resources.spec.ts`, `lanes.spec.ts` on three devices; `desktop-layout.spec.ts` for the shared panel |
+
+Also in step 1: switching or pulling a branch with changes that are not committed says so first.
+
+Pictures, phone and desktop: `screenshots/phase-5/details-cell-*`, `details-team-*`, `details-person-*`.
+
+Sizes: first loads 364,554 and 477,864 bytes, within their limits (365,000 and 480,000). The lazy People and Workload chunks
+are 115,289 (guard 116,000) and the whole app 931,284 (guard 935,000).
+
+**An independent review** ran the app and found eleven problems, all fixed. The ones that mattered: with a cell open, any
+new schedule put the cell back over Settings or Health and lost the focus; on a phone, a cell pressed under an open card could
+scroll out of view; and "This week", the strip and the next leave were wrong for a plan that starts after the status date or ended
+before it. The lost focus after moving a task from its cell came up while checking the fixes, and is fixed too.
+
+Left out on purpose, as the mock-up has them out: the effective hours of each task (the cell's sum stays), and the sentence that waiting
+hours are approximate. Left: a group's cell lists its tasks without saying that they are moved from a person's own cell.
