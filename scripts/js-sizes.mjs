@@ -182,9 +182,10 @@ export const CHUNK_CAPS = [
 	{ name: 'sync-panel', pattern: /^SyncPanel\./, cap: 4_900, lazy: true },
 	// Branches and past versions (T42, phase-4.md 44): the panel's two lists, what they do with its copy
 	// (plan-versions.ts, strings-versions.ts), and the bar over a past version, each fetched when
-	// first asked for (2,935, 3,655 and 1,352 bytes on 2026-12-22).
+	// first asked for (2,935, 3,655 and 1,352 bytes on 2026-12-22; plan-versions 3,913 on 2026-12-23 with
+	// the question about uncommitted changes before a switch).
 	{ name: 'plan-lists', pattern: /^PlanLists\./, cap: 3_200, lazy: true },
-	{ name: 'plan-versions', pattern: /^plan-versions\./, cap: 3_900, lazy: true },
+	{ name: 'plan-versions', pattern: /^plan-versions\./, cap: 4_100, lazy: true },
 	{ name: 'version-bar', pattern: /^VersionBar\./, cap: 1_500, lazy: true },
 	// The Commit sheet (T14 part two): the message, the files, the check line, "Commit anyway", the
 	// question and the problem views, and its copy (strings-commit.ts); fetched by the panel's Commit or
