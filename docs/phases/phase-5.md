@@ -176,12 +176,31 @@ Done when:
 Done when: each control writes a minimal patch that native `tj3` accepts, has a fidelity family, and has a golden plan
 that matches native output.
 
+### Release 7: Import from Microsoft Project (ADR-0027)
+
+Added on 2026-12-23 at the user's request, after release 6 and before OneDrive and Dropbox.
+
+- Import a plan saved from Microsoft Project as XML (Save As, XML), beside the other ways to open a plan. It is read in the
+  browser and becomes an ordinary `.tjp`.
+- Taken over: tasks and summary tasks, links with their type and lag, people, assignments, calendars and leave, milestones,
+  fixed dates and deadlines, priority, progress, and Project's baseline as a named baseline.
+- A report before the plan is opened: what was not taken over, and the tasks whose dates differ from Project's.
+- An `.mpp` is not read; the app says how to save it as XML.
+
+Done when:
+
+1. Each imported fixture is accepted by the engine and by native `tj3`, and every task, link, person and assignment of the file is in
+   the plan or in the report.
+2. The report lists every task whose start or end differs from the file's, and no other.
+3. A file that is no Project XML, is cut off, or is an `.mpp` gets one clear message, and the open plan is untouched.
+4. A file with 2,000 tasks imports without blocking the page. The importer is in no first load.
+
 ## 3. Scope
 
 ### 3.1 In
 
-The six releases and 4a, and ADR-0022 (board and My work), ADR-0023 (tracking, scenarios, schema v4) and ADR-0024 (ask for updates) and ADR-0025 (the desktop layout). ADR-0021 is accepted
-with the details of 5.2. The next free ADR number is 0027.
+The seven releases and 4a, and ADR-0022 (board and My work), ADR-0023 (tracking, scenarios, schema v4) and ADR-0024 (ask for updates) and ADR-0025 (the desktop layout) and ADR-0027 (import from Microsoft Project). ADR-0021 is accepted
+with the details of 5.2. The next free ADR number is 0028.
 
 ### 3.2 Already there, so not built again
 
@@ -549,6 +568,8 @@ Every UI task ships unit tests, an e2e spec and phone screenshots with it.
 | T30 | Compare with, set and manage baselines and scenarios, days on the bars | Main session; `reviewer` | `src/components/scenarios/`, `src/lib/state/`, `src/lib/gantt/` | T28, T29 |
 | T17 | Allocation, limit, shift and link-end intents | `grammar-specialist`; `reviewer` | `src/lib/tjp/edit/{allocation-options,limits,shifts,deps-links}.ts` | T11 contract |
 | T18 | Their controls, caps in the workload, custom fields, placeholders | `ui-builder` | `components/inspector/`, `components/workload/`, `lib/inspector/rows.ts` | T17, T8 |
+| T31 | Read Project's XML, turn it into a plan and a report; fixtures, a fuzz test, native `tj3` | `grammar-specialist`; `reviewer` | `src/lib/import/msproject/` | T17 |
+| T32 | The import: where it is found, the report, the message for an `.mpp` | `ui-builder`; `reviewer` | `src/components/import/`, `src/lib/strings-import.ts` | T31 |
 | T19 | E2E, fidelity families, two-device case with links | `test-writer` | `tests/` | With each release |
 | T20 | Performance and accessibility pass | `perf-a11y-auditor` | specs and fixes | Each release's UI |
 | T21 | Help pages, changelog, landing copy ("Progress board" leaves "coming") | `docs-writer` | `docs/help/`, `src/lib/landing-copy*.ts` | Each release |
@@ -568,7 +589,8 @@ At most three tracks. An interface is merged before its consumers start.
 | 4a | T23, then T24 and T25 | | T27 finished | **Release 4a** after T25 |
 | 5 | T14, T16 | | T17 | **Release 5** after T16 |
 | 5b | T29, then T30 | | T28 (T17 goes on beside it) | **Release 5b** after T30 |
-| 6 | T18 | | fixes | **Release 6** after T18, then the gate |
+| 6 | T18 | | fixes | **Release 6** after T18 |
+| 7 | T32 | | T31 | **Release 7** after T32, then the gate |
 
 - The board and issues come first because they need no engine change: `complete`, dates and `now` are in schema v3.
 - After release 1 the user tries the board on a phone before T7's layout is fixed.

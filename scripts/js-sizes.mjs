@@ -80,9 +80,10 @@ export const TEXT_FIRST_CAP = 480_000;
  * caps of their own, and 90,589 bytes were measured together on 2026-11-23 (T22): this guard keeps the sum
  * from growing unseen. Raised to 104,000 (2026-12-22): 101,474 with the record of work, which the lanes
  * open and the Work view shares. Raised to 110,000 (2026-12-23): 107,256 with the details' own copy, which the
- * first load had before, and the table of people that shares its rows with the lanes.
+ * first load had before, and the table of people that shares its rows with the lanes. Raised to 111,000
+ * (2026-12-23): 110,269 with the cell details in the panel or under their row.
  */
-export const PEOPLE_VIEWS_CAP = 110_000;
+export const PEOPLE_VIEWS_CAP = 111_000;
 /**
  * Lazy chunks with their own cap, by file name (Rollup names a chunk after its entry module, and
  * a chunk two views share after one of its modules). `lazy: true` marks a chunk no first load may
