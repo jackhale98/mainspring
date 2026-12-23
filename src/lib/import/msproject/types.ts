@@ -247,5 +247,24 @@ export interface Imported {
 	/** The plan, and its baselines file when it has any. */
 	readonly files: ReadonlyMap<WorkspacePath, string>;
 	readonly notes: readonly ImportNote[];
+	/** How many of the file's tasks and people are in the plan. */
+	readonly tasks: number;
+	readonly people: number;
 	readonly dates: readonly ImportedDates[];
 }
+
+/** Why there is no plan. The last three are the page's: past its limit, not readable, the worker stopped. */
+export type ImportFailure =
+	Extract<ReadResult, { ok: false }>['reason'] | 'too-large' | 'unreadable' | 'failed';
+
+/** To the import's worker (import-worker.ts). */
+export interface ImportRequest {
+	readonly bytes: ArrayBuffer;
+	/** The time zone the file's dates are in, which it does not say itself. */
+	readonly zone: string | null;
+}
+
+/** From it. */
+export type ImportAnswer =
+	| { readonly ok: true; readonly plan: Imported }
+	| { readonly ok: false; readonly reason: Extract<ReadResult, { ok: false }>['reason'] };

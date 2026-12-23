@@ -24,6 +24,7 @@ export type FileAction =
 	| 'open-folder'
 	| 'open-files'
 	| 'import-folder'
+	| 'import-project'
 	| 'open-github'
 	| 'save-to'
 	| 'save-to-github'
@@ -99,6 +100,7 @@ export function fileActions(caps: Capabilities, plan: PlanState): readonly FileA
 	if (caps.folder) out.push('open-folder');
 	out.push('open-files');
 	if (caps.importFolder) out.push('import-folder');
+	out.push('import-project');
 	out.push('open-github');
 	if (canSaveTo(plan.location, plan.readOnly, caps)) out.push('save-to');
 	if (canSaveToGitHub(plan.location, plan.readOnly)) out.push('save-to-github');
@@ -106,18 +108,22 @@ export function fileActions(caps: Capabilities, plan: PlanState): readonly FileA
 	return out;
 }
 
-/** The hidden inputs the chooser keeps for "Open files…" and "Import folder…". */
+/** The hidden inputs the chooser keeps for "Open files…", "Import folder…" and "Import from Microsoft Project…". */
 export interface Pickers {
 	readonly files: Pick<HTMLInputElement, 'click'>;
 	readonly folder: Pick<HTMLInputElement, 'click'>;
+	readonly project: Pick<HTMLInputElement, 'click'>;
 }
+
+/** A Microsoft Project file by its name: its XML, or one that the import says how to save as XML. */
+export const isProjectFile = (name: string): boolean => /\.(xml|mpp|mpt)$/i.test(name);
 
 export type FilesApp = Pick<AppState, 'openFolder' | 'saveToFolder' | 'exportPlan' | 'githubAsk'>;
 
 /**
  * Does `action`, starting its picker now: call it from the button's click handler and nothing else
  * first. Open folder, Save to… and Export go through the app (their pickers are called in the same
- * turn once the chunk is warm); the two input pickers are clicked here.
+ * turn once the chunk is warm); the input pickers are clicked here.
  */
 export function runFileAction(app: FilesApp, action: FileAction, pickers: Pickers): void {
 	switch (action) {
@@ -129,6 +135,9 @@ export function runFileAction(app: FilesApp, action: FileAction, pickers: Picker
 			return;
 		case 'import-folder':
 			pickers.folder.click();
+			return;
+		case 'import-project':
+			pickers.project.click();
 			return;
 		case 'open-github':
 			app.githubAsk = { mode: 'open' };

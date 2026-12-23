@@ -240,11 +240,12 @@ export async function openGitHub(
 	return (await import('./plan-files-github')).openGitHub(h, loc, choose, report);
 }
 
-/** "Open files…" and "Import folder…" (module comment). */
+/** "Open files…" and "Import folder…" (module comment). `named`: listed as this, not as the file. */
 export async function openFiles(
 	h: PlanFilesHost,
 	files: readonly ImportFile[],
 	choose: ChoosePlan = asking(h),
+	named?: string,
 ): Promise<boolean> {
 	const r = await readImport(files);
 	if (r.kind !== 'plan') {
@@ -261,7 +262,7 @@ export async function openFiles(
 	const plan = r.plan;
 	const entry = await entryOf(plan.plans, plan.folder ?? '', choose);
 	if (entry === null || !(await h.leave())) return false;
-	const name = importName(plan, entry);
+	const name = named ?? importName(plan, entry);
 	const from =
 		plan.lossy.size > 0 ? { opened: true as const, lossy: plan.lossy } : { opened: true as const };
 	return h.make({ name, label: name, from }, { entry, files: Object.fromEntries(plan.files) });

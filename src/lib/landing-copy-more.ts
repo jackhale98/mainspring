@@ -136,6 +136,10 @@ export const more = {
 				q: 'Can I use my existing TaskJuggler files?',
 				a: 'Yes. Mainspring runs TaskJuggler 3.8.4 itself, and a plan is an ordinary .tjp file. Open your .tjp and .tji files, or a whole folder, from the plan menu. In Chrome and Edge on a computer you can open the folder itself and save back into it.',
 			},
+			{
+				q: 'Can I import from Microsoft Project?',
+				a: 'Yes. In Project, save the plan as XML. Then choose “Import from Microsoft Project” in the plan menu. Before the plan opens, Mainspring lists what was left out and which dates differ.',
+			},
 		] as FaqItem[],
 	},
 	builtOn: {

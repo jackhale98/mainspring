@@ -6,8 +6,8 @@
 	`panel` is shared with the chip: `open` is the sheet's state or the popover's first opening, and
 	`ready` tells the chip that its declarative `popovertarget` has a popover to toggle now.
 
-	It owns the two hidden `<input type=file>`s ("Open files…", and "Import folder…" with
-	`webkitdirectory`): they are in the page whether the chooser is open or not, so a file chosen
+	It owns the hidden `<input type=file>`s ("Open files…", "Import folder…" with `webkitdirectory`, and
+	"Import from Microsoft Project…"; a Project file among "Open files…" is imported too): they are in the page whether the chooser is open or not, so a file chosen
 	after the chooser closed is still heard. A file button calls `runFileAction` (plan-chooser.ts)
 	from its click handler, so the picker opens in the tap (no await before it, no `<select>`).
 	Opening the chooser warms the chunks behind the buttons (`AppState.warmFiles`) and lists the plans
@@ -18,7 +18,12 @@
 	import { onMount } from 'svelte';
 	import type { Detent } from '../../lib/inspector/detent';
 	import type { AppState } from '../../lib/state/app.svelte';
-	import { capabilities, runFileAction, type FileAction } from '../../lib/state/plan-chooser';
+	import {
+		capabilities,
+		isProjectFile,
+		runFileAction,
+		type FileAction,
+	} from '../../lib/state/plan-chooser';
 	import { chooserStrings as C } from '../../lib/strings-chooser';
 	import Sheet from '../Sheet.svelte';
 	import Popover from '../ui/Popover.svelte';
@@ -38,6 +43,7 @@
 	let detent = $state<Detent | undefined>('full');
 	let files: HTMLInputElement | undefined = $state();
 	let folder: HTMLInputElement | undefined = $state();
+	let project: HTMLInputElement | undefined = $state();
 
 	onMount(() => {
 		panel.ready = true;
@@ -65,14 +71,17 @@
 	}
 	/** Straight from the click: the picker is opened by the tap (module comment). */
 	function onfile(action: FileAction): void {
-		if (files && folder) runFileAction(app, action, { files, folder });
+		if (files && folder && project) runFileAction(app, action, { files, folder, project });
 		panel.open = false;
 	}
 	function chosen(e: Event): void {
 		const input = e.currentTarget as HTMLInputElement;
 		const picked = [...(input.files ?? [])];
 		input.value = '';
-		if (picked.length > 0) void app.openFiles(picked);
+		const [first] = picked;
+		if (first && picked.length === 1 && (input === project || isProjectFile(first.name)))
+			app.importAsk = first;
+		else if (first) void app.openFiles(picked);
 	}
 </script>
 
@@ -95,6 +104,16 @@
 	tabindex="-1"
 	aria-hidden="true"
 	data-testid="plan-import-folder-input"
+	onchange={chosen}
+/>
+<input
+	bind:this={project}
+	type="file"
+	accept=".xml,.mpp,.mpt,text/xml,application/xml"
+	hidden
+	tabindex="-1"
+	aria-hidden="true"
+	data-testid="plan-import-project-input"
 	onchange={chosen}
 />
 

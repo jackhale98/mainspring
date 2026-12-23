@@ -26,6 +26,8 @@ All notable changes to Mainspring are recorded here. The format follows
   must be fixed before the commit.
 - New file in the file switcher adds a `.tji` file to the plan and includes it in the plan.
 - Files that no `include` line reads are marked "Not included". Nothing is deleted.
+- Import from Microsoft Project: choose a plan that Project saved as XML. Before it opens as a copy, a report lists the
+  tasks whose dates differ, and what was left out or changed.
 - Copy the Gantt as an image, and export the tasks as CSV.
 - Work: a tab on a phone, and a view beside the Gantt on a desktop. My work lists one person's tasks as late, now, next,
   later and done. The Board shows every task by its recorded progress: not started, in progress and done. Move a card with

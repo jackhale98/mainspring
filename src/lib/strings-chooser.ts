@@ -37,6 +37,10 @@ export const chooserStrings = {
 			label: 'Import folder…',
 			hint: 'Open a copy of a whole folder. Changes stay in this browser.',
 		},
+		'import-project': {
+			label: 'Import from Microsoft Project…',
+			hint: 'Open a copy of a plan that Project saved as XML.',
+		},
 		'open-github': {
 			label: 'Open from GitHub…',
 			hint: 'Open a plan folder from a repository. Changes are sent with Commit.',

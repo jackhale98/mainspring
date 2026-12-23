@@ -73,7 +73,12 @@ import { createTimeZoneHost } from '../../engine/timezone';
 import { createEngineClient, type EngineClient } from '../../engine/client';
 import type { EngineState } from '../../engine/client';
 import type { EngineDocsLoader } from '../../engine/docs-asset';
-import type { EngineVersions, ScheduleRequest, WorkspacePath } from '../../engine/protocol';
+import type {
+	EngineVersions,
+	ScheduleRequest,
+	ScheduleResult,
+	WorkspacePath,
+} from '../../engine/protocol';
 import { editorStrings, strings } from '../strings';
 import type { FormatOutcome, HoverContent } from '../tjp/cm';
 import { NEW_PLAN_ID, SAMPLES, type Sample, type SampleWorkspace } from '../workspace/samples';
@@ -84,7 +89,7 @@ import {
 	type RunnerState,
 	type ScheduleRunner,
 } from '../workspace/schedule-runner';
-import type { ScheduleCheck, Timers } from '../workspace/run-types';
+import type { OtherScheduler, ScheduleCheck, Timers } from '../workspace/run-types';
 import { afterAndroidKey } from '../tjp/cm/android-key';
 import { createHistory, type HistoryOutcome, type WorkspaceHistory } from '../workspace/history';
 import { isBaselinesPath } from '../baselines/path';
@@ -463,6 +468,8 @@ export class AppState implements AppStorageState {
 	 * `answer(null)` cancels.
 	 */
 	planQuestion = $state.raw<PlanAsk | null>(null);
+	/** The Microsoft Project file to import (components/import/ImportSheet.svelte, ADR-0027). */
+	importAsk = $state.raw<File | null>(null);
 	/**
 	 * Save to… and Export write every file, so files that had bytes that are not UTF-8 are named
 	 * first (18.11): the same dialog asks, and `answer(false)` leaves nothing written.
@@ -624,8 +631,11 @@ export class AppState implements AppStorageState {
 	}
 
 	/** Opens files or an imported folder as a browser-only plan (plan-files.ts). */
-	openFiles(files: readonly File[], o: { readonly choose?: ChoosePlan } = {}): Promise<boolean> {
-		return this.#files((m, h) => m.openFiles(h, files, o.choose), false);
+	openFiles(
+		files: readonly File[],
+		o: { readonly choose?: ChoosePlan; readonly name?: string } = {},
+	): Promise<boolean> {
+		return this.#files((m, h) => m.openFiles(h, files, o.choose, o.name), false);
 	}
 
 	/**
@@ -733,6 +743,13 @@ export class AppState implements AppStorageState {
 	checkNow(): Promise<ScheduleCheck | null> {
 		const c = this.#current;
 		return c ? c.runner.checked(c.ws.snapshot().version) : Promise.resolve(null);
+	}
+
+	/** The schedule of a text that is not the open plan (run-types.ts `OtherScheduler`); null without one. */
+	scheduleOther(
+		...of: Parameters<OtherScheduler['scheduleOther']>
+	): Promise<ScheduleResult | null> {
+		return this.#current?.runner.scheduleOther(...of) ?? Promise.resolve(null);
 	}
 
 	/** Where the open plan lives (`Location`); T14's location line reads `sync.location` later. */

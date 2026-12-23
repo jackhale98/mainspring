@@ -189,7 +189,15 @@ export function convertProject(p: MspProject, zone: string | null): Imported {
 	const files = new Map([[ENTRY, text.join('\n')]]);
 	const baselines = baselinesText(tasks, ENTRY, p.saved ?? start, time.epoch);
 	if (baselines !== null) files.set(baselinesPath(ENTRY), baselines);
-	return { name, entry: ENTRY, files, notes: notes.list(), dates: datesIn(items, time.epoch) };
+	return {
+		name,
+		entry: ENTRY,
+		files,
+		notes: notes.list(),
+		tasks: items.filter((i) => i.task).length,
+		people: people.all.length,
+		dates: datesIn(items, time.epoch),
+	};
 }
 
 /** Whole quarters of an hour from 1 to 24 hours; 8 hours without a value that makes sense. */

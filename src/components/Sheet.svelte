@@ -568,6 +568,8 @@
 			inline-size: min(34rem, 100%);
 			border-block-end: 1px solid var(--color-border);
 			border-radius: var(--radius-panel);
+			/* A footer that sticks to the bottom follows the corners. */
+			overflow: clip;
 			font-size: var(--text-sm);
 			animation-name: rise;
 		}

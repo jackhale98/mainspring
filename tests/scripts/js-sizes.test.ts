@@ -161,6 +161,8 @@ describe('checkBudgets', () => {
 				'GitHubSheet.a.js',
 				'plan-files-github.a.js',
 				'PlanChooser.a.js',
+				'ImportSheet.a.js',
+				'import-worker-a.js',
 				'FilesQuestions.a.js',
 				'attach.a.js',
 				'browser-only.svelte.a.js',

@@ -8,6 +8,7 @@ import {
 	canSaveToGitHub,
 	capabilities,
 	fileActions,
+	isProjectFile,
 	pageEnv,
 	runFileAction,
 	type CapabilityEnv,
@@ -56,6 +57,7 @@ describe('the file buttons', () => {
 			'open-folder',
 			'open-files',
 			'import-folder',
+			'import-project',
 			'open-github',
 			'save-to',
 			'save-to-github',
@@ -64,6 +66,7 @@ describe('the file buttons', () => {
 		// An iPhone: files, GitHub and export only.
 		expect(fileActions({ folder: false, importFolder: false }, HERE)).toEqual([
 			'open-files',
+			'import-project',
 			'open-github',
 			'save-to-github',
 			'export',
@@ -71,6 +74,7 @@ describe('the file buttons', () => {
 		expect(fileActions({ folder: false, importFolder: true }, HERE)).toEqual([
 			'open-files',
 			'import-folder',
+			'import-project',
 			'open-github',
 			'save-to-github',
 			'export',
@@ -112,7 +116,11 @@ describe('runFileAction', () => {
 			exportPlan: vi.fn(async () => undefined),
 			githubAsk: null as FilesApp['githubAsk'],
 		} satisfies FilesApp;
-		const pickers = { files: { click: vi.fn() }, folder: { click: vi.fn() } };
+		const pickers = {
+			files: { click: vi.fn() },
+			folder: { click: vi.fn() },
+			project: { click: vi.fn() },
+		};
 		return { app, pickers };
 	}
 
@@ -121,13 +129,21 @@ describe('runFileAction', () => {
 		const seen: string[] = [];
 		pickers.files.click.mockImplementation(() => seen.push('files'));
 		pickers.folder.click.mockImplementation(() => seen.push('folder'));
+		pickers.project.click.mockImplementation(() => seen.push('project'));
 		app.openFolder.mockImplementation(async () => (seen.push('open-folder'), true));
 		app.saveToFolder.mockImplementation(async () => (seen.push('save-to'), null));
 		app.exportPlan.mockImplementation(async () => void seen.push('export'));
-		const all: FileAction[] = ['open-files', 'import-folder', 'open-folder', 'save-to', 'export'];
+		const all: FileAction[] = [
+			'open-files',
+			'import-folder',
+			'import-project',
+			'open-folder',
+			'save-to',
+			'export',
+		];
 		// Synchronous: each effect has happened when the call returns, before any microtask.
 		for (const a of all) runFileAction(app, a, pickers);
-		expect(seen).toEqual(['files', 'folder', 'open-folder', 'save-to', 'export']);
+		expect(seen).toEqual(['files', 'folder', 'project', 'open-folder', 'save-to', 'export']);
 	});
 
 	it('opens the GitHub sheet in the tap, for Open or Save, and starts no picker', () => {
@@ -165,4 +181,9 @@ describe('runFileAction', () => {
 		expect(pickers.folder.click).toHaveBeenCalledTimes(1);
 		expect(app.openFolder).not.toHaveBeenCalled();
 	});
+});
+
+it('tells a Microsoft Project file by its name', () => {
+	for (const n of ['a.xml', 'Plan 2.XML', 'a.mpp', 'a.mpt']) expect(isProjectFile(n)).toBe(true);
+	for (const n of ['a.tjp', 'a.tji', 'xml', 'a.xml.tjp']) expect(isProjectFile(n)).toBe(false);
 });
