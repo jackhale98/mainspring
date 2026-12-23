@@ -165,6 +165,7 @@ describe('checkBudgets', () => {
 				'import-worker-a.js',
 				'FilesQuestions.a.js',
 				'attach.a.js',
+				'cloud.a.js',
 				'browser-only.svelte.a.js',
 				'merge.a.js',
 				'NewFileDialog.a.js',

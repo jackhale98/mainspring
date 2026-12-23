@@ -74,8 +74,10 @@ import zlib from 'node:zlib';
  * (the converter in its worker, 21,507, and the report, 6,731); nothing of it is in a first load.
  * Raised from 990,000 to 995,000 (2026-12-24; phase-5.md decision 10): an accepted update that becomes a status note
  * measured 994,235 (the edits of status notes, in the sheet that reviews an update).
+ * Raised from 995,000 to 1,000,000 (2026-12-24; phase-5.md decision 10): the sync core of OneDrive and Dropbox (its flows
+ * and timers in a chunk of their own, 4,923) measured @@; a first load has some 60 more, names of chunks.
  */
-export const TOTAL_CAP = 995_000;
+export const TOTAL_CAP = 1_000_000;
 /**
  * Raised from 360,000 and 470,000 by the user (2026-12-23): scenarios measured 363,219 and 476,463. The edits per
  * scenario and the scenario on screen are part of every edit and every view, so they are in the first load.
@@ -299,6 +301,9 @@ export const CHUNK_CAPS = [
 	// 2026-12-01 after the T7 re-check fixes (a landed merge commit found by its parent and text, a
 	// pending merge dropped when the branch no longer reaches it), so the cap moved from 10,500.
 	{ name: 'sync', pattern: /^attach\./, cap: 11_500, lazy: true },
+	// What only a plan in OneDrive or Dropbox needs of it (T35, ADR-0028): looking, saving, waiting and the
+	// timers (cloud.ts), fetched by attach.ts for such a plan alone (3,974 bytes on 2026-12-23).
+	{ name: 'sync-cloud', pattern: /^cloud\./, cap: 4_500, lazy: true },
 	// A browser-only plan's controller (T7): its status only (388 bytes on 2026-11-30).
 	{ name: 'sync-browser', pattern: /^browser-only\./, cap: 600, lazy: true },
 	// The three-way merge (T6, phase-4.md 6.4): fetched by the sync controller when a pull meets local
