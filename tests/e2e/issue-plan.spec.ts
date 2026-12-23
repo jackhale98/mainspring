@@ -188,7 +188,7 @@ test('it remembers whose login it is, and proposes them next time; a title that 
 		await page.locator('[data-choice="resources"]').click();
 	}
 	const person = await openPerson(page, info, 'dev', 'closed');
-	if (phone(info)) await press(info, person.locator('[data-detail="login"] summary'));
+	if (phone(info)) await press(info, person.locator('[data-detail="contact"] summary'));
 	else await openSection(person, 'contact');
 	const login = person.getByLabel(D.login, { exact: true }).last();
 	await expect(login).toHaveValue('dev-1');
