@@ -97,15 +97,15 @@
 		return names;
 	});
 	/** The people as their chips say them, "Ana or Ben" (depth). */
-	let chips: TaskDetails['people'] | null = null;
+	let kept: { readonly id: string; readonly people: TaskDetails['people'] } | null = null;
 	const people = $derived.by(() => {
 		const Depth = depth();
 		const read = Depth && app.index ? Depth.peopleChips(app, d) : null;
 		if (Depth && app.index && read) {
 			const index = app.index;
-			chips = read.map((p) => ({ ...p, name: Depth.chipText(index, p) }));
+			kept = { id: d.id, people: read.map((p) => ({ ...p, name: Depth.chipText(index, p) })) };
 		}
-		return chips ?? d.people;
+		return kept?.id === d.id ? kept.people : d.people;
 	});
 	const rows = $derived(
 		taskRows({

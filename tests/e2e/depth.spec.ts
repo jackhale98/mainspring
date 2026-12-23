@@ -2,7 +2,7 @@
 // The controls of release 6 (phase-5.md "Release 6: Depth") on the desktop, the Pixel 7 and the
 // iPhone 14: one change of each kind from the details, the text it writes, that the plan then
 // schedules without an error, and one undo back to the bytes. The plan is tests/fixtures/depth,
-// opened as a file. With DEPTH_SHOTS=<folder> it writes the pictures.
+// opened as a file. With DEPTH_SHOTS=<folder> it writes the pictures, in the dark theme with DEPTH_DARK.
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
@@ -45,7 +45,8 @@ const text = (page: Page): Promise<string> => hook(page, (h) => h.text() ?? '');
 
 async function shot(page: Page, info: TestInfo, name: string): Promise<void> {
 	const dir = process.env['DEPTH_SHOTS'];
-	if (dir) await page.screenshot({ path: `${dir}/${name}-${info.project.name}.png` });
+	const scheme = process.env['DEPTH_DARK'] ? '-dark' : '';
+	if (dir) await page.screenshot({ path: `${dir}/${name}-${info.project.name}${scheme}.png` });
 }
 
 async function axe(page: Page, where = '[data-testid="inspector"], dialog[open]'): Promise<void> {
@@ -55,6 +56,7 @@ async function axe(page: Page, where = '[data-testid="inspector"], dialog[open]'
 
 /** The fixture opened from a file, then the app in Visual mode on the plan it kept. */
 async function open(page: Page, info: TestInfo): Promise<void> {
+	if (process.env['DEPTH_DARK']) await page.emulateMedia({ colorScheme: 'dark' });
 	await asProjectDevice(page, info);
 	if (!phone(info)) await page.setViewportSize({ width: 1440, height: 900 });
 	await openWithHooks(page);

@@ -25,13 +25,20 @@
 	const everyone = $derived(app.index ? assignable(app.index) : []);
 	// The chips with their options; the last ones read stay while the index catches up with an edit.
 	const Depth = $derived(depth());
-	let kept: readonly PersonChip[] | null = null;
-	const chips = $derived(
-		(kept = Depth?.peopleChips(app, d) ?? kept) ?? d.people.map((p) => ({ ...p, options: null })),
+	let kept: { readonly id: string; readonly chips: readonly PersonChip[] } | null = null;
+	const chips = $derived.by((): readonly PersonChip[] => {
+		const read = Depth?.peopleChips(app, d) ?? null;
+		if (read) kept = { id: d.id, chips: read };
+		// Never another task's.
+		return (
+			(kept?.id === d.id ? kept.chips : null) ?? d.people.map((p) => ({ ...p, options: null }))
+		);
+	});
+	/** Whose options are open, on which task. */
+	let shown = $state<{ readonly task: string; readonly person: string } | null>(null);
+	const opened = $derived(
+		chips.find((p) => shown?.task === d.id && p.id === shown.person && p.options !== null) ?? null,
 	);
-	/** Whose options are open. */
-	let shown = $state<string | null>(null);
-	const opened = $derived(chips.find((p) => p.id === shown && p.options !== null) ?? null);
 	const here = $derived(new Set(chips.map((p) => p.id)));
 	const others = (p: PersonChip) =>
 		everyone.filter(
@@ -87,7 +94,7 @@
 							aria-expanded={opened?.id === p.id}
 							aria-controls={opened?.id === p.id ? `${uid}-options` : undefined}
 							aria-label={T.person.open(text)}
-							onclick={() => (shown = shown === p.id ? null : p.id)}
+							onclick={() => (shown = opened?.id === p.id ? null : { task: d.id, person: p.id })}
 						>
 							{text}<span class="caret" aria-hidden="true">▾</span>
 						</button>
