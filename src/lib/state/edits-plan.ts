@@ -271,6 +271,7 @@ export const ID_CHANGES = {
 	setCustomAttr: 0,
 	addBooking: 0,
 	removeBooking: 0,
+	batch: 0,
 	format: 0,
 } as const satisfies Record<HistoryIntent['type'], 0 | 1>;
 

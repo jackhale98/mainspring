@@ -79,6 +79,13 @@
 		url: location.href,
 		replace: (url) => history.replaceState(history.state, '', url),
 	});
+	/** An answer to Ask for updates (ADR-0024) opens the app: it is taken out of the address as it is read. */
+	function takeReply(): { readonly reply: string } | null {
+		const reply = location.hash;
+		if (!reply.startsWith('#reply=')) return null;
+		history.replaceState(history.state, '', location.pathname + location.search);
+		return { reply };
+	}
 	const params = new URLSearchParams(location.search);
 	// End-to-end tests only: with ?hooks=edits the hook's module is fetched at once, and the runner
 	// is built on its idle timers, which the hook can hold (edit-hooks.ts). Otherwise nothing loads.
@@ -88,6 +95,7 @@
 		plan: returned?.pending?.plan,
 		idle: editHooks?.then((m) => m.indexGate.timers),
 	});
+	app.updatesAsk = takeReply();
 	const theme = new ThemeState();
 	const linked = modeFromParam(params.get('mode'));
 	const modes = new ModeState({ linked });
@@ -562,7 +570,12 @@
 	}
 </script>
 
-<svelte:window {onkeydown} {onkeydowncapture} />
+<!-- An answer opened in this tab changes only what is after the #. -->
+<svelte:window
+	{onkeydown}
+	{onkeydowncapture}
+	onhashchange={() => (app.updatesAsk = takeReply() ?? app.updatesAsk)}
+/>
 
 <div class="app" data-layout={kind}>
 	{#if !phone}
@@ -794,6 +807,15 @@
 		props={{ phone }}
 		onfail={() => {
 			appKeys.listOpen = false;
+			app.edits?.say(strings.keep.loadFailed, true);
+		}}
+	/>
+	<LazyMount
+		when={app.updatesAsk !== null}
+		load={() => import('./updates/UpdatesSheet.svelte')}
+		props={{ app }}
+		onfail={() => {
+			app.updatesAsk = null;
 			app.edits?.say(strings.keep.loadFailed, true);
 		}}
 	/>

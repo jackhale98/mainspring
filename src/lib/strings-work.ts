@@ -6,6 +6,7 @@ export const workStrings = {
 	/** The status date the marks are made against. */
 	asOf: (date: string) => `As of ${date}`,
 	asOfPlan: 'set in the plan',
+	askUpdates: 'Ask for updates',
 	person: 'Whose work',
 	choosePerson: 'Choose a person',
 	column: { todo: 'Not started', doing: 'In progress', done: 'Done' },

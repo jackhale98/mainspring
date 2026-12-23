@@ -30,7 +30,8 @@ Related: ADR-0019, ADR-0020, ADR-0022, ADR-0023.
    file that is included more than once shares its text with its copies, so it is marked and starts unticked. The edit API takes one
    intent at a time today; taking several as one edit is part of this work.
 6. **Older and repeated replies** are found by the round and the values sent: a reply already taken in, an older round, or a task
-   whose progress changed since is marked and starts unticked.
+   whose progress changed since is marked and starts unticked. So is a reply to a round this browser does not know.
+   A sample and the copy its first change makes both know the round; the open plan is meant, else the copy.
 7. **The round is kept in the manager's browser,** per plan: who was asked, when, and who answered. The plan's text gets only
    the accepted answers.
 8. **Mail goes through the person's own mail app** (`mailto:`), with the address from `email` in the plan. The app sends nothing.

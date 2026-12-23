@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/**
+ * The size that goes with what a person says is left (ADR-0024, "What the form asks"), and the days they
+ * worked as dates of a `booking`. The app writes a size and the engine schedules it; nothing here does.
+ *
+ * **Work left** counts from the day of the reply. A task without records is planned as if everything went
+ * to plan until then, so its effort is the part planned up to that day, also past its end, plus what is
+ * left. A task with records counts those: TaskJuggler plans the rest after the status date.
+ */
+import type { Minutes, TaskScenarioResult } from '../../engine/protocol';
+import { dayOf, midnightOf } from '../gantt/ticks';
+import type { TaskFacts } from '../gantt/intents-facts';
+import { durationMinutes, unitMinutes } from '../schedule/duration-text';
+import { recordable, recordedDates, recordText, type RecordRefusal } from '../tracking/record';
+import { nowOf } from '../work/items';
+import type { AskSource } from './ask';
+import { dayText } from './form';
+import type { Amount, Day } from './types';
+
+export type Span = readonly [start: Minutes, end: Minutes];
+
+const overlap = (a: readonly Span[], b: readonly Span[]): Minutes => {
+	let sum = 0;
+	for (const [s, e] of a)
+		for (const [t, f] of b) sum += Math.max(0, Math.min(e, f) - Math.max(s, t));
+	return sum;
+};
+
+/** When the person can work, in the scenario shown. */
+export const workingOf = (s: AskSource, person: string): readonly Span[] =>
+	s.result.resources.find((r) => r.id === person)?.scenarios[s.scenario]?.workingTime ??
+	s.result.project?.workingTime ??
+	[];
+
+/** The work in `spans`, as effort in minutes. */
+function workIn(s: AskSource, person: string, spans: readonly Span[]): number {
+	const r = s.result.resources.find((x) => x.id === person)?.scenarios[s.scenario];
+	return overlap(spans, workingOf(s, person)) * (r?.efficiency ?? 1);
+}
+
+const MIN_CHANGE = 0.02;
+
+/**
+ * The effort for `left` more work at `at`, as text; null when it is the task's own, or none can be given.
+ * `days`: recorded in the same edit.
+ */
+export function effortFor(
+	s: AskSource,
+	f: TaskFacts & { readonly s: TaskScenarioResult },
+	left: Amount,
+	at: Minutes,
+	days: { readonly person: string; readonly spans: readonly Span[] } | null,
+): string | null {
+	const p = s.result.project;
+	const z = f.sizing;
+	const { start, end } = f.s;
+	if (!p || z?.attr !== 'effort' || z.amount === null || z.unit === null) return null;
+	const old = durationMinutes(z.amount, z.unit, p, 'effort');
+	const more = durationMinutes(left.amount, left.unit, p, 'effort');
+	const per = unitMinutes(z.unit, p, 'effort');
+	if (!old || more === null || !per || start === null || end === null) return null;
+	let done = 0;
+	if (days || f.s.recorded.length > 0) {
+		for (const r of f.s.recorded) done += workIn(s, r.resource, r.intervals);
+		if (days) done += workIn(s, days.person, days.spans);
+	} else if (at > start) {
+		const span = s.wt.workingBetween(start, end);
+		if (span <= 0) return null;
+		done = (old * s.wt.workingBetween(start, Math.min(at, nowOf(p)))) / span;
+	}
+	const total = done + more;
+	if (total <= 0 || Math.abs(total - old) < old * MIN_CHANGE) return null;
+	const n = total / per;
+	const amount = z.unit === 'min' ? Math.round(n) : Math.round(n * 10) / 10;
+	return amount > 0 && amount !== z.amount ? `${amount}${z.unit}` : null;
+}
+
+export interface Booked {
+	/** The dates of a `booking`, as the plan writes them. */
+	readonly dates: ReadonlyArray<{ readonly start: string; readonly end: string }>;
+	readonly spans: readonly Span[];
+	/** "Dec 14 – Dec 16", one for each. */
+	readonly texts: readonly string[];
+	/** Some of the days are left out, for the first of these reasons. */
+	readonly left: RecordRefusal | null;
+}
+
+/** The days a person says they worked, without those with a record of theirs (`recorded`, of any task). */
+export function bookedDays(
+	s: AskSource,
+	days: ReadonlyArray<readonly [Day, Day]>,
+	recorded: readonly Span[],
+	working: readonly Span[],
+): Booked {
+	const p = s.result.project;
+	const range = p && recordable(p, s.cal);
+	const dates: Array<{ start: string; end: string }> = [];
+	const spans: Span[] = [];
+	const texts: string[] = [];
+	let left: RecordRefusal | null = p && range ? null : 'after-status';
+	if (!p || !range) return { dates, spans, texts, left };
+	const last = Math.min(range.until, nowOf(p));
+	const free: Array<[Day, Day]> = [];
+	const [begin, finish] = [dayOf(s.cal, 0), dayOf(s.cal, last)];
+	for (const [from, to] of days) {
+		if (from < begin) left ??= 'before-plan';
+		// A reply can say any day: only those of the plan are looked at.
+		for (let d = Math.max(from, begin); d <= Math.min(to, finish + 1); d++) {
+			const [a, b] = [midnightOf(s.cal, d), midnightOf(s.cal, d + 1)];
+			if (a >= last) {
+				left ??= 'after-status';
+				break;
+			}
+			if (recorded.some(([x, y]) => x < b && a < y)) {
+				left ??= 'recorded';
+				continue;
+			}
+			const run = free.at(-1);
+			if (run && run[1] === d - 1) run[1] = d;
+			else free.push([d, d]);
+		}
+	}
+	for (const [from, to] of free) {
+		const form = { from: dayText(from), to: dayText(to), fromTime: '', toTime: '' };
+		const r = recordedDates(form, p, s.cal, [], working);
+		if (typeof r === 'string') {
+			left ??= r;
+			continue;
+		}
+		dates.push(r);
+		const [a, b] = [midnightOf(s.cal, from), midnightOf(s.cal, to + 1)];
+		spans.push([Math.max(0, a), Math.min(last, b)]);
+		// Work on the status date's own day ends at that time; the day is what is said.
+		texts.push(recordText(s.cal, a, b));
+	}
+	return { dates, spans, texts, left };
+}

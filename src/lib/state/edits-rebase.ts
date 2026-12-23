@@ -226,6 +226,10 @@ export function subjectsOf(i: EditIntent): Subjects {
 		case 'moveToFile':
 		case 'setCustomAttr':
 			return i.kind === 'task' ? [[i.id], []] : [[], [i.id]];
+		case 'batch': {
+			const all = i.intents.map(subjectsOf);
+			return [all.flatMap(([t]) => t), all.flatMap(([, r]) => r)];
+		}
 		case 'addTask':
 			return [[], i.people ?? []];
 		case 'setWorkingHours':

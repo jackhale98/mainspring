@@ -5,6 +5,7 @@
 // target the text now no longer holds is refused `target-changed` while the published index lags.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ganttActionStrings, refusalStrings, toastStrings } from '../strings';
+import '../tjp/edit/batch';
 import '../tjp/edit/bookings';
 import type { EditIntent } from '../tjp/edit/types';
 import { harness, type Harness } from './edits-testing';
@@ -283,5 +284,56 @@ describe('a leave ref is never coalesced', () => {
 		applied(await first);
 		expect(h.text()).toBe(text.replace(`  ${line}\n`, ''));
 		expect(await second).toMatchObject({ status: 'refused', reason: 'target-changed' });
+	});
+});
+
+describe('a batch', () => {
+	const files = {
+		'plan.tjp': 'project p "P" 2026-01-05 +1m\ntask b "B" {\n  effort 2d\n}\ninclude "c.tji"\n',
+		'c.tji': 'task c "C" {\n  effort 1d\n}\n',
+	};
+	const both: EditIntent = {
+		type: 'batch',
+		intents: [
+			{ type: 'setAttr', task: 'b', attr: 'complete', value: '40' },
+			{ type: 'setAttr', task: 'c', attr: 'complete', value: '70' },
+			{ type: 'setAttr', task: 'c', attr: 'note', value: '"Half way"' },
+		],
+	};
+	const now = (): Record<string, string> =>
+		Object.fromEntries([...h.ws.snapshot().files].map(([p, f]) => [p, f.text.toString()]));
+	beforeEach(async () => {
+		h.dispose();
+		h = harness({ entry: 'plan.tjp', files });
+		await h.finish();
+	});
+
+	it('is one undo step over two files', async () => {
+		const steps = h.history.undoItems().length;
+		applied(await h.edits.dispatch(both, { label }));
+		expect(now()['plan.tjp']).toContain('complete 40');
+		expect(now()['c.tji']).toContain('complete 70');
+		expect(now()['c.tji']).toContain('note "Half way"');
+		expect(h.history.undoItems().length).toBe(steps + 1);
+		h.history.undo();
+		expect(now()).toEqual(files);
+	});
+
+	it('is refused whole when one of its tasks is another one now', async () => {
+		const rename = (task: string, id: string): EditIntent => ({
+			type: 'renameTask',
+			task,
+			name: id.toUpperCase(),
+			id,
+		});
+		applied(await h.edits.dispatch(rename('c', 'd'), { label }));
+		applied(await h.edits.dispatch(rename('b', 'c'), { label }));
+		const was = now();
+		const only: EditIntent = { ...both, intents: both.intents.slice(1) };
+		expect(await h.edits.dispatch(only, { label })).toMatchObject({
+			status: 'refused',
+			reason: 'target-changed',
+		});
+		expect(now()).toEqual(was);
 	});
 });

@@ -22,6 +22,7 @@
 	import ViewFailed from '../people/ViewFailed.svelte';
 	import Select from '../ui/Select.svelte';
 	import type { PartBar } from './types';
+	import AskButton from './AskButton.svelte';
 	import Avatar from './Avatar.svelte';
 	import { CardList } from './card-list.svelte';
 	import StatusDate from './StatusDate.svelte';
@@ -189,6 +190,7 @@
 	{@render segments()}
 	{@render choice()}
 	{@render asOf()}
+	<AskButton {app} show={!github && !message} />
 {/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions (the keys of the rows, which are buttons) -->
@@ -208,7 +210,7 @@
 			{@render segments()}
 			<span class="choice">{@render choice()}</span>
 		</div>
-		{@render asOf()}
+		<div class="day">{@render asOf()}<AskButton {app} show={!github && !message} /></div>
 	{/if}
 	<div
 		class="panel"
@@ -300,10 +302,18 @@
 		justify-content: flex-end;
 		min-inline-size: 0;
 	}
-	.line + .asof {
-		margin: 0;
-		padding: 0 var(--space-4) var(--space-2);
+	.day {
+		flex: none;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+		padding: 0 var(--space-3) var(--space-2) var(--space-4);
 		border-block-end: 1px solid var(--color-gantt-border);
+	}
+	.day .asof {
+		flex: 0 1 auto;
+		margin: 0;
 		text-align: start;
 	}
 	.whose {

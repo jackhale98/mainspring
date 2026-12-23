@@ -85,9 +85,6 @@
 {/if}
 
 <style>
-	.day {
-		white-space: nowrap;
-	}
 	button.day {
 		position: relative;
 		padding: 0;
@@ -96,6 +93,7 @@
 		background: none;
 		color: inherit;
 		font: inherit;
+		text-align: inherit;
 		cursor: pointer;
 	}
 	/* The line it stands in stays as low as text; the finger gets its 44 px all the same. */

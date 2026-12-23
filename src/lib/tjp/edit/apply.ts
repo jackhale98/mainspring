@@ -82,12 +82,19 @@ export interface IntentHandler<K extends IntentType> {
 	readonly sameInEveryVisit?: boolean | ((intent: IntentOf<K>) => boolean);
 }
 
+/** A handler that builds its edit itself: a `batch`, whose steps have each been through the pipeline. */
+export interface WholeHandler<K extends IntentType> {
+	readonly apply: (ctx: EditContext, intent: IntentOf<K>) => EditResult;
+}
+
 /** A handler with its intent type erased, as `applyIntent` calls it. */
 interface AnyHandler {
 	readonly plan: (ctx: EditContext, intent: EditIntent) => IntentPlan;
 	readonly sameInEveryVisit?: boolean | ((intent: EditIntent) => boolean);
 }
-export type IntentHandlers = { readonly [K in Exclude<IntentType, 'format'>]?: IntentHandler<K> };
+export type IntentHandlers = {
+	readonly [K in Exclude<IntentType, 'format' | 'batch'>]?: IntentHandler<K>;
+} & { readonly batch?: WholeHandler<'batch'> };
 
 /**
  * One handler per intent type; T11a to T11d add theirs. `format` goes through `formatFile`. Recording
@@ -133,6 +140,10 @@ export function applyIntent(
 	handlers: IntentHandlers = HANDLERS,
 ): EditResult {
 	if (intent.type === 'format') return formatFile(ws, intent.file, opts);
+	if (intent.type === 'batch') {
+		if (!handlers.batch) throw new Error('no edit handler for intent batch');
+		return handlers.batch.apply({ ws, index, opts }, intent);
+	}
 	const handler = handlers[intent.type] as AnyHandler | undefined;
 	if (!handler) throw new Error(`no edit handler for intent ${intent.type}`);
 	const ctx: EditContext = { ws, index, opts };

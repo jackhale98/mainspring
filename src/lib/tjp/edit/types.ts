@@ -229,8 +229,13 @@ export type EditIntent =
 	 * in workspace version `basedOn` (ADR-0018).
 	 */
 	| { type: 'removeBooking'; task: TaskId; booking: SourceRange; basedOn: number }
+	/** Several intents as one edit and one undo step, in this order (batch.ts). */
+	| { type: 'batch'; intents: readonly BatchIntent[] }
 	/** Produced by formatFile only. */
 	| { type: 'format'; file: WorkspacePath };
+
+/** What a `batch` may hold: intents that name their target by its id, and change no id. */
+export type BatchIntent = Extract<EditIntent, { type: 'setAttr' | 'removeAttr' | 'addBooking' }>;
 
 export type IntentType = EditIntent['type'];
 export type IntentOf<K extends IntentType> = Extract<EditIntent, { type: K }>;

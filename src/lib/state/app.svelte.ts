@@ -290,6 +290,11 @@ export class AppState implements AppStorageState {
 	 * by Ctrl or Cmd+S on a GitHub plan, and by T16's "Commit merge".
 	 */
 	commitOpen = $state(false);
+	/**
+	 * Ask for updates (components/updates/UpdatesSheet.svelte, ADR-0024): opened from the Work view, or with
+	 * the answer someone sent back, as it stands in the address.
+	 */
+	updatesAsk = $state.raw<{ readonly reply: string | null } | null>(null);
 	/** The commit message being typed while Reconnect is asked from the Commit sheet; it opens with it. */
 	commitText: string | null = null;
 	/**

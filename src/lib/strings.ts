@@ -325,6 +325,7 @@ export const historyStrings = {
 		removeLeave: 'remove leave',
 		clearLeave: 'clear leave',
 		gapToTask: 'convert gap to task',
+		batch: 'several changes',
 		declareFlag: 'declare flag',
 		addInclude: 'include file',
 		moveToFile: 'move to file',

@@ -49,13 +49,20 @@ export default defineConfig({
 					// catch a mistake.
 					codeSplitting: {
 						groups: [
+							// The framework, and the browser's stored preferences: also what the update page needs
+							// (`/update/`, ADR-0024), which must not fetch the app's code for them.
+							{
+								name: 'runtime',
+								test: /[\\/]node_modules[\\/](svelte|esm-env|clsx)[\\/]|[\\/]src[\\/]lib[\\/]state[\\/]storage\.ts/,
+								priority: 10,
+							},
 							{
 								name: 'shared-ui',
 								test: /[\\/]src[\\/](components[\\/](ui[\\/](Select|Menu|Popover)|inspector[\\/]Stepper|app[\\/]SplitDivider|gantt[\\/](RowDropMarks|row-drag))|lib[\\/]gantt[\\/]reorder|lib[\\/]gesture[\\/]|lib[\\/]ui[\\/](place|roving-grid))/,
 							},
 							{
 								name: 'core-shared',
-								test: /[\\/]src[\\/](lib[\\/](report|gantt[\\/](analysis|describe|grid|handles|ticks|intents-facts)|schedule[\\/](working-time|float|graph|critical|finish|date-text|duration-text)|inspector[\\/](task|actions|field)|tjp[\\/]edit[\\/]dep-(orphans|loops|graph)|state[\\/]storage)\.ts|tjp[\\/]values[\\/]|engine[\\/]timezone\.ts)/,
+								test: /[\\/]src[\\/](lib[\\/](report|gantt[\\/](analysis|describe|grid|handles|ticks|intents-facts)|schedule[\\/](working-time|float|graph|critical|finish|date-text|duration-text)|inspector[\\/](task|actions|field)|tjp[\\/]edit[\\/]dep-(orphans|loops|graph))\.ts|tjp[\\/]values[\\/]|engine[\\/]timezone\.ts)/,
 							},
 							{
 								name: 'health-checks',

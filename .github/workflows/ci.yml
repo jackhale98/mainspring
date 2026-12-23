@@ -262,28 +262,30 @@ jobs:
           - { project: pixel-7, shard: 4/6, browsers: chromium }
           - { project: pixel-7, shard: 5/6, browsers: chromium }
           - { project: pixel-7, shard: 6/6, browsers: chromium }
-          # 21 iPhone shards (20 until T28's schedule-cache spec put one shard at 480.4 s; 19 since T15's GitHub specs, 18 before): T17's settings.spec.ts and T19's csp.spec.ts, merged together, put one of the 19 shards at 480.1 s against the 480 s target (every shard was already at about 8.0 min), and 20 bring every shard under it.
-          - { project: iphone-14, shard: 1/21, browsers: webkit }
-          - { project: iphone-14, shard: 2/21, browsers: webkit }
-          - { project: iphone-14, shard: 3/21, browsers: webkit }
-          - { project: iphone-14, shard: 4/21, browsers: webkit }
-          - { project: iphone-14, shard: 5/21, browsers: webkit }
-          - { project: iphone-14, shard: 6/21, browsers: webkit }
-          - { project: iphone-14, shard: 7/21, browsers: webkit }
-          - { project: iphone-14, shard: 8/21, browsers: webkit }
-          - { project: iphone-14, shard: 9/21, browsers: webkit }
-          - { project: iphone-14, shard: 10/21, browsers: webkit }
-          - { project: iphone-14, shard: 11/21, browsers: webkit }
-          - { project: iphone-14, shard: 12/21, browsers: webkit }
-          - { project: iphone-14, shard: 13/21, browsers: webkit }
-          - { project: iphone-14, shard: 14/21, browsers: webkit }
-          - { project: iphone-14, shard: 15/21, browsers: webkit }
-          - { project: iphone-14, shard: 16/21, browsers: webkit }
-          - { project: iphone-14, shard: 17/21, browsers: webkit }
-          - { project: iphone-14, shard: 18/21, browsers: webkit }
-          - { project: iphone-14, shard: 19/21, browsers: webkit }
-          - { project: iphone-14, shard: 20/21, browsers: webkit }
-          - { project: iphone-14, shard: 21/21, browsers: webkit }
+          # 23 iPhone shards (21 until Phase 5's tracking and update specs; 20 until T28's schedule-cache spec put one shard at 480.4 s; 19 since T15's GitHub specs, 18 before): T17's settings.spec.ts and T19's csp.spec.ts, merged together, put one of the 19 shards at 480.1 s against the 480 s target (every shard was already at about 8.0 min), and 20 bring every shard under it.
+          - { project: iphone-14, shard: 1/23, browsers: webkit }
+          - { project: iphone-14, shard: 2/23, browsers: webkit }
+          - { project: iphone-14, shard: 3/23, browsers: webkit }
+          - { project: iphone-14, shard: 4/23, browsers: webkit }
+          - { project: iphone-14, shard: 5/23, browsers: webkit }
+          - { project: iphone-14, shard: 6/23, browsers: webkit }
+          - { project: iphone-14, shard: 7/23, browsers: webkit }
+          - { project: iphone-14, shard: 8/23, browsers: webkit }
+          - { project: iphone-14, shard: 9/23, browsers: webkit }
+          - { project: iphone-14, shard: 10/23, browsers: webkit }
+          - { project: iphone-14, shard: 11/23, browsers: webkit }
+          - { project: iphone-14, shard: 12/23, browsers: webkit }
+          - { project: iphone-14, shard: 13/23, browsers: webkit }
+          - { project: iphone-14, shard: 14/23, browsers: webkit }
+          - { project: iphone-14, shard: 15/23, browsers: webkit }
+          - { project: iphone-14, shard: 16/23, browsers: webkit }
+          - { project: iphone-14, shard: 17/23, browsers: webkit }
+          - { project: iphone-14, shard: 18/23, browsers: webkit }
+          - { project: iphone-14, shard: 19/23, browsers: webkit }
+          - { project: iphone-14, shard: 20/23, browsers: webkit }
+          - { project: iphone-14, shard: 21/23, browsers: webkit }
+          - { project: iphone-14, shard: 22/23, browsers: webkit }
+          - { project: iphone-14, shard: 23/23, browsers: webkit }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

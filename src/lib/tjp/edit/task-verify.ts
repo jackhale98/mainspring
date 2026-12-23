@@ -23,7 +23,7 @@ import type { WorkspaceSnapshot } from '../../workspace/workspace';
 import { buildIncludeGraph } from '../../workspace/includes';
 import { pathLookup } from '../../workspace/paths';
 import { changeSetOf, updateFile, withTop, type TjpFile } from '../document';
-import { buildIndex, type SymbolIndex, type TaskId } from '../index';
+import { buildIndex, type BuildOptions, type SymbolIndex, type TaskId } from '../index';
 import { mapHints } from './task-hints';
 import {
 	refused,
@@ -42,7 +42,6 @@ export interface After {
 
 /** The snapshot the ops give (no version bump: it is only indexed). */
 export function snapshotAfter(ws: WorkspaceSnapshot, ops: readonly EditOp[]): After {
-	const files = new Map(ws.files);
 	const changes = new Map<string, ChangeSet>();
 	const byFile = new Map<string, EditOp[]>();
 	for (const op of ops) byFile.set(op.file, [...(byFile.get(op.file) ?? []), op]);
@@ -50,9 +49,17 @@ export function snapshotAfter(ws: WorkspaceSnapshot, ops: readonly EditOp[]): Af
 		const file = ws.files.get(path);
 		if (!file) continue;
 		const sorted = [...list].sort((a, b) => a.from - b.from || a.to - b.to);
-		const cs: ChangeSet = changeSetOf(sorted, file.text.length);
-		changes.set(path, cs);
-		files.set(path, updateFile(file, cs));
+		changes.set(path, changeSetOf(sorted, file.text.length));
+	}
+	return changed(ws, changes);
+}
+
+/** The snapshot with `changes` made in it. */
+function changed(ws: WorkspaceSnapshot, changes: ReadonlyMap<string, ChangeSet>): After {
+	const files = new Map(ws.files);
+	for (const [path, cs] of changes) {
+		const file = files.get(path);
+		if (file) files.set(path, updateFile(file, cs));
 	}
 	const parsedAs = (path: string, top: TjpFile['top']): TjpFile => {
 		const f = files.get(path) as TjpFile;
@@ -154,9 +161,31 @@ export function afterEdit(
 	ops: readonly EditOp[],
 	map: (id: TaskId) => TaskId | null,
 ): Edited {
-	const next = snapshotAfter(ctx.ws, ops);
+	return indexed(ctx, snapshotAfter(ctx.ws, ops), map);
+}
+
+/** `afterEdit` for change sets that are made already (batch.ts). */
+export function afterChanges(
+	ctx: EditContext,
+	changes: ReadonlyMap<string, ChangeSet>,
+	map: (id: TaskId) => TaskId | null,
+): Edited {
+	return indexed(ctx, changed(ctx.ws, changes), map, ctx.index.contextAt(ctx.ws.entry, 0).zones);
+}
+
+/** `zones` only where a later step reads dates in the plan's time zone. */
+function indexed(
+	ctx: EditContext,
+	next: After,
+	map: (id: TaskId) => TaskId | null,
+	zones?: BuildOptions['zones'],
+): Edited {
 	const hints = mapHints(ctx.index, ctx.ws, next.snap, next.changes, map);
-	return { ...next, index: buildIndex(next.snap, hints.hints), kept: hints.kept };
+	return {
+		...next,
+		index: buildIndex(next.snap, hints.hints, zones ? { zones } : {}),
+		kept: hints.kept,
+	};
 }
 
 /** `reason` at `at` unless the edited workspace matches `expected` (module comment). */

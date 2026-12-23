@@ -1,0 +1,32 @@
+---
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The page a person answers on (ADR-0024 #3): their tasks from the address, without the engine and the
+// app. It registers no service worker, so nobody downloads the app for a form of five questions.
+import UpdatePage from '../../components/updates/UpdatePage.svelte';
+import Mark from '../../components/landing/Mark.astro';
+import Base from '../../layouts/Base.astro';
+import { updatePageStrings as U } from '../../lib/strings-update-page';
+---
+
+<Base title={U.title} description={U.title}>
+	<header>
+		<Mark size={26} />
+	</header>
+	<main id="main">
+		<noscript>
+			<p>{U.noscript}</p>
+		</noscript>
+		<UpdatePage client:only="svelte" />
+	</main>
+</Base>
+
+<style>
+	header,
+	main {
+		inline-size: min(100% - 2 * var(--gutter), 40rem);
+		margin-inline: auto;
+	}
+	header {
+		padding-block: var(--space-4) var(--space-2);
+	}
+</style>
