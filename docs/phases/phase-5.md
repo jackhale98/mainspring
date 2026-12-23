@@ -7,7 +7,7 @@ and 44, `docs/phases/phase-4-gate.md`, polish 28, ADR-0008, 0010, 0014, 0015, 00
 read in `engine/tj` at `3b36c79`; file and line are given where a rule rests on one. They were **read, not run**,
 unless this document says otherwise (section 14).
 
-OneDrive and Dropbox come after release 7, as release 8 (proposed; ADR-0028, and decision 1 with ADR-0019 #1, amended).
+OneDrive and Dropbox come after release 7, as release 8 (ADR-0028, and decision 1 with ADR-0019 #1, amended).
 
 ## 1. Goal
 
@@ -271,7 +271,7 @@ function dateChanges(result: ScheduleResult, dates: Imported['dates']): readonly
 
 ### Release 8: OneDrive and Dropbox (ADR-0028)
 
-Proposed on 2026-12-23, after release 7 and before the gate. It goes live in two steps: **8a OneDrive**, **8b Dropbox**.
+Agreed on 2026-12-23, after release 7 and before the gate. It goes live in two steps: **8a OneDrive**, **8b Dropbox**.
 
 - Open a plan from a folder in OneDrive or Dropbox, or save a plan there. Phone and desktop alike.
 - The app saves by itself, looks for other people's changes, and merges them with the merge and conflict view that exist.
@@ -295,20 +295,20 @@ Done when:
 | --- | --- | --- |
 | Sign-in | Both support the code flow with PKCE and no secret: [Microsoft](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow), [Dropbox](https://docs.dropboxapi.com/dropbox-api/docs/oauth). Microsoft calls pop-ups less reliable and advises its own library | Full-page redirect and `fetch`, as for GitHub, without the relay. No library: the pattern exists here and size is short |
 | Staying signed in, Microsoft | A page's refresh token ends [after 24 hours](https://learn.microsoft.com/en-us/entra/identity-platform/reference-third-party-cookies-spas), renewed or not. Then the page must visit the sign-in page, usually without typing | State "Sign in", edits kept, one tap there and back. Never a redirect by itself |
-| Staying signed in, Dropbox | Short access tokens; a refresh token with `token_access_type=offline`. For page apps Dropbox [recommends no refresh token](https://docs.dropboxapi.com/dropbox-api/docs/oauth) | Question 4 |
+| Staying signed in, Dropbox | Short access tokens; a refresh token with `token_access_type=offline`. For page apps Dropbox [recommends no refresh token](https://docs.dropboxapi.com/dropbox-api/docs/oauth) | Kept by default, or for the session (decision 4) |
 | Own files, Microsoft | [`Files.ReadWrite`](https://learn.microsoft.com/en-us/graph/permissions-reference) needs no admin by itself. The [app folder](https://learn.microsoft.com/en-us/graph/onedrive-sharepoint-appfolder) is smaller, but Microsoft advises against it when files are also used outside the app | `Files.ReadWrite` at sign-in |
 | Shared, SharePoint, Teams | `Files.ReadWrite.All` needs no admin by itself, but Microsoft's [default policy](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/manage-app-consent-policies) for new organizations excludes it from what users may approve | Asked for only when a person opens a shared folder |
 | Unverified app | With [risk-based consent](https://learn.microsoft.com/en-us/entra/identity-platform/publisher-verification-overview) on, users of other organizations cannot approve most unverified apps, even for their own files. Verification needs a partner account and an own domain | The sheet says "Your organization has to approve Mainspring" and gives a text to send to the admin |
 | "Shared with me" list | [Deprecated](https://learn.microsoft.com/en-us/graph/api/drive-sharedwithme?view=graph-rest-1.0), without data after November 2026 | A pasted [sharing link](https://learn.microsoft.com/en-us/graph/api/shares-get?view=graph-rest-1.0), or a shortcut in the person's own files |
-| Dropbox access | [App folder or the whole Dropbox](https://docs.dropboxapi.com/dropbox-api/docs/developer-resources/developer-guide). After 50 linked users, two weeks to get approval, else no new users; at most 500 before it | Question 2 |
+| Dropbox access | [App folder or the whole Dropbox](https://docs.dropboxapi.com/dropbox-api/docs/developer-resources/developer-guide). After 50 linked users, two weeks to get approval, else no new users; at most 500 before it | The whole Dropbox (decision 2) |
 | Folder picker | Microsoft's is [a page in a frame or pop-up](https://learn.microsoft.com/en-us/onedrive/developer/controls/file-pickers/?view=odsp-graph-online), opened by a form post and with extra SharePoint tokens. Our CSP forbids it (`form-action 'none'`) | A small folder list of our own for both services |
 | Changes, Microsoft | [Delta](https://learn.microsoft.com/en-us/graph/api/driveitem-delta?view=graph-rest-1.0) covers a whole drive; push messages need a server | List the plan's own folders |
 | Changes, Dropbox | A cursor per folder; a [long poll](https://github.com/dropbox/dropbox-api-spec/blob/main/files.stone) on a third host | The cursor, on the same timer. No long poll |
 | Limits | 429 or 503 with [`Retry-After`](https://learn.microsoft.com/en-us/graph/throttling). SharePoint: [listing costs 2 units](https://learn.microsoft.com/en-us/sharepoint/dev/general-development/how-to-avoid-getting-throttled-or-blocked-in-sharepoint-online); the smallest organizations have 1,250 units a minute per app | Two checks a minute cost 4 units for a one-folder plan: about 300 people at once there. All calls pause for `Retry-After` |
-| Conditional write, Microsoft | `if-match` is documented for the [upload session](https://learn.microsoft.com/en-us/graph/api/driveitem-createuploadsession?view=graph-rest-1.0), not for the [simple upload](https://learn.microsoft.com/en-us/graph/api/driveitem-put-content?view=graph-rest-1.0), which replaces by default | T33 tries both; the simple upload only if it refuses an old eTag on both account types |
+| Conditional write, Microsoft | `if-match` is documented for the [upload session](https://learn.microsoft.com/en-us/graph/api/driveitem-createuploadsession?view=graph-rest-1.0), not for the [simple upload](https://learn.microsoft.com/en-us/graph/api/driveitem-put-content?view=graph-rest-1.0), which replaces by default | A page may send `if-match` to both (preflight checked 2026-12-23). T33 tries both; the simple upload only if it refuses an old eTag on both account types |
 | Conditional write, Dropbox | [`update` with `rev`](https://github.com/dropbox/dropbox-api-spec/blob/main/files.stone); `strict_conflict` also refuses when the file was deleted | `update`, `strict_conflict: true`, `autorename: false`; `add` for new files |
 | Browser access, Microsoft | `/content` cannot be read from a page; the listing gives a [download address](https://learn.microsoft.com/en-us/onedrive/developer/rest-api/concepts/working-with-cors?view=odsp-graph-online) on another host, fetched without the token | As documented; that address is never stored or logged |
-| Browser access, Dropbox | The [page for browser code](https://docs.dropboxapi.com/dropbox-api/docs/technical-reference/request-response-formats) puts the token in the address | Not allowed here. T33 tries the headers; if they fail, 8b stops and the user decides |
+| Browser access, Dropbox | The [page for browser code](https://docs.dropboxapi.com/dropbox-api/docs/technical-reference/request-response-formats) puts the token in the address | Not allowed here. The headers are: both hosts answer our origin's preflight for `Authorization`, `Dropbox-API-Arg` and `Dropbox-API-Path-Root` (checked 2026-12-23). `Retry-After` cannot be read there, so the wait comes from the answer's text |
 
 #### How the sync works
 
@@ -385,32 +385,36 @@ The control, the panel and the conflict view stay as they are. Only the location
 
 #### What T33 tries first, with real accounts
 
+The trial is a page of its own on the published site, `/mainspring/cloud-check/`, so it needs no computer and runs on an iPhone too. No page
+links to it, and the app does not contain it. The person signs in there; it makes one folder, "Mainspring check", tries each write in it, and shows a
+report to copy, without names, addresses or tokens. It is `scripts/cloud-check/`, and `pages.yml` adds it to the site.
+
 | Question | If not |
 | --- | --- |
 | Does the simple upload refuse an old eTag, on a personal and a work account? | Upload session, and its hosts in the CSP |
 | Which hosts serve downloads and uploads? The examples show `*.1drv.com`; for work accounts we expect `*.sharepoint.com` | The CSP lists what was seen |
-| Does Dropbox accept the token and arguments as headers from a page, in Chrome, Safari and Firefox? | 8b stops; the user decides |
+| Does Dropbox accept the token and arguments as headers from a page, in Chrome and Safari? Its preflight says yes | 8b stops; the user decides |
 | Does `Files.ReadWrite` open a shared folder? Microsoft's pages disagree for personal accounts | `Files.ReadWrite.All` is asked for |
 | Do a colleague's shared folder and a team folder open with full Dropbox? | A path-root header, or named as a limit |
 | Does the home-screen app on an iPhone come back from the sign-in page? | Dropbox can show a code to copy; for Microsoft the sheet says to use Safari |
 
 #### What the user registers
 
-Button names may differ a little. The redirect address is the same for both, with the last slash: `https://jackhale98.github.io/mainspring/app/`. **Neither service's secret is needed; do not create or send one.**
+Button names may differ a little. The redirect addresses are the same for both, with the last slash:
+`https://jackhale98.github.io/mainspring/app/` and, for the trial, `https://jackhale98.github.io/mainspring/cloud-check/`. **Neither service's secret is needed; do not create or send one.**
 
 **Microsoft** ([guide](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app); it asks for an Azure account with an active subscription):
 
 - [ ] Sign in at `https://entra.microsoft.com` with a work account if you have one: an app registered with a personal account can never be verified.
 - [ ] Entra ID, App registrations, New registration. Name: Mainspring.
 - [ ] Supported account types: **Any Entra ID Tenant + Personal Microsoft accounts**. Register.
-- [ ] Authentication: add the redirect address with the type **Single-page application** (not Web). Leave the token checkboxes off.
-- [ ] Add `http://localhost:4321/mainspring/app/` the same way in a second registration, "Mainspring test", for T33 (the port does not matter).
+- [ ] Authentication: add both redirect addresses with the type **Single-page application** (not Web). Leave the token checkboxes off.
 - [ ] API permissions, Microsoft Graph, Delegated: `Files.ReadWrite`, `Files.ReadWrite.All`, `offline_access`, `openid`, `profile`. The app asks for the second only when it is needed.
 - [ ] Copy the **Application (client) ID** into the repository variable `PUBLIC_MICROSOFT_CLIENT_ID`.
 
 **Dropbox** ([guide](https://docs.dropboxapi.com/dropbox-api/docs/get-started/tutorial/app-console)):
 
-- [ ] `https://www.dropbox.com/developers/console/apps`, Create app. Access: as answered in question 2; we found no page that says it can be changed later.
+- [ ] `https://www.dropbox.com/developers/console/apps`, Create app. Access: **Full Dropbox**; we found no page that says it can be changed later.
 - [ ] Settings: add both redirect addresses. Leave **Allow public clients** on.
 - [ ] Permissions: `account_info.read`, `files.metadata.read`, `files.content.read`, `files.content.write`. Save changes.
 - [ ] Copy the **App key** into the repository variable `PUBLIC_DROPBOX_APP_KEY`.
@@ -421,7 +425,7 @@ Then run the "Pages preview" workflow again. Both ids are public. If the app mov
 
 | # | Task | Owner | Size | Files | Depends on |
 | --- | --- | --- | --- | --- | --- |
-| T33 | The trial above, kept as a check to run by hand before a release; then the interface PR | `engine-specialist`; main session with the user's accounts | M | `scripts/cloud-check/`, `storage/types.ts`, `storage/store-types.ts`, `sync/traits.ts` | Questions 1 to 4, registrations |
+| T33 | The trial above, kept as a check to run by hand before a release; then the interface PR | `engine-specialist`; main session with the user's accounts | M | `scripts/cloud-check/`, `storage/types.ts`, `storage/store-types.ts`, `sync/traits.ts` | The trial: the registrations. The interface: nothing |
 | T34 | Calls, sign-in, refresh, credentials, CSP | `engine-specialist`; `reviewer` | M | `src/lib/storage/cloud/`, `state/sign-in-return.ts`, `scripts/astro-csp.mjs`, `scripts/ci/csp-check.mjs`, `pages.yml`, `ci.yml` | T33 |
 | T35 | Traits in the sync core, `sending`, timer, saving by itself, offline without a queue | `grammar-specialist`; `reviewer` | L | `src/lib/sync/{core,controller.svelte,save-flow,push-flow,merge-flow,attach}.ts` | T33 |
 | T36 | OneDrive provider and its fake | `engine-specialist`; `test-writer`; `reviewer` | M | `src/lib/storage/onedrive/`, `tests/fakes/onedrive/` | T34 |
@@ -430,7 +434,7 @@ Then run the "Pages preview" workflow again. Both ids are public. If the app mov
 | T39 | Two devices, cut-off saves, every state, CSP, sizes | `test-writer`; `perf-a11y-auditor` | M | `tests/`, `scripts/js-sizes.mjs` | T38; again after T37 |
 | T40 | Help ("one of three places" is no longer true), changelog, landing copy | `docs-writer` | S | `docs/help/`, `src/lib/landing-copy*.ts` | T38, T37 |
 
-Order, at most two tracks: T33; then T34 beside T35; then T36; then T38 and T39 (**8a live**); then T37 with its tests (**8b live**); then the gate.
+Order, at most two tracks: T33's interface and page; then T35, which needs no service; T34 once the trial has shown the hosts; then T36; then T38 and T39 (**8a live**); then T37 with its tests (**8b live**); then the gate.
 
 #### Tests, sizes and risks
 
@@ -451,13 +455,19 @@ Order, at most two tracks: T33; then T34 beside T35; then T36; then T38 and T39 
 3. ADR-0019 (amended) calls this "a short phase of its own"; here it is release 8 of Phase 5, and the gate waits for it.
 4. ADR-0020 lets the page reach GitHub and the relay only. This adds hosts, some with a wildcard.
 
-#### Questions for the user
+#### Decisions (user, 2026-12-23)
 
-1. **Microsoft: ask for the person's own files at sign-in, and for shared files (SharePoint, Teams) only when someone opens one?** Recommended: yes. Work accounts also need a wildcard such as `*.sharepoint.com` in the page's security policy, which makes that policy weaker than today's.
-2. **Dropbox: the whole Dropbox, or only a folder of the app's own?** Recommended: the whole Dropbox. With the app folder, a plan has to live under `Apps/Mainspring`, away from the project's other files. The price: the sign-in page asks for more, and a stolen token would reach every file.
-3. **Save by itself from the start?** Recommended: yes, with a switch in the panel. A folder on the computer stays opt-in.
-4. **Stay signed in to Dropbox, although Dropbox advises page apps against it?** Recommended: yes, as for GitHub, with "Only this session" as the other choice. Without it, people sign in again whenever the short token ends.
-5. **OneDrive live first, then Dropbox, and the Phase 5 gate after both?** Recommended: yes. If Dropbox fails its trial, the gate does not wait for it.
+The user agreed with every recommendation.
+
+1. **Microsoft:** the person's own files at sign-in; shared files (SharePoint, Teams) are asked for when someone opens one. Work accounts
+   also need a wildcard such as `*.sharepoint.com` in the page's security policy, which makes that policy weaker than before.
+2. **Dropbox:** the whole Dropbox. With an app folder a plan would have to live under `Apps/Mainspring`, away from the project's other
+   files. The price: the sign-in page asks for more, and a stolen token would reach every file.
+3. **It saves by itself** from the start, with a switch in the panel. A folder on the computer stays opt-in.
+4. **People stay signed in to Dropbox,** as with GitHub, with "Only this session" as the other choice, although Dropbox advises page apps
+   against it.
+5. **OneDrive goes live first, then Dropbox, and the Phase 5 gate comes after both.** If Dropbox fails its trial, the gate does not wait
+   for it.
 
 ## 3. Scope
 
@@ -854,7 +864,8 @@ At most three tracks. An interface is merged before its consumers start.
 | 5 | T14, T16 | | T17 | **Release 5** after T16 |
 | 5b | T29, then T30 | | T28 (T17 goes on beside it) | **Release 5b** after T30 |
 | 6 | T18 | | fixes | **Release 6** after T18 |
-| 7 | T32 | | T31 | **Release 7** after T32, then the gate |
+| 7 | T32 | | T31 | **Release 7** after T32 |
+| 8 | T38 | T33, T34, T36, T37 | T35 | **Release 8a** (OneDrive) after T39, **8b** (Dropbox) after T37; then the gate |
 
 - The board and issues come first because they need no engine change: `complete`, dates and `now` are in schema v3.
 - After release 1 the user tries the board on a phone before T7's layout is fixed.
@@ -930,7 +941,7 @@ The gate file also has the criteria of section 2, screenshots on desktop and pho
 
 1. **Issues, My work and the board are not in the build plan.** They come from the user (2026-12-17 and 2026-12-22). The
    release table is "the contract", so ADR-0021 and ADR-0022 must be accepted first.
-2. **OneDrive and Dropbox** are to land before Phase 5 (ADR-0019 #1). Not started (decision 1).
+2. **OneDrive and Dropbox** were to land before Phase 5 (ADR-0019 #1). They are release 8 (decision 1).
 3. **`docs/backlog.md`** lists the board after v1 and lets each plan choose its columns. The user's later decision
    (Phase 5, columns from progress) replaces it; that row should be removed.
 4. **"TaskJuggler scenarios as baselines"** works only if later edits go to a child scenario. A copy of all dates as a

@@ -1,7 +1,7 @@
 # ADR-0028: OneDrive and Dropbox
 
-Status: **Proposed**, 2026-12-23. The user has agreed to quick checks and an automatic merge, with live co-editing only if people ask
-for it. The five questions at the end of phase-5.md, "Release 8", are open.
+Status: **Accepted**, 2026-12-23. The user agreed to quick checks and an automatic merge, with live co-editing only if people ask
+for it, and to the five decisions at the end of phase-5.md, "Release 8".
 
 ## Context
 
@@ -11,7 +11,8 @@ for it. The five questions at the end of phase-5.md, "Release 8", are open.
 - Neither can write several files as one step. Both can refuse a write to a file that has changed.
 - Push messages need a server. Microsoft's change feed covers a whole drive.
 - Organizations can stop their people from approving an app, and by default many do for access to shared files.
-- Dropbox's page for browser code puts the token in the address, which our rules forbid.
+- Dropbox's page for browser code puts the token in the address, which our rules forbid. Its servers also take it as a header from our
+  origin (checked 2026-12-23).
 
 ## Decision
 
@@ -25,8 +26,8 @@ for it. The five questions at the end of phase-5.md, "Release 8", are open.
 5. **The app checks every 30 seconds while it is in use,** and on opening, returning, reconnecting and before a save. It waits when the
    service says so.
 6. **It saves by itself,** except a version with new errors, and a merge until it schedules.
-7. **The smallest permission that does the job:** a person's own files at Microsoft, and shared files only when one is opened. Dropbox
-   as the user answers.
+7. **The smallest permission that does the job:** a person's own files at Microsoft, and shared files only when one is opened. At
+   Dropbox the whole Dropbox: a plan stands beside the project's other files.
 8. **Sign-in is a full-page redirect.** Tokens are kept in IndexedDB or, by choice, for the session only. When a sign-in ends, edits
    stay and one tap signs in again.
 9. **Real accounts first.** Conditional writes, browser access and the hosts are tried before the providers are built. If Dropbox does
