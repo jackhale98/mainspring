@@ -9,7 +9,7 @@
 <script lang="ts">
 	import { declareFlagEdit, flagsEdit } from '../../lib/inspector/edit';
 	import { declaredFlags, type TaskDetails } from '../../lib/inspector/task';
-	import { inspectorStrings as S } from '../../lib/strings';
+	import { inspectorStrings as S } from '../../lib/strings-inspector';
 	import { fieldStrings as T } from '../../lib/strings-details';
 	import CommitInput from './CommitInput.svelte';
 	import { getInspector } from './context';

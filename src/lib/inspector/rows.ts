@@ -9,7 +9,7 @@ import { dateParts } from './date-input';
 import type { FieldState } from './field';
 import type { TaskDetails } from './task';
 import { detailStrings as D } from '../strings-details';
-import { inspectorStrings as S } from '../strings';
+import { inspectorStrings as S } from '../strings-inspector';
 
 export const MAIN_ROWS = ['size', 'people', 'schedule', 'complete', 'waitsFor'] as const;
 export const OTHER_ROWS = [

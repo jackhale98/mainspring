@@ -4,7 +4,7 @@
 // only what was asked for changed. The checks read the text themselves, not with the code under test.
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { flagOfResource } from '../index';
+import { flagOfResource } from '../index/flag-of';
 import { applyIntent } from './apply';
 import { listReader, allocationsByStatement } from './allocation-lists';
 import { anyFlag, anySwap, anyTeamPlan } from './depth-random-testing';

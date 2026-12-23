@@ -20,7 +20,8 @@
 		schedulingEdit,
 	} from '../../lib/inspector/edit';
 	import { assignable, type TaskDetails } from '../../lib/inspector/task';
-	import { inspectorStrings as S, progressStrings } from '../../lib/strings';
+	import { progressStrings } from '../../lib/strings';
+	import { inspectorStrings as S } from '../../lib/strings-inspector';
 	import { fieldStrings as T } from '../../lib/strings-details';
 	import { expectedBeside } from '../../lib/tracking/expected';
 	import CommitInput from './CommitInput.svelte';

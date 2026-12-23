@@ -18,7 +18,8 @@
 	import { setIn } from '../../lib/inspector/sections';
 	import { detailSections } from '../../lib/inspector/sections.svelte';
 	import type { TaskDetails } from '../../lib/inspector/task';
-	import { inspectorStrings as S, strings } from '../../lib/strings';
+	import { strings } from '../../lib/strings';
+	import { inspectorStrings as S } from '../../lib/strings-inspector';
 	import { detailStrings as D, fieldStrings as T } from '../../lib/strings-details';
 	import { getInspector } from './context';
 	import { depth } from './depth.svelte';

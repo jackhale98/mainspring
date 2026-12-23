@@ -7,7 +7,7 @@
 <script lang="ts">
 	import { linkTypeEdit, linkTypeOptions, textLinkType } from '../../lib/inspector/link-type';
 	import type { LinkFact, LinkType } from '../../lib/inspector/links';
-	import { inspectorStrings as S } from '../../lib/strings';
+	import { inspectorStrings as S } from '../../lib/strings-inspector';
 	import { getInspector } from '../inspector/context';
 	import Field from '../inspector/Field.svelte';
 	import Select from '../ui/Select.svelte';

@@ -15,7 +15,7 @@
 	import { untrack } from 'svelte';
 	import type { SizeAttr, TaskDetails } from '../../lib/inspector/task';
 	import { sizeEdit } from '../../lib/inspector/edit';
-	import { inspectorStrings as S } from '../../lib/strings';
+	import { inspectorStrings as S } from '../../lib/strings-inspector';
 	import { fieldStrings as T } from '../../lib/strings-details';
 	import { getInspector } from './context';
 	import Field from './Field.svelte';

@@ -38,7 +38,7 @@
 	import { readBeforeOf, sameFileBefore } from '../../lib/resources/sites';
 	import { hoursText } from '../../lib/resources/rows';
 	import { dayText, nextLeave } from '../../lib/resources/upcoming';
-	import { inspectorStrings as S } from '../../lib/strings';
+	import { inspectorStrings as S } from '../../lib/strings-inspector';
 	import { detailStrings as D, fieldStrings as T } from '../../lib/strings-details';
 	import { resourceStrings as R } from '../../lib/strings-resources';
 	import CommitInput from './CommitInput.svelte';

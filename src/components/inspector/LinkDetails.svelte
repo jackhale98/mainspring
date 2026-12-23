@@ -7,7 +7,7 @@
 <script lang="ts">
 	import { gapEdit } from '../../lib/inspector/edit';
 	import type { GapKind, LinkFact } from '../../lib/inspector/links';
-	import { inspectorStrings as S } from '../../lib/strings';
+	import { inspectorStrings as S } from '../../lib/strings-inspector';
 	import { fieldStrings as T } from '../../lib/strings-details';
 	import CommitInput from './CommitInput.svelte';
 	import { getInspector } from './context';

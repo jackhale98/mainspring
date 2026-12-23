@@ -10,7 +10,7 @@
 <script lang="ts">
 	import { managersEdit } from '../../lib/resources/person-edit';
 	import { managerChoices, type PersonDetails } from '../../lib/resources/person';
-	import { inspectorStrings as S } from '../../lib/strings';
+	import { inspectorStrings as S } from '../../lib/strings-inspector';
 	import { fieldStrings as T } from '../../lib/strings-details';
 	import { resourceStrings as R } from '../../lib/strings-resources';
 	import { getInspector } from './context';

@@ -10,7 +10,7 @@
 <script lang="ts">
 	import { dateEdit, type DateAttr } from '../../lib/inspector/edit';
 	import type { TaskDetails } from '../../lib/inspector/task';
-	import { inspectorStrings as S } from '../../lib/strings';
+	import { inspectorStrings as S } from '../../lib/strings-inspector';
 	import { fieldStrings as T } from '../../lib/strings-details';
 	import { getInspector } from './context';
 	import DateInput from './DateInput.svelte';

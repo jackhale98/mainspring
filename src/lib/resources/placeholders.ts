@@ -3,7 +3,9 @@
  * The people of a plan who stand for somebody not chosen yet: those with the flag `placeholder`, their own
  * or their group's (phase-5.md, release 6). The views draw them with a dashed outline. Kept per index.
  */
-import { flagOfResource, type ResourceId, type SymbolIndex } from '../tjp/index';
+// Not in the index's barrel: only lazy views ask, and the first load has the barrel.
+import { flagOfResource } from '../tjp/index/flag-of';
+import type { ResourceId, SymbolIndex } from '../tjp/index';
 
 export const PLACEHOLDER = 'placeholder';
 

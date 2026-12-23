@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // setResourceFlag in plans of several files (depth-people-testing.ts has the cases of one).
 import { describe, expect, it } from 'vitest';
-import { flagOfResource } from '../index';
+import { flagOfResource } from '../index/flag-of';
 import { applyIntent } from './apply';
 import { HEADER } from './depth-testing';
 import './resource-flags';

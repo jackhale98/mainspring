@@ -18,7 +18,7 @@
 	import { gapEdit } from '../../lib/inspector/edit';
 	import type { LinkFact } from '../../lib/inspector/links';
 	import { rowFacts } from '../../lib/state/outline-facts';
-	import { inspectorStrings as S } from '../../lib/strings';
+	import { inspectorStrings as S } from '../../lib/strings-inspector';
 	import { fieldStrings as T } from '../../lib/strings-details';
 	import type { TaskId } from '../../lib/tjp/index';
 	import Icon from '../Icon.svelte';

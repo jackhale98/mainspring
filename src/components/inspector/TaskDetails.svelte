@@ -14,7 +14,8 @@
 	import type { GanttModel } from '../../lib/gantt/model';
 	import type { LinkFact } from '../../lib/inspector/links';
 	import type { TaskDetails } from '../../lib/inspector/task';
-	import { inspectorStrings as S, strings } from '../../lib/strings';
+	import { strings } from '../../lib/strings';
+	import { inspectorStrings as S } from '../../lib/strings-inspector';
 	import { detailStrings as D, fieldStrings as T } from '../../lib/strings-details';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { tick, untrack } from 'svelte';

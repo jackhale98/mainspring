@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { HEADER, SCENARIOS } from '../edit/depth-testing';
 import { setup } from '../edit/testing';
-import { flagOfResource } from './index';
+import { flagOfResource } from './flag-of';
 
 const FLAGS = 'flags ph, old\n';
 const of = (files: string | Record<string, string>, id = 'ana', flag = 'ph'): string | null =>

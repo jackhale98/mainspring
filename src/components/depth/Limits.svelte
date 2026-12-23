@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
 	import { limitEdit, type Amount, type LimitFacts } from '../../lib/inspector/limit-rows';
-	import { inspectorStrings as S } from '../../lib/strings';
+	import { inspectorStrings as S } from '../../lib/strings-inspector';
 	import { fieldStrings as T } from '../../lib/strings-details';
 	import CommitInput from '../inspector/CommitInput.svelte';
 	import { getInspector } from '../inspector/context';

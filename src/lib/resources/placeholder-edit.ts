@@ -10,7 +10,8 @@ import { placeholderStrings as S } from '../strings-placeholder';
 import { allocationOptions } from '../tjp/edit/allocation-options';
 import '../tjp/edit/replace-person';
 import '../tjp/edit/resource-flags';
-import { flagOfResource, type ResourceId, type SymbolIndex, type TaskId } from '../tjp/index';
+import type { ResourceId, SymbolIndex, TaskId } from '../tjp/index';
+import { flagOfResource } from '../tjp/index/flag-of';
 import type { WorkspaceSnapshot } from '../workspace/workspace';
 import { PLACEHOLDER, placeholdersOf } from './placeholders';
 

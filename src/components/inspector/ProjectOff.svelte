@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!-- Why the project's settings cannot be changed here: no project header, or one written with a macro. -->
 <script lang="ts">
-	import { inspectorStrings as S } from '../../lib/strings';
+	import { inspectorStrings as S } from '../../lib/strings-inspector';
 	import { projectSheetStrings as P } from '../../lib/strings-project-sheet';
 	import { getInspector } from './context';
 	import type { ProjectFrame } from './project-frame.svelte';

@@ -13,7 +13,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { FieldState } from '../../lib/inspector/field';
-	import { inspectorStrings as S } from '../../lib/strings';
+	import { inspectorStrings as S } from '../../lib/strings-inspector';
 	import type { SourceRange } from '../../lib/tjp/index';
 
 	interface Props {

@@ -17,7 +17,7 @@
 -->
 <script lang="ts">
 	import { changeDay, parseTime, timeText, type WeekReading } from '../../lib/resources/hours';
-	import { inspectorStrings as S } from '../../lib/strings';
+	import { inspectorStrings as S } from '../../lib/strings-inspector';
 	import { hoursStrings as H } from '../../lib/strings-resources';
 	import type { Scope } from '../../lib/tjp/edit/types';
 	import type { Weekday } from '../../lib/tjp/values';

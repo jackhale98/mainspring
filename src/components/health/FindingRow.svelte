@@ -20,7 +20,7 @@
 		type TextContext,
 	} from '../../lib/health/text';
 	import type { Finding, Fix } from '../../lib/health/types';
-	import { inspectorStrings } from '../../lib/strings';
+	import { inspectorStrings } from '../../lib/strings-inspector';
 	import { healthStrings as H } from '../../lib/strings-health-panel';
 	import type { ResourceId } from '../../lib/tjp/index';
 	import Icon from '../Icon.svelte';

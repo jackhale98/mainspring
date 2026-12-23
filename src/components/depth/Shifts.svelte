@@ -15,7 +15,7 @@
 		type ShiftFacts,
 		type ShiftItem,
 	} from '../../lib/inspector/shift-rows';
-	import { inspectorStrings as S } from '../../lib/strings';
+	import { inspectorStrings as S } from '../../lib/strings-inspector';
 	import { shiftStrings as T } from '../../lib/strings-resources';
 	import { getInspector } from '../inspector/context';
 	import DateInput from '../inspector/DateInput.svelte';

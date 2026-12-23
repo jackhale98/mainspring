@@ -14,7 +14,7 @@
  *   that is the edit API's rule for a list value.
  */
 import type { ToastLabel } from '../gantt/intents';
-import { inspectorStrings as S } from '../strings';
+import { inspectorStrings as S } from '../strings-inspector';
 import type { EditIntent } from '../tjp/edit/types';
 import { printStringPreferring } from '../tjp/values';
 import type { GapKind, LinkFact } from './links';

@@ -10,7 +10,7 @@
 <script lang="ts">
 	import type { PersonChip } from '../../lib/inspector/person-options';
 	import { assignable, type TaskDetails } from '../../lib/inspector/task';
-	import { inspectorStrings as S } from '../../lib/strings';
+	import { inspectorStrings as S } from '../../lib/strings-inspector';
 	import { fieldStrings as T } from '../../lib/strings-details';
 	import { getInspector } from './context';
 	import { depth } from './depth.svelte';
