@@ -15,6 +15,7 @@ import { openSettings } from './lib/details-rig';
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { openTask } from './lib/rebalance-rig';
 import { READY_TIMEOUT_MS, deviceName, isTouch } from './lib/gantt-rig';
 import {
 	H8_LONE_PLAN,
@@ -183,7 +184,7 @@ for (const scheme of ['light', 'dark'] as const) {
 		else await page.mouse.click(at.x, at.y);
 		const cell = page.getByTestId('cell-details');
 		await expect(cell).toBeVisible();
-		const task = cell.locator(`[data-testid="detail-task"][data-task="${pick.task}"]`);
+		const task = await openTask(cell, pick.task);
 		await task.getByTestId('why-toggle').click();
 		await expect(cell.getByTestId('cell-why').locator('li').first()).toBeVisible({
 			timeout: 30_000,
