@@ -122,7 +122,7 @@ describe('the plan chooser', () => {
 		const { panel, button } = setup();
 		const input = document.querySelector<HTMLInputElement>('[data-testid="plan-open-files-input"]');
 		expect(input?.multiple).toBe(true);
-		expect(input?.accept).toBe('.tjp,.tji');
+		expect(input?.accept).toBe('.tjp,.tji,.xml,.mpp,.mpt');
 		const clicked = vi.fn();
 		input?.addEventListener('click', clicked);
 		// `click()` returns after its handler has run: the input was clicked on the way, not later.
