@@ -195,6 +195,52 @@ Done when:
 3. A file that is no Project XML, is cut off, or is an `.mpp` gets one clear message, and the open plan is untouched.
 4. A file with 2,000 tasks imports without blocking the page. The importer is in no first load.
 
+How the import works (T31). Three pure steps, in a worker of their own chunk, so a large file does not block the page:
+
+```ts
+// src/lib/import/msproject/read.ts: what the file says, not yet what it means
+type ReadResult = { ok: true; project: MspProject } | { ok: false; reason: 'mpp' | 'not-xml' | 'not-project' | 'cut-off' | 'empty' };
+function readProject(bytes: Uint8Array): ReadResult;
+// src/lib/import/msproject/convert.ts: the plan, and what it leaves out
+interface Imported {
+  readonly name: string;
+  readonly entry: WorkspacePath;
+  readonly files: ReadonlyMap<WorkspacePath, string>; // the plan, and its baselines file when it has any
+  readonly notes: readonly ImportNote[]; // { kind, count, names }: no sentences, the view has them
+  readonly dates: readonly { task: TaskId; name: string; start: string; end: string }[]; // Project's own
+}
+function convertProject(p: MspProject, zone: string | null): Imported; // zone: the browser's, Project has none
+// src/lib/import/msproject/compare.ts: after the first schedule
+function dateChanges(result: ScheduleResult, dates: Imported['dates']): readonly DateChange[];
+```
+
+- **The XML reader is ours**, about a hundred lines: a worker has no `DOMParser`, and Project's XML has elements and text only. It reads
+  UTF-8 and UTF-16, entities, comments and CDATA, and no document type.
+- **Ids** are made from names as the app makes them for a new task or person.
+
+| In Project | In the plan |
+| --- | --- |
+| Start, Finish, Status date, title | `project`, with room after the finish; `now` |
+| Minutes per day, currency, project calendar | `dailyworkinghours`, `currency`, `workinghours`; its days off are `leaves holiday`; the finest time in the file sets `timingresolution` |
+| Summary tasks and tasks | The same tree; blank rows go |
+| Work with people | `effort` and `allocate`; a share under 100 % is a daily limit of that person on the task |
+| Fixed duration, or nobody assigned | `length` (`duration` for elapsed time), with `allocate` where people are assigned |
+| Milestone | `milestone` |
+| Links | Finish to start, start to start and finish to finish as the app writes them (`setLinkEnds`), with their lag; a lead and start to finish are in the report |
+| Must start on, start no earlier than, manually scheduled | `start`; when the task also has a predecessor, "no earlier than" is a milestone with that date that it depends on |
+| Must finish on, finish no later than, start no later than, deadline | `end`, `maxend`, `maxstart`, `maxend` |
+| As late as possible | `scheduling alap`, where something after it holds its end; else in the report |
+| Priority, percent complete, notes | `priority`, `complete`, `note` |
+| People: e-mail, rate, maximum units, own calendar | `email`, `rate`, a daily limit under 100 % and `efficiency` over it, `workinghours` and `leaves` |
+| Baselines 0 to 10 | Named baselines (ADR-0026) |
+| Material and cost resources, costs, custom fields, inactive tasks, splits, task calendars, links to other files | In the report |
+
+- **The plan must schedule.** What would make TaskJuggler refuse it (a date before its predecessor's, a loop through a summary task) is
+  left out and in the report, never written.
+- **Tests.** Written fixtures for each row above; real files of other projects' test suites are run on this machine and not committed;
+  native `tj3` accepts every result; TaskJuggler's own `mspxml` export of the golden plans, imported again, has the same dates; a
+  fuzz test on cut and changed files; 2,000 tasks within 2 s in the worker.
+
 ## 3. Scope
 
 ### 3.1 In
