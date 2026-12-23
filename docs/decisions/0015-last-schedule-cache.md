@@ -219,7 +219,7 @@ ADR-0017 and ADR-0020 (engine assets by content hash); ADR-0019 #5, #12 and #17.
    - **Main-thread cost (A7; user, 2026-12-17).** The put's structured clone runs on the main thread,
      once, in the idle task. For `fedora-res` (549 KB as JSON) it took 39–52 ms at 4x CPU (median
      43 ms over 9 quiet desktop-emulation runs; 7 ms at 1x). Accepted with a 60 ms limit for that
-     task, measured by the timing tier; the write stays on the main thread.
+     task (65 ms since 2026-12-23: a nightly run took 64 ms, and the user accepted it), measured by the timing tier; the write stays on the main thread.
 
 10. **What the UI says.**
     - The status line is unchanged ("Scheduled", or as the result says): it is the engine's schedule

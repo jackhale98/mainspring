@@ -3,7 +3,7 @@
 // on `fedora-res` (a 549 KB result) at 4x CPU, the writer's key task (JSON.stringify and
 // TextEncoder in its idle task) and the tasks that read the entry back on a reload (IndexedDB's
 // deserialisation in the get's success task) stay within 50 ms, and the put's task (its structured
-// clone, the one idle-time save) within 60 ms (user, 2026-12-17: it measured 39-52 ms). The read's
+// clone, the one idle-time save) within 65 ms (user, 2026-12-23: a nightly run took 64 ms). The read's
 // key runs in the app's start-up task, so that task is recorded, not asserted. Desktop asserts and
 // Pixel 7 records, both traced at 4x CPU; the iPhone (WebKit has neither tracing nor throttling)
 // runs the same steps unthrottled and records the put call and the read's hit only. Writes
@@ -19,9 +19,9 @@ import { tasksOfMarks, type MarkedTask } from './lib/trace-max-task';
 
 test.setTimeout(READY_TIMEOUT_MS * 3);
 
-/** A7's limits: no main-thread task over 50 ms from the key or the read, nor over 60 ms from the put. */
+/** A7's limits: no main-thread task over 50 ms from the key or the read, nor over 65 ms from the put. */
 const LIMIT_MS = 50;
-const PUT_LIMIT_MS = 60;
+const PUT_LIMIT_MS = 65;
 const KEY = 'mainspring:cache-key';
 const PUT = 'mainspring:cache-put';
 const GET = 'mainspring:cache-get';
@@ -102,7 +102,7 @@ async function traced(
 }
 
 test(
-	'the last-schedule cache on fedora-res at 4x CPU: its key and read tasks stay within 50 ms, its put within 60 ms (A7)',
+	'the last-schedule cache on fedora-res at 4x CPU: its key and read tasks stay within 50 ms, its put within 65 ms (A7)',
 	{ tag: '@timing' },
 	async ({ page, browserName }, info) => {
 		const chromium = browserName === 'chromium';

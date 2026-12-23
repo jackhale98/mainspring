@@ -71,6 +71,7 @@
 	<button
 		type="button"
 		class="chip"
+		data-narrow="fixed"
 		popovertarget="heat-legend"
 		aria-expanded={open}
 		aria-controls="heat-legend"

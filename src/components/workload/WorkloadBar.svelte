@@ -142,7 +142,7 @@
 	<button
 		type="button"
 		class="chip today"
-		data-narrow={heat ? undefined : 'icon'}
+		data-narrow={heat ? 'fixed' : 'icon'}
 		onclick={ontoday}
 		disabled={!hasToday}
 		aria-label={hasToday ? W.today : W.todayOff}
