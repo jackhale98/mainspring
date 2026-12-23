@@ -12,7 +12,7 @@ One gate at the end of the phase; each release goes live by itself. Each release
 | 4a. Ask for updates | Live since 2026-12-23 (`4debdd4`, CI green: 44 passed, 1 skipped); evidence below |
 | 5. Scenarios and baseline | Live since 2026-12-23 (`a61ef15`, CI green: 44 passed, 1 skipped); evidence below |
 | 5b. Named baselines and what-if | Live since 2026-12-23 (`25a3f85`, CI green: 44 passed, 1 skipped); evidence below |
-| 5c. Desktop sizes, People and Workload | Step 1 live since 2026-12-23 (`dc4b837`, CI green: 44 passed, 1 skipped); step 2 waits for its CI run; evidence below |
+| 5c. Desktop sizes, People and Workload | Live since 2026-12-23: step 1 (`dc4b837`) and step 2 (`4c6e074`), CI green each time: 44 passed, 1 skipped; evidence below |
 | 6. Depth | T17 (the edits) done, not merged; T18 (the controls) in progress |
 
 ## Release 1: Board and My work (ADR-0022)
