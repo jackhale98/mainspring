@@ -7,6 +7,7 @@
 -->
 <script lang="ts">
 	import type { Component, ComponentProps } from 'svelte';
+	import type { Edit } from '../../lib/inspector/edit';
 	import {
 		assignEdit,
 		newShiftEdit,
@@ -48,15 +49,27 @@
 		wrong = false;
 	}
 
+	/** An edit is on its way: a second press of the button is not another one. */
+	let busy = false;
+	async function applied(e: Edit): Promise<boolean> {
+		if (busy) return false;
+		busy = true;
+		try {
+			return (await actions.edit(e)).status === 'applied';
+		} finally {
+			busy = false;
+		}
+	}
+
 	async function add(): Promise<void> {
 		const e = assignEdit(facts, picked, first, last);
 		wrong = e === 'order';
-		if (e !== 'order' && (await actions.edit(e)).status === 'applied') close();
+		if (e !== 'order' && (await applied(e))) close();
 	}
 
 	async function create(): Promise<void> {
 		const { edit, id } = newShiftEdit(facts, name, week.days);
-		if ((await actions.edit(edit)).status !== 'applied') return;
+		if (!(await applied(edit))) return;
 		picked = id;
 		name = '';
 		week = newWeek();

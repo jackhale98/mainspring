@@ -38,6 +38,7 @@
 	import ShortRows from './ShortRows.svelte';
 	import SizeSection from './SizeSection.svelte';
 	import TaskPanel from './TaskPanel.svelte';
+	import { keepFocus } from './keep-focus';
 
 	interface Props {
 		d: TaskDetails;
@@ -203,7 +204,7 @@
 	{/if}
 {/snippet}
 
-<div class="task" bind:this={body} data-beside={ctx.short ? undefined : ''}>
+<div class="task" bind:this={body} {@attach keepFocus} data-beside={ctx.short ? undefined : ''}>
 	{#if d.declaration}
 		<p class="notice">{T.declarationTextOnly}</p>
 	{/if}

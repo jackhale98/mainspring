@@ -153,6 +153,41 @@ test('the type of a link is chosen in the link and written where TaskJuggler rea
 	await written(page, info, before, (now) => expect(now).toContain('depends !design { onstart }'));
 });
 
+test('a link can change to every type and back, and keeps its row and the focus', async ({
+	page,
+}, info) => {
+	const errors: string[] = [];
+	page.on('pageerror', (e) => errors.push(e.message));
+	await open(page, info);
+	const panel = await select(page, info, 'API');
+	await openSettings(panel, 'waitsFor');
+	await panel.getByRole('button', { name: T.dependency.options('Design') }).click();
+	const type = panel.getByTestId('link-type');
+	// Finish to finish is written in the other task, so these leave one task's text for the other's.
+	for (const [value, want] of [
+		['start-start', 'depends !design { onstart }'],
+		['finish-finish', 'precedes !api { onend }'],
+		['finish-start', 'depends !design\n'],
+		['finish-finish', 'precedes !api { onend }'],
+		['start-start', 'depends !design { onstart }'],
+	] as const) {
+		const before = await state(page);
+		await type.focus();
+		await type.selectOption(value);
+		await expect.poll(() => text(page)).toContain(want);
+		await expect(type).toHaveValue(value);
+		await expect(type).toBeFocused();
+		await resultAfter(page, before.revision);
+		await engineIdle(page);
+		expect(await hook(page, (h) => h.result()?.ok)).toBe(true);
+		await expect(type).toHaveCount(1);
+		await expect(type).toHaveValue(value);
+		await expect(type).toBeFocused();
+		await expect(panel.getByText(T.dependency.engineOnly)).toHaveCount(0);
+	}
+	expect(errors).toEqual([]);
+});
+
 test("a person's options open from their chip, and each change keeps the ones before it", async ({
 	page,
 }, info) => {
@@ -182,8 +217,14 @@ test("a person's options open from their chip, and each change keeps the ones be
 	await resultAfter(page, first.revision);
 	await engineIdle(page);
 	expect(await hook(page, (h) => h.result()?.ok)).toBe(true);
+	// The chip goes with its button; the focus stays in the options.
+	const gone = options.getByRole('button', { name: T.person.removeAlternative('Ana') });
+	await gone.focus();
+	await gone.press('Enter');
+	await expect(gone).toHaveCount(0);
+	await expect(options.getByTestId('add-alternative')).toBeFocused();
 	// One undo step each.
-	for (let i = 0; i < 4; i++) {
+	for (let i = 0; i < 5; i++) {
 		const now = await text(page);
 		await page.getByTestId('undo').click();
 		await expect.poll(() => text(page)).not.toBe(now);
@@ -281,8 +322,11 @@ test('a person gets a new shift for some days, and is taken off it', async ({ pa
 	await day(shiftStrings.last).fill('2026-03-13');
 	await day(shiftStrings.last).press('Enter');
 	const declared = await state(page);
-	await ana.getByRole('button', { name: shiftStrings.put, exact: true }).click();
+	const put = ana.getByRole('button', { name: shiftStrings.put, exact: true });
+	await put.focus();
+	await put.press('Enter');
 	await expect.poll(() => text(page)).toContain('shifts early 2026-03-09 - 2026-03-14');
+	await expect(ana.getByRole('button', { name: shiftStrings.add })).toBeFocused();
 	const remove = ana.getByRole('button', { name: /^Remove Early/ });
 	await expect(remove).toBeVisible();
 	await shot(page, info, 'shift-person');
@@ -320,9 +364,12 @@ test('a placeholder is marked, and replaced on their tasks in one step', async (
 	await axe(page);
 
 	const marked = await state(page);
+	await swap.focus();
 	await swap.selectOption({ label: 'Cy' });
 	await expect.poll(() => text(page)).toMatch(/task design "Design" \{\s+effort 3d\s+allocate cy/);
 	await expect(swap).toHaveCount(0);
+	// The next field has the focus, not the page.
+	await expect(ana.locator(':focus')).toHaveCount(1);
 	await resultAfter(page, marked.revision);
 	await engineIdle(page);
 	expect(await hook(page, (h) => h.result()?.ok)).toBe(true);

@@ -10,8 +10,8 @@ import { placeholderStrings as S } from '../strings-placeholder';
 import { allocationOptions } from '../tjp/edit/allocation-options';
 import '../tjp/edit/replace-person';
 import '../tjp/edit/resource-flags';
-import type { ResourceId, SymbolIndex, TaskId } from '../tjp/index';
-import { flagOfResource } from '../tjp/index/flag-of';
+import type { ResourceId, SourceRange, SymbolIndex, TaskId } from '../tjp/index';
+import { flagOfResource, readBefore } from '../tjp/index/flag-of';
 import type { WorkspaceSnapshot } from '../workspace/workspace';
 import { PLACEHOLDER, placeholdersOf } from './placeholders';
 
@@ -25,7 +25,10 @@ export interface PlaceholderFacts {
 	readonly tasks: number;
 	/** They are on a task, and there is somebody else. */
 	readonly canReplace: boolean;
-	/** Who can take their place: people first, then the other placeholders. */
+	/**
+	 * Who can take their place: people first, then the other placeholders. Not somebody declared below one
+	 * of the allocations: TaskJuggler knows a person only from there on.
+	 */
 	readonly others: readonly { readonly id: ResourceId; readonly name: string }[];
 }
 
@@ -43,10 +46,17 @@ export function placeholderFacts(
 	while (group !== null && flagOfResource(index, group, PLACEHOLDER) === 'inherited')
 		group = index.resources.get(group)?.parent ?? null;
 	const tasks = new Set<TaskId | null>();
-	for (const a of index.allocations)
-		if (a.resource === id || (a.body && allocationOptions(read, a)?.alternatives.includes(id)))
-			tasks.add(a.task);
-	const others = assignable(index).filter((p) => p.id !== id);
+	let first: SourceRange | null = null;
+	for (const a of index.allocations) {
+		if (a.resource !== id && !(a.body && allocationOptions(read, a)?.alternatives.includes(id)))
+			continue;
+		tasks.add(a.task);
+		if (!first || readBefore(index, a.statement, first)) first = a.statement;
+	}
+	const others = assignable(index).filter((p) => {
+		const at = index.resources.get(p.id)?.decl.header;
+		return p.id !== id && (!first || (at !== undefined && readBefore(index, at, first)));
+	});
 	return {
 		id,
 		name: r.name ?? id,

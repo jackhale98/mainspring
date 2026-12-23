@@ -23,7 +23,8 @@ function readingKey(index: SymbolIndex, at: SourceRange): number[] {
 	return key;
 }
 
-function readBefore(index: SymbolIndex, a: SourceRange, b: SourceRange): boolean {
+/** Whether TaskJuggler reads `a` before `b`. */
+export function readBefore(index: SymbolIndex, a: SourceRange, b: SourceRange): boolean {
 	if (a.file === b.file) return a.from < b.from;
 	const kb = readingKey(index, b);
 	const [x, y] = readingKey(index, a)

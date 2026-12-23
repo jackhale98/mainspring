@@ -43,6 +43,20 @@ describe('placeholderFacts', () => {
 		expect(placeholderFacts(read, 'open')).toBeNull();
 	});
 
+	it('offers nobody who is declared below one of their tasks', () => {
+		const s = setup(`project p "P" 2026-01-05 +1y
+resource dev "Developer"
+resource ana "Ana"
+task a "A" { effort 5d allocate dev }
+resource zoe "Zoe"
+task b "B" { effort 5d allocate dev, zoe }
+`);
+		const others = (id: string) =>
+			placeholderFacts({ ws: s.snap, index: s.index }, id)?.others.map((p) => p.id);
+		expect(others('dev')).toEqual(['ana']);
+		expect(others('zoe')).toEqual(['dev', 'ana']);
+	});
+
 	it('sends one edit for the mark and one for the swap', () => {
 		const f = placeholderFacts(read, 'dev')!;
 		expect(markEdit(f, false).intent).toEqual({

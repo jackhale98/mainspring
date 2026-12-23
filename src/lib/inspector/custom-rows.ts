@@ -11,6 +11,7 @@ import { ISSUE, LOGIN } from '../issues/links';
 import { fieldStrings as T } from '../strings-details';
 import type { CustomValue } from '../tjp/edit/types';
 import type { CustomAttribute, PropertyKind, SourceRange, SymbolIndex } from '../tjp/index';
+import { readBefore } from '../tjp/index/flag-of';
 
 export type CustomType = CustomValue['type'];
 
@@ -40,15 +41,19 @@ const TYPES: readonly string[] = ['text', 'richtext', 'number', 'date', 'referen
 const symbols = (index: SymbolIndex, of: PropertyKind) =>
 	of === 'task' ? index.tasks : index.resources;
 
-/** The last statement that writes it on this one, for every scenario: TaskJuggler's choice. */
-const useOf = (index: SymbolIndex, a: CustomAttribute, owner: string) =>
+/**
+ * The last statement that writes it on this one, for every scenario: TaskJuggler's choice. With `until`,
+ * the last one read before it: a task takes what its group has when it is declared, not what follows.
+ */
+const useOf = (index: SymbolIndex, a: CustomAttribute, owner: string, until?: SourceRange) =>
 	index.customAttributeUses
 		.filter(
 			(u) =>
 				u.scope === a.scope &&
 				u.owner === owner &&
 				u.name === a.id &&
-				(u.scenario === null || u.scenario === index.scenarios[0]?.id),
+				(u.scenario === null || u.scenario === index.scenarios[0]?.id) &&
+				(!until || readBefore(index, u.statement, until)),
 		)
 		.pop();
 
@@ -62,11 +67,12 @@ function field(index: SymbolIndex, a: CustomAttribute, id: string): CustomField 
 	const sym = symbols(index, a.scope).get(id);
 	let use = useOf(index, a, id);
 	let from: CustomField['from'] = null;
-	for (let p = sym?.parent ?? null; !use && a.inherit && p !== null;) {
-		use = useOf(index, a, p);
-		const group = symbols(index, a.scope).get(p);
-		if (use) from = { name: group?.name ?? p, at: use.statement };
-		p = group?.parent ?? null;
+	let child = sym;
+	while (!use && a.inherit && child && child.parent !== null) {
+		const group = symbols(index, a.scope).get(child.parent);
+		use = useOf(index, a, child.parent, child.decl.header);
+		if (use) from = { name: group?.name ?? child.parent, at: use.statement };
+		child = group;
 	}
 	const v = use?.value ?? null;
 	const value = v === null ? '' : v.type === 'reference' ? v.url : v.text;

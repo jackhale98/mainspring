@@ -54,6 +54,7 @@
 	import ShortRows from './ShortRows.svelte';
 	import Stepper from './Stepper.svelte';
 	import WorkingHoursEditor from './WorkingHoursEditor.svelte';
+	import { keepFocus } from './keep-focus';
 
 	interface Props {
 		d: PersonDetails;
@@ -307,7 +308,12 @@
 	{/if}
 {/snippet}
 
-<div class="person" data-testid="person-details" data-beside={ctx.short ? undefined : ''}>
+<div
+	class="person"
+	data-testid="person-details"
+	data-beside={ctx.short ? undefined : ''}
+	{@attach keepFocus}
+>
 	{#if locked}
 		<p class="notice">{R.details.declarationTextOnly}</p>
 	{/if}

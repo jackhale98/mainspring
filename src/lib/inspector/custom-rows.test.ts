@@ -45,6 +45,20 @@ describe('customFields', () => {
 		expect(of('task', 'g.a').find((f) => f.attr === 'Stage')?.textOnly?.perScenario).toBe(true);
 	});
 
+	it('takes only what the group says before the task, as TaskJuggler does', () => {
+		const { index } = setup(`project p "P" 2026-01-05 +10w {
+  extend task { text Customer "Customer" { inherit } }
+}
+task g "G" {
+  task a "A" { effort 1d }
+  Customer "late"
+  task b "B" { effort 1d }
+}
+`);
+		const value = (id: string) => customFields(index, 'task', id)[0]?.value;
+		expect([value('g'), value('g.a'), value('g.b')]).toEqual(['late', '', 'late']);
+	});
+
 	it("leaves out the app's own fields where they show already", () => {
 		expect(of('task', 'g.a', { issue: true }).map((f) => f.attr)).not.toContain('Issue');
 		expect(of('resource', 'ana', { login: true }).map((f) => f.attr)).toEqual(['Phone']);
