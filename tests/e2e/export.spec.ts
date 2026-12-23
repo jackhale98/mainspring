@@ -94,10 +94,11 @@ for (const scheme of ['light', 'dark'] as const) {
 			await expect(item).toBeEnabled();
 			await expect(item).not.toHaveAttribute('aria-disabled', 'true');
 		}
-		// With no task to act on the menu is the exports and the shortcuts, and nothing else.
+		// With no task to act on the menu is the exports, the baseline and the shortcuts, and nothing else.
 		await expect(menu.getByRole('menuitem')).toHaveText([
 			'Copy Gantt as image',
 			'Export tasks as CSV',
+			'Baseline',
 			'Keyboard shortcuts',
 		]);
 		await axe(page, `the menu with the exports (${scheme})`);
@@ -118,8 +119,9 @@ test('with a task selected the row actions come first and the exports after them
 	await expect(items.first()).toContainText('Move up');
 	await expect(items.nth(1)).toContainText('Move down');
 	const count = await items.count();
-	await expect(items.nth(count - 3)).toHaveText('Copy Gantt as image');
-	await expect(items.nth(count - 2)).toHaveText('Export tasks as CSV');
+	await expect(items.nth(count - 4)).toHaveText('Copy Gantt as image');
+	await expect(items.nth(count - 3)).toHaveText('Export tasks as CSV');
+	await expect(items.nth(count - 2)).toHaveText('Baseline');
 	await expect(items.nth(count - 1)).toHaveText('Keyboard shortcuts');
 	await expect(menu.getByRole('menuitem', { name: 'Indent' })).toBeVisible();
 });

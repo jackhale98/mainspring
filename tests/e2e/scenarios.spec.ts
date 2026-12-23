@@ -106,7 +106,8 @@ test.describe('the baseline', () => {
 		await expect.poll(() => rig.text()).toBe(tracking);
 		await page.getByTestId('undo').click();
 		await expect.poll(() => rig.text()).toBe(before);
-		await expect(chip(page)).toHaveCount(0);
+		// It goes with the next schedule.
+		await expect(chip(page)).toHaveCount(0, { timeout: READY_TIMEOUT_MS });
 	});
 
 	test('a deleted task goes from the baseline too and says so, and the choice survives a reload', async ({

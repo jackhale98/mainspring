@@ -146,6 +146,10 @@
 	$effect(() => {
 		if (health.open || settings) untrack(() => (app.scenarios.open = false));
 	});
+	function movedFailed(): void {
+		app.scenarios.open = false;
+		app.edits?.say(strings.keep.loadFailed, true);
+	}
 	/** Settings closes; what was open before it is there again. The focus goes back to its button. */
 	function closeSettings(): void {
 		inspector.projectOpen = false;
@@ -255,11 +259,8 @@
 	<LazyMount
 		when
 		load={() => import('../scenarios/VarianceList.svelte')}
-		props={{ app, ongo: desktop ? undefined : () => (app.scenarios.open = false) }}
-		onfail={() => {
-			app.scenarios.open = false;
-			app.edits?.say(strings.keep.loadFailed, true);
-		}}
+		props={{ app }}
+		onfail={movedFailed}
 	/>
 {/snippet}
 
@@ -340,14 +341,12 @@
 	</Sheet>
 {/if}
 {#if !desktop}
-	<Sheet
-		open={app.scenarios.open}
-		side="bottom"
-		title={strings.panels.moved}
-		onclose={() => (app.scenarios.open = false)}
-	>
-		{#if app.scenarios.open}{@render movedBody()}{/if}
-	</Sheet>
+	<LazyMount
+		when={app.scenarios.open}
+		load={() => import('../scenarios/VarianceSheet.svelte')}
+		props={{ app }}
+		onfail={movedFailed}
+	/>
 {/if}
 {#if layout === 'phone'}
 	<LazyMount when={inspector.projectOpen} load={() => import('./ProjectSheet.svelte')} props={{}} />
