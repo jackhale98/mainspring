@@ -87,6 +87,14 @@ export interface LossyAsk {
 /** Asks which plan to open; null when the person cancels. */
 export type ChoosePlan = (q: PlanQuestion) => Promise<WorkspacePath | null>;
 
+export interface OpenFilesOptions {
+	readonly choose?: ChoosePlan;
+	/** The plan's name; else the main file's or the folder's. */
+	readonly name?: string;
+	/** Aborted before the plan is made, nothing opens. */
+	readonly signal?: AbortSignal;
+}
+
 /** "Which plan?" with its answer, as the notice shows it (`AppState.planQuestion`). */
 export type PlanAsk = PlanQuestion & { readonly answer: (p: WorkspacePath | null) => void };
 
@@ -244,8 +252,7 @@ export async function openGitHub(
 export async function openFiles(
 	h: PlanFilesHost,
 	files: readonly ImportFile[],
-	choose: ChoosePlan = asking(h),
-	named?: string,
+	{ choose = asking(h), name: named, signal }: OpenFilesOptions = {},
 ): Promise<boolean> {
 	const r = await readImport(files);
 	if (r.kind !== 'plan') {
@@ -261,7 +268,7 @@ export async function openFiles(
 	}
 	const plan = r.plan;
 	const entry = await entryOf(plan.plans, plan.folder ?? '', choose);
-	if (entry === null || !(await h.leave())) return false;
+	if (entry === null || !(await h.leave()) || signal?.aborted) return false;
 	const name = named ?? importName(plan, entry);
 	const from =
 		plan.lossy.size > 0 ? { opened: true as const, lossy: plan.lossy } : { opened: true as const };

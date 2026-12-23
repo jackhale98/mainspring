@@ -578,9 +578,10 @@
 			padding-inline-end: var(--space-2);
 		}
 		.sheet[data-side='bottom'][data-modal='true'] .content {
-			padding-block-end: var(--space-4);
+			--sheet-foot: var(--space-4);
 		}
 		.sheet[data-side='bottom'][data-modal='true'] .close {
+			outline-offset: 1px;
 			justify-content: center;
 			inline-size: var(--size-control);
 			min-block-size: var(--size-control);
@@ -712,7 +713,9 @@
 		min-block-size: 0;
 		overflow: auto;
 		overscroll-behavior: contain;
-		padding: var(--space-3) var(--space-4) var(--space-6);
+		/* A footer that sticks takes this back. */
+		--sheet-foot: var(--space-6);
+		padding: var(--space-3) var(--space-4) var(--sheet-foot);
 	}
 	.content:focus-visible {
 		outline: 2px solid var(--color-focus);

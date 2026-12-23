@@ -29,6 +29,7 @@
 	});
 	let detent = $state<Detent | undefined>('full');
 	let input: HTMLInputElement | undefined = $state();
+	let body: HTMLElement | undefined = $state();
 
 	$effect(() => {
 		const file = app.importAsk;
@@ -53,14 +54,20 @@
 	const named = (n: ImportNote, name: string): string =>
 		n.kind === 'date-range' && name === 'StatusDate' ? S.statusDate : name;
 
-	const close = (): void => void (app.importAsk = null);
+	function close(): void {
+		im.stop();
+		app.importAsk = null;
+	}
 	async function open(): Promise<void> {
-		if (await im.open()) close();
+		if (await im.open()) app.importAsk = null;
 	}
 	function chosen(): void {
 		const file = input?.files?.[0];
 		if (input) input.value = '';
-		if (file) app.importAsk = file;
+		if (!file) return;
+		app.importAsk = file;
+		// The button goes with the message; the report that comes begins here.
+		body?.focus({ preventScroll: true });
 	}
 </script>
 
@@ -109,14 +116,20 @@
 	onclose={close}
 	onleft={() => im.stop()}
 >
-	<div class="body" data-phase={im.phase.kind}>
+	<div class="body" data-phase={im.phase.kind} bind:this={body} tabindex="-1">
 		{#if im.phase.kind === 'reading'}
 			<p role="status">{S.reading}</p>
 		{:else if im.phase.kind === 'failed'}
 			<p role="alert" data-testid="import-failed">{S.failure[im.phase.reason]}</p>
 		{:else}
 			{@const plan = im.phase.plan}
-			{@const dates = im.dates}
+			{@const list = typeof im.dates === 'string' ? [] : im.dates}
+			{@const outcome =
+				typeof im.dates === 'string'
+					? S[im.dates]
+					: list.length > 0
+						? S.moved(list.length, plan.tasks)
+						: S.same}
 			<div class="plan">
 				<strong data-testid="import-name">{plan.name}</strong>
 				<span class="hint">{S.size(plan.tasks, plan.people)}</span>
@@ -124,18 +137,16 @@
 			<section aria-labelledby="import-dates" data-part="import-dates">
 				<h3 id="import-dates">{S.dates}</h3>
 				<div class="card">
-					{#if typeof dates === 'string' || dates.length === 0}
-						<p class="line" role="status">
-							{dates === 'checking' ? S.checking : dates === 'unscheduled' ? S.unscheduled : S.same}
-						</p>
-					{:else}
+					<!-- Stays, so that a screen reader hears each change of it; with a list, the line is the summary. -->
+					<p class={list.length > 0 ? 'sr-only' : 'line'} role="status">{outcome}</p>
+					{#if list.length > 0}
 						<details>
 							<summary>
-								<span class="text">{S.moved(dates.length, plan.tasks)}</span>
+								<span class="text">{outcome}</span>
 								<span class="turn"><Icon name="chevronDown" size={16} /></span>
 							</summary>
 							<ul class="names">
-								{#each dates.slice(0, DATES) as d (d.task)}
+								{#each list.slice(0, DATES) as d (d.task)}
 									<li>
 										{d.name}
 										{#if !d.now}<span class="hint">{S.noDates}</span>{/if}
@@ -148,8 +159,8 @@
 										{/each}
 									</li>
 								{/each}
-								{#if dates.length > DATES}
-									<li class="hint">{S.more(dates.length - DATES)}</li>
+								{#if list.length > DATES}
+									<li class="hint">{S.more(list.length - DATES)}</li>
 								{/if}
 							</ul>
 						</details>
@@ -158,7 +169,6 @@
 			</section>
 			{@render part(S.left, im.left, 'import-left')}
 			{@render part(S.changed, im.changed, 'import-changed')}
-			{#if plan.notes.length === 0}<p class="hint">{S.complete}</p>{/if}
 		{/if}
 		<div class="foot">
 			<button type="button" onclick={close}>{S.cancel}</button>
@@ -168,7 +178,7 @@
 					class="primary"
 					data-testid="import-open"
 					aria-disabled={im.opening || undefined}
-					onclick={() => void open()}>{S.open}</button
+					onclick={() => void open()}>{im.opening ? S.opening : S.open}</button
 				>
 			{:else if im.phase.kind === 'failed'}
 				<button type="button" class="primary" onclick={() => input?.click()}>{S.choose}</button>
@@ -191,6 +201,7 @@
 	.body {
 		display: grid;
 		gap: var(--space-4);
+		outline: none;
 		font-size: var(--text-sm);
 		line-height: var(--leading);
 	}
@@ -276,11 +287,11 @@
 	/* At the foot of the sheet's scroll, as Commit is. */
 	.foot {
 		position: sticky;
-		inset-block-end: calc(var(--space-6) * -1);
+		inset-block-end: calc(var(--sheet-foot) * -1);
 		display: flex;
 		justify-content: flex-end;
 		gap: var(--space-2);
-		margin: 0 calc(var(--space-4) * -1) calc(var(--space-6) * -1);
+		margin: 0 calc(var(--space-4) * -1) calc(var(--sheet-foot) * -1);
 		padding: var(--space-3) var(--space-4) var(--space-6);
 		border-block-start: 1px solid var(--color-border);
 		background: var(--color-surface);
@@ -300,6 +311,10 @@
 		border-color: var(--color-accent);
 		background: var(--color-accent);
 		color: var(--color-accent-text);
+	}
+	button[aria-disabled] {
+		opacity: 0.6;
+		cursor: default;
 	}
 	:is(button, summary):focus-visible {
 		outline: 3px solid var(--color-focus);

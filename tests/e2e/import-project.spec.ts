@@ -9,6 +9,7 @@ import { chooserStrings as C } from '../../src/lib/strings-chooser';
 import { importStrings as S } from '../../src/lib/strings-import';
 import { asProjectDevice, currentPlan, fileButton, openChooser } from './lib/plan-chooser';
 import { openWithHooks } from './lib/folder-rig';
+import { engineIdle } from './lib/settle';
 import { READY_TIMEOUT_MS, strip } from './lib/text-mode';
 
 const SHOTS = process.env.IMPORT_SHOTS;
@@ -87,6 +88,8 @@ test('a file that is no plan gets one message, and the open plan stays', async (
 	};
 	await again({ name: 'cut.xml', mimeType: 'text/xml', buffer: Buffer.from('<Project><Tasks>') });
 	await expect(page.getByTestId('import-failed')).toHaveText(S.failure['cut-off']);
+	// The button went with the message it was under: the focus is in the sheet, at its start.
+	await expect(sheet(page).locator('.body')).toBeFocused();
 	await again(fixture('outline'));
 	await expect(sheet(page).locator('[data-part="import-dates"]')).toContainText(S.same, {
 		timeout: READY_TIMEOUT_MS,
@@ -101,8 +104,36 @@ test('a Project file chosen with "Open files…" is imported too', async ({ page
 	await openChooser(page);
 	const picker = page.waitForEvent('filechooser');
 	await fileButton(page, 'open-files').click();
+	// The browser's own picker shows only what is accepted; the test's does not look.
+	expect(await page.getByTestId('plan-open-files-input').getAttribute('accept')).toContain('.xml');
 	await (await picker).setFiles(fixture('outline'));
 	await expect(sheet(page)).toBeVisible();
 	await expect(page.getByTestId('import-name')).not.toBeEmpty();
 	expect(C.actions['import-project'].label).toContain('Microsoft Project');
+});
+
+test('a plan past the limits is refused in the sheet, and one that opens can be cancelled', async ({
+	page,
+}) => {
+	const was = (await currentPlan(page).textContent()) ?? '';
+	const note = 'All of it. '.repeat(150);
+	const task = (i: number): string =>
+		`<Task><UID>${i}</UID><ID>${i}</ID><Name>T${i}</Name><OutlineLevel>1</OutlineLevel><Duration>PT8H0M0S</Duration><Notes>${note}</Notes></Task>`;
+	const tasks = Array.from({ length: 1500 }, (_, i) => task(i + 1)).join('');
+	const large = `<Project xmlns="http://schemas.microsoft.com/project"><Title>Large</Title><StartDate>2026-03-02T08:00:00</StartDate><Tasks>${tasks}</Tasks></Project>`;
+	await choose(page, { name: 'large.xml', mimeType: 'text/xml', buffer: Buffer.from(large) });
+	await expect(page.getByTestId('import-failed')).toHaveText(S.failure['plan-too-large']);
+	const picker = page.waitForEvent('filechooser');
+	await sheet(page).getByRole('button', { name: S.choose }).click();
+	await (await picker).setFiles(fixture('outline'));
+	await expect(page.getByTestId('import-name')).toBeVisible();
+	// Cancel in the same moment as "Open plan": the plan that was open stays.
+	await page.evaluate((cancel) => {
+		const root = document.querySelector('[data-testid="import-sheet"]');
+		root?.querySelector<HTMLElement>('[data-testid="import-open"]')?.click();
+		[...(root?.querySelectorAll('button') ?? [])].find((b) => b.textContent === cancel)?.click();
+	}, S.cancel);
+	await expect(sheet(page)).toBeHidden();
+	await engineIdle(page);
+	await expect(currentPlan(page)).toHaveText(was);
 });

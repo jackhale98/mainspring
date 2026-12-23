@@ -138,7 +138,7 @@ import { planKey, type AppStorageState } from './app-storage';
 import { Keeping } from './keeping.svelte';
 import type { Acquire, MadeAt, Opening, Unstored, Where } from './plan-keeper';
 import type { GitHubAsk } from './github-ask';
-import type { ChoosePlan, LossyAsk, PlanAsk, PlanFilesHost } from './plan-files';
+import type { ChoosePlan, LossyAsk, OpenFilesOptions, PlanAsk, PlanFilesHost } from './plan-files';
 import type { GitHubOpen } from './plan-files-github';
 import type { PastVersion } from './plan-versions';
 import type { FolderLocation, GitHubLocation, Location } from '../storage/types';
@@ -631,11 +631,8 @@ export class AppState implements AppStorageState {
 	}
 
 	/** Opens files or an imported folder as a browser-only plan (plan-files.ts). */
-	openFiles(
-		files: readonly File[],
-		o: { readonly choose?: ChoosePlan; readonly name?: string } = {},
-	): Promise<boolean> {
-		return this.#files((m, h) => m.openFiles(h, files, o.choose, o.name), false);
+	openFiles(files: readonly File[], o?: OpenFilesOptions): Promise<boolean> {
+		return this.#files((m, h) => m.openFiles(h, files, o), false);
 	}
 
 	/**

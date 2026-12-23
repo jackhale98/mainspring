@@ -255,7 +255,11 @@ export interface Imported {
 
 /** Why there is no plan. The last three are the page's: past its limit, not readable, the worker stopped. */
 export type ImportFailure =
-	Extract<ReadResult, { ok: false }>['reason'] | 'too-large' | 'unreadable' | 'failed';
+	| Extract<ReadResult, { ok: false }>['reason']
+	| 'too-large'
+	| 'plan-too-large'
+	| 'unreadable'
+	| 'failed';
 
 /** To the import's worker (import-worker.ts). */
 export interface ImportRequest {

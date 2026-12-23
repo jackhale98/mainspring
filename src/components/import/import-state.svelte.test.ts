@@ -58,10 +58,14 @@ it('reads, schedules beside the open plan, and lists the notes in the order of t
 });
 
 it('says so when the engine has no schedule for the plan', async () => {
-	for (const r of [null, { ...scheduled, ok: false }]) {
+	for (const [r, dates] of [
+		[{ ...scheduled, ok: false }, 'unscheduled'],
+		// No engine answered: that says nothing about the plan.
+		[null, 'unknown'],
+	] as const) {
 		const { im } = rig(r);
 		await im.read(file, null, read({ ok: true, plan }));
-		expect(im.dates).toBe('unscheduled');
+		expect(im.dates).toBe(dates);
 	}
 });
 
@@ -91,5 +95,42 @@ it("opens the plan's files under the project's name, once", async () => {
 	expect(host.openFiles).toHaveBeenCalledTimes(1);
 	const [files, o] = host.openFiles.mock.calls[0] as unknown as [File[], { name: string }];
 	expect(files.map((f) => f.name)).toEqual(['plan.tjp', 'plan.baselines.tji']);
-	expect(o).toEqual({ name: 'Office move' });
+	expect(o).toMatchObject({ name: 'Office move' });
+});
+
+it('refuses a plan past the limits before it reports on it', async () => {
+	const { host, im } = rig();
+	const files = new Map([['plan.tjp', 'é'.repeat(1024 * 1024 + 1)]]);
+	await im.read(file, null, read({ ok: true, plan: { ...plan, files } as Imported }));
+	expect(im.phase).toEqual({ kind: 'failed', reason: 'plan-too-large' });
+	expect(host.scheduleOther).not.toHaveBeenCalled();
+});
+
+it('opens nothing when the person leaves first, and leaves a newer import alone', async () => {
+	const { host, im } = rig();
+	let answer = (_: boolean): void => undefined;
+	host.openFiles.mockImplementationOnce(() => new Promise((r) => (answer = r)));
+	await im.read(file, null, read({ ok: true, plan }));
+	const opened = im.open();
+	const { signal } = (
+		host.openFiles.mock.calls[0] as unknown as [File[], { signal: AbortSignal }]
+	)[1];
+	im.stop();
+	expect(signal.aborted).toBe(true);
+	await im.read(file, null, read({ ok: true, plan }));
+	answer(true);
+	expect(await opened).toBe(false);
+	expect(im.opening).toBe(false);
+	expect(await im.open()).toBe(true);
+});
+
+it('compares again when the open plan was kept', async () => {
+	const { host, im } = rig();
+	host.scheduleOther.mockImplementationOnce(() => new Promise(() => undefined));
+	host.openFiles.mockResolvedValueOnce(false);
+	void im.read(file, null, read({ ok: true, plan }));
+	await vi.waitFor(() => expect(host.scheduleOther).toHaveBeenCalledTimes(1));
+	expect(await im.open()).toBe(false);
+	await vi.waitFor(() => expect(im.dates).toEqual([]));
+	expect(host.scheduleOther).toHaveBeenCalledTimes(2);
 });

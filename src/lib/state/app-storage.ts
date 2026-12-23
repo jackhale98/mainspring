@@ -112,7 +112,7 @@
  *   writing, or the conflict view open; ADR-0012 amendment) and `conflictViewOpen`, which the
  *   conflict view (T16) sets while it is open.
  */
-import type { ChoosePlan } from './plan-files';
+import type { ChoosePlan, OpenFilesOptions } from './plan-files';
 import type { PwaState } from '../../pwa/messages';
 import type { GitHubLocation, Location, WorkspaceId } from '../storage/types';
 import type { SyncController, SyncOutcome } from '../sync/types';
@@ -130,7 +130,7 @@ export interface AppStorageState {
 	 * paths from `webkitRelativePath` without the top folder). Makes a browser-only plan of the
 	 * plan files among them.
 	 */
-	openFiles(files: readonly File[], o?: { readonly choose?: ChoosePlan }): Promise<boolean>;
+	openFiles(files: readonly File[], o?: OpenFilesOptions): Promise<boolean>;
 	openGitHub(loc: GitHubLocation): Promise<boolean>;
 	/**
 	 * A browser-only plan, a sample's copy or a new plan to a folder or a GitHub folder: writes

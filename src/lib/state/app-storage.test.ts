@@ -7,7 +7,7 @@ import { modeKey } from './mode.svelte';
 import type { GitHubLocation, Location, WorkspaceId } from '../storage/types';
 import type { SyncController, SyncOutcome } from '../sync/types';
 import { planKey, type AppStorageState } from './app-storage';
-import type { ChoosePlan } from './plan-files';
+import type { ChoosePlan, OpenFilesOptions } from './plan-files';
 
 describe('app storage state (6.7)', () => {
 	it('keys a stored plan’s preferences by ws:<id> (ADR-0008 #3 amended)', () => {
@@ -28,7 +28,7 @@ describe('app storage state (6.7)', () => {
 			(o?: { readonly choose?: ChoosePlan }) => Promise<boolean>
 		>();
 		expectTypeOf<AppStorageState['openFiles']>().toEqualTypeOf<
-			(files: readonly File[], o?: { readonly choose?: ChoosePlan }) => Promise<boolean>
+			(files: readonly File[], o?: OpenFilesOptions) => Promise<boolean>
 		>();
 		expectTypeOf<AppStorageState['openGitHub']>().toEqualTypeOf<
 			(loc: GitHubLocation) => Promise<boolean>

@@ -89,7 +89,7 @@
 	bind:this={files}
 	type="file"
 	multiple
-	accept=".tjp,.tji"
+	accept=".tjp,.tji,.xml,.mpp,.mpt"
 	hidden
 	tabindex="-1"
 	aria-hidden="true"

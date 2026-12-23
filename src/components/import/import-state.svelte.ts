@@ -8,11 +8,13 @@ import type { ScheduleResult } from '../../engine/protocol';
 import { importProject, type ImportSource } from '../../lib/import/msproject/client';
 import { dateChanges, type DateChange } from '../../lib/import/msproject/compare';
 import type { Imported, ImportFailure, ImportNote } from '../../lib/import/msproject/types';
-import { CHANGED, LEFT_OUT } from '../../lib/strings-import';
 import type { NoteKind } from '../../lib/import/msproject/types';
+import type { OpenFilesOptions } from '../../lib/state/plan-files';
+import { planLimitProblem } from '../../lib/storage/types';
+import { CHANGED, LEFT_OUT } from '../../lib/strings-import';
 
-/** The dates beside Project's: not known yet, or the engine has no schedule for the plan. */
-export type Dates = 'checking' | 'unscheduled' | readonly DateChange[];
+/** The dates beside Project's: not known yet, no schedule for the plan, or no engine to ask. */
+export type Dates = 'checking' | 'unscheduled' | 'unknown' | readonly DateChange[];
 
 export type ImportPhase =
 	| { readonly kind: 'reading' }
@@ -25,7 +27,7 @@ export interface ImportHost {
 		entry: string,
 		signal?: AbortSignal,
 	): Promise<ScheduleResult | null>;
-	openFiles(files: readonly File[], o: { readonly name?: string }): Promise<boolean>;
+	openFiles(files: readonly File[], o: OpenFilesOptions): Promise<boolean>;
 }
 
 /** The notes of one part, in the report's order. */
@@ -42,6 +44,7 @@ export class ImportState {
 	readonly changed = $derived(this.phase.kind === 'ready' ? notesOf(this.phase.plan, CHANGED) : []);
 	readonly #host: ImportHost;
 	#run: AbortController | null = null;
+	#opens: AbortController | null = null;
 
 	constructor(host: ImportHost) {
 		this.#host = host;
@@ -60,28 +63,52 @@ export class ImportState {
 			return;
 		}
 		const { plan } = r;
+		// Said now, not after the report was read: the app opens no plan past its limits.
+		if (planLimitProblem([...plan.files.values()].map((text) => new Blob([text]).size))) {
+			this.phase = { kind: 'failed', reason: 'plan-too-large' };
+			return;
+		}
 		this.phase = { kind: 'ready', plan };
-		const files = Object.fromEntries(plan.files);
-		const result = await this.#host.scheduleOther(files, plan.entry, run.signal);
-		if (run.signal.aborted) return;
-		this.dates = result?.ok && result.project ? dateChanges(result, plan.dates) : 'unscheduled';
+		await this.#compare(plan, run.signal);
 	}
 
-	/** Opens the plan as a copy in this browser; false when the person kept the one that is open. */
+	async #compare(plan: Imported, signal: AbortSignal): Promise<void> {
+		const files = Object.fromEntries(plan.files);
+		const result = await this.#host.scheduleOther(files, plan.entry, signal);
+		if (signal.aborted) return;
+		this.dates = !result
+			? 'unknown'
+			: result.ok && result.project
+				? dateChanges(result, plan.dates)
+				: 'unscheduled';
+	}
+
+	/**
+	 * Opens the plan as a copy in this browser; false when the person kept the one that is open, or
+	 * left (`stop`) before it opened.
+	 */
 	async open(): Promise<boolean> {
 		if (this.phase.kind !== 'ready' || this.opening) return false;
 		const { plan } = this.phase;
+		const opens = (this.#opens = new AbortController());
 		this.opening = true;
 		// The plan's own run comes first from here on.
 		this.#run?.abort();
 		const files = [...plan.files].map(([path, text]) => new File([text], path));
-		const opened = await this.#host.openFiles(files, { name: plan.name });
+		const { signal } = opens;
+		const opened = await this.#host.openFiles(files, { name: plan.name, signal });
+		if (signal.aborted) return false;
 		this.opening = false;
+		if (!opened && this.dates === 'checking')
+			void this.#compare(plan, (this.#run = new AbortController()).signal);
 		return opened;
 	}
 
+	/** Drops what still runs: the reading, the comparison, and a plan that has not opened yet. */
 	stop(): void {
 		this.#run?.abort();
-		this.#run = null;
+		this.#opens?.abort();
+		this.#run = this.#opens = null;
+		this.opening = false;
 	}
 }

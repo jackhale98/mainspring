@@ -92,6 +92,7 @@ const failure: Record<ImportFailure, string> = {
 	empty: 'This file has no tasks.',
 	'too-large': 'This file is larger than 100 MB.',
 	unreadable: 'The file could not be read. Choose it again.',
+	'plan-too-large': 'This plan is too large. Mainspring opens plans of up to 2 MB.',
 	failed: 'The import stopped. Reload the page and try again.',
 };
 
@@ -102,6 +103,7 @@ export const importStrings = {
 	choose: 'Choose another file',
 	cancel: 'Cancel',
 	open: 'Open plan',
+	opening: 'Opening…',
 	size: (tasks: number, people: number) =>
 		`${many(tasks, 'task', 'tasks')}, ${many(people, 'person', 'people')}`,
 	dates: 'Dates',
@@ -111,6 +113,8 @@ export const importStrings = {
 		`${n.toLocaleString()} of ${many(of, 'task', 'tasks')} ${n === 1 ? 'has' : 'have'} other dates than in Project.`,
 	/** The engine gave no schedule to compare with. */
 	unscheduled: 'The plan does not schedule yet. Open it, and Plan health says what to fix.',
+	/** There was no engine to ask. */
+	unknown: 'The dates could not be compared.',
 	noDates: 'Not scheduled.',
 	start: 'Start',
 	finish: 'Finish',
@@ -118,7 +122,6 @@ export const importStrings = {
 	changeSaid: (from: string, to: string) => `in Project ${from}, here ${to}`,
 	left: 'Left out',
 	changed: 'Changed',
-	complete: 'Everything in the file is in the plan.',
 	more: (n: number) => `and ${n.toLocaleString()} more`,
 	note: all,
 	/** The one name that stands for no task: the project's status date. */
