@@ -16,6 +16,8 @@
  * schedule, the engine no longer describes the text: a declared link the schedule lacks is
  * 'pending', and so is an engine link the text does not declare (a macro's, say: the text cannot
  * say whether it still stands, so it stays, drawn as unconfirmed, until a current result decides).
+ * But when the text now writes the same two tasks in another form, as after a change of the link's
+ * type (`depends` in one task, `precedes` in the other), that is the link: the engine's old one goes.
  * A result from an engine that does not emit the v2 fields leaves the text's links, all
  * 'declared'.
  */
@@ -154,16 +156,21 @@ export function resolveLinks(i: LinkInput): RawLink[] {
 		);
 	};
 
-	const matched = new Set<string>();
+	const matched = new Set<string>(engine?.map((e) => e.siteKey));
+	/** The pairs the newer text writes in a form the schedule does not have yet. */
+	const rewritten = new Set<string>();
+	if (engine && !i.current)
+		for (const [key, [first]] of sites)
+			if (!matched.has(key) && first) rewritten.add(`${first.pred}>${first.succ}`);
 	if (engine) {
 		for (const e of engine) {
 			const own = sites.get(e.siteKey) ?? [];
-			matched.add(e.siteKey);
 			if (e.inherited) {
 				// The ancestor's line stands for it; a site this task writes itself belongs to that line.
 				if (own.length > 0) add({ ...e.link, state: 'declared', sites: own });
 				continue;
 			}
+			if (own.length === 0 && rewritten.has(`${e.link.pred}>${e.link.succ}`)) continue;
 			// No site: only the engine knows it (a macro). While the text is newer it may be gone, so
 			// it stays as unconfirmed rather than vanishing under the person's typing.
 			const state = own.length > 0 ? 'declared' : i.current ? 'engine' : 'pending';

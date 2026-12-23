@@ -89,7 +89,7 @@
 		});
 	});
 
-	/** The link whose options show, `pred>succ`. */
+	/** The key of the link whose options show. */
 	let shown = $state<string | null>(null);
 	/** When the other task runs, as the Plan tab says it. */
 	const factsOf = $derived(rowFacts(app.run?.lastGood?.result ?? null, app.index));
@@ -99,11 +99,21 @@
 	const remove = (l: LinkFact) => ok(actions.action({ type: 'unlink', link: l.ref }));
 	const setGap = (l: LinkFact) => (text: string) =>
 		ok(actions.edit(gapEdit(l, l.gap?.kind ?? 'gaplength', text)));
+	/** Rows by their two tasks, so that one keeps its place and the focus when its type changes; two
+	 *  tasks can have a second link of another type. */
+	const keyed = (links: readonly LinkFact[]): { key: string; l: LinkFact }[] => {
+		const seen = new Set<string>();
+		return links.map((l) => {
+			const pair = `${l.pred}>${l.succ}`;
+			const key = seen.has(pair) ? `${pair} ${l.type}` : pair;
+			seen.add(pair);
+			return { key, l };
+		});
+	};
 	const textAt = (l: LinkFact) => l.ref.sites.find((s) => s.textOnly)?.statement ?? null;
 </script>
 
-{#snippet row(l: LinkFact, other: string, otherId: string)}
-	{@const key = `${l.pred}>${l.succ}`}
+{#snippet row(key: string, l: LinkFact, other: string, otherId: string)}
 	{@const dates = factsOf(otherId).dates}
 	<li class="row" class:shown={shown === key}>
 		<div class="line">
@@ -176,8 +186,8 @@
 	{#if !only}<h4>{title}</h4>{/if}
 	{#if links.length > 0}
 		<ul>
-			{#each links as l (`${l.pred}>${l.succ}`)}
-				{@render row(l, before ? l.predName : l.succName, before ? l.pred : l.succ)}
+			{#each keyed(links) as { key, l } (key)}
+				{@render row(key, l, before ? l.predName : l.succName, before ? l.pred : l.succ)}
 			{/each}
 		</ul>
 	{/if}

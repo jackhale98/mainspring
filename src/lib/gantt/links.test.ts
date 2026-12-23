@@ -130,6 +130,37 @@ describe('resolveLinks when the text is newer than the result', () => {
 	});
 });
 
+describe('a link whose type the newer text changed', () => {
+	// What the engine has, and the text now: a link is written in one task or in the other.
+	const onEnd = { onEnd: true };
+	const from = {
+		'finish-start': [withDeps('a', []), withDeps('b', [dep('a')])],
+		'start-start': [withDeps('a', []), withDeps('b', [dep('a', { onEnd: false })])],
+		'finish-finish': [withDeps('a', [], [dep('b', onEnd)]), withDeps('b', [])],
+	};
+	const to = {
+		'finish-start': 'task a "A"\ntask b "B" { depends !a }',
+		'start-start': 'task a "A"\ntask b "B" { depends !a { onstart } }',
+		'finish-finish': 'task a "A" { precedes !b { onend } }\ntask b "B"',
+	};
+	const types = Object.keys(to) as (keyof typeof to)[];
+	it.each(types.flatMap((a) => types.filter((b) => b !== a).map((b) => [a, b] as const)))(
+		'%s to %s is one link, which the text writes',
+		(a, b) => {
+			const text = `project p "P" 2026-01-05 +30d\n${to[b]}\n`;
+			const links = resolveLinks({
+				sites: buildIndex(inline({ 'plan.tjp': text }).snapshot()).dependencies,
+				result: engineResult(from[a]),
+				scenario: 'plan',
+				current: false,
+			});
+			expect(links).toHaveLength(1);
+			expect(links[0]).toMatchObject({ pred: 'a', succ: 'b' });
+			expect(links[0]?.sites).toHaveLength(1);
+		},
+	);
+});
+
 describe("a child that writes its parent's dependency again", () => {
 	const PLAN2 = `project p "P" 2026-01-05 +30d
 task a "A"
