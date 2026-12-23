@@ -28,6 +28,8 @@
 		height: number;
 		/** A person's place in the plan, for the colour of their initials; null leaves the initials out. */
 		order: ReadonlyMap<string, number> | null;
+		/** People who stand for somebody not chosen yet. */
+		placeholders?: ReadonlySet<string>;
 		/** The selected cell's row, to tint its name. */
 		selectedRow: number | null;
 		ontoggle: (id: string) => void;
@@ -41,6 +43,7 @@
 		rowTop,
 		height,
 		order,
+		placeholders = new Set(),
 		selectedRow,
 		ontoggle,
 		onperson,
@@ -82,7 +85,12 @@
 						onclick={(e) => onperson(row.id, e.detail === 0)}
 					>
 						{#if order}<Avatar
-								person={{ id: row.id, name: row.name, index: order.get(row.id) ?? at }}
+								person={{
+									id: row.id,
+									name: row.name,
+									index: order.get(row.id) ?? at,
+									placeholder: placeholders.has(row.id),
+								}}
 							/>{/if}<span class="name">{row.name}</span>
 					</button>
 				{/if}

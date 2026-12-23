@@ -7,6 +7,7 @@
 <script lang="ts">
 	import { shownScenario } from '../../lib/schedule/finish';
 	import { resourceOrder } from '../../lib/gantt/resource-order';
+	import { placeholdersOf } from '../../lib/resources/placeholders';
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { updatesStrings as S } from '../../lib/strings-updates';
 	import type { Person } from '../../lib/updates/ask';
@@ -30,6 +31,7 @@
 		null,
 	);
 	const order = $derived(resourceOrder(app.run?.lastGood?.result ?? null));
+	const placeholders = $derived(placeholdersOf(app.index));
 	const message = $derived.by(() => {
 		if (!app.run?.lastGood) {
 			const status = app.run?.status;
@@ -111,7 +113,9 @@
 							disabled={p.tasks.length === 0}
 							onclick={() => (open = open === p.id ? null : p.id)}
 						>
-							<Avatar person={{ ...p, index: order.get(p.id) ?? 0 }} />
+							<Avatar
+								person={{ ...p, index: order.get(p.id) ?? 0, placeholder: placeholders.has(p.id) }}
+							/>
 							<span class="name"
 								><strong>{p.name}</strong>
 								<span class="tasks"

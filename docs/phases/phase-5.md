@@ -195,8 +195,8 @@ ones of project management, and what is not set takes no room on a phone (it is 
   limit" in the legend). The amounts are the engine's own, with TaskJuggler's periods (a "month" is 30 days).
 - **Custom fields.** The attributes that the plan's `extend` declares for tasks or people are rows with a field of their kind (text,
   number, date, link, a list of values), with the plan's own names. The app's own Issue and GitHub fields stay as they are.
-- **Placeholders.** A person can be marked "Placeholder" (the flag `placeholder`, declared on first use). Their initials are drawn as a
-  dashed outline everywhere. "Replace with…" in their details puts someone else on every task they are on, as one edit
+- **Placeholders.** A person can be marked "Placeholder" (the flag `placeholder`, declared on first use). Their initials have a
+  dashed outline in People, the Workload and Work. "Replace with…" in their details puts someone else on every task they are on, as one edit
   and one Undo; the placeholder stays in the plan.
 
 ### Release 7: Import from Microsoft Project (ADR-0027)

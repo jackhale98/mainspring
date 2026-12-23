@@ -33,6 +33,7 @@
 	import { OVERSCAN_ROWS, OVERSCAN_X, paintWindow, type PaintWindow } from '../../lib/gantt/layout';
 	import { todayOf } from '../../lib/gantt/model';
 	import { resourceOrder } from '../../lib/gantt/resource-order';
+	import { placeholdersOf } from '../../lib/resources/placeholders';
 	import type { GanttCalendar } from '../../lib/gantt/ticks';
 	import type { MoveKind } from '../../lib/gantt/intents';
 	import type { AppState } from '../../lib/state/app.svelte';
@@ -662,7 +663,12 @@
 			index={loads.built?.index ?? null}
 			{details}
 			person={row && !row.group
-				? { id: row.id, name: row.name, index: order.get(row.id) ?? details.info.row }
+				? {
+						id: row.id,
+						name: row.name,
+						index: order.get(row.id) ?? details.info.row,
+						placeholder: placeholdersOf(app.index).has(row.id),
+					}
 				: null}
 			unit={prefs.unit}
 			zoom={prefs.zoom}
@@ -729,6 +735,7 @@
 							rowTop={layout.rowTop}
 							height={layout.height}
 							order={phone ? null : order}
+							placeholders={placeholdersOf(app.index)}
 							selectedRow={selected?.row ?? null}
 							ontoggle={(id) => loads.toggleGroup(id)}
 							onperson={(id, focus) => app.openPerson(id, focus)}

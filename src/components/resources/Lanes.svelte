@@ -46,6 +46,7 @@
 	import { laneCellTasks } from '../../lib/lanes/lane-text';
 	import { FALLBACK_LANE_THEME, laneColWidth, laneThemeOf } from '../../lib/lanes/lane-theme';
 	import { resourceOrder } from '../../lib/gantt/resource-order';
+	import { placeholdersOf } from '../../lib/resources/placeholders';
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { originOf } from '../../lib/state/selection.svelte';
 	import { browserStorage } from '../../lib/state/storage';
@@ -756,7 +757,12 @@
 			index={loads.built?.index ?? null}
 			{details}
 			person={row && !row.group
-				? { id: row.id, name: row.name, index: order.get(row.id) ?? details.info.row }
+				? {
+						id: row.id,
+						name: row.name,
+						index: order.get(row.id) ?? details.info.row,
+						placeholder: placeholdersOf(app.index).has(row.id),
+					}
 				: null}
 			unit={prefs.unit}
 			zoom={prefs.zoom}

@@ -31,6 +31,7 @@
 	import Icon from '../Icon.svelte';
 	import Select from '../ui/Select.svelte';
 	import Avatar from '../work/Avatar.svelte';
+	import type { WorkPerson } from '../work/work-state.svelte';
 
 	interface Props {
 		/** For "Why here?" (the explainer under a task): the app, and the result and text it reads. */
@@ -39,7 +40,7 @@
 		index: SymbolIndex | null;
 		details: CellDetails;
 		/** The person whose cell it is, for their details and for recording their work; null for a group. */
-		person: { readonly id: string; readonly name: string; readonly index: number } | null;
+		person: WorkPerson | null;
 		unit: HeatUnit;
 		zoom: BucketKind;
 		/** The people a task can move to (leaf rows), and the periods around the cell's column. */

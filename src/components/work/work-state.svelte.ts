@@ -11,6 +11,7 @@ import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { createTimeZoneHost } from '../../engine/timezone';
 import { workingTimeFor } from '../../lib/gantt/context';
 import { resourceOrder } from '../../lib/gantt/resource-order';
+import { placeholdersOf } from '../../lib/resources/placeholders';
 import { memoZones } from '../../lib/gantt/zones';
 import { readField } from '../../lib/inspector/field';
 import { scenarioChain } from '../../lib/schedule/scenarios';
@@ -49,6 +50,8 @@ export interface WorkPerson {
 	readonly name: string;
 	/** Their place among the plan's resources, for the avatar's colour. */
 	readonly index: number;
+	/** Stands for somebody not chosen yet (lib/resources/placeholders.ts). */
+	readonly placeholder?: boolean;
 }
 
 /** The stepper's burst on a task: one edit, one undo step. */
@@ -157,7 +160,12 @@ export class WorkState {
 	readonly people = $derived.by((): readonly WorkPerson[] => {
 		if (!this.#app.index) return [];
 		const order = resourceOrder(this.result);
-		return assignable(this.#app.index).map((r, i) => ({ ...r, index: order.get(r.id) ?? i }));
+		const open = placeholdersOf(this.#app.index);
+		return assignable(this.#app.index).map((r, i) => ({
+			...r,
+			index: order.get(r.id) ?? i,
+			placeholder: open.has(r.id),
+		}));
 	});
 	readonly #byId = $derived.by(() => new Map(this.people.map((p) => [p.id, p])));
 	personOf(id: string): WorkPerson {

@@ -34,6 +34,7 @@
 	import type { TeamWeeks, Week } from '../../lib/resources/week-load';
 	import { whenIdle } from '../../lib/gantt/analysis';
 	import { resourceOrder } from '../../lib/gantt/resource-order';
+	import { placeholdersOf } from '../../lib/resources/placeholders';
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { gestureStrings, strings } from '../../lib/strings';
 	import { resourceStrings as R } from '../../lib/strings-resources';
@@ -446,6 +447,7 @@
 										id: r.node.id ?? r.node.localId,
 										name: r.node.name ?? r.node.localId,
 										index: order.get(r.node.id ?? '') ?? places.get(r.node.key) ?? 0,
+										placeholder: placeholdersOf(app.index).has(r.node.id ?? ''),
 									}}
 								/>
 							{/if}
