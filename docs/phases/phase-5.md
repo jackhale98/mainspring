@@ -7,7 +7,7 @@ and 44, `docs/phases/phase-4-gate.md`, polish 28, ADR-0008, 0010, 0014, 0015, 00
 read in `engine/tj` at `3b36c79`; file and line are given where a rule rests on one. They were **read, not run**,
 unless this document says otherwise (section 14).
 
-OneDrive and Dropbox come after release 3 (decision 1; ADR-0019 #1, amended).
+OneDrive and Dropbox come after release 7, as release 8 (proposed; ADR-0028, and decision 1 with ADR-0019 #1, amended).
 
 ## 1. Goal
 
@@ -264,12 +264,202 @@ function dateChanges(result: ScheduleResult, dates: Imported['dates']): readonly
   native `tj3` accepts every result; TaskJuggler's own `mspxml` export of the golden plans, imported again, has the same dates; a
   fuzz test on cut and changed files; 2,000 tasks within 2 s in the worker.
 
+### Release 8: OneDrive and Dropbox (ADR-0028)
+
+Proposed on 2026-12-23, after release 7 and before the gate. It goes live in two steps: **8a OneDrive**, **8b Dropbox**.
+
+- Open a plan from a folder in OneDrive or Dropbox, or save a plan there. Phone and desktop alike.
+- The app saves by itself, looks for other people's changes, and merges them with the merge and conflict view that exist.
+- It works offline first: edits stay in this browser and are sent later.
+- A plan that a colleague shared, also in SharePoint or Teams, opens from its link.
+- Not in it: live co-editing, a list of "Shared with me", browsing SharePoint sites, deleting or renaming files at the service.
+
+Done when:
+
+1. On a phone and a desktop, a person signs in, picks a folder, opens a plan of three files, edits it, and the other device shows the edit within a minute without a tap.
+2. Two devices change different tasks, one of them offline: both changes are in the plan on both. They change the same field: the conflict view opens, and nothing is written until it is resolved.
+3. A save cut off after any file, or whose answer is lost, followed by more typing, ends with every edit in the plan and no conflict with oneself.
+4. No write replaces a version the app has not read. This is shown against the fakes for every write, and against the real services with the check of T33.
+5. Each state of the table below is shown with its action, and edits survive a reload in every one of them.
+6. No token is in localStorage, an address, a log or a message; each token goes only to its own service.
+7. The first-load caps hold. A build without the two ids shows no trace of the services and has today's CSP.
+
+#### What the services say, and what follows
+
+| Subject | Documented | What we do |
+| --- | --- | --- |
+| Sign-in | Both support the code flow with PKCE and no secret: [Microsoft](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-auth-code-flow), [Dropbox](https://docs.dropboxapi.com/dropbox-api/docs/oauth). Microsoft calls pop-ups less reliable and advises its own library | Full-page redirect and `fetch`, as for GitHub, without the relay. No library: the pattern exists here and size is short |
+| Staying signed in, Microsoft | A page's refresh token ends [after 24 hours](https://learn.microsoft.com/en-us/entra/identity-platform/reference-third-party-cookies-spas), renewed or not. Then the page must visit the sign-in page, usually without typing | State "Sign in", edits kept, one tap there and back. Never a redirect by itself |
+| Staying signed in, Dropbox | Short access tokens; a refresh token with `token_access_type=offline`. For page apps Dropbox [recommends no refresh token](https://docs.dropboxapi.com/dropbox-api/docs/oauth) | Question 4 |
+| Own files, Microsoft | [`Files.ReadWrite`](https://learn.microsoft.com/en-us/graph/permissions-reference) needs no admin by itself. The [app folder](https://learn.microsoft.com/en-us/graph/onedrive-sharepoint-appfolder) is smaller, but Microsoft advises against it when files are also used outside the app | `Files.ReadWrite` at sign-in |
+| Shared, SharePoint, Teams | `Files.ReadWrite.All` needs no admin by itself, but Microsoft's [default policy](https://learn.microsoft.com/en-us/entra/identity/enterprise-apps/manage-app-consent-policies) for new organizations excludes it from what users may approve | Asked for only when a person opens a shared folder |
+| Unverified app | With [risk-based consent](https://learn.microsoft.com/en-us/entra/identity-platform/publisher-verification-overview) on, users of other organizations cannot approve most unverified apps, even for their own files. Verification needs a partner account and an own domain | The sheet says "Your organization has to approve Mainspring" and gives a text to send to the admin |
+| "Shared with me" list | [Deprecated](https://learn.microsoft.com/en-us/graph/api/drive-sharedwithme?view=graph-rest-1.0), without data after November 2026 | A pasted [sharing link](https://learn.microsoft.com/en-us/graph/api/shares-get?view=graph-rest-1.0), or a shortcut in the person's own files |
+| Dropbox access | [App folder or the whole Dropbox](https://docs.dropboxapi.com/dropbox-api/docs/developer-resources/developer-guide). After 50 linked users, two weeks to get approval, else no new users; at most 500 before it | Question 2 |
+| Folder picker | Microsoft's is [a page in a frame or pop-up](https://learn.microsoft.com/en-us/onedrive/developer/controls/file-pickers/?view=odsp-graph-online), opened by a form post and with extra SharePoint tokens. Our CSP forbids it (`form-action 'none'`) | A small folder list of our own for both services |
+| Changes, Microsoft | [Delta](https://learn.microsoft.com/en-us/graph/api/driveitem-delta?view=graph-rest-1.0) covers a whole drive; push messages need a server | List the plan's own folders |
+| Changes, Dropbox | A cursor per folder; a [long poll](https://github.com/dropbox/dropbox-api-spec/blob/main/files.stone) on a third host | The cursor, on the same timer. No long poll |
+| Limits | 429 or 503 with [`Retry-After`](https://learn.microsoft.com/en-us/graph/throttling). SharePoint: [listing costs 2 units](https://learn.microsoft.com/en-us/sharepoint/dev/general-development/how-to-avoid-getting-throttled-or-blocked-in-sharepoint-online); the smallest organizations have 1,250 units a minute per app | Two checks a minute cost 4 units for a one-folder plan: about 300 people at once there. All calls pause for `Retry-After` |
+| Conditional write, Microsoft | `if-match` is documented for the [upload session](https://learn.microsoft.com/en-us/graph/api/driveitem-createuploadsession?view=graph-rest-1.0), not for the [simple upload](https://learn.microsoft.com/en-us/graph/api/driveitem-put-content?view=graph-rest-1.0), which replaces by default | T33 tries both; the simple upload only if it refuses an old eTag on both account types |
+| Conditional write, Dropbox | [`update` with `rev`](https://github.com/dropbox/dropbox-api-spec/blob/main/files.stone); `strict_conflict` also refuses when the file was deleted | `update`, `strict_conflict: true`, `autorename: false`; `add` for new files |
+| Browser access, Microsoft | `/content` cannot be read from a page; the listing gives a [download address](https://learn.microsoft.com/en-us/onedrive/developer/rest-api/concepts/working-with-cors?view=odsp-graph-online) on another host, fetched without the token | As documented; that address is never stored or logged |
+| Browser access, Dropbox | The [page for browser code](https://docs.dropboxapi.com/dropbox-api/docs/technical-reference/request-response-formats) puts the token in the address | Not allowed here. T33 tries the headers; if they fail, 8b stops and the user decides |
+
+#### How the sync works
+
+- **One behaviour for both services.** Two locations and two providers behind the interface that exists. What differs from GitHub and a folder is a small table of traits in place of the `github` boolean in `sync/core.ts`.
+- **The base of the merge** is the text this device last read from or wrote to the service: `SyncBase.files`, with each file's version in `SyncBase.revision`, in this browser's IndexedDB. It is never at the service. So a save by an editor without the app is simply "theirs", and the base stays right.
+- **`sending`.** Files are written one by one, with no transaction. Before the first upload the texts to be sent are stored. At the next read, a file whose text equals its `sending` text takes that text as its base. This closes a gap the folder path has: a save that landed unnoticed, then more typing, looks like a conflict with oneself.
+- **Reading.** List, download, list again; if a version changed in between, read again, up to three times. So half of someone's save is rarely taken in; if it is, the next check brings the rest.
+- **Writing.** List; if anything differs from the base, merge first. Then one conditional write per file: new files, changed includes, the main file last. The first refusal stops it, and the app reads, merges and goes on (up to four rounds, as for a folder). The new revision is that first list with the versions just written, so another person's change in between still shows at the next check.
+- **When it checks:** on opening, on coming back to the page, when online again, before each save, and every 30 seconds while the page is visible and in use (every 2 minutes after 5 minutes without input), a little spread so that devices do not move in step. Never when hidden.
+- **When it saves by itself:** 5 seconds after the last change, at least once a minute while typing, and at once when the page is hidden. The browser's store always comes first; if it refuses, nothing is sent and the app says so.
+- **Errors.** A version with new engine errors is not sent by itself, so half-typed text does not break a colleague's plan. Save still sends it after a question. A merge that does not schedule is held until it does (build plan, "Merging plans safely"), with Export offered.
+- **Names.** The folder is followed by its id, so it may be moved or renamed; files go by path. Two names that differ only in case are refused (`caseClash`), as are names OneDrive [does not allow](https://support.microsoft.com/en-us/office/restrictions-and-limitations-in-onedrive-and-sharepoint-64883a5d-228e-48f5-b3d2-eb39e07630fa), before anything is written.
+- **Copies.** The desktop clients can leave a ["conflicted copy"](https://help.dropbox.com/organize/conflicted-copy). A new `.tjp` or `.tji` that no file includes is reported once ("Another copy is in this folder"), with Open for a `.tjp`. It is never merged by itself.
+- **Large folders.** The walk stops at the limits of `PLAN_LIMITS`, and at 50 folders, and asks for a narrower folder. Later checks list only the folders that hold the plan's files.
+
+#### Interfaces (T33, merged before the rest)
+
+```ts
+// src/lib/storage/types.ts: two more kinds of Location and ProviderLocation
+| { kind: 'onedrive'; account: string; drive: string; folder: string; name: string }  // ids, and the name to show
+| { kind: 'dropbox'; account: string; folder: string; name: string }
+// WriteResult 'moved': for these two some files may already be written (the comment says none)
+
+// src/lib/storage/store-types.ts
+interface SyncBase { /* as now */ readonly sending?: ReadonlyMap<WorkspacePath, string> | null }
+interface CloudCredential {              // in the `credentials` store beside GitHub's; no database upgrade
+  readonly account: string;              // 'ms:…' or 'dbx:…'
+  readonly kind: 'microsoft' | 'dropbox';
+  readonly access: string; readonly expiresAt: number;
+  readonly refresh: string | null; readonly scopes: readonly string[]; readonly name: string;
+}
+
+// src/lib/sync/traits.ts: what core, save, push and merge flows ask instead of `github`
+interface PlaceTraits {
+  readonly commits: boolean;             // github
+  readonly network: boolean;             // github, onedrive, dropbox
+  readonly checksMerge: boolean;         // github, onedrive, dropbox
+  readonly autoSave: 'never' | 'opt-in' | 'on';  // github, folder, cloud
+  readonly checkEveryMs: number | null;  // cloud only
+}
+
+// src/lib/storage/cloud/net.ts: one rule per host; anything else is refused
+interface HostRule { readonly host: string; readonly token: boolean; readonly log: 'route' | 'host' }
+```
+
+- `storage/net.ts` stays GitHub's. It sends and reads JSON only and has no PUT. Its waiting and retry rules move to a shared file.
+- A sharing link gives access, and Graph takes it inside the address. So the log has the route's name, never the path.
+- `isCredential` in `storage/github/credentials.ts` skips other kinds, so cloud accounts do not appear among GitHub's.
+- The refresh follows `storage/github/auth.ts`: one Web Lock per account, sent once, nothing stored after a sign-out.
+- `state/sign-in-return.ts` gets the service's name. Microsoft's code lasts about a minute, so the exchange starts at once and does not wait for the plan or the engine.
+- `AppState.githubAsk` also carries the cloud sheet's question, which saves a second mount in the first load.
+
+#### What the person sees
+
+The control, the panel and the conflict view stay as they are. Only the location line and a few sentences are new.
+
+| State | Label | In the panel | Action |
+| --- | --- | --- | --- |
+| Synced | Saved | "Everything is saved." | None |
+| Saving, reading | Saving…, Syncing… | The same | None |
+| Not sent yet | 3 changes | "Saves by itself." | Save |
+| Offline | Offline · 3 waiting | "You are offline. 3 changes are waiting to be sent." | None; sent when online |
+| Service busy | Retrying · 3 waiting | "OneDrive asks us to wait." | None |
+| Conflict | 2 conflicts | "OneDrive has changes to the same tasks." | Resolve conflicts… |
+| Errors | Fix errors | "Not sent, because the plan has errors." | Show in text; Save anyway (not for a merge) |
+| Signed out | Sign in | "Sign in to keep syncing." | Reconnect |
+| No permission | No access | "This account cannot change this folder." or "Your organization has to approve Mainspring." | Use another account; Copy the request |
+| Folder or main file gone | Sync failed | "The plan is no longer in this folder. Your text is safe in this browser." | Save again; Choose a folder |
+
+- A main file that is missing is looked for once more after 10 seconds, because some editors delete and rename when they save.
+- GitHub keeps Commit and a folder keeps Save with its opt-in; neither changes. Cloud plans have Save too, which sends at once.
+- With an empty queue, offline now counts as synced (`push-flow.ts`). For the cloud it must show the waiting changes.
+- "Open from OneDrive…", "Open from Dropbox…" and "Save to…" stand beside GitHub's entries. Settings lists the accounts, with Sign out.
+
+#### What T33 tries first, with real accounts
+
+| Question | If not |
+| --- | --- |
+| Does the simple upload refuse an old eTag, on a personal and a work account? | Upload session, and its hosts in the CSP |
+| Which hosts serve downloads and uploads? The examples show `*.1drv.com`; for work accounts we expect `*.sharepoint.com` | The CSP lists what was seen |
+| Does Dropbox accept the token and arguments as headers from a page, in Chrome, Safari and Firefox? | 8b stops; the user decides |
+| Does `Files.ReadWrite` open a shared folder? Microsoft's pages disagree for personal accounts | `Files.ReadWrite.All` is asked for |
+| Do a colleague's shared folder and a team folder open with full Dropbox? | A path-root header, or named as a limit |
+| Does the home-screen app on an iPhone come back from the sign-in page? | Dropbox can show a code to copy; for Microsoft the sheet says to use Safari |
+
+#### What the user registers
+
+Button names may differ a little. The redirect address is the same for both, with the last slash: `https://jackhale98.github.io/mainspring/app/`. **Neither service's secret is needed; do not create or send one.**
+
+**Microsoft** ([guide](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app); it asks for an Azure account with an active subscription):
+
+- [ ] Sign in at `https://entra.microsoft.com` with a work account if you have one: an app registered with a personal account can never be verified.
+- [ ] Entra ID, App registrations, New registration. Name: Mainspring.
+- [ ] Supported account types: **Any Entra ID Tenant + Personal Microsoft accounts**. Register.
+- [ ] Authentication: add the redirect address with the type **Single-page application** (not Web). Leave the token checkboxes off.
+- [ ] Add `http://localhost:4321/mainspring/app/` the same way in a second registration, "Mainspring test", for T33 (the port does not matter).
+- [ ] API permissions, Microsoft Graph, Delegated: `Files.ReadWrite`, `Files.ReadWrite.All`, `offline_access`, `openid`, `profile`. The app asks for the second only when it is needed.
+- [ ] Copy the **Application (client) ID** into the repository variable `PUBLIC_MICROSOFT_CLIENT_ID`.
+
+**Dropbox** ([guide](https://docs.dropboxapi.com/dropbox-api/docs/get-started/tutorial/app-console)):
+
+- [ ] `https://www.dropbox.com/developers/console/apps`, Create app. Access: as answered in question 2; we found no page that says it can be changed later.
+- [ ] Settings: add both redirect addresses. Leave **Allow public clients** on.
+- [ ] Permissions: `account_info.read`, `files.metadata.read`, `files.content.read`, `files.content.write`. Save changes.
+- [ ] Copy the **App key** into the repository variable `PUBLIC_DROPBOX_APP_KEY`.
+
+Then run the "Pages preview" workflow again. Both ids are public. If the app moves to its own domain, the new address is added at both.
+
+#### Tasks
+
+| # | Task | Owner | Size | Files | Depends on |
+| --- | --- | --- | --- | --- | --- |
+| T33 | The trial above, kept as a check to run by hand before a release; then the interface PR | `engine-specialist`; main session with the user's accounts | M | `scripts/cloud-check/`, `storage/types.ts`, `storage/store-types.ts`, `sync/traits.ts` | Questions 1 to 4, registrations |
+| T34 | Calls, sign-in, refresh, credentials, CSP | `engine-specialist`; `reviewer` | M | `src/lib/storage/cloud/`, `state/sign-in-return.ts`, `scripts/astro-csp.mjs`, `scripts/ci/csp-check.mjs`, `pages.yml`, `ci.yml` | T33 |
+| T35 | Traits in the sync core, `sending`, timer, saving by itself, offline without a queue | `grammar-specialist`; `reviewer` | L | `src/lib/sync/{core,controller.svelte,save-flow,push-flow,merge-flow,attach}.ts` | T33 |
+| T36 | OneDrive provider and its fake | `engine-specialist`; `test-writer`; `reviewer` | M | `src/lib/storage/onedrive/`, `tests/fakes/onedrive/` | T34 |
+| T37 | Dropbox provider and its fake | `engine-specialist`; `test-writer`; `reviewer` | M | `src/lib/storage/dropbox/`, `tests/fakes/dropbox/` | T34, T36 |
+| T38 | The sheet (sign in, folders, link), chooser, states, accounts | `ui-builder` | L | `src/components/storage/CloudSheet.svelte`, `state/{plan-files-cloud,plan-chooser}.ts`, `sync/{panel,conflict-view}.ts`, `strings-cloud.ts`, `SettingsAccounts.svelte` | T35, T36 |
+| T39 | Two devices, cut-off saves, every state, CSP, sizes | `test-writer`; `perf-a11y-auditor` | M | `tests/`, `scripts/js-sizes.mjs` | T38; again after T37 |
+| T40 | Help ("one of three places" is no longer true), changelog, landing copy | `docs-writer` | S | `docs/help/`, `src/lib/landing-copy*.ts` | T38, T37 |
+
+Order, at most two tracks: T33; then T34 beside T35; then T36; then T38 and T39 (**8a live**); then T37 with its tests (**8b live**); then the gate.
+
+#### Tests, sizes and risks
+
+- **Tests.** The fakes can cut a write off after any file, lose an answer, change a file between two calls, and send 401, 403, 404, 409, 412, 429 and 503. A property test runs two devices with random edits, cuts and offline spells: every edit ends up in the text or in a conflict. Files saved by other editors (other line ends, a byte-order mark, delete and rename) are cases of their own. CI never reaches the real services. The WebKit skip list is full, so no new skips.
+- **Sizes.** Visual has 608 bytes left and Text 2,255. Only the service's name in `sign-in-return.ts` and the choice of sheet may join the first load; new copy goes to `strings-cloud.ts`. The provider, sheet and sign-in chunks get caps from their first measurement. `attach` has under 1,000 bytes left, so the timer and traits need a higher cap or a chunk of their own. The whole-app guard rises by the measured size (decision 10).
+
+| Risk | What we do |
+| --- | --- |
+| A write replaces someone's work | Only conditional writes; proved with real accounts before 8a and 8b |
+| Work users cannot approve the app | Named in the sheet and the help; verification later, with an own domain |
+| The page is closed in the middle of a save | `sending`, the main file last, and the rest at the next opening |
+| Every project on `jackhale98.github.io` shares one browser store, so another page there could read the tokens | True for GitHub today; publish nothing untrusted there. An own domain ends it |
+
+#### Differences from the build plan and earlier decisions
+
+1. D2 and the storage table reuse Mycelium's modules. They are not in this repository, so this is our own code.
+2. The storage table says "Graph delta listing". We list the plan's folders, because delta covers the whole drive.
+3. ADR-0019 (amended) calls this "a short phase of its own"; here it is release 8 of Phase 5, and the gate waits for it.
+4. ADR-0020 lets the page reach GitHub and the relay only. This adds hosts, some with a wildcard.
+
+#### Questions for the user
+
+1. **Microsoft: ask for the person's own files at sign-in, and for shared files (SharePoint, Teams) only when someone opens one?** Recommended: yes. Work accounts also need a wildcard such as `*.sharepoint.com` in the page's security policy, which makes that policy weaker than today's.
+2. **Dropbox: the whole Dropbox, or only a folder of the app's own?** Recommended: the whole Dropbox. With the app folder, a plan has to live under `Apps/Mainspring`, away from the project's other files. The price: the sign-in page asks for more, and a stolen token would reach every file.
+3. **Save by itself from the start?** Recommended: yes, with a switch in the panel. A folder on the computer stays opt-in.
+4. **Stay signed in to Dropbox, although Dropbox advises page apps against it?** Recommended: yes, as for GitHub, with "Only this session" as the other choice. Without it, people sign in again whenever the short token ends.
+5. **OneDrive live first, then Dropbox, and the Phase 5 gate after both?** Recommended: yes. If Dropbox fails its trial, the gate does not wait for it.
+
 ## 3. Scope
 
 ### 3.1 In
 
 The seven releases and 4a, and ADR-0022 (board and My work), ADR-0023 (tracking, scenarios, schema v4) and ADR-0024 (ask for updates) and ADR-0025 (the desktop layout) and ADR-0027 (import from Microsoft Project). ADR-0021 is accepted
-with the details of 5.2. The next free ADR number is 0028.
+with the details of 5.2. Release 8 (ADR-0028) is proposed. The next free ADR number is 0029.
 
 ### 3.2 Already there, so not built again
 
