@@ -4,8 +4,10 @@
 	`role="treegrid"`, one row per resource in plan order with its groups, showing the id (monospace),
 	the name, the group, the efficiency, the hours booked in the frame and a "text only" badge.
 
-	It has two places. On a phone it is the Team segment, with its own scroll, the add buttons and the
-	form. On a desktop and a tablet it is the frozen left side of the lanes (`joined`, ADR-0025 #5): one
+	It has two places. On a phone it is the Team segment, with its own scroll and the add buttons and
+	form at its foot; each row has its initials, name, a strip of eight weeks' load from the status
+	date and the hours booked, and a tap opens under it PersonPanel.svelte (this week, tasks, next
+	leave; Details, Workload, Move, Delete), a second tap closes it (phase-5.md release 5c). On a desktop and a tablet it is the frozen left side of the lanes (`joined`, ADR-0025 #5): one
 	table, each person once, whose rows are level with their lanes in the lanes' one scroll container
 	(Lanes.svelte draws the lanes for these rows, and has the buttons in its bar). The table itself
 	only reads: every change of the plan is a command of ResourceTable (resource-table.svelte.ts),
@@ -14,7 +16,7 @@
 	Keys, on a row (the one in the tab order is the focused row, else the selected one, else the
 	first): Up and Down, Home and End, Page Up and Down move; Right opens a group or moves into it,
 	Left closes it or moves to the group; Enter selects and moves into the details; Space selects;
-	F2 renames in place; Delete removes; Alt+Shift+Arrow moves the person (W6: up and down among
+	F2 renames in place (on a phone Space is a tap, and Escape closes what it opened); Delete removes; Alt+Shift+Arrow moves the person (W6: up and down among
 	siblings, Right into the group above, Left out of its group). A pointer drags the grip at the end
 	of the name (the shared row drag: a mouse after 3 px, a finger after the 350 ms long-press). The
 	ways without a drag or a key (WCAG 2.5.7) are the person's details: the name, the group select,
@@ -22,18 +24,23 @@
 	(a tablet, a phone) shows the name and hours; the other columns stay in the table for a screen
 	reader.
 
-	Over 400 lines on purpose: about half is the styles (the narrow and coarse-pointer rules
-	included), and the rest is one invariant, which row holds the focus, which the template, the
-	keys and the drag all read; the commands are in resource-table.svelte.ts.
+	Over 400 lines on purpose: about half is the styles (the narrow, coarse-pointer and phone rules
+	included), and the rest is one invariant, which row holds the focus and which one is open, which
+	the template, the keys and the drag all read; the commands are in resource-table.svelte.ts.
 -->
 <script lang="ts">
 	import { onMount, tick, untrack } from 'svelte';
 	import { dropRows, hoursText, tableWindow } from '../../lib/resources/rows';
+	import type { TeamWeeks, Week } from '../../lib/resources/week-load';
+	import { whenIdle } from '../../lib/gantt/analysis';
+	import { resourceOrder } from '../../lib/gantt/resource-order';
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { gestureStrings, strings } from '../../lib/strings';
 	import { resourceStrings as R } from '../../lib/strings-resources';
 	import Icon from '../Icon.svelte';
-	import { avatarColour, initials } from '../gantt/avatar';
+	import { LazyModule } from '../people/lazy.svelte';
+	import ViewFailed from '../people/ViewFailed.svelte';
+	import Avatar from '../work/Avatar.svelte';
 	import RowDropMarks from '../gantt/RowDropMarks.svelte';
 	import { RowDrag } from '../gantt/row-drag.svelte';
 	import AddPeople from './AddPeople.svelte';
@@ -58,8 +65,8 @@
 	let ownTop = $state(0);
 	let ownHeight = $state(0);
 	let ownRow = $state(40);
-	/** The header over the rows of the table's own scroll container, px. */
-	const HEAD = 32;
+	/** The header over the rows of the table's own scroll container, px (a phone shows none). */
+	const HEAD = $derived(phone ? 0 : 32);
 	const scroller = $derived(joined ? joined.scroller : own);
 	const scrollTop = $derived(joined ? joined.scrollTop : ownTop);
 	const viewport = $derived(joined ? joined.viewport : Math.max(0, ownHeight - HEAD));
@@ -84,18 +91,98 @@
 				? selected
 				: (shown[0]?.node.key ?? null),
 	);
-	const selectedRow = $derived(rows.find((r) => r.node.key === selected) ?? null);
-	/** Each person's place in the plan, for the colour of their initials (the pickers' own rule). */
+	/**
+	 * The colour of a person's initials: their place in the result, as every view has it; else
+	 * their place among the people here.
+	 */
+	const order = $derived(resourceOrder(app.run?.lastGood?.result ?? null));
 	const places = $derived(
 		new Map(t.nodes.filter((n) => n.children.length === 0).map((n, i) => [n.key, i])),
 	);
 	const name = (key: string): string => t.tree.get(key)?.name ?? t.tree.get(key)?.localId ?? key;
+
+	// --- The phone's list: the open row, what it needs, and the weeks' load.
+	let openKey = $state<string | null>(null);
+	/** It closes when the selection leaves it. */
+	const openShown = $derived(phone && openKey === selected ? openKey : null);
+	const openIndex = $derived(
+		openShown === null ? -1 : rows.findIndex((r) => r.node.key === openShown),
+	);
+	let panelHeight = $state(0);
+	const extras = new LazyModule(() => import('./team-extras'));
+	$effect(() => {
+		if (phone) extras.load();
+	});
+	let load = $state.raw<TeamWeeks | null>(null);
+	// Worked out only while the People tab is on screen, and when the browser is idle.
+	$effect(() => {
+		const module = extras.module;
+		const result = app.run?.lastGood?.result;
+		const index = app.index;
+		const plan = app.planKey;
+		if (!module || !result || !index || app.phoneTab !== 'people') return;
+		return whenIdle(() => (load = module.weeksOf(result, index, plan)));
+	});
+	const STRIP = Array.from({ length: 8 }, (_, n) => n);
+	const hours = (minutes: number): number => Math.round((minutes / 60) * 100) / 100;
+	/** What a box of the strip shows; no class: no such week. */
+	const shade = (w: Week | undefined): string =>
+		!w ? '' : w.band === 'spare' ? (w.booked > 0 ? 'part' : 'free') : w.band;
+	/** The strip in words, for a screen reader. */
+	function spoken(weeks: readonly Week[]): string | undefined {
+		const project = app.run?.lastGood?.result.project;
+		if (!load || !extras.module || !project) return undefined;
+		return R.team.loadByWeek(
+			extras.module.dayText(project, load.from),
+			weeks
+				.map((w) => R.team.week(hours(w.booked), hoursText(w.available), w.band === 'over'))
+				.join(', '),
+		);
+	}
+
+	const rowOf = (key: string): HTMLElement | null =>
+		root?.querySelector<HTMLElement>(`[role="row"][data-key="${CSS.escape(key)}"]`) ?? null;
+
+	/** A tap opens what is under the name; a second one closes it. */
+	async function tap(key: string): Promise<void> {
+		const node = t.tree.get(key);
+		if (!node || node.id === null) return;
+		if (openShown === key) {
+			openKey = null;
+			return;
+		}
+		const el = rowOf(key);
+		const top = el?.getBoundingClientRect().top ?? 0;
+		t.focusKey = key;
+		app.selection.selectResource(node.id, 'visual');
+		openKey = key;
+		await tick();
+		if (!el || !own) return;
+		// The row stays under the finger when a panel above it closes, and its own comes into view.
+		own.scrollTop += el.getBoundingClientRect().top - top;
+		el.scrollIntoView({ block: 'nearest' });
+	}
+
+	// A move from the panel keeps its buttons under the finger.
+	$effect.pre(() => {
+		void t.rows;
+		untrack(() => {
+			const key = openShown;
+			const top = key === null ? undefined : rowOf(key)?.getBoundingClientRect().top;
+			if (key === null || top === undefined) return;
+			void tick().then(() => {
+				const now = rowOf(key)?.getBoundingClientRect().top;
+				if (own && now !== undefined) own.scrollTop += now - top;
+			});
+		});
+	});
 
 	const drag = new RowDrag({
 		rows: () => dropRows(t.rows, app.index),
 		tree: () => t.tree,
 		roots: () => t.roots,
 		rowHeight: () => rowHeight,
+		gap: () => (openIndex < 0 ? null : { after: openIndex, px: panelHeight }),
 		bodyTop: () => body?.getBoundingClientRect().top ?? 0,
 		visible: () => {
 			const r = scroller?.getBoundingClientRect();
@@ -141,14 +228,12 @@
 		t.focusKey = key;
 		const i = rows.findIndex((r) => r.node.key === key);
 		if (i < 0 || !scroller) return;
-		const top = i * rowHeight;
+		const top = i * rowHeight + (openIndex >= 0 && openIndex < i ? panelHeight : 0);
 		if (top < scroller.scrollTop) scroller.scrollTop = top;
 		else if (top + rowHeight > scroller.scrollTop + viewport)
 			scroller.scrollTop = top + rowHeight - viewport;
 		await tick();
-		root?.querySelector<HTMLElement>(`[role="row"][data-key="${CSS.escape(key)}"]`)?.focus({
-			preventScroll: true,
-		});
+		rowOf(key)?.focus({ preventScroll: true });
 	}
 
 	// A new person or group has the focus on its row once the outline has it.
@@ -176,8 +261,16 @@
 
 	function onkeydown(e: KeyboardEvent, i: number): void {
 		const row = rows[i];
-		if (!row || e.target instanceof HTMLInputElement) return;
+		if (!row) return;
 		const key = row.node.key;
+		if (e.key === 'Escape' && openShown === key && !e.defaultPrevented) {
+			e.preventDefault();
+			openKey = null;
+			void focusRow(key);
+			return;
+		}
+		// The keys below are the row's own, not those of what is in it.
+		if (e.target !== e.currentTarget) return;
 		if (e.altKey && e.shiftKey && e.key.startsWith('Arrow')) {
 			e.preventDefault();
 			const step = { ArrowUp: 'up', ArrowDown: 'down', ArrowRight: 'indent', ArrowLeft: 'outdent' }[
@@ -221,7 +314,7 @@
 				return t.openDetails(key);
 			case ' ':
 				e.preventDefault();
-				return t.select(key);
+				return phone ? void tap(key) : t.select(key);
 			case 'F2':
 				e.preventDefault();
 				if (row.node.id !== null && row.node.textOnly === null) t.renaming = key;
@@ -252,6 +345,7 @@
 
 <div
 	class="table"
+	class:phone
 	class:joined={joined !== null}
 	bind:this={root}
 	style:--table-row={joined ? `${joined.rowHeight}px` : null}
@@ -260,11 +354,17 @@
 	aria-label={R.table.region}
 	role="region"
 >
-	{#if !joined}
+	{#snippet tools()}
 		<div class="toolbar"><AddPeople {t} /></div>
+	{/snippet}
+	{#snippet addForm()}
 		{#if t.adding !== null}
 			<AddPeopleForm {t} />
 		{/if}
+	{/snippet}
+	{#if !joined && !phone}
+		{@render tools()}
+		{@render addForm()}
 	{/if}
 	<div class="scroller" bind:this={own} onscroll={() => (ownTop = own?.scrollTop ?? 0)}>
 		<div
@@ -272,7 +372,7 @@
 			role="treegrid"
 			aria-label={R.table.label}
 			aria-rowcount={rows.length + 1}
-			aria-colcount={5}
+			aria-colcount={phone ? 6 : 5}
 			aria-describedby="{uid}-keys"
 			data-testid="resource-grid"
 		>
@@ -281,6 +381,7 @@
 				<div class="c id" role="columnheader">{R.table.col.id}</div>
 				<div class="c group" role="columnheader">{R.table.col.group}</div>
 				<div class="c eff" role="columnheader">{R.table.col.efficiency}</div>
+				{#if phone}<div class="c strip" role="columnheader">{R.team.load}</div>{/if}
 				<div class="c booked" role="columnheader">{R.table.col.booked}</div>
 			</div>
 			<div
@@ -297,6 +398,7 @@
 						class:selected={selected === r.node.key}
 						class:tint={joined !== null && joined.tint === r.node.id}
 						class:dragged={drag.view?.dragged === r.node.key}
+						class:open={openShown === r.node.key}
 						role="row"
 						tabindex={tabStop === r.node.key ? 0 : -1}
 						data-key={r.node.key}
@@ -308,34 +410,40 @@
 						aria-rowindex={i + 2}
 						aria-expanded={r.expandable ? r.expanded : undefined}
 						aria-selected={selected === r.node.key}
-						onclick={() => t.select(r.node.key)}
+						onclick={(e) => {
+							if (!phone) return t.select(r.node.key);
+							if ((e.target as Element).closest('.person-open')) return;
+							void tap(r.node.key);
+						}}
 						onfocus={() => (t.focusKey = r.node.key)}
 						onkeydown={(e) => onkeydown(e, i)}
 					>
 						<div class="c name" role="rowheader" style:--level={r.node.level - 1}>
-							<span
-								class="twisty"
-								class:leaf={!r.expandable}
-								aria-hidden="true"
-								onclick={(e) => {
-									// A group's chevron opens and closes it; the space of a person selects the row.
-									if (!r.expandable) return;
-									e.stopPropagation();
-									t.toggle(r.node.key);
-								}}
-							>
-								{#if r.expandable}<span class="chevron" class:open={r.expanded}
-										><Icon name="chevronRight" size={14} /></span
-									>{/if}
-							</span>
-							{#if joined && !r.expandable}
-								{@const c = avatarColour(places.get(r.node.key) ?? 0)}
+							{#if !phone || r.expandable}
 								<span
-									class="avatar"
-									style:--bg="var(--color-gantt-avatar-{c}-bg)"
-									style:--ink="var(--color-gantt-avatar-{c}-ink)"
-									aria-hidden="true">{initials(r.node.name ?? r.node.localId)}</span
+									class="twisty"
+									class:leaf={!r.expandable}
+									aria-hidden="true"
+									onclick={(e) => {
+										// A group's chevron opens and closes it; the space of a person selects the row.
+										if (!r.expandable) return;
+										e.stopPropagation();
+										t.toggle(r.node.key);
+									}}
 								>
+									{#if r.expandable}<span class="chevron" class:open={r.expanded}
+											><Icon name="chevronRight" size={14} /></span
+										>{/if}
+								</span>
+							{/if}
+							{#if (phone || joined) && !r.expandable}
+								<Avatar
+									person={{
+										id: r.node.id ?? r.node.localId,
+										name: r.node.name ?? r.node.localId,
+										index: order.get(r.node.id ?? '') ?? places.get(r.node.key) ?? 0,
+									}}
+								/>
 							{/if}
 							{#if t.renaming === r.node.key}
 								<input
@@ -397,25 +505,56 @@
 						<div class="c id" role="gridcell"><code>{r.node.id ?? r.node.localId}</code></div>
 						<div class="c group" role="gridcell">{r.groupName ?? R.table.none}</div>
 						<div class="c eff" role="gridcell">{r.efficiency ?? R.table.none}</div>
+						{#if phone}
+							{@const weeks = load?.rows.get(r.node.id ?? '')}
+							<div class="c strip" role="gridcell">
+								{#if weeks}
+									<span class="weeks" role="img" aria-label={spoken(weeks)}>
+										{#each STRIP as n (n)}<i class={shade(weeks[n])}></i>{/each}
+									</span>
+								{/if}
+							</div>
+						{/if}
 						<div class="c booked" role="gridcell">
 							{r.booked === null ? R.table.none : hoursText(r.booked)}
 						</div>
+						{#if openShown === r.node.key}
+							<div
+								class="person-open"
+								role="gridcell"
+								aria-colspan={6}
+								bind:offsetHeight={panelHeight}
+							>
+								{#if extras.module}
+									{@const Panel = extras.module.PersonPanel}
+									<Panel
+										{app}
+										node={r.node}
+										week={load?.rows.get(r.node.id ?? '')?.[0]}
+										onremove={() => void t.remove(r.node.key)}
+									/>
+								{:else if extras.failed}
+									<ViewFailed lazy={extras} reload={() => app.reloadPage()} />
+								{/if}
+							</div>
+						{/if}
 					</div>
 				{/each}
 				<RowDropMarks view={drag.view} {rowHeight} />
 			</div>
 		</div>
 	</div>
+	{#if phone}
+		{@render addForm()}
+		{@render tools()}
+	{/if}
 	<p class="sr-only" id="{uid}-keys">{R.table.keys}</p>
 	<div class="sr-only" role="status" aria-live="polite" aria-atomic="true">{t.announcement}</div>
-	{#if !joined && selectedRow === null && rows.length > 0}
-		<p class="hint">{R.table.selectHint}</p>
-	{/if}
 </div>
 
 <style>
 	.table {
-		--table-row: 40px;
+		--table-row: 36px;
 		container-type: inline-size;
 		display: flex;
 		flex-direction: column;
@@ -485,18 +624,8 @@
 	.row.tint {
 		background: var(--color-gantt-row-selected);
 	}
-	.avatar {
-		flex: none;
-		display: inline-grid;
-		place-items: center;
-		inline-size: 22px;
-		block-size: 22px;
+	.c.name :global(.avatar) {
 		margin-inline-end: var(--space-1);
-		border-radius: 50%;
-		background: var(--bg);
-		color: var(--ink);
-		font-size: 9px;
-		font-weight: 700;
 	}
 	.body {
 		position: relative;
@@ -612,13 +741,6 @@
 	.grip:hover {
 		color: var(--color-gantt-text);
 	}
-	.hint {
-		flex: none;
-		margin: 0;
-		padding: var(--space-2) var(--space-3);
-		color: var(--color-text-muted);
-		font-size: var(--text-sm);
-	}
 	.sr-only {
 		position: absolute;
 		inline-size: 1px;
@@ -659,5 +781,73 @@
 		.grip {
 			inline-size: 44px;
 		}
+	}
+	/* The phone's list: name, the weeks' load, the hours; the other cells stay for a screen reader. */
+	.table.phone {
+		--table-row: 52px;
+	}
+	.phone .row {
+		box-sizing: border-box;
+		grid-template-columns: minmax(0, 1fr) auto 4.25rem;
+		min-inline-size: 0;
+	}
+	.phone :is(.head, .c.id, .c.group, .c.eff) {
+		position: absolute;
+		inline-size: 1px;
+		block-size: 1px;
+		padding: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+	/* A step is the chevron's width, so members line up with their group's name. */
+	.phone .c.name {
+		padding-inline-start: calc(var(--space-3) + var(--level, 0) * 2.75rem);
+	}
+	.phone .c.booked {
+		padding-inline-end: var(--space-3);
+	}
+	.phone .row.open {
+		block-size: auto;
+		grid-template-rows: calc(var(--table-row) - 1px) auto;
+	}
+	.person-open {
+		grid-column: 1 / -1;
+		min-inline-size: 0;
+		white-space: normal;
+	}
+	.phone .toolbar {
+		border-block: 1px solid var(--color-gantt-border) 0;
+	}
+	.weeks {
+		display: flex;
+		gap: 2px;
+	}
+	/* Never colour alone: empty, half full, full, striped. */
+	.weeks i {
+		box-sizing: border-box;
+		inline-size: 9px;
+		block-size: 14px;
+		border: 1px solid var(--color-gantt-border-strong);
+		border-radius: 2px;
+	}
+	.weeks .part {
+		border-color: var(--load-full);
+		background: linear-gradient(to top, var(--load-full) 50%, var(--load-spare) 50%);
+	}
+	.weeks .full {
+		border-color: var(--load-full);
+		background: var(--load-full);
+	}
+	.weeks .over {
+		border-color: var(--load-over);
+		background: repeating-linear-gradient(
+			135deg,
+			var(--load-over) 0 3px,
+			var(--load-over-ink) 3px 4px
+		);
+	}
+	.weeks .off {
+		border-color: var(--load-off);
+		background: var(--load-off);
 	}
 </style>

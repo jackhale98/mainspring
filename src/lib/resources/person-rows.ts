@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
- * The rows of a person's short details (phase-4.md 39, T41), as the task's (inspector/rows.ts): each
- * setting's value in a few words. The first five always show; the others show when the plan sets
- * them and are offered by "Add a setting" otherwise, so no setting is left out.
+ * The folded rows of a person's details (phase-5.md release 5c): what each says of itself while it
+ * is closed, the same in the side panel (named sections) and in a sheet (short rows). Their group
+ * and efficiency are fields above these rows, and their tasks a list above those.
  */
 import type { FieldState } from '../inspector/field';
 import type { RowFact } from '../inspector/rows';
@@ -10,11 +10,9 @@ import { detailStrings as D } from '../strings-details';
 import { hoursStrings as H, resourceStrings as R } from '../strings-resources';
 import type { WeekReading } from './hours';
 import type { PersonDetails } from './person';
-import { hoursText } from './rows';
 
-export const PERSON_MAIN = ['group', 'efficiency', 'hours', 'leaves', 'booked'] as const;
-export const PERSON_OTHER = ['rate', 'email', 'managers', 'login'] as const;
-export type PersonRow = (typeof PERSON_MAIN)[number] | (typeof PERSON_OTHER)[number];
+export const PERSON_ROWS = ['hours', 'leaves', 'contact', 'managers', 'text'] as const;
+export type PersonRow = (typeof PERSON_ROWS)[number];
 
 export interface PersonRowInput {
 	readonly d: PersonDetails;
@@ -31,8 +29,6 @@ export interface PersonRowInput {
 type Value = Pick<RowFact, 'value' | 'unset'>;
 const said = (value: string): Value => ({ value, unset: false });
 const none = (value: string): Value => ({ value, unset: true });
-const field = (f: FieldState, unset: string): Value =>
-	f.kind === 'unset' ? none(unset) : said(f.kind === 'text-only' ? D.text : f.text);
 
 /** "Mon, Tue, Wed" of the days with hours, or where the hours come from when they write none. */
 function hours(week: WeekReading | null, group: string | null): Value {
@@ -49,53 +45,37 @@ function managers({ d, nameOf }: PersonRowInput): Value {
 	return ids.length === 0 ? none(D.nobody) : said(ids.map(nameOf).join(', '));
 }
 
-function valueOf(key: PersonRow, x: PersonRowInput): Value {
-	const { d } = x;
-	switch (key) {
-		case 'group':
-			return d.group ? said(d.group.name) : none(R.details.groupNone);
-		case 'efficiency':
-			return field(d.efficiency, '1');
-		case 'hours':
-			return hours(x.week, d.group?.name ?? null);
-		case 'leaves':
-			return x.leaves === 0 ? none(D.noLeaves) : said(D.leaves(x.leaves));
-		case 'booked':
-			return d.booked.length === 0
-				? none(D.nothing)
-				: said(D.booked(hoursText(d.bookedMinutes), d.booked.length));
-		case 'rate':
-			return field(d.rate, D.notSet);
-		case 'email':
-			return field(d.email, D.notSet);
-		case 'managers':
-			return managers(x);
-		case 'login':
-			return x.login ? said(x.login) : none(D.notSet);
-	}
+/** Which of rate, e-mail and GitHub name the plan gives. */
+function contact({ d, login }: PersonRowInput): Value {
+	const has = (f: FieldState, label: string): string | null => (f.kind === 'unset' ? null : label);
+	const set = [
+		has(d.rate, R.details.field.rate),
+		has(d.email, R.details.field.email),
+		login ? D.login : null,
+	].filter((x) => x !== null);
+	return set.length === 0 ? none(D.noLeaves) : said(set.join(', '));
 }
 
 const LABEL: Record<PersonRow, string> = {
-	...R.details.section,
-	group: R.details.field.group,
-	efficiency: R.details.field.efficiency,
-	rate: R.details.field.rate,
-	email: R.details.field.email,
+	hours: R.details.section.hours,
+	leaves: R.details.section.leaves,
+	contact: D.contact,
 	managers: R.details.field.managers,
-	login: D.login,
+	text: D.idAndText,
 };
 
-export function personRows(x: PersonRowInput): {
-	readonly main: readonly RowFact<PersonRow>[];
-	readonly other: readonly RowFact<PersonRow>[];
-} {
-	const row = (key: PersonRow): RowFact<PersonRow> => ({
+/** The rows, without the working hours while there is no index to read them from. */
+export function personRows(x: PersonRowInput): RowFact<PersonRow>[] {
+	const value: Record<PersonRow, () => Value> = {
+		hours: () => hours(x.week, x.d.group?.name ?? null),
+		leaves: () => (x.leaves === 0 ? none(D.noLeaves) : said(D.leaves(x.leaves))),
+		contact: () => contact(x),
+		managers: () => managers(x),
+		text: () => said(x.d.id),
+	};
+	return PERSON_ROWS.filter((key) => key !== 'hours' || x.week !== null).map((key) => ({
 		key,
 		label: LABEL[key],
-		...valueOf(key, x),
-	});
-	return {
-		main: PERSON_MAIN.map(row),
-		other: PERSON_OTHER.filter((k) => k !== 'login' || x.login !== undefined).map(row),
-	};
+		...value[key](),
+	}));
 }

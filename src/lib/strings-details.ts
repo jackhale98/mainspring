@@ -44,8 +44,6 @@ export const detailStrings = {
 	noDays: 'No working days',
 	noLeaves: 'None',
 	leaves: (n: number) => (n === 1 ? '1 leave' : `${n} leaves`),
-	booked: (hours: string, tasks: number) =>
-		`${hours} in ${tasks === 1 ? '1 task' : `${tasks} tasks`}`,
 	/** The sections of the side panel (ADR-0025 #4). */
 	why: 'Why these dates',
 	scheduling: 'Scheduling and priority',

@@ -53,7 +53,7 @@ export const rowIds = (page: Page): Promise<string[]> =>
 			rows.map((r) => (r.getAttribute('data-key') ?? '').replace(/^resource:/, '')),
 		);
 
-/** A click, or a finger's tap, on a row (a finger's first tap selects, the second opens the details). */
+/** A click, or a finger's tap, on a row (a finger's tap opens what is under it; a second closes it). */
 export async function selectRow(page: Page, info: TestInfo, id: string): Promise<void> {
 	const r = row(page, id);
 	await r.scrollIntoViewIfNeeded();
@@ -62,9 +62,17 @@ export async function selectRow(page: Page, info: TestInfo, id: string): Promise
 	else await name.click({ position: { x: 120, y: 12 } });
 }
 
+/** A phone: the row is opened by a tap, unless it is open; returns what is under it. */
+export async function openRow(page: Page, info: TestInfo, id: string): Promise<Locator> {
+	const panel = row(page, id).getByRole('group', { name: /^Actions for / });
+	if (!(await panel.isVisible())) await selectRow(page, info, id);
+	await expect(panel).toBeVisible({ timeout: 30_000 });
+	return panel;
+}
+
 /**
- * The person details, on screen: the right panel, or the bottom sheet after the second tap, with its
- * rows opened (`rows: 'closed'` leaves them as a person finds them; phase-4.md 39, T41).
+ * The person details, on screen: the right panel, or on a phone the bottom sheet after Details under
+ * the row, with its rows opened (`rows: 'closed'` leaves them as a person finds them).
  */
 export async function openPerson(
 	page: Page,
@@ -72,24 +80,12 @@ export async function openPerson(
 	id: string,
 	rows: 'open' | 'closed' = 'open',
 ): Promise<Locator> {
-	await selectRow(page, info, id);
-	if (isTouch(info) && !(await page.getByTestId('person-details').isVisible())) {
-		await selectRow(page, info, id);
-	}
 	const d = page.getByTestId('person-details');
+	if (isTouch(info)) {
+		await (await openRow(page, info, id)).getByRole('button', { name: 'Details' }).tap();
+	} else await selectRow(page, info, id);
 	await expect(d).toBeVisible({ timeout: 30_000 });
-	if (rows === 'open')
-		await openSettings(
-			d,
-			'group',
-			'efficiency',
-			'hours',
-			'leaves',
-			'booked',
-			'rate',
-			'email',
-			'managers',
-		);
+	if (rows === 'open') await openSettings(d, 'hours', 'leaves', 'contact', 'managers');
 	return d;
 }
 
@@ -113,7 +109,7 @@ export async function dragRow(
 ): Promise<void> {
 	const r = row(page, id);
 	await r.scrollIntoViewIfNeeded();
-	if (isTouch(info)) await selectRow(page, info, id);
+	if (isTouch(info)) await openRow(page, info, id);
 	else await r.hover();
 	const a = await centre(r.getByTestId('resource-grip'));
 	const steps = 8;

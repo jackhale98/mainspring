@@ -326,11 +326,13 @@ test.describe('5. each People segment starts right under the tabs', () => {
 	const seg = (page: Page, name: string): Promise<void> =>
 		page.getByRole('tab', { name, exact: true }).tap();
 
-	/** How far below the top of the People area the table's toolbar starts. */
+	/** How far below the top of the People area the list's first name starts. */
 	const gap = (page: Page): Promise<number> =>
 		page.evaluate(() => {
 			const host = document.querySelector('[data-testid="people-host"]');
-			const first = document.querySelector('[data-testid="team-view"] [data-testid="add-group"]');
+			const first = document.querySelector(
+				'[data-testid="team-view"] [data-testid="resource-row"]',
+			);
 			if (!host || !first) return Number.NaN;
 			return first.getBoundingClientRect().top - host.getBoundingClientRect().top;
 		});
@@ -356,7 +358,7 @@ test.describe('5. each People segment starts right under the tabs', () => {
 				await animationsDone(page, 3);
 			}
 			await expect(page.getByTestId('team-view')).toBeVisible();
-			// The toolbar's first button is within a few px of the top (its own padding).
+			// The first name is within a few px of the top; the add buttons are at the foot.
 			expect(await gap(page)).toBeLessThan(24);
 			expect(await gap(page)).toBeGreaterThanOrEqual(0);
 			// The table fills the area, and nothing else is on screen beside it.

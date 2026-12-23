@@ -141,7 +141,6 @@
 	<button type="button" class="add" data-testid="person-add-leave" onclick={onadd}>
 		{D.add}<span class="sr-only"> {name}</span>
 	</button>
-	<p class="hint">{D.addHint}</p>
 </div>
 
 <style>
@@ -198,14 +197,10 @@
 	.card {
 		margin-block-start: var(--space-1);
 	}
-	.none,
-	.hint {
+	.none {
 		margin: 0;
 		color: var(--color-text-muted);
 		font-size: var(--text-sm);
-	}
-	.hint {
-		font-size: var(--text-xs);
 	}
 	.link {
 		align-self: start;

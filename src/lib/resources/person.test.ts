@@ -159,9 +159,11 @@ describe('booked time', () => {
 
 	it('lists a person’s tasks, the most time first, and a group’s over its members', () => {
 		expect(bookedTasks(result, 'a')).toEqual([
-			{ id: 't1', name: 't1', minutes: 16 * 60 },
-			{ id: 't2', name: 't2', minutes: 2 * 60 },
+			{ id: 't1', name: 't1', minutes: 16 * 60, from: at(0, 9), to: at(1, 17) },
+			{ id: 't2', name: 't2', minutes: 2 * 60, from: at(2, 9), to: at(2, 11) },
 		]);
+		// A group's span is its members' together.
+		expect(bookedTasks(result, 'team')[1]).toMatchObject({ from: at(0, 9), to: at(2, 11) });
 		expect(bookedTasks(result, 'team').map((t) => [t.id, t.minutes])).toEqual([
 			['t1', 16 * 60],
 			['t2', 5 * 60],

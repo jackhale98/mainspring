@@ -44,6 +44,9 @@ export interface BookedTask {
 	readonly id: TaskId;
 	readonly name: string;
 	readonly minutes: Minutes;
+	/** Their first booking on it starts, and their last one ends. */
+	readonly from: Minutes;
+	readonly to: Minutes;
 }
 
 export interface PersonDetails {
@@ -159,12 +162,10 @@ export function bookedMinutes(result: ScheduleResult | null): ReadonlyMap<Resour
 	return out;
 }
 
-/** The tasks booked on a person (or a group's members), most time first, in the first scenario. */
-export function bookedTasks(result: ScheduleResult | null, id: ResourceId): BookedTask[] {
-	const scenario = result ? shownScenario(result) : null;
-	if (!result || scenario === null) return [];
+/** Whether a resource is `id` or one of its members, by the result's parents. */
+export function membersOf(result: ScheduleResult, id: ResourceId): (r: ResourceId) => boolean {
 	const parent = new Map(result.resources.map((r) => [r.id, r.parent]));
-	const within = (r: ResourceId): boolean => {
+	return (r) => {
 		for (
 			let x: ResourceId | null = r, guard = 0;
 			x !== null && guard < 64;
@@ -173,16 +174,27 @@ export function bookedTasks(result: ScheduleResult | null, id: ResourceId): Book
 			if (x === id) return true;
 		return false;
 	};
-	const byTask = new Map<TaskId, number>();
+}
+
+/** The tasks booked on a person (or a group's members), most time first, in the first scenario. */
+export function bookedTasks(result: ScheduleResult | null, id: ResourceId): BookedTask[] {
+	const scenario = result ? shownScenario(result) : null;
+	if (!result || scenario === null) return [];
+	const within = membersOf(result, id);
+	const byTask = new Map<TaskId, { minutes: number; from: number; to: number }>();
 	for (const b of result.bookings) {
-		if (b.scenario !== scenario || !within(b.resource)) continue;
-		let minutes = 0;
-		for (const [s, e] of b.intervals) minutes += e - s;
-		byTask.set(b.task, (byTask.get(b.task) ?? 0) + minutes);
+		if (b.scenario !== scenario || b.intervals.length === 0 || !within(b.resource)) continue;
+		const t = byTask.get(b.task) ?? { minutes: 0, from: Infinity, to: -Infinity };
+		for (const [s, e] of b.intervals) {
+			t.minutes += e - s;
+			t.from = Math.min(t.from, s);
+			t.to = Math.max(t.to, e);
+		}
+		byTask.set(b.task, t);
 	}
 	const names = new Map(result.tasks.map((t) => [t.id, t.name]));
 	return [...byTask]
-		.map(([task, minutes]) => ({ id: task, name: names.get(task) ?? task, minutes }))
+		.map(([id, t]) => ({ id, name: names.get(id) ?? id, ...t }))
 		.sort((a, b) => b.minutes - a.minutes || a.name.localeCompare(b.name));
 }
 

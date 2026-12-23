@@ -32,7 +32,9 @@ const SECTION_OF: Partial<Record<string, Section>> = {
 	rate: 'contact',
 	email: 'contact',
 	login: 'contact',
+	contact: 'contact',
 	managers: 'managers',
+	text: 'text',
 };
 
 /** The row of Settings (a desktop, a tablet) that holds a setting of the project. */

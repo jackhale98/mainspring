@@ -14,12 +14,12 @@
 //   managers, the Group select, the working-hours editor, leaves; the project sheet's working hours,
 //   working day, week start, time format and currency;
 // - the keyboard path (Enter opens the details with the focus in them), axe in light and dark, and
-//   the phone's path with 44 px targets.
+//   the phone's path with 44 px targets: one tap opens a person's week and actions under the row
+//   (phase-5.md release 5c), the second closes it.
 // Over 400 lines on purpose: one spec file for one view, each test a user path.
 import { openPlanSettings, openSettings } from './lib/details-rig';
 import { pictureReady } from './lib/settle';
-import { PERSON_MAIN, PERSON_OTHER } from '../../src/lib/resources/person-rows';
-import { detailStrings } from '../../src/lib/strings-details';
+import { PERSON_ROWS } from '../../src/lib/resources/person-rows';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { reloadFromFailure, trackFailedChunks } from './lib/chunk-failure';
@@ -31,6 +31,7 @@ import {
 	dragRow,
 	openPerson,
 	openResources,
+	openRow,
 	PLAN,
 	redo,
 	row,
@@ -294,7 +295,7 @@ test('W6: the grip drags a row into the group above (a mouse; a finger after the
 	await undoRedo(page, before, into);
 });
 
-test('T41: a person’s details are short rows in a sheet, and in the side panel fields and named sections', async ({
+test('a person’s details: initials, name and group, the facts, the booked tasks, then the settings', async ({
 	page,
 }, info) => {
 	await openResources(page, info);
@@ -304,25 +305,34 @@ test('T41: a person’s details are short rows in a sheet, and in the side panel
 		await pictureReady(page);
 		await page.screenshot({ path: `${shots}/person-${info.project.name}.png` });
 	}
-	if (!isTouch(info)) {
-		// The name is the heading, the facts come first, and the rest is folded under its name.
-		await expect(d.locator('[data-detail]')).toHaveCount(0);
-		await expect(d.getByTestId('person-facts')).toContainText('Booked');
-		for (const name of ['Group', 'Efficiency'])
-			await expect(d.getByLabel(name, { exact: true }).last()).toBeVisible();
-		await expect(d.getByLabel('Rate', { exact: true })).toHaveCount(0);
-		await openSettings(d, 'rate');
-		for (const name of ['Rate', 'E-mail'])
-			await expect(d.getByLabel(name, { exact: true }).last()).toBeAttached();
-		return;
-	}
-	await expect(d.locator('[data-detail="group"] summary')).toContainText('Developers');
-	for (const key of PERSON_MAIN) await expect(d.locator(`[data-detail="${key}"]`)).toBeAttached();
-	await d.getByRole('button', { name: detailStrings.add }).tap();
-	// The GitHub name is for a plan on GitHub (issue-plan.spec.ts).
-	await expect(d.locator('[data-offer="login"]')).toHaveCount(0);
-	for (const key of PERSON_OTHER.filter((k) => k !== 'login'))
-		await expect(d.locator(`[data-detail="${key}"], [data-offer="${key}"]`), key).toHaveCount(1);
+	await expect(d.getByLabel('Name', { exact: true })).toHaveValue('Ana');
+	await expect(d).toContainText('Developers');
+	for (const fact of ['Booked', 'Tasks', 'Next leave'])
+		await expect(d.getByTestId('person-facts')).toContainText(fact);
+	const tasks = d.getByRole('region', { name: 'Booked tasks' }).getByRole('button');
+	expect(await tasks.count()).toBeGreaterThan(0);
+	await expect(tasks.first()).toContainText(/\d h/);
+	for (const name of ['Group', 'Efficiency'])
+		await expect(d.getByLabel(name, { exact: true }).last()).toBeVisible();
+	await expect(d.getByLabel('Rate', { exact: true })).toHaveCount(0);
+	// Every folded setting is there: short rows in a sheet, named sections in the side panel.
+	for (const key of PERSON_ROWS)
+		await expect(
+			d.locator(isTouch(info) ? `[data-detail="${key}"]` : `[data-section="${key}"]`),
+			key,
+		).toHaveCount(1);
+	await openSettings(d, 'contact', 'text');
+	for (const name of ['Rate', 'E-mail'])
+		await expect(d.getByLabel(name, { exact: true })).toBeVisible();
+	await expect(d.locator('code')).toHaveText('ana');
+	await expect(d.getByRole('button', { name: 'Show in text' })).toBeVisible();
+
+	// A booked task leads to the task.
+	const id = await tasks.first().getAttribute('data-task');
+	await tasks.first().click();
+	await expect(page.getByTestId('person-details')).toHaveCount(0);
+	await expect(page.locator(`[data-testid="inspector"], dialog[open]`).first()).toBeVisible();
+	expect(id).not.toBeNull();
 });
 
 test('W8: the details of a person: efficiency (one undo step), rate, e-mail, managers and group', async ({
@@ -332,7 +342,6 @@ test('W8: the details of a person: efficiency (one undo step), rate, e-mail, man
 	const before = await text(page);
 	const d = await openPerson(page, info, 'ana');
 	await expect(d.getByLabel('Name', { exact: true })).toHaveValue('Ana');
-	await expect(d.getByText('ana', { exact: true })).toBeVisible();
 
 	// Efficiency: three presses of + are one edit and one undo step (the cumulative value).
 	const plus = d.getByRole('button', { name: 'Increase Efficiency' });
@@ -498,26 +507,71 @@ test('44 px targets: the table’s rows, buttons and the details’ controls on 
 	await expect(d).toBeVisible();
 });
 
-test('the phone: the Team segment is the table alone; a first tap selects, the second opens the details', async ({
+test('the phone: one tap opens a person’s week and actions under the row, a second closes it', async ({
 	page,
 }, info) => {
-	test.skip(!isTouch(info), 'the phone path (Pixel 7)');
+	test.skip(!isTouch(info), 'a finger');
 	await openResources(page, info);
 	await expect(page.getByTestId('team-view')).toBeVisible();
 	await expect(page.getByTestId('lanes')).toBeHidden();
+	// Each name has its weeks' load, in words too.
+	await expect(row(page, 'jack').getByRole('img', { name: /^Load by week from / })).toBeVisible({
+		timeout: 30_000,
+	});
 	await selectRow(page, info, 'jack');
 	await expect(row(page, 'jack')).toHaveAttribute('aria-selected', 'true');
+	const panel = row(page, 'jack').getByRole('group', { name: 'Actions for Jack' });
+	await expect(panel).toBeVisible({ timeout: 30_000 });
+	for (const fact of ['This week', 'Tasks', 'Next leave']) await expect(panel).toContainText(fact);
+	await expect(panel).toContainText(/\d+ of \d+ h/);
+	for (const name of ['Details', 'Workload', 'Move', 'Delete'])
+		await expect(panel.getByRole('button', { name })).toBeVisible();
 	await expect(page.getByTestId('person-details')).toBeHidden();
-	await selectRow(page, info, 'jack');
-	await expect(page.getByTestId('person-details')).toBeVisible({ timeout: 30_000 });
-	// Add person on the phone: the name field, the keyboard's Enter, the new row.
+	expect(await smallTargets(page)).toEqual([]);
+	// The second tap, on the row above what it opened.
+	await row(page, 'jack').tap({ position: { x: 60, y: 20 } });
+	await expect(panel).toHaveCount(0);
+
+	// Move: the group and the two steps, the panel staying open with the row.
 	const before = await text(page);
+	const ana = await openRow(page, info, 'ana');
+	await ana.getByRole('button', { name: 'Move' }).tap();
+	await expect(ana.getByLabel('Group', { exact: true })).toBeVisible();
+	await ana.getByTestId('person-up').tap();
+	await changed(page, before);
+	await expect.poll(() => rowIds(page)).toEqual(['dev', 'ana', 'jack', 'rev']);
+	await expect(ana).toBeVisible();
+	await undo(page);
+	await expect.poll(() => text(page)).toBe(before);
+
+	// Details opens the sheet.
+	await (await openRow(page, info, 'ana')).getByRole('button', { name: 'Details' }).tap();
+	await expect(page.getByTestId('person-details')).toBeVisible({ timeout: 30_000 });
+	await page.locator('dialog[open]').getByRole('button', { name: 'Close' }).tap();
+	await expect(page.getByTestId('person-details')).toBeHidden();
+
+	// Workload goes to the person's cell of the heatmap.
+	await (await openRow(page, info, 'ana')).getByRole('button', { name: 'Workload' }).tap();
+	await expect(page.getByTestId('team-view')).toBeHidden();
+	await expect(page.getByTestId('heat-names')).toBeVisible({ timeout: 30_000 });
+
+	// Add person, at the foot of the list: the name field, the keyboard's Enter, the new row.
+	await page.getByRole('tab', { name: 'Team' }).tap();
+	const then = await text(page);
 	await page.getByTestId('add-person-row').tap();
 	const input = page.getByTestId('add-form').getByRole('textbox');
 	await input.fill('Cy');
 	await input.press('Enter');
-	await changed(page, before);
+	const added = await changed(page, then);
 	await expect.poll(() => toast(page)).not.toBe('');
+
+	// Delete from under the row, with Undo.
+	await (await openRow(page, info, 'cy')).getByRole('button', { name: 'Delete' }).tap();
+	await changed(page, added);
+	await expect(row(page, 'cy')).toHaveCount(0);
+	await expect.poll(() => toast(page)).toContain('Deleted Cy');
+	await undo(page);
+	await expect.poll(() => text(page)).toBe(added);
 });
 
 test('a view chunk that cannot be fetched says so: Try again, then Reload the page (two strikes)', async ({
@@ -564,8 +618,9 @@ test('the person details chunk that cannot be fetched says so, with the same two
 	await page.route(/\/ResourcePanel[^/]*\.js(\?|$)/, (route) => route.abort());
 	const failedUrls = trackFailedChunks(page, /\/ResourcePanel[^/]*\.js(\?|$)/);
 	await openResources(page, info);
-	await selectRow(page, info, 'ana');
-	if (isTouch(info)) await selectRow(page, info, 'ana');
+	if (isTouch(info))
+		await (await openRow(page, info, 'ana')).getByRole('button', { name: 'Details' }).tap();
+	else await selectRow(page, info, 'ana');
 	const failed = page.getByTestId('person-failed');
 	await expect(failed).toBeVisible({ timeout: 60_000 });
 	await failed.getByRole('button', { name: 'Try again' }).click();

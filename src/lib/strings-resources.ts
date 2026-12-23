@@ -32,7 +32,6 @@ export const resourceStrings = {
 		in: (group: string) => `in ${group}`,
 		bookedSpoken: (hours: string) => `${hours} booked`,
 		keys: 'Keys: Up and Down move, Right and Left open and close a group, Enter opens the details, F2 renames, Delete removes, Alt+Shift+arrows move the person.',
-		selectHint: 'Select a person to see and change their details.',
 		deleted: (name: string) => `${name} deleted`,
 		/** The + finds no place: the selected row is in a group a macro declares. */
 		addNowhere: 'That row is in a group written with a macro. Add the person in the text.',
@@ -43,6 +42,20 @@ export const resourceStrings = {
 				indent: 'There is no group above to move into.',
 				outdent: 'Already at the top level.',
 			})[step] ?? 'Nowhere to move.',
+	},
+	/** The phone's Team list: the strip of weeks on each row, and what opens under a tapped one. */
+	team: {
+		load: 'Load',
+		loadByWeek: (from: string, weeks: string) => `Load by week from ${from}: ${weeks}`,
+		week: (booked: number, available: string, over: boolean) =>
+			`${booked} of ${available}${over ? ' over' : ''}`,
+		thisWeek: 'This week',
+		hoursOf: (booked: number, available: string) => `${booked} of ${available}`,
+		actionsFor: (name: string) => `Actions for ${name}`,
+		details: 'Details',
+		workload: 'Workload',
+		move: 'Move',
+		delete: 'Delete',
 	},
 	details: {
 		title: 'Person details',
@@ -62,9 +75,8 @@ export const resourceStrings = {
 		},
 		groupNone: 'None (top level)',
 		order: 'Order in the group',
-		efficiencyHint: '1 is a full working day of effort; 0.8 gets four fifths of it done.',
-		rateHint: 'The cost of one working day, for reports.',
-		emailHint: 'Saved when you leave the field.',
+		none: 'None',
+		nextLeave: 'Next leave',
 		rateInvalid: 'Enter a number such as 450 or 62.5.',
 		managers: {
 			none: 'No managers',
@@ -77,21 +89,15 @@ export const resourceStrings = {
 		leaves: {
 			none: 'No leaves in the text.',
 			add: 'Add leave',
-			addHint: 'Opens the calendar with this person, where you paint the days.',
 			edit: 'Edit',
 			done: 'Done',
 			remove: 'Remove',
 			textOnly: 'From a shift or macro. Edit as text.',
 			item: (type: string, days: string) => `${type}, ${days}`,
 		},
-		booked: {
-			none: 'Nobody is booked yet.',
-			item: (task: string, hours: string) => `${task}: ${hours}`,
-			total: (hours: string) => `${hours} in the plan`,
-		},
+		booked: { none: 'Nothing booked' },
 		del: 'Delete person',
 		delGroup: 'Delete group',
-		delHint: 'Removes the person and their allocations. Undo brings them back.',
 		showInText: 'Show in text',
 	},
 	label: {
