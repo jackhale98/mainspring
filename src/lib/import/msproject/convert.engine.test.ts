@@ -13,7 +13,7 @@ import type { ScheduleRequest, ScheduleResult } from '../../../engine/protocol';
 import { dateChanges } from './compare';
 import { convertProject } from './convert';
 import { readProject } from './read';
-import { FIXTURES, importFixture } from './testing/fixtures';
+import { FIXTURES, importFixture, importText, LATE_SHARE } from './testing/fixtures';
 import { anyProject } from './testing/random';
 import type { Imported } from './types';
 
@@ -98,6 +98,10 @@ describe.skipIf(!REQUIRED && !fs.existsSync(ENGINE))('the import on the engine',
 			);
 		},
 	);
+
+	it('a small share that waits for other work of the same person is in the frame', async () => {
+		expect(refused(await schedule(importText(LATE_SHARE)))).toEqual([]);
+	});
 
 	it('any file of Project is scheduled', async () => {
 		await fc.assert(

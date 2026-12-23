@@ -9,7 +9,15 @@ import '../../tjp/edit/limits';
 import '../../tjp/edit/link-ends';
 import { setup, textsAfter } from '../../tjp/edit/testing';
 import type { EditIntent } from '../../tjp/edit/types';
-import { FIXTURES, importFixture, importText, notesOf, planOf, planPath } from './testing/fixtures';
+import {
+	LATE_SHARE,
+	FIXTURES,
+	importFixture,
+	importText,
+	notesOf,
+	planOf,
+	planPath,
+} from './testing/fixtures';
 import { projectXml, type Xml } from './testing/random';
 
 /** What the report says of each. */
@@ -158,6 +166,12 @@ describe('the head of the plan', () => {
 });
 
 describe('what would not schedule', () => {
+	it('has room for a small share that waits for other work of the same person', () => {
+		// 2,000 working days one after the other, 7.7 years.
+		const years = /^project .* \+(\d+)y \{$/m.exec(planOf(importText(LATE_SHARE)))?.[1];
+		expect(Number(years)).toBeGreaterThanOrEqual(8);
+	});
+
 	it('leaves out links in a circle, down the list first', () => {
 		const i = importText(
 			file([
