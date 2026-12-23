@@ -13,7 +13,7 @@ One gate at the end of the phase; each release goes live by itself. Each release
 | 5. Scenarios and baseline | Live since 2026-12-23 (`a61ef15`, CI green: 44 passed, 1 skipped); evidence below |
 | 5b. Named baselines and what-if | Live since 2026-12-23 (`25a3f85`, CI green: 44 passed, 1 skipped); evidence below |
 | 5c. Desktop sizes, People and Workload | Live since 2026-12-23: step 1 (`dc4b837`) and step 2 (`4c6e074`), CI green each time: 44 passed, 1 skipped; evidence below |
-| 6. Depth | T17 (the edits) done, not merged; T18 (the controls) in progress |
+| 6. Depth | Done and reviewed, waiting for CI; evidence below |
 
 ## Release 1: Board and My work (ADR-0022)
 
@@ -329,3 +329,24 @@ before it. The lost focus after moving a task from its cell came up while checki
 
 Left out on purpose, as the mock-up has them out: the effective hours of each task (the cell's sum stays), and the sentence that waiting
 hours are approximate. Left: a group's cell lists its tasks without saying that they are moved from a person's own cell.
+
+## Release 6: Depth
+
+| Done when | Evidence |
+| --- | --- |
+| 1. Each control writes a minimal patch that native `tj3` accepts | `src/lib/tjp/edit/depth.engine.test.ts` and the other `*.engine.test.ts` there: the bytes, and the schedule in the app's engine; `depth.spec.ts` changes each control in the app on desktop, Pixel 7 and iPhone 14, and one Undo gives the bytes back |
+| 2. Each has a fidelity family | `tests/fidelity/families`, and the property tests beside the edits |
+| 3. Each has a golden plan that matches native output | `syn-28` (custom fields, placeholder flags, link types); limits, shifts and alternatives were in the corpus already |
+
+Pictures, phone and desktop: `screenshots/phase-5/depth-*`.
+
+Sizes: first loads 364,392 and 477,745 bytes, within their limits (365,000 and 480,000). The controls are one lazy chunk. The lazy
+People and Workload chunks are 143,654 (guard 146,000) and the whole app 958,278 (guard 960,000).
+
+**An independent review** ran the app and TaskJuggler and found nine problems, all fixed. The ones that mattered: changing a link to or
+from finish to finish froze the page until a reload; the Workload showed free hours in a week when a month's limit was used up
+already; "Replace with" offered people that TaskJuggler does not know yet at that place, and dropped the limit a task has for the
+person it replaced; and the keyboard's place was lost when a control took itself away.
+
+Left: tasks that someone is on only through an allocated group are not swapped or counted; no edit renames or deletes a declared shift;
+a new shift and putting someone on it are two undo steps; custom fields that differ by scenario are read only.

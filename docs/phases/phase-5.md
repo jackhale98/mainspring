@@ -190,14 +190,14 @@ ones of project management, and what is not set takes no room on a phone (it is 
   text is shown and left to the text: TaskJuggler does not enforce it. For a group the row says that it holds for each member.
 - **Shifts.** A row of a person: the shifts they are on with their dates, Add (shift, first and last day) and remove; New shift
   asks for a name and hours, with the editor of working hours.
-- **Limits in the Workload.** The cell details of someone with a limit say "limit 20 h", mark it on the bar, and count what is free up
-  to it; Full and Over are measured by the working time as before. A cell where the limit is reached has a short line at its top ("At
+- **Limits in the Workload.** The cell details of someone with a limit say "limited to 20 h", mark it on the bar, and count what is free up
+  to it, less the work booked elsewhere in the same period; Full and Over are measured by the working time as before. A cell where the limit is reached has a short line at its top ("At
   limit" in the legend). The amounts are the engine's own, with TaskJuggler's periods (a "month" is 30 days).
 - **Custom fields.** The attributes that the plan's `extend` declares for tasks or people are rows with a field of their kind (text,
   note, number, date, link: TaskJuggler has no others), with the plan's own names. The app's own Issue and GitHub fields stay as they are.
 - **Placeholders.** A person can be marked "Placeholder" (the flag `placeholder`, declared on first use). Their initials have a
   dashed outline in People, the Workload and Work. "Replace with…" in their details puts someone else on every task they are on, as one edit
-  and one Undo; the placeholder stays in the plan.
+  and one Undo, and a task's limit for that person goes with it; the placeholder stays in the plan.
 
 ### Release 7: Import from Microsoft Project (ADR-0027)
 
