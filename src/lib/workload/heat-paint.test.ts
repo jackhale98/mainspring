@@ -5,7 +5,7 @@
 // rings without a layout read. Patterns need a canvas: where a test does not stub one they are
 // absent and the hatch and stripe fills are not counted (the screenshots show them).
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ScheduleResult } from '../../engine/protocol';
+import type { LimitResult, ScheduleResult } from '../../engine/protocol';
 import { createTimeZoneHost } from '../../engine/timezone';
 import { at, plan, weekdays } from '../schedule/testing';
 import { availabilityOf } from './availability';
@@ -51,10 +51,13 @@ resource dev2 "Dev 2"
 task a "A" { effort 5d allocate dev1 }
 `;
 
-function model(kind: BucketKind = 'week') {
+function model(kind: BucketKind = 'week', limits: LimitResult[] = []) {
 	const r: ScheduleResult = withPeople(
 		plan([['a', { start: at(0, 9), end: at(4, 17) }]]),
-		[resourceResult('dev1'), resourceResult('dev2', { workingTime: weekdays(56).slice(0, 10) })],
+		[
+			resourceResult('dev1', { limits }),
+			resourceResult('dev2', { workingTime: weekdays(56).slice(0, 10) }),
+		],
 		[
 			booking(
 				'dev1',
@@ -105,6 +108,7 @@ function budgetModel(): LoadModel {
 		unmet: grid(0),
 		band: (r, c) => BANDS[(Math.floor(c / 13) + r) % 4] as Band,
 		cellTasks: () => [],
+		limit: [],
 		dimmed: false,
 	};
 }
@@ -163,6 +167,23 @@ describe('paintCells', () => {
 			[heat.full, 0, 56],
 			[heat.none, 56, 56 * 7],
 		]);
+	});
+
+	it('draws a line on top of a cell whose person has reached their limit, and on no other', () => {
+		const lines = (limits: LimitResult[]) =>
+			frameOf(model('week', limits), 56).calls.filter(
+				(c) => c.op === 'fillRect' && c.args[2] === 47 && c.args[3] === 2,
+			);
+		const weekly = (minutes: number): LimitResult => ({
+			kind: 'weeklymax',
+			minutes,
+			interval: [0, 56 * 1440],
+			resource: null,
+		});
+		expect(lines([])).toEqual([]);
+		// Booked 40 h in week 0 and nothing later: a limit of the whole week holds nothing back.
+		expect(lines([weekly(40 * 60)])).toEqual([]);
+		expect(lines([weekly(30 * 60)]).map((c) => c.args.slice(0, 2))).toEqual([[4, 2]]);
 	});
 
 	it('draws a face in each working cell and none in an off cell', () => {

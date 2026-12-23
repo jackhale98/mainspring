@@ -95,10 +95,15 @@
 	});
 
 	/** The load: the bar is the available time, or the booked time when that is more. */
+	const left = $derived((i.limit ?? i.available) - i.booked);
 	const word = $derived(
-		i.band === 'spare' && i.available > i.booked
-			? D.free(hoursNumber(i.available - i.booked))
-			: W.band[i.band],
+		i.band !== 'spare'
+			? W.band[i.band]
+			: left > 0
+				? D.free(hoursNumber(left))
+				: i.limit !== null
+					? D.atLimit
+					: W.band.spare,
 	);
 	const share = (minutes: number): number =>
 		(100 * Math.max(0, minutes)) / Math.max(1, i.booked, i.available);
@@ -111,6 +116,7 @@
 						? `, ${D.efficiency(Math.round((100 * details.effective) / i.booked) / 100)}`
 						: '')
 				: '',
+			i.limit !== null ? D.limit(hoursNumber(i.limit)) : '',
 			i.leave > 0 ? D.leave(hoursNumber(i.leave)) : '',
 		].filter((s) => s !== ''),
 	);
@@ -238,6 +244,7 @@
 		<div class="bar" aria-hidden="true">
 			<i style:inline-size="{share(Math.min(i.booked, i.available))}%"></i>
 			<i class="over" style:inline-size="{share(i.booked - i.available)}%"></i>
+			{#if i.limit !== null}<b style:inset-inline-start="{share(i.limit)}%"></b>{/if}
 		</div>
 		{#if more.length > 0}<p class="more">{more.join(' · ')}</p>{/if}
 		{#each details.why as sentence (sentence)}<p class="reason">{sentence}</p>{/each}
@@ -463,6 +470,7 @@
 		color: var(--color-ruby-ink);
 	}
 	.bar {
+		position: relative;
 		display: flex;
 		block-size: 8px;
 		overflow: hidden;
@@ -472,6 +480,13 @@
 	.bar i {
 		display: block;
 		background: var(--load-full);
+	}
+	/* As much as the person's limits allow. */
+	.bar b {
+		position: absolute;
+		inset-block: 0;
+		inline-size: 2px;
+		background: var(--color-text);
 	}
 	/* Over, and work that is not booked: hatched as in the cells, so not colour alone. */
 	.bar .over {

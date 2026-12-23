@@ -16,6 +16,7 @@
  *   working time and the bucket, summed over the entries (types.ts). Demand comes from T10's
  *   `demandOf`; `null` gives zeros. This is the seam: the model reads the marks and nothing else
  *   of the explainer.
+ * - **Limit** is what the person's `limits` allow in the bucket (limit.ts); a group has none of its own.
  * - Every array is the model's own: no two rows share one, and nothing mutates them after the
  *   build. Sums of the same working-time list (people on the project's hours share
  *   `ProjectInfo.workingTime`) are computed once per build.
@@ -29,6 +30,7 @@ import { availabilityOf, globalLeaveOverlaps, overlapLeaveOf } from './availabil
 import { bucketAxis, emptyAxis } from './axis';
 import { bandOf } from './bands';
 import { addBucketSums, minutesIn } from './intervals';
+import { limitSeries } from './limit';
 import type {
 	Availability,
 	Band,
@@ -49,6 +51,7 @@ interface Series {
 	readonly leave: Int32Array;
 	readonly held: Int32Array;
 	readonly unmet: Int32Array;
+	readonly limit: Int32Array | null;
 }
 
 /** What every view of one model shares (`withDimmed` re-wraps it). */
@@ -80,6 +83,7 @@ class Model implements LoadModel {
 	readonly leave: readonly Int32Array[];
 	readonly held: readonly Int32Array[];
 	readonly unmet: readonly Int32Array[];
+	readonly limit: ReadonlyArray<Int32Array | null>;
 	readonly #core: Core;
 
 	constructor(
@@ -96,6 +100,7 @@ class Model implements LoadModel {
 		this.leave = core.series.map((s) => s.leave);
 		this.held = core.series.map((s) => s.held);
 		this.unmet = core.series.map((s) => s.unmet);
+		this.limit = core.series.map((s) => s.limit);
 	}
 
 	band(row: number, col: number, t: Thresholds): Band {
@@ -221,7 +226,14 @@ export const buildLoad: BuildLoadFn = (i) => {
 		const person = availability.people.get(id);
 		if (!person) {
 			const zero = (): Int32Array => new Int32Array(count);
-			return { booked: zero(), available: zero(), leave: zero(), held: zero(), unmet: zero() };
+			return {
+				booked: zero(),
+				available: zero(),
+				leave: zero(),
+				held: zero(),
+				unmet: zero(),
+				limit: null,
+			};
 		}
 		const leave = new Int32Array(count);
 		for (const l of person.leave) addBucketSums(l.intervals, bounds, leave);
@@ -234,6 +246,7 @@ export const buildLoad: BuildLoadFn = (i) => {
 			leave,
 			held: demandSums(person, demand?.held.get(id) ?? NO_ENTRIES),
 			unmet: demandSums(person, demand?.unmet.get(id) ?? NO_ENTRIES),
+			limit: limitSeries(person.limits, person.working, bounds),
 		};
 	};
 
@@ -315,6 +328,7 @@ function groupSeries(parts: readonly Series[], count: number): Series {
 		leave: sum((s) => s.leave),
 		held: sum((s) => s.held),
 		unmet: sum((s) => s.unmet),
+		limit: null,
 	};
 }
 

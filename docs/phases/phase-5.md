@@ -190,8 +190,9 @@ ones of project management, and what is not set takes no room on a phone (it is 
   text is shown and left to the text: TaskJuggler does not enforce it. For a group the row says that it holds for each member.
 - **Shifts.** A row of a person: the shifts they are on with their dates, Add (shift, first and last day) and remove; New shift
   asks for a name and hours, with the editor of working hours.
-- **Limits in the Workload.** A cell of someone with a limit shows it: the cell details say "Limit 20 h", the capacity that Full and
-  Over are measured by stays the working time. A thin line in the cell at the limit when it is under the working time.
+- **Limits in the Workload.** The cell details of someone with a limit say "limit 20 h", mark it on the bar, and count what is free up
+  to it; Full and Over are measured by the working time as before. A cell where the limit is reached has a short line at its top ("At
+  limit" in the legend). The amounts are the engine's own, with TaskJuggler's periods (a "month" is 30 days).
 - **Custom fields.** The attributes that the plan's `extend` declares for tasks or people are rows with a field of their kind (text,
   number, date, link, a list of values), with the plan's own names. The app's own Issue and GitHub fields stay as they are.
 - **Placeholders.** A person can be marked "Placeholder" (the flag `placeholder`, declared on first use). Their initials are drawn as a

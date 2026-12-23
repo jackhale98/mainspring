@@ -18,7 +18,7 @@
  */
 import { begin, roundedRect, snap, textWidth } from '../gantt/paint/canvas';
 import type { Theme } from '../gantt/paint/theme';
-import { cellFace } from './heat-cell';
+import { atLimit, cellFace } from './heat-cell';
 import type { Box, Cell, HeatLayout } from './heat-layout';
 import type { HeatUnit } from './heat-prefs';
 import { MIN_TEXT_WIDTH, type HeatTheme } from './heat-theme';
@@ -215,6 +215,16 @@ export function paintCells(f: CellsFrame): PaintStats {
 	for (let r = r0; r <= r1; r++) {
 		ctx.fillRect(c0 * w, layout.rowTop(r) - 1, n * w, 1);
 		fills++;
+	}
+	// A person whose limits allow no more in the cell: a line along its top, as a lid.
+	for (let r = r0; r < r1; r++) {
+		if (!model.limit[r]) continue;
+		for (let c = c0; c < c1; c++) {
+			if (!atLimit(model, r, c)) continue;
+			ctx.fillStyle = heat[INK[code[(r - r0) * n + c - c0] as number] as keyof HeatTheme] as string;
+			ctx.fillRect(c * w + 4, layout.rowTop(r) + 2, w - 9, 2);
+			fills++;
+		}
 	}
 	// The faces.
 	if (w >= MIN_TEXT_WIDTH) {

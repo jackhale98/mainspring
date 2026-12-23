@@ -7,6 +7,7 @@
  */
 import type {
 	BookingResult,
+	LimitResult,
 	Minutes,
 	ResourceLeaves,
 	ResourceResult,
@@ -22,6 +23,7 @@ export interface ResourceSpec {
 	workingTime?: Array<[Minutes, Minutes]> | null;
 	leaves?: ResourceLeaves[];
 	efficiency?: number;
+	limits?: LimitResult[];
 	/** More scenarios than 'plan', with the same data. */
 	scenarios?: string[];
 }
@@ -32,7 +34,7 @@ export function resourceResult(id: string, s: ResourceSpec = {}): ResourceResult
 		efficiency: s.efficiency ?? 1,
 		workingTime: group ? [] : (s.workingTime ?? null),
 		leaves: group ? [] : (s.leaves ?? []),
-		limits: [],
+		limits: s.limits ?? [],
 	};
 	const scenarios: ResourceResult['scenarios'] = {};
 	for (const sc of ['plan', ...(s.scenarios ?? [])]) scenarios[sc] = { ...data };

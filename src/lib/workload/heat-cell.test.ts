@@ -9,7 +9,7 @@ import type { GanttCalendar } from '../gantt/ticks';
 import type { DemandMarks } from '../schedule/explain-types';
 import { at, plan, weekdays } from '../schedule/testing';
 import { availabilityOf } from './availability';
-import { cellDetails, cellFace, cellInfo, cellName, hoursNumber } from './heat-cell';
+import { atLimit, cellDetails, cellFace, cellInfo, cellName, hoursNumber } from './heat-cell';
 import { axisLabels } from './heat-labels';
 import { buildLoad } from './load';
 import { booking, indexOf, resourceResult, withPeople } from './testing';
@@ -232,5 +232,51 @@ describe('cell details', () => {
 		const input = { model, labels, availability, thresholds: T, taskName: (id: string) => id };
 		expect(cellDetails({ ...input, row: rowOf(model, 'dev3'), col: 0 }).why).toEqual([]);
 		expect(cellDetails({ ...input, row: rowOf(model, 'dev1'), col: 0 }).why).toEqual([]);
+	});
+});
+
+describe('a person with limits', () => {
+	const base = result();
+	const at20 = {
+		...base,
+		resources: base.resources.map((r) =>
+			r.id === 'dev1' || r.id === 'dev3'
+				? resourceResult(r.id, {
+						parent: 'team',
+						limits: [
+							{ kind: 'weeklymax', minutes: 6 * 60, interval: [0, at(56, 0)], resource: null },
+						],
+					})
+				: r,
+		),
+	};
+	const availability = availabilityOf(at20, 'plan');
+	const model = buildLoad({
+		result: at20,
+		index,
+		zones,
+		kind: 'week',
+		collapsed: new Set(),
+		availability,
+		demand: null,
+	});
+	const labels = build('week').labels;
+
+	it('has what the limit allows in the cell and its name; the band still measures working time', () => {
+		const row = rowOf(model, 'dev3');
+		const info = cellInfo(model, labels, row, 0, T);
+		expect(info).toMatchObject({ booked: 360, available: 2400, limit: 360, band: 'spare' });
+		expect(cellName(info, 'hours', T)).toBe(
+			'Dev 3, week of 5 January: 6 of 40 hours, spare, limit 6 hours',
+		);
+		expect(atLimit(model, row, 0)).toBe(true);
+		// Nothing booked: there is no line, but the limit is said.
+		expect(atLimit(model, row, 1)).toBe(false);
+		expect(cellInfo(model, labels, row, 1, T).limit).toBe(360);
+	});
+
+	it('has none for a group, and none for a person without', () => {
+		expect(cellInfo(model, labels, rowOf(model, 'team'), 0, T).limit).toBeNull();
+		expect(cellInfo(model, labels, rowOf(model, 'solo'), 0, T).limit).toBeNull();
 	});
 });

@@ -46,6 +46,7 @@ export const availabilityOf: AvailabilityFn = (result, scenario) => {
 			booked,
 			free: subtract(working, booked),
 			efficiency: rs.efficiency,
+			limits: rs.limits,
 			tasks,
 		});
 	}

@@ -48,6 +48,7 @@
 // session's ruling at the T2 review (2026-11-14); 6.2 lists the rules without an order.
 import type {
 	EngineLeaveType,
+	LimitResult,
 	Minutes,
 	ProjectInfo,
 	Revision,
@@ -158,6 +159,11 @@ export interface LoadModel {
 	readonly held: readonly Int32Array[];
 	/** Unmet minutes from `DemandMarks`, computed as `held` is. Zeros while there is no demand. */
 	readonly unmet: readonly Int32Array[];
+	/**
+	 * The most minutes the person's `limits` allow per bucket, at most `available` (limit.ts). Null for
+	 * a person without limits and for a group. The bands do not use it: they measure working time.
+	 */
+	readonly limit: ReadonlyArray<Int32Array | null>;
 	/** The band of a cell under the thresholds: the band rule, in order, first match wins. */
 	band(row: number, col: number, t: Thresholds): Band;
 	/**
@@ -220,6 +226,8 @@ export interface PersonAvailability {
 	// per task.
 	/** `ResourceScenarioResult.efficiency`. */
 	readonly efficiency: number;
+	/** v4 `ResourceScenarioResult.limits`: theirs, or taken over from the group or the project. */
+	readonly limits: readonly LimitResult[];
 	/** Their bookings per task, in `bookings` order (task pre-order); each set as sent. */
 	readonly tasks: ReadonlyArray<{ readonly task: TaskId; readonly intervals: IntervalSet }>;
 }

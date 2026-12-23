@@ -69,6 +69,7 @@ describe('workload types (6.2)', () => {
 						booked: [[540, 780]],
 						free: [[780, 1020]],
 						efficiency: 1,
+						limits: [],
 						tasks: [{ task: 'build', intervals: [[540, 780]] }],
 					},
 				],

@@ -159,6 +159,7 @@ describe('overlapLeaveOf', () => {
 		booked: [],
 		free: working,
 		efficiency: 1,
+		limits: [],
 		tasks: [],
 		...over,
 	});

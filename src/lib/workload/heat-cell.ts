@@ -35,6 +35,8 @@ export interface CellInfo {
 	readonly leave: number;
 	readonly held: number;
 	readonly unmet: number;
+	/** What the person's limits allow, when that is under the available time; else null. */
+	readonly limit: number | null;
 	readonly band: Band;
 	/** Booked as a percentage of available, or null with no available time. */
 	readonly percent: number | null;
@@ -42,6 +44,19 @@ export interface CellInfo {
 	/** Tasks held for, and tasks running without, the person (counts of tasks, not minutes). */
 	readonly waits: number;
 	readonly without: number;
+}
+
+/** What the limits allow in a cell, or null where they allow all of its working time. */
+export function limitOf(model: LoadModel, row: number, col: number): number | null {
+	const n = model.limit[row]?.[col];
+	return n !== undefined && n < (model.available[row]?.[col] ?? 0) ? n : null;
+}
+
+/** The person has work there, and their limits allow no more. */
+export function atLimit(model: LoadModel, row: number, col: number): boolean {
+	const n = limitOf(model, row, col);
+	const booked = model.booked[row]?.[col] ?? 0;
+	return n !== null && booked > 0 && booked >= n;
 }
 
 export function cellInfo(
@@ -76,6 +91,7 @@ export function cellInfo(
 		leave,
 		held,
 		unmet,
+		limit: limitOf(model, row, col),
 		band: model.band(row, col, t),
 		percent: percentOf(booked, available),
 		causes: overCauses(minutes, t),
@@ -111,6 +127,7 @@ export function overReasons(i: CellInfo, t: Thresholds): string[] {
 /** The cell's accessible name: "Dev 1, week of 9 March: 38 of 40 hours, full". */
 export function cellName(i: CellInfo, unit: HeatUnit, t: Thresholds): string {
 	const tail: string[] = [];
+	if (i.limit !== null) tail.push(W.cell.limit(hoursNumber(i.limit)));
 	if (i.leave > 0) tail.push(W.cell.leave(hoursNumber(i.leave)));
 	if (i.waits > 0) tail.push(W.cell.waits(i.waits));
 	if (i.without > 0) tail.push(W.cell.runsWithout(i.without));

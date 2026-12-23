@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
 	The bands of the heatmap with their swatches (phase-3.md 9.2): spare, full, over, no working
-	time, and leave. Each swatch carries its cue besides colour (WCAG 1.4.1): over is hatched like
+	time, leave, and a person at their limit. Each swatch carries its cue besides colour (WCAG 1.4.1): over is hatched like
 	its cells, leave is striped, and every row says its name and, from the thresholds, when a cell is in it.
 	Decorative repeat of what the cells say in words: a plain list, in the legend's card (HeatLegend.svelte).
 -->
@@ -36,6 +36,11 @@
 	<li>
 		<i class="sw leave"></i><span class="text"
 			><span class="name">{W.legendLeave}</span><span class="rule">{W.rule.leave}</span></span
+		>
+	</li>
+	<li>
+		<i class="sw limit"></i><span class="text"
+			><span class="name">{W.legendLimit}</span><span class="rule">{W.rule.limit}</span></span
 		>
 	</li>
 </ul>
@@ -86,6 +91,10 @@
 			var(--load-over) 0 3px,
 			color-mix(in srgb, var(--load-over), white 35%) 3px 5px
 		);
+	}
+	.sw.limit {
+		border-block-start: 3px solid currentcolor;
+		background: var(--load-spare);
 	}
 	.sw.leave {
 		background: repeating-linear-gradient(
