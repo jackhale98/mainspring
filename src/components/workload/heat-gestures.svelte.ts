@@ -223,6 +223,8 @@ export class HeatGestures {
 			},
 			{ passive: false },
 		);
+		// No click after a touch: the details open under the finger, and the click would press them.
+		on('touchend', (e) => e.cancelable && e.preventDefault(), { passive: false });
 		const reset = (): void => void this.#feed({ type: 'reset' });
 		const hidden = (): void => {
 			if (document.visibilityState === 'hidden') reset();
