@@ -521,6 +521,9 @@ test.describe('gantt perf (gantt-500)', { tag: '@timing' }, () => {
 		const handle2 = (await selectBar(rig)).endEdge;
 		// On the phone the details sheet covers the lower half of the chart: the finger scrolls above it.
 		const fullBox = chartBox;
+		// On the desktop the selection opened the details beside the chart, which is narrower now.
+		const now = (await page.locator(SCROLLER).boundingBox()) ?? box;
+		const clear: Point = phone ? at : { x: now.x + now.width * 0.75, y: at.y };
 		if (phone) chartBox = { ...fullBox, height: fullBox.height * 0.35 };
 		let failure: unknown = null;
 		const during = await (async () => {
@@ -528,7 +531,7 @@ test.describe('gantt perf (gantt-500)', { tag: '@timing' }, () => {
 			try {
 				const m = await scrolled(page, 'scroll with a result', { x: 0, y: -4000 }, async () => {
 					times = await pacedDrag(rig, handle2, 300, -DROP_PX, async () => {
-						await gesture(cdp, picked.source, at, 0, -4000, 3000);
+						await gesture(cdp, picked.source, clear, 0, -4000, 3000);
 					});
 				});
 				return { ...m, ...times };

@@ -167,7 +167,8 @@
 
 {#snippet side(role: PickRole, title: string, label: string, links: readonly LinkFact[])}
 	{@const before = role === 'predecessor'}
-	<h4>{title}</h4>
+	<!-- One side alone stands in a section that has its name (TaskPanel.svelte). -->
+	{#if !only}<h4>{title}</h4>{/if}
 	{#if links.length > 0}
 		<ul>
 			{#each links as l (`${l.pred}>${l.succ}`)}
