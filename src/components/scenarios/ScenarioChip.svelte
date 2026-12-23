@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
-	The scenario on screen, beside the plan's name (phase-5.md sections 5.5 and 12), only for a plan with
+	The scenario on screen, beside the plan's name or on a phone over its finish date (phase-5.md sections 5.5 and 12), only for a plan with
 	more than one: every view shows it and edits are made in it, so it is always in sight. It opens a card
 	with every scenario and the day it finishes, and the way to the list of what moved.
 -->
@@ -9,12 +9,18 @@
 	import { finishMinutes, finishOf, formatFinish, showing } from '../../lib/schedule/finish';
 	import { shift } from '../../lib/schedule/moved-text';
 	import { baselineOf, compareScenarios } from '../../lib/schedule/scenarios';
+	import { strings } from '../../lib/strings';
 	import { scenariosStrings as S } from '../../lib/strings-scenarios';
 	import Icon from '../Icon.svelte';
 	import Popover from '../ui/Popover.svelte';
 
-	/** `title`: in a phone's title row, as high as the switch beside the plan's name. */
-	let { app, title = false }: { app: AppState; title?: boolean } = $props();
+	interface Props {
+		app: AppState;
+		/** On a phone it stands over the day this scenario finishes, in the place of the word "Finish". */
+		finish?: string | undefined;
+		outdated?: boolean | undefined;
+	}
+	let { app, finish, outdated = false }: Props = $props();
 	const id = $props.id();
 	const s = $derived(app.scenarios);
 	const result = $derived(app.run?.lastGood?.result ?? null);
@@ -46,17 +52,23 @@
 <button
 	type="button"
 	class="chip"
-	class:title
+	class:dated={finish !== undefined}
 	data-testid="scenario-chip"
-	aria-label={S.chip(s.nameOf(s.shown))}
 	aria-haspopup="dialog"
 	aria-expanded={open}
 	popovertarget="scenario-{id}"
 >
 	<span class="box">
+		<span class="sr-only">{S.chip}</span>
 		<span class="name">{s.nameOf(s.shown)}</span>
 		<Icon name="chevronDown" size={13} />
 	</span>
+	{#if finish}
+		<span class="day" class:outdated data-testid="topbar-finish">
+			<span class="sr-only">{strings.status.finish}</span>
+			<time datetime={app.run?.finish?.date}>{finish}</time>
+		</span>
+	{/if}
 </button>
 <Popover
 	id="scenario-{id}"
@@ -127,16 +139,53 @@
 		border-radius: var(--radius-md);
 		background: var(--color-surface);
 	}
-	/* The row's whole height to press, as the switch and the Health button. */
-	.chip.title {
+	/* A phone's: two lines as the finish date has, all of it to press. */
+	.chip.dated {
+		flex-direction: column;
+		align-items: flex-start;
+		justify-content: center;
+		inline-size: 100%;
+		max-inline-size: none;
 		min-block-size: var(--size-tap);
-		padding-block-start: 8px;
-		font-size: var(--text-xs);
+		font-size: 13px;
+		line-height: 1.25;
+		text-align: start;
 	}
-	.title .box {
-		block-size: 28px;
-		padding-inline: 8px;
-		border-radius: var(--radius-sm);
+	.dated .box {
+		max-inline-size: 100%;
+		block-size: auto;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: var(--color-accent);
+		font-size: var(--text-label);
+	}
+	.day {
+		white-space: nowrap;
+	}
+	.day.outdated {
+		color: var(--color-text-muted);
+		font-style: italic;
+	}
+	@media (max-width: 374px) {
+		.day {
+			font-size: var(--text-label);
+			letter-spacing: -0.01em;
+		}
+	}
+	/* No room for the day, as for the finish date: the name alone, on two lines. */
+	@media (max-width: 349px) {
+		.day,
+		.dated :global(.icon) {
+			display: none;
+		}
+		.chip.dated .name {
+			display: -webkit-box;
+			-webkit-box-orient: vertical;
+			-webkit-line-clamp: 2;
+			line-clamp: 2;
+			white-space: normal;
+		}
 	}
 	.chip .name {
 		min-inline-size: 0;

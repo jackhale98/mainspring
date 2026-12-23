@@ -39,7 +39,7 @@ async function setBaseline(page: Page, info: TestInfo): Promise<void> {
 	await shot(page, info, 'set');
 	await axe(page, '[data-testid="baseline"]');
 	await row.getByTestId('set-baseline').click();
-	await expect(chip(page)).toHaveText(S.actual, { timeout: READY_TIMEOUT_MS });
+	await expect(chip(page).locator('.name')).toHaveText(S.actual, { timeout: READY_TIMEOUT_MS });
 }
 
 test.describe('the baseline', () => {
@@ -100,7 +100,7 @@ test.describe('the baseline', () => {
 		// The plan itself is as it was, and the choice of what to show is kept.
 		await chip(page).click();
 		await card(page).getByRole('radio').first().check();
-		await expect(chip(page)).not.toHaveText(S.actual);
+		await expect(chip(page).locator('.name')).not.toHaveText(S.actual);
 		await page.keyboard.press('Escape');
 		await rig.undoNewest();
 		await expect.poll(() => rig.text()).toBe(tracking);
@@ -118,7 +118,7 @@ test.describe('the baseline', () => {
 		// Stored as the sample's copy: the address no longer names the sample.
 		await expect(page).not.toHaveURL(/sample=/);
 		await page.reload();
-		await expect(chip(page)).toHaveText(S.actual, { timeout: READY_TIMEOUT_MS });
+		await expect(chip(page).locator('.name')).toHaveText(S.actual, { timeout: READY_TIMEOUT_MS });
 		const n = await rig.revision();
 		const row = rig.row('task:discover.survey');
 		if (rig.touch) {

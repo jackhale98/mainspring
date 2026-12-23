@@ -73,7 +73,7 @@ test.describe('the phone status button', () => {
 		await expect(finish).toHaveText(/^\s*Finish\s*Apr 18, 2002\s*$/);
 		const day = finish.locator('time');
 		const fits = await day.evaluate((el) => {
-			const bar = el.closest('p')?.getBoundingClientRect().right ?? 0;
+			const bar = el.closest('p, .scenario')?.getBoundingClientRect().right ?? 0;
 			return el.getBoundingClientRect().right <= bar + 0.5;
 		});
 		expect(fits, 'the day is not cut').toBe(true);

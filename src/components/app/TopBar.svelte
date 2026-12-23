@@ -58,7 +58,7 @@
 		<LazyMount
 			when
 			load={() => import('../scenarios/ScenarioChip.svelte')}
-			props={{ app, title: phone }}
+			props={phone ? { app, finish: finish ?? '', outdated: app.status?.outdated } : { app }}
 		/>
 	{/if}
 {/snippet}
@@ -66,17 +66,20 @@
 <header class="topbar" data-layout={layout}>
 	{#if phone}
 		<h1 class="sr-only">{strings.appName}</h1>
-		<div class="title">
-			<PlanChip {app} title sheet />{@render scenario()}<HealthButton {app} />
-		</div>
-		<p class="finish" class:outdated={app.status?.outdated} data-testid="topbar-finish">
-			{#if finish !== null}
-				<span class="key">{strings.status.finish}</span>
-				<time datetime={app.run?.finish?.date}>{finish}</time>
-			{:else}
-				<span class="key">{app.status?.label ?? strings.status.engineStarting}</span>
-			{/if}
-		</p>
+		<div class="title"><PlanChip {app} title sheet /><HealthButton {app} /></div>
+		{#if app.scenarios.list.length > 1}
+			<!-- The day belongs to the scenario on screen: its name takes the place of "Finish". -->
+			<div class="scenario">{@render scenario()}</div>
+		{:else}
+			<p class="finish" class:outdated={app.status?.outdated} data-testid="topbar-finish">
+				{#if finish !== null}
+					<span class="key">{strings.status.finish}</span>
+					<time datetime={app.run?.finish?.date}>{finish}</time>
+				{:else}
+					<span class="key">{app.status?.label ?? strings.status.engineStarting}</span>
+				{/if}
+			</p>
+		{/if}
 		<SyncStatus {app} sheet />
 		<button
 			type="button"
@@ -130,6 +133,10 @@
 		display: flex;
 		gap: var(--space-2);
 		flex: 1 0 100%;
+		min-inline-size: 0;
+	}
+	.scenario {
+		flex: 1 1 0;
 		min-inline-size: 0;
 	}
 	/* Fills the row beside the controls: the label over the day, or what the scheduler is doing. */

@@ -9,7 +9,7 @@ export const scenariosStrings = {
 	/** The names "Set baseline" gives the plan as it is and the scenario it adds. */
 	baseline: 'Baseline',
 	actual: 'Actual',
-	chip: (name: string) => `Scenario: ${name}`,
+	chip: 'Scenario:',
 	title: 'Scenario',
 	finishes: (day: string) => `Finish ${day}`,
 	noFinish: 'Not scheduled',
