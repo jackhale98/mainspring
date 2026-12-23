@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The intents of release 6 (allocation-options.ts, limits.ts, shifts.ts, link-ends.ts): the exact text
+// The intents of release 6 (allocation-options.ts, limits.ts, shifts.ts, link-ends.ts,
+// replace-person.ts, resource-flags.ts): the exact text
 // each writes, its undo, that asking again changes nothing, and every refusal. depth.engine.test.ts
 // checks the same cases on TaskJuggler.
 import { describe, expect, it } from 'vitest';
@@ -8,10 +9,13 @@ import { applyIntent } from './apply';
 import { ALLOCATIONS, ALLOCATIONS_REFUSED } from './depth-allocations-testing';
 import { LIMITED, LIMITS_REFUSED } from './depth-limits-testing';
 import { LINKS, LINKS_REFUSED } from './depth-links-testing';
+import { FLAGGING, FLAGGING_REFUSED, SWAPS, SWAPS_REFUSED } from './depth-people-testing';
 import { change, type Edited, type Refusal } from './depth-testing';
 import { SHIFTS, SHIFTS_REFUSED } from './depth-shifts-testing';
 import './limits';
 import './link-ends';
+import './replace-person';
+import './resource-flags';
 import './shifts';
 import { setup, textsAfter } from './testing';
 import type { EditIntent } from './types';
@@ -33,6 +37,8 @@ const TABLES: ReadonlyArray<[string, readonly Edited[], readonly Refusal[]]> = [
 	['setLimit', LIMITED, LIMITS_REFUSED],
 	['shifts', SHIFTS, SHIFTS_REFUSED],
 	['setLinkEnds', LINKS, LINKS_REFUSED],
+	['replacePerson', SWAPS, SWAPS_REFUSED],
+	['setResourceFlag', FLAGGING, FLAGGING_REFUSED],
 ];
 
 describe.each(TABLES)('%s', (_name, edited, refused) => {

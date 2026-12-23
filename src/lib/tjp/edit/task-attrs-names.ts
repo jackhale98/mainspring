@@ -72,11 +72,23 @@ export function planRenameTask(ctx: EditContext, intent: IntentOf<'renameTask'>)
 }
 
 export function planDeclareFlag(ctx: EditContext, intent: IntentOf<'declareFlag'>): IntentPlan {
-	const flag = intent.flag;
 	const first = ctx.index.taskRoots
 		.map((id) => ctx.index.tasks.get(id))
 		.find((t) => t !== undefined);
-	const early = (at: SourceRange): boolean => !first || readBefore(ctx, at, first.decl.block);
+	return declareFlagBefore(ctx, intent.flag, first?.decl.block ?? null);
+}
+
+/**
+ * Declares `flag` above `user`, a declaration at file level (null: none needs it above): in the last
+ * `flags` there, else in a new one above `anchor`.
+ */
+export function declareFlagBefore(
+	ctx: EditContext,
+	flag: string,
+	user: SourceRange | null,
+	anchor = user ?? ctx.index.project?.decl.block ?? null,
+): IntentPlan {
+	const early = (at: SourceRange): boolean => !user || readBefore(ctx, at, user);
 	const decls = ctx.index.globalFlags.filter((f) => early(f.statement));
 	const last = decls[decls.length - 1];
 	if (!isId(flag)) return refused('invalid-value', last ? [last.statement] : []);
@@ -90,10 +102,9 @@ export function planDeclareFlag(ctx: EditContext, intent: IntentOf<'declareFlag'
 		const op = appendListItem(file, last.statement, items, flag);
 		return 'status' in op ? op : [op];
 	}
-	const anchor = first?.decl.block ?? ctx.index.project?.decl.block ?? null;
 	const file = ctx.ws.files.get(anchor?.file ?? ctx.ws.entry);
 	if (!file) return refused('unknown-target');
-	const place = !anchor ? 'end' : first ? { before: anchor } : { after: anchor };
+	const place = !anchor ? 'end' : user ? { before: anchor } : { after: anchor };
 	return insertStatement(file, null, `flags ${flag}`, place, {
 		select: { from: 6, to: 6 + flag.length },
 	});

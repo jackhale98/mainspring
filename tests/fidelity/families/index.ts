@@ -20,6 +20,7 @@ import { leaveClearFamily } from './leave-clear';
 import { limitsFamily } from './limits';
 import { linkEndsFamily } from './link-ends';
 import { optionsFamily } from './options';
+import { peopleFamily } from './people';
 import { projectFamily } from './project';
 import { renameFamily } from './rename';
 import { resourcesFamily } from './resources';
@@ -51,6 +52,7 @@ export const FAMILIES: readonly Family[] = [
 	limitsFamily,
 	shiftsFamily,
 	linkEndsFamily,
+	peopleFamily,
 ];
 
 /** The 7.1 intents whose edit code has not merged: listed as skipped, not enforced. */

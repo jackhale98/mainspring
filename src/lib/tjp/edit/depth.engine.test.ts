@@ -15,11 +15,14 @@ import { applyIntent } from './apply';
 import { ALLOCATIONS, ALLOCATIONS_REFUSED } from './depth-allocations-testing';
 import { LIMITED, LIMITS_REFUSED } from './depth-limits-testing';
 import { LINKS, LINKS_REFUSED } from './depth-links-testing';
+import { FLAGGING, FLAGGING_REFUSED, SWAPS, SWAPS_REFUSED } from './depth-people-testing';
 import { change } from './depth-testing';
 import './link-ends';
+import './replace-person';
+import './resource-flags';
 import './shifts';
 import { setup, textsAfter } from './testing';
-import { anyIntent, anyPlan } from './depth-random-testing';
+import { anyFlag, anyIntent, anyPlan, anySwap } from './depth-random-testing';
 import { SHIFTS, SHIFTS_REFUSED } from './depth-shifts-testing';
 
 const ENGINE = path.join(ROOT, 'public/engine/manifest.json');
@@ -76,17 +79,25 @@ function brief(r: ScheduleResult, key: string): string {
 }
 
 describe.skipIf(!REQUIRED && !fs.existsSync(ENGINE))('release 6 on the engine', () => {
-	it.each([...ALLOCATIONS, ...LIMITED, ...SHIFTS, ...LINKS].map((c) => [c.name, c] as const))(
-		'%s',
-		async (_n, c) => {
-			const r = await schedule(change(c.plan, c.swaps));
-			expect(said(r)).toEqual([]);
-			const got = Object.keys(c.plans ?? {}).map((id) => [id, brief(r, id)]);
-			expect(Object.fromEntries(got)).toEqual(c.plans ?? {});
-		},
-	);
+	it.each(
+		[...ALLOCATIONS, ...LIMITED, ...SHIFTS, ...LINKS, ...SWAPS, ...FLAGGING].map(
+			(c) => [c.name, c] as const,
+		),
+	)('%s', async (_n, c) => {
+		const r = await schedule(change(c.plan, c.swaps));
+		expect(said(r)).toEqual([]);
+		const got = Object.keys(c.plans ?? {}).map((id) => [id, brief(r, id)]);
+		expect(Object.fromEntries(got)).toEqual(c.plans ?? {});
+	});
 
-	const refused = [...ALLOCATIONS_REFUSED, ...LIMITS_REFUSED, ...SHIFTS_REFUSED, ...LINKS_REFUSED];
+	const refused = [
+		...ALLOCATIONS_REFUSED,
+		...LIMITS_REFUSED,
+		...SHIFTS_REFUSED,
+		...LINKS_REFUSED,
+		...SWAPS_REFUSED,
+		...FLAGGING_REFUSED,
+	];
 	it.each(refused.flatMap((c) => (c.hand ? [[c.name, c, c.hand] as const] : [])))(
 		'refused by TaskJuggler too: %s',
 		async (_n, c, { swaps, says }) => {
@@ -99,7 +110,10 @@ describe.skipIf(!REQUIRED && !fs.existsSync(ENGINE))('release 6 on the engine', 
 		await fc.assert(
 			fc.asyncProperty(
 				anyPlan,
-				fc.array(anyIntent, { minLength: 10, maxLength: 25 }),
+				fc.array(fc.oneof({ weight: 6, arbitrary: anyIntent }, anySwap, anyFlag), {
+					minLength: 10,
+					maxLength: 25,
+				}),
 				async (plan, intents) => {
 					let text = plan;
 					// A plan TaskJuggler complains about already proves nothing.

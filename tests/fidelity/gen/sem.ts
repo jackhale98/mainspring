@@ -29,6 +29,8 @@ export interface TaskSem extends PropSem {
 }
 export interface ResSem extends PropSem {
 	managers: string[];
+	/** Its own plain flags, not those of its groups. */
+	flags: string[];
 	/** Normalised leave items (`normLeave`) in reading order. */
 	leaves: string[];
 }
@@ -171,6 +173,7 @@ export function semOf(f: Facts): Sem {
 		name: r.nameMacro ? null : r.name,
 		attrs: attrsOf(r.stmts),
 		managers: effectiveManagers(f, r).sort(),
+		flags: effectiveIdsIn(() => undefined, r, 'flags').sort(),
 		leaves: leavesOf(r.stmts),
 	}));
 	const p = f.project;

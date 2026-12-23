@@ -125,6 +125,8 @@ describe('the families', () => {
 			'assignShift',
 			'removeShift',
 			'setLinkEnds',
+			'replacePerson',
+			'setResourceFlag',
 			'format',
 		];
 		const known = new Set<string>([...ENFORCED, ...PENDING.map((p) => p.type)]);

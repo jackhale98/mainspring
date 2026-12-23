@@ -120,3 +120,48 @@ export const anyIntent: fc.Arbitrary<EditIntent> = fc.oneof(
 			to,
 		})),
 );
+
+/** `anyPlan` with flags, sometimes a macro that may be about people, sometimes in two files. */
+export const anyTeamPlan: fc.Arbitrary<Record<string, string>> = fc
+	.record({
+		plan: anyPlan,
+		flags: maybe('flags old\n', 'flags ph, old\n'),
+		team: maybe('flags ph', 'act:flags ph', 'flags old # ours\n'),
+		macro: fc.oneof(
+			{ weight: 6, arbitrary: fc.constant(['', ''] as const) },
+			fc.constantFrom(
+				['allocate ana', 'effort 1d ${who}'] as const,
+				['responsible ana', 'effort 1d allocate bo ${who}'] as const,
+				['cy', 'effort 1d allocate bo { alternative ${who} }'] as const,
+			),
+		),
+		split: fc.boolean(),
+	})
+	.map(({ plan, flags, team, macro: [macro, task], split }) => {
+		const known = /\bflags (ph, )?old\n/.exec(flags) !== null;
+		const people = plan.indexOf(
+			plan.includes('limits { monthlymax 120h }') ? 'limits { mon' : 'resource team',
+		);
+		const tasks = plan.indexOf('task z');
+		const own = known && (!team.includes('ph') || flags.includes('ph')) ? team : '';
+		const head = `${plan.slice(0, people)}${macro && `macro who [${macro}]\n`}`;
+		const team2 = `${flags}${plan.slice(people, tasks)}`.replace(
+			' resource ana "Ana" {',
+			() => ` ${own}\n resource ana "Ana" {`,
+		);
+		const rest = `${plan.slice(tasks)}${task && `task m "M" { ${task} }\n`}`;
+		const files: Record<string, string> = split
+			? { 'plan.tjp': `${head}include "people.tji"\n${rest}`, 'people.tji': team2 }
+			: { 'plan.tjp': head + team2 + rest };
+		return files;
+	});
+
+export const anySwap = fc
+	.uniqueArray(person, { minLength: 2, maxLength: 2 })
+	.map(([from = '', to = '']) => ({ type: 'replacePerson' as const, from, to }));
+export const anyFlag = fc.record({
+	type: fc.constant('setResourceFlag' as const),
+	resource: person,
+	flag: fc.constantFrom('ph', 'old', 'odd'),
+	on: fc.boolean(),
+});

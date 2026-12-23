@@ -371,6 +371,8 @@ export const historyStrings = {
 		assignShift: 'assign shift',
 		removeShift: 'remove shift',
 		setLinkEnds: 'change link type',
+		replacePerson: 'replace person',
+		setResourceFlag: 'set flag',
 		format: 'format',
 	} satisfies Record<Exclude<IntentType, AttrIntent>, string>,
 } as const;

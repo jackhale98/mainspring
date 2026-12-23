@@ -222,6 +222,7 @@ export const resourcesFamily: Family = {
 				name: intent.name,
 				attrs,
 				managers: [...inherited],
+				flags: [],
 				leaves: [],
 			};
 			out.resources = place(rs, item, intent.parent, intent.index);

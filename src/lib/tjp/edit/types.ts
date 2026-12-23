@@ -26,7 +26,8 @@
  * the refusals `undeclared-attribute` and `declared-otherwise`; `addBooking`, `removeBooking`, the refusals
  * from `inherits-bookings` on (bookings-checks.ts); `scenario`, `addScenario` and `not-in-scenario`;
  * `renameScenario` and `deleteScenario` (ADR-0026);
- * and the intents of release 6: `setAllocation`, `setLimit`, the three of shifts, and `setLinkEnds`.
+ * and the intents of release 6: `setAllocation`, `setLimit`, the three of shifts, `setLinkEnds`,
+ * `replacePerson` and `setResourceFlag`.
  */
 import type { ChangeSet } from '@codemirror/state';
 import type { BaselineTask } from '../../baselines/file';
@@ -286,6 +287,10 @@ export type EditIntent =
 			from: 'start' | 'end';
 			to?: 'start' | 'end';
 	  }
+	/** Puts `to` in the place of `from` in every allocation, as one edit (replace-person.ts). */
+	| { type: 'replacePerson'; from: ResourceId; to: ResourceId }
+	/** A flag of a person; declares the flag on first use (resource-flags.ts). */
+	| { type: 'setResourceFlag'; resource: ResourceId; flag: string; on: boolean }
 	/** Several intents as one edit and one undo step, in this order (batch.ts). */
 	| { type: 'batch'; intents: readonly BatchIntent[] }
 	/** Produced by formatFile only. */

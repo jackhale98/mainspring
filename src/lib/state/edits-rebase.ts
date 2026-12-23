@@ -222,6 +222,8 @@ export function subjectsOf(i: EditIntent): Subjects {
 			return i.of === 'task' ? [[i.id], []] : [[], [i.id]];
 		case 'replaceAllocation':
 			return [[i.task], [i.from, i.to]];
+		case 'replacePerson':
+			return [[], [i.from, i.to]];
 		case 'deleteResource':
 		case 'moveResource':
 		case 'renameResource':
@@ -229,6 +231,7 @@ export function subjectsOf(i: EditIntent): Subjects {
 		case 'removeResourceAttr':
 		case 'assignShift':
 		case 'removeShift':
+		case 'setResourceFlag':
 			return [[], [i.resource]];
 		case 'moveToFile':
 		case 'setCustomAttr':

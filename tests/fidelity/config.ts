@@ -12,7 +12,7 @@ const num = (name: string, dflt: number): number => {
 };
 
 /** Nine cases of each intent type: the coverage check wants five edits of each. */
-const DEFAULT_RUNS = 396;
+const DEFAULT_RUNS = 414;
 const runs = num('FIDELITY_RUNS', DEFAULT_RUNS);
 const shard = (process.env['FIDELITY_SHARD'] ?? '0/1').split('/').map(Number) as [number, number];
 

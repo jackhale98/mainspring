@@ -298,6 +298,8 @@ export const ID_CHANGES = {
 	assignShift: 0,
 	removeShift: 0,
 	setLinkEnds: 0,
+	replacePerson: 0,
+	setResourceFlag: 0,
 	batch: 0,
 	format: 0,
 } as const satisfies Record<HistoryIntent['type'], 0 | 1>;
