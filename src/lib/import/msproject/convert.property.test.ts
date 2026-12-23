@@ -10,7 +10,7 @@ import { convertProject } from './convert';
 import { isTaken, readProject } from './read';
 import { FIXTURES, fixtureBytes } from './testing/fixtures';
 import { anyProject } from './testing/random';
-import type { Imported } from './types';
+import type { Imported, NoteKind } from './types';
 
 function problems(i: Imported): readonly unknown[] {
 	const ws = createWorkspace({ entry: i.entry, files: Object.fromEntries(i.files) }).snapshot();
@@ -27,6 +27,21 @@ function run(bytes: Uint8Array): Imported | null {
 	return i;
 }
 
+/** The links of a plan, without those of the milestones the import adds (starts.ts). */
+function linksIn(plan: string): number {
+	let n = 0;
+	let name = '';
+	for (const line of plan.split('\n')) {
+		name = /^ *task \S+ "(.*)"/.exec(line)?.[1] ?? name;
+		const list = /^ *(?:depends|precedes) (.*)$/.exec(line)?.[1];
+		if (list === undefined || name.endsWith(': start')) continue;
+		n += list
+			.split(', ')
+			.filter((ref) => !/(^|[!.])(start|\w+_earliest_start)(_\d+)?( |$)/.test(ref)).length;
+	}
+	return n;
+}
+
 describe('any file', () => {
 	it('of Project becomes a plan without a mistake in it', () => {
 		fc.assert(
@@ -35,6 +50,42 @@ describe('any file', () => {
 				if (i) expect(problems(i), i.files.get(i.entry)).toEqual([]);
 			}),
 			{ numRuns: 150 },
+		);
+	});
+
+	it('has each link, person and assignment in the plan or in the notes, once', () => {
+		fc.assert(
+			fc.property(anyProject, (text) => {
+				// Those of a task that is switched off go with it, and one person is once on a task.
+				const r = readProject(
+					new TextEncoder().encode(text.replaceAll('<Active>0<', '<Active>1<')),
+				);
+				if (!r.ok) throw new Error(r.reason);
+				const pairs = new Map(
+					r.project.assignments.map((a) => [`${a.taskUid} ${a.resourceUid}`, a]),
+				);
+				const p = { ...r.project, assignments: [...pairs.values()] };
+				const i = convertProject(p, null);
+				const plan = i.files.get(i.entry) ?? '';
+				const noted = (...kinds: readonly NoteKind[]): number =>
+					i.notes.reduce((n, x) => n + (kinds.includes(x.kind) ? x.count : 0), 0);
+
+				expect(
+					linksIn(plan) +
+						noted('link-lost', 'link-group', 'link-twice', 'link-loop') +
+						noted('start-to-finish', 'finish-to-finish'),
+					plan,
+				).toBe(p.tasks.reduce((n, t) => n + t.links.length, 0));
+				const people = (plan.match(/^resource /gm) ?? []).length;
+				expect(people + noted('material', 'cost-resource')).toBe(p.resources.length);
+				const allocated = [...plan.matchAll(/^ *allocate (.*)$/gm)];
+				expect(
+					allocated.reduce((n, [, list = '']) => n + list.split(', ').length, 0) +
+						noted('material-use', 'group-people', 'milestone-people', 'no-units'),
+					plan,
+				).toBe(p.assignments.length);
+			}),
+			{ numRuns: 300 },
 		);
 	});
 

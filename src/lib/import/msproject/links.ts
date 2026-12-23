@@ -9,12 +9,11 @@
  *   it already;
  * - in a loop. Project refuses those of its own, but reads a group's start as the start of its first
  *   task, while TaskJuggler gives a group a date once all tasks in it have theirs.
+ * - past a chain of about 500 tasks: TaskJuggler follows one by recursion, and in the browser its stack ends
+ *   between 1,000 and 1,500 of them. The longest chain in a real plan is far shorter.
  *
  * A milestone starts and ends at once, and links to it are finish to start: with `onstart`, TaskJuggler's
  * search for loops goes on from the milestone's end and may find one that is none (`checkForLoops`).
- *
- * - past a chain of about 500 tasks: TaskJuggler follows one by recursion, and in the browser its stack ends
- *   between 1,000 and 1,500 of them. The longest chain in a real plan is far shorter.
  *
  * Start to finish does not exist, nor does a lead: the link stays without it. A lag is `gaplength`, which
  * counts the project's working time, or `gapduration` for elapsed time.

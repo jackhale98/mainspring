@@ -80,7 +80,7 @@ const leaveList = (type: Leave['type'], list: readonly Off[]): string =>
 		),
 	);
 
-/** Ids that would read as a word of the language where they stand are none: TaskJuggler tells them apart. */
+/** A statement with its body, if it has one. */
 const block = (head: string, body: readonly string[], indent = ''): string[] =>
 	body.length === 0
 		? [indent + head]
