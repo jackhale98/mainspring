@@ -32,28 +32,38 @@ const hours = (s: Int32Array | null): number[] | null => s && Array.from(s, (m) 
 
 const PERIOD: Record<string, number> = { dailymax: 1, weeklymax: 7, monthlymax: 30, maximum: 56 };
 
-/** TaskJuggler's counters, over the working slots of one bucket. */
+/** TaskJuggler's counters: books each slot that every limit still has room for. */
+class Counters {
+	readonly #used = new Map<string, number>();
+	readonly #limits: readonly LimitResult[];
+	constructor(limits: readonly LimitResult[]) {
+		this.#limits = limits;
+	}
+	book(m: number): boolean {
+		const keys = this.#limits.flatMap((l, i) => {
+			if (m < l.interval[0] || m >= l.interval[1]) return [];
+			const p = l.kind === 'maximum' ? 0 : (m - l.interval[0]) / ((PERIOD[l.kind] ?? 0) * DAY);
+			return [{ key: `${i} ${Math.floor(p)}`, max: l.minutes }];
+		});
+		if (keys.some(({ key, max }) => (this.#used.get(key) ?? 0) >= max)) return false;
+		for (const { key } of keys) this.#used.set(key, (this.#used.get(key) ?? 0) + H);
+		return true;
+	}
+}
+const slots = (set: IntervalSet): number[] =>
+	set.flatMap(([a, b]) => Array.from({ length: (b - a) / H }, (_, i) => a + i * H));
+/** The most that fits into [from, to) beside the slots booked elsewhere. */
 function booked(
 	limits: readonly LimitResult[],
 	set: IntervalSet,
 	from: number,
 	to: number,
+	work: readonly number[] = [],
 ): number {
-	const used = new Map<string, number>();
-	let n = 0;
-	for (const [a, b] of set) {
-		for (let m = Math.max(a, from); m < Math.min(b, to); m += H) {
-			const keys = limits.flatMap((l, i) => {
-				if (m < l.interval[0] || m >= l.interval[1]) return [];
-				const p = l.kind === 'maximum' ? 0 : (m - l.interval[0]) / ((PERIOD[l.kind] ?? 0) * DAY);
-				return [{ key: `${i} ${Math.floor(p)}`, max: l.minutes }];
-			});
-			if (keys.some(({ key, max }) => (used.get(key) ?? 0) >= max)) continue;
-			for (const { key } of keys) used.set(key, (used.get(key) ?? 0) + H);
-			n += H;
-		}
-	}
-	return n;
+	const inside = (m: number): boolean => m >= from && m < to;
+	const c = new Counters(limits);
+	for (const m of work) if (!inside(m)) c.book(m);
+	return H * slots(set).filter((m) => inside(m) && c.book(m)).length;
 }
 
 describe('limitSeries', () => {
@@ -66,7 +76,7 @@ describe('limitSeries', () => {
 		expect(hours(limitSeries([limit('weeklymax', 20)], working, days(7)))).toEqual(
 			Array(8).fill(20),
 		);
-		// A day: the week's 20 hours do not hold back its 8.
+		// A day of a week without work: the week's 20 hours do not hold back its 8.
 		expect(hours(limitSeries([limit('weeklymax', 20)], working, days(1)))?.slice(0, 7)).toEqual([
 			8, 8, 8, 8, 8, 0, 0,
 		]);
@@ -74,6 +84,17 @@ describe('limitSeries', () => {
 		expect(hours(limitSeries([limit('weeklymax', 20)], short, days(7)))?.slice(0, 2)).toEqual([
 			16, 0,
 		]);
+	});
+
+	it('takes off what is booked elsewhere in the same period', () => {
+		// Monday to Wednesday noon are booked: the day of the last hours allows those, the days after it none.
+		const work = working.slice(0, 2).concat([[2 * DAY + 9 * H, 2 * DAY + 13 * H]]);
+		const by = (n: number, l = limit('weeklymax', 20)) =>
+			hours(limitSeries([l], working, days(n), work));
+		expect(by(1)?.slice(0, 9)).toEqual([8, 8, 4, 0, 0, 0, 0, 8, 8]);
+		expect(by(7)?.slice(0, 2)).toEqual([20, 20]);
+		// A month's limit used up in its first week, seen by the week.
+		expect(by(7, limit('monthlymax', 20))?.slice(0, 5)).toEqual([20, 0, 0, 0, 20]);
 	});
 
 	it('takes the daily limit into the week, and the least of several', () => {
@@ -109,12 +130,27 @@ describe('limitSeries', () => {
 			fc.property(
 				fc.array(one, { minLength: 1, maxLength: 3 }),
 				fc.constantFrom(1, 5, 7, 30),
-				(limits, n) => {
+				fc.array(fc.boolean(), { minLength: 1, maxLength: 60 }),
+				(limits, n, wish) => {
 					const bounds = days(n);
-					const got = limitSeries(limits, working, bounds) as Int32Array;
+					// Work wherever it is wished and the limits let it be, as TaskJuggler books it.
+					const c = new Counters(limits);
+					const work = slots(working).filter((m, i) => wish[i % wish.length] && c.book(m));
+					const got = limitSeries(
+						limits,
+						working,
+						bounds,
+						work.map((m) => [m, m + H] as const),
+					) as Int32Array;
 					const open = bucketSums(working, bounds);
 					got.forEach((most, b) => {
-						const oracle = booked(limits, working, bounds[b] as number, bounds[b + 1] as number);
+						const oracle = booked(
+							limits,
+							working,
+							bounds[b] as number,
+							bounds[b + 1] as number,
+							work,
+						);
 						if (limits.length === 1) expect(most).toBe(oracle);
 						expect(most).toBeGreaterThanOrEqual(oracle);
 						expect(most).toBeLessThanOrEqual(open[b] as number);
@@ -145,7 +181,7 @@ describe('on the golden plans', () => {
 						.sort((a, b) => a[0] - b[0]);
 					for (const kind of kinds) {
 						const { bounds } = bucketAxis(project, zones, kind);
-						const most = limitSeries(rs.limits, set, bounds);
+						const most = limitSeries(rs.limits, set, bounds, theirs);
 						const sums = bucketSums(theirs, bounds);
 						const open = bucketSums(set, bounds);
 						most?.forEach((n, i) => {

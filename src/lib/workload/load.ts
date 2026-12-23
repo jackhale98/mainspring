@@ -246,7 +246,7 @@ export const buildLoad: BuildLoadFn = (i) => {
 			leave,
 			held: demandSums(person, demand?.held.get(id) ?? NO_ENTRIES),
 			unmet: demandSums(person, demand?.unmet.get(id) ?? NO_ENTRIES),
-			limit: limitSeries(person.limits, person.working, bounds),
+			limit: limitSeries(person.limits, person.working, bounds, person.booked),
 		};
 	};
 

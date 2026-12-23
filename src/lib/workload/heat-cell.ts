@@ -46,17 +46,17 @@ export interface CellInfo {
 	readonly without: number;
 }
 
-/** What the limits allow in a cell, or null where they allow all of its working time. */
+/** What the limits allow in a cell beside the work in other cells, or null where they allow all of its working time. */
 export function limitOf(model: LoadModel, row: number, col: number): number | null {
 	const n = model.limit[row]?.[col];
 	return n !== undefined && n < (model.available[row]?.[col] ?? 0) ? n : null;
 }
 
-/** The person has work there, and their limits allow no more. */
+/** Their limits allow the person no more there, also when the work that reached one is in other cells. */
 export function atLimit(model: LoadModel, row: number, col: number): boolean {
 	const n = limitOf(model, row, col);
 	const booked = model.booked[row]?.[col] ?? 0;
-	return n !== null && booked > 0 && booked >= n;
+	return n !== null && booked >= n;
 }
 
 export function cellInfo(
@@ -127,7 +127,10 @@ export function overReasons(i: CellInfo, t: Thresholds): string[] {
 /** The cell's accessible name: "Dev 1, week of 9 March: 38 of 40 hours, full". */
 export function cellName(i: CellInfo, unit: HeatUnit, t: Thresholds): string {
 	const tail: string[] = [];
-	if (i.limit !== null) tail.push(W.cell.limit(hoursNumber(i.limit)));
+	if (i.limit !== null) {
+		if (i.booked >= i.limit) tail.push(W.cell.atLimit);
+		tail.push(W.cell.limit(hoursNumber(i.limit)));
+	}
 	if (i.leave > 0) tail.push(W.cell.leave(hoursNumber(i.leave)));
 	if (i.waits > 0) tail.push(W.cell.waits(i.waits));
 	if (i.without > 0) tail.push(W.cell.runsWithout(i.without));

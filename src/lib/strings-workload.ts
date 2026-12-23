@@ -89,7 +89,8 @@ export const workloadStrings = {
 			`${who}, ${period}: ${booked} of ${available} hours, ${band}`,
 		band: { off: 'no working time', spare: 'spare', full: 'full', over: 'over' },
 		percent: (n: number) => `${n}% of available time`,
-		limit: (hours: string) => `limit ${hours} hours`,
+		limit: (hours: string) => `limited to ${hours} hours`,
+		atLimit: 'at limit',
 		leave: (hours: string) => `${hours} hours of leave`,
 		waits: (n: number) => (n === 1 ? '1 task waits' : `${n} tasks wait`),
 		runsWithout: (n: number) =>
@@ -114,7 +115,7 @@ export const workloadStrings = {
 		effective: (n: string) => `${n} h effective`,
 		efficiency: (n: number) => `efficiency ${n}`,
 		leave: (n: string) => `${n} h leave`,
-		limit: (n: string) => `limit ${n} h`,
+		limit: (n: string) => `limited to ${n} h`,
 		/** Nothing is left under the person's limit. */
 		atLimit: 'At limit',
 		before: { day: 'Previous day', week: 'Previous week', month: 'Previous month' },

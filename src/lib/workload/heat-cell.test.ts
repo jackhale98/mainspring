@@ -267,12 +267,47 @@ describe('a person with limits', () => {
 		const info = cellInfo(model, labels, row, 0, T);
 		expect(info).toMatchObject({ booked: 360, available: 2400, limit: 360, band: 'spare' });
 		expect(cellName(info, 'hours', T)).toBe(
-			'Dev 3, week of 5 January: 6 of 40 hours, spare, limit 6 hours',
+			'Dev 3, week of 5 January: 6 of 40 hours, spare, at limit, limited to 6 hours',
 		);
 		expect(atLimit(model, row, 0)).toBe(true);
 		// Nothing booked: there is no line, but the limit is said.
 		expect(atLimit(model, row, 1)).toBe(false);
 		expect(cellInfo(model, labels, row, 1, T).limit).toBe(360);
+	});
+
+	it('is reached in a week without work when the month before used it up', () => {
+		// 40 hours of work in the first week, and no more than that in 30 days.
+		const monthly = {
+			...base,
+			resources: base.resources.map((r) =>
+				r.id === 'dev1'
+					? resourceResult('dev1', {
+							parent: 'team',
+							limits: [
+								{ kind: 'monthlymax', minutes: 40 * 60, interval: [0, at(56, 0)], resource: null },
+							],
+						})
+					: r,
+			),
+			bookings: base.bookings.filter((b) => b.task !== 'b'),
+		};
+		const m = buildLoad({
+			result: monthly,
+			index,
+			zones,
+			kind: 'week',
+			collapsed: new Set(),
+			availability: availabilityOf(monthly, 'plan'),
+			demand: null,
+		});
+		const row = rowOf(m, 'dev1');
+		const limits = [0, 1, 2, 3, 4, 5].map((b) => cellInfo(m, labels, row, b, T).limit);
+		// All of the first week's time is allowed; the next 30 days begin on the Wednesday of the fifth.
+		expect(limits).toEqual([null, 0, 0, 0, 1440, null]);
+		expect(atLimit(m, row, 1)).toBe(true);
+		expect(cellName(cellInfo(m, labels, row, 1, T), 'hours', T)).toMatch(
+			/0 of 40 hours.*at limit, limited to 0 hours/,
+		);
 	});
 
 	it('has none for a group, and none for a person without', () => {

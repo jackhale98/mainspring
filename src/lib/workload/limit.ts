@@ -6,8 +6,10 @@
  *
  * TaskJuggler counts booked slots per period from the start of the interval: 24 hours, 7 days, or 30
  * days for a "month" (Limits.rb:180-236), and a person must be under every limit. So the time open in
- * a bucket is the least any one limit allows there: the sum, over its periods, of the limit or of the
- * working time in the period, whichever is less, with the daily limits applied to that time first.
+ * a bucket is the least any one limit allows there: the sum, over its periods, of what is left of the
+ * limit after the work booked in other buckets of the same period, or of the working time in the period,
+ * whichever is less, with the daily limits applied to that time first. So a week in which the month's
+ * hours are booked already allows nothing, and a bucket as long as the period allows the whole limit.
  * Outside its interval a limit holds nothing back: a weekly one does not cover the frame's last,
  * incomplete week. A month of 31 days has parts of two 30-day periods, so it can hold a day more than
  * the monthly limit, as TaskJuggler's own schedule can.
@@ -30,12 +32,13 @@ const periodOf = (l: LimitResult): number =>
 
 /**
  * The most minutes the limits allow in each bucket [bounds[i], bounds[i + 1]), never more than
- * the working time there. Null when no limit holds the person back at all.
+ * the working time there. `booked` is all of the person's work. Null when no limit holds them back at all.
  */
 export function limitSeries(
 	limits: readonly LimitResult[],
 	working: IntervalSet,
 	bounds: Int32Array,
+	booked: IntervalSet = [],
 ): Int32Array | null {
 	const upper = limits.filter((l) => periodOf(l) > 0);
 	const count = bounds.length - 1;
@@ -52,29 +55,37 @@ export function limitSeries(
 	}
 	const at = Int32Array.from(cuts).sort();
 	const open = bucketSums(working, at);
+	const used = bucketSums(booked, at);
 	const inside = (l: LimitResult, m: Minutes): boolean => m >= l.interval[0] && m < l.interval[1];
 	const daily = upper.filter((l) => l.kind === 'dailymax');
 	const longer = upper.filter((l) => l.kind !== 'dailymax');
 
-	/** The minutes per bucket when each period of `l` holds at most its minutes. */
+	/** The minutes per piece when each period of `l` holds at most its minutes, `used` elsewhere in it included. */
 	const held = (l: LimitResult, minutes: Int32Array, into: (piece: number, n: number) => void) => {
-		let period = -1;
+		/** The work booked in each period, and in each part of it that lies in one bucket. */
+		const work = new Map<number, number>();
+		const parts: { period: number; work: number }[] = [];
+		const partOf = new Int32Array(minutes.length).fill(-1);
 		let bucket = -1;
-		let left = 0;
 		for (let i = 0, b = 0; i < minutes.length; i++) {
 			const m = at[i] as number;
 			while ((bounds[b + 1] as number) <= m) b++;
-			let n = minutes[i] as number;
-			if (inside(l, m)) {
-				const p = Math.floor((m - l.interval[0]) / periodOf(l));
-				if (p !== period || b !== bucket) left = l.minutes;
-				period = p;
-				bucket = b;
-				n = Math.min(n, left);
-				left -= n;
-			}
-			into(i, n);
+			if (!inside(l, m)) continue;
+			const period = Math.floor((m - l.interval[0]) / periodOf(l));
+			if (parts.at(-1)?.period !== period || b !== bucket) parts.push({ period, work: 0 });
+			bucket = b;
+			const n = used[i] as number;
+			(parts.at(-1) as { work: number }).work += n;
+			work.set(period, (work.get(period) ?? 0) + n);
+			partOf[i] = parts.length - 1;
 		}
+		const left = parts.map((p) => Math.max(0, l.minutes - ((work.get(p.period) ?? 0) - p.work)));
+		minutes.forEach((most, i) => {
+			const p = partOf[i] as number;
+			const n = p < 0 ? most : Math.min(most, left[p] as number);
+			if (p >= 0) left[p] = (left[p] as number) - n;
+			into(i, n);
+		});
 	};
 	for (const l of daily) held(l, open, (i, n) => (open[i] = n));
 
