@@ -46,7 +46,7 @@ import { withAttrs } from './task-add-attrs';
 import { addedLines } from './task-add-custom';
 import { checkMovedText } from './task-order';
 import { destination, insertBlock, siblingsAt, type Destination } from './task-place';
-import { checkAncestry, deleteFixes, idMap, moveRewrites } from './task-refs';
+import { baselineIds, checkAncestry, deleteFixes, idMap, moveRewrites } from './task-refs';
 import { movedText } from './task-text';
 import { checkEdited, checkNewParent } from './task-semantics';
 import { afterEdit, verifyTree } from './task-verify';
@@ -310,8 +310,10 @@ function planMove(ctx: EditContext, intent: IntentOf<'moveTask'>): IntentPlan {
 			'unfixable-reference',
 			at,
 		) ??
-		checkEdited(ctx, edited, { moved: ids, touched: sym.parent ? [sym.parent] : [], map, at }) ??
-		ops
+		checkEdited(ctx, edited, { moved: ids, touched: sym.parent ? [sym.parent] : [], map, at }) ?? [
+			...ops,
+			...(next === sym.id ? [] : baselineIds(ctx, map)),
+		]
 	);
 }
 

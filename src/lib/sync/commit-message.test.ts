@@ -113,9 +113,33 @@ describe('summarize (6.5)', () => {
 		expect(s.booked.get('ana')).toBe(960);
 		expect(s.names.get('ana')).toBe('Ana');
 	});
+	it('reads the names of the baselines beside the plan', () => {
+		const file = '# baseline b1 "Approved" 2026-03-02T14:30Z\n# end\n';
+		const ws = createWorkspace({
+			entry: 'plan.tjp',
+			files: { 'plan.tjp': '', 'plan.baselines.tji': file },
+		});
+		const s = summarize(result(1, {}), index, ws.snapshot().files);
+		expect(s.versions?.get('baseline:b1')).toBe('Approved');
+	});
 });
 
 describe('commitMessage (6.5)', () => {
+	it('names baselines and scenarios first', () => {
+		const at = (versions: [string, string][]) => summary({}, { versions: new Map(versions) });
+		const before = at([
+			['baseline:b1', 'First'],
+			['scenario:late', 'Late'],
+		]);
+		const after = at([
+			['baseline:b1', 'Approved'],
+			['baseline:b2', 'Second'],
+		]);
+		expect(commitMessage(before, after, ['plan.baselines.tji']).subject).toBe(
+			"Rename 'First' to 'Approved'; set baseline 'Second'; delete scenario 'Late'",
+		);
+		expect(commitMessage(summary({}), after, ['a.tji']).subject).toBe('Edit a.tji');
+	});
 	it('says what moved, by how much, with the dates and the finish in the body', () => {
 		const before = summary({
 			build: { name: 'Build', start: 0, end: 2 * DAY },

@@ -11,13 +11,16 @@
  * - **The subject** names what changed in the schedule, in a short human sentence: tasks added
  *   and removed (the outermost one of a subtree), tasks moved (a leaf task's start, else its end,
  *   compared as instants since the start may move), people added to or removed from a task, tasks
- *   renamed, progress, sizes and the other settings, and people added, removed or changed.
+ *   renamed, progress, sizes and the other settings, and people added, removed or changed. Baselines and
+ *   scenarios come before all of these.
  *   The first three clauses, then "and N more changes": "Move 'Build' 2 days later; add Ana to
  *   'Test'". With nothing to name, or no `before`, it names the files ("Edit plan.tjp").
  * - **The body** lists every clause with its dates, the finish before and after (only with a
  *   `before` that has one), the people whose booked time changed, and the files.
  */
 import type { Minutes, ScheduleResult } from '../../engine/protocol';
+import { parseBaselines } from '../baselines/file';
+import { isBaselinesPath } from '../baselines/path';
 import { finishMinutes, finishScenario } from '../schedule/finish';
 import { syncStrings } from '../strings-sync';
 import type { SymbolIndex } from '../tjp/index';
@@ -58,6 +61,12 @@ export const summarize: SummarizeFn = (
 	}
 	const names = new Map<string, string>();
 	for (const p of r.resources) names.set(p.id, p.name);
+	const versions = new Map<string, string>();
+	for (const s of index.scenarios) versions.set(`scenario:${s.id}`, s.name ?? s.id);
+	for (const [path, f] of files) {
+		if (!isBaselinesPath(path)) continue;
+		for (const b of parseBaselines(f.text.toString())) versions.set(`baseline:${b.id}`, b.name);
+	}
 	return {
 		finish: finishMinutes(r, scenario),
 		start: r.project?.start ?? '',
@@ -66,6 +75,7 @@ export const summarize: SummarizeFn = (
 		booked,
 		names,
 		people: written.people,
+		versions,
 	};
 };
 
@@ -123,8 +133,27 @@ function underOne(tasks: ScheduleSummary['tasks'], id: string, set: ReadonlySet<
 	return false;
 }
 
-function clausesOf(before: ScheduleSummary, after: ScheduleSummary): Clause[] {
+/** The baselines and scenarios set, deleted and renamed. */
+function versionClauses(
+	before: ScheduleSummary['versions'],
+	after: ScheduleSummary['versions'],
+): Clause[] {
 	const out: Clause[] = [];
+	if (!before || !after) return out;
+	const say = (text: string): unknown => out.push({ text, detail: null });
+	const baseline = (key: string): boolean => key.startsWith('baseline:');
+	for (const [key, name] of after) {
+		const was = before.get(key);
+		if (was === undefined) say(baseline(key) ? M.setBaseline(name) : M.addScenario(name));
+		else if (was !== name) say(M.rename(was, name));
+	}
+	for (const [key, name] of before)
+		if (!after.has(key)) say(baseline(key) ? M.deleteBaseline(name) : M.deleteScenario(name));
+	return out;
+}
+
+function clausesOf(before: ScheduleSummary, after: ScheduleSummary): Clause[] {
+	const out: Clause[] = versionClauses(before.versions, after.versions);
 	const added = new Set([...after.tasks.keys()].filter((id) => !before.tasks.has(id)));
 	const removed = new Set([...before.tasks.keys()].filter((id) => !after.tasks.has(id)));
 	for (const id of added) {

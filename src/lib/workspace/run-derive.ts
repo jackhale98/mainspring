@@ -26,7 +26,12 @@
  * is not tried again for the same input (version and hint base), so a broken derive cannot spin.
  * A result is shown even when its diagnostics could not be derived.
  */
-import type { Revision, ScheduleResult, WorkspacePath } from '../../engine/protocol';
+import type {
+	Revision,
+	ScheduleRequest,
+	ScheduleResult,
+	WorkspacePath,
+} from '../../engine/protocol';
 import { report } from '../report';
 import { engineDiagnostics, type TjpDiagnostic } from '../tjp/diagnostics';
 import type { TjpFile } from '../tjp/document';
@@ -52,6 +57,8 @@ import type { Workspace, WorkspaceSnapshot } from './workspace';
 
 /** A run as it was sent. */
 export interface Sent {
+	/** What was asked. */
+	readonly request: ScheduleRequest;
 	readonly revision: Revision;
 	readonly snapshot: WorkspaceSnapshot;
 	/** `Timers.now()` when it was sent. */

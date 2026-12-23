@@ -139,6 +139,8 @@ class Runner implements ScheduleRunner {
 	readonly #capSlot: Slot = { armed: false, handle: null };
 	#capPassed = false;
 	readonly #open = new Map<Revision, Sent>();
+	/** The last answer, with what was asked. */
+	#answered: { readonly request: ScheduleRequest; readonly result: ScheduleResult } | null = null;
 	/** Newest revision whose result arrived. */
 	#received: Revision = 0;
 	#latest: RunRecord | null = null;
@@ -276,7 +278,7 @@ class Runner implements ScheduleRunner {
 				// once, as for a keystroke (every state describes the text as it is); the index and
 				// checks follow in idle tasks.
 				const start = this.#timers.now();
-				this.#runNow();
+				this.#runNow(undefined, true);
 				measureTask(start, this.#timers.now(), ['post']);
 				this.#derive.typed();
 				this.#typingStopped();
@@ -367,15 +369,22 @@ class Runner implements ScheduleRunner {
 		slot.armed = false;
 	}
 
-	/** `first`: the start run's answer from elsewhere (run-types.ts `ScheduleRunnerOptions.first`). */
-	#runNow(first?: ScheduleRunnerOptions['first']): void {
+	/**
+	 * `first`: the start run's answer from elsewhere (run-types.ts `ScheduleRunnerOptions.first`). `repeat`: the
+	 * last answer will do for its own text; who asks for a run (`changed`) gets one, as the clock went on.
+	 */
+	#runNow(first?: ScheduleRunnerOptions['first'], repeat = false): void {
 		this.#clear(this.#debounceSlot, this.#timers.clearTimeout);
 		const snapshot = this.#ws.snapshot();
 		for (const s of this.#open.values()) if (s.snapshot.version === snapshot.version) return;
 		const revision = nextRevision(this.#client);
 		const request = scheduleRequestOf(this.#ws, revision);
-		const sent = this.#sent(revision, snapshot);
-		if (!first) return this.#send(sent, request);
+		const sent = this.#sent(request, snapshot);
+		// A change that left the text of the last answer (only a baseline changed): the same answer.
+		const last = this.#answered;
+		if (repeat && last && sameRequest(last.request, request))
+			first = () => Promise.resolve(last.result);
+		if (!first) return this.#send(sent);
 		// Open while it waits, as if sent: `pending`, and nothing else is sent at this version.
 		this.#open.set(revision, sent);
 		void ask(first, request, this.#timers, () => this.#client.ready()).then((result) => {
@@ -393,17 +402,23 @@ class Runner implements ScheduleRunner {
 				this.#settled(sent, { status: 'superseded', revision, by });
 			} else {
 				// Its round trip starts now.
-				this.#send(this.#sent(revision, snapshot), request);
+				this.#send(this.#sent(request, snapshot));
 			}
 		});
 	}
 
-	#sent(revision: Revision, snapshot: WorkspaceSnapshot): Sent {
-		return { revision, snapshot, at: this.#timers.now(), wall: Date.now() };
+	#sent(request: ScheduleRequest, snapshot: WorkspaceSnapshot): Sent {
+		return {
+			revision: request.revision,
+			request,
+			snapshot,
+			at: this.#timers.now(),
+			wall: Date.now(),
+		};
 	}
 
-	#send(sent: Sent, request: ScheduleRequest): void {
-		const revision = sent.revision;
+	#send(sent: Sent): void {
+		const { revision, request } = sent;
 		this.#open.set(revision, sent);
 		this.#client.schedule(request).then(
 			(outcome) => this.#settled(sent, outcome),
@@ -424,6 +439,7 @@ class Runner implements ScheduleRunner {
 			if (sent.revision <= this.#received) return;
 			if (outcome.status === 'done') {
 				this.#received = sent.revision;
+				this.#answered = { request: sent.request, result: outcome.result };
 				this.#derive.accept({
 					sent,
 					result: outcome.result,
@@ -597,6 +613,12 @@ function ask(
 			end(null);
 		}
 	});
+}
+
+/** Two requests with the same text; their revisions differ. */
+function sameRequest(a: ScheduleRequest, b: ScheduleRequest): boolean {
+	const [x, y] = [Object.keys(a.files), Object.keys(b.files)];
+	return a.entry === b.entry && x.length === y.length && x.every((p) => a.files[p] === b.files[p]);
 }
 
 /** Two states that show the same: every field identical. */

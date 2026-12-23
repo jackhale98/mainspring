@@ -427,6 +427,8 @@ export interface ScheduleSummary {
 	readonly names: ReadonlyMap<ResourceId, string>;
 	/** Each person's settings as written; absent in a summary stored before 2026-12-22. */
 	readonly people?: ReadonlyMap<ResourceId, Readonly<Record<string, string>>>;
+	/** The names of the plan's baselines and scenarios, by `baseline:<id>` and `scenario:<id>`; may be absent too. */
+	readonly versions?: ReadonlyMap<string, string>;
 }
 
 /**

@@ -39,8 +39,8 @@ describe('an edit while Actual is on screen', () => {
 	});
 	it('says which scenario it changes, or that it changes every one', () => {
 		expect(label(set('effort'))).toBe('Edit (Actual)');
-		expect(label(LINK)).toBe('Edit (also in baseline)');
-		expect(label(set('scheduling'))).toBe('Edit (also in baseline)');
+		expect(label(LINK)).toBe('Edit (all scenarios)');
+		expect(label(set('scheduling'))).toBe('Edit (all scenarios)');
 		expect(label(set('note'))).toBe('Edit');
 		const work = { task: 'a', resource: 'r', start: '2026-01-05', end: '+1d' };
 		expect(label({ type: 'addBooking', ...work, scenario: 'actual' })).toBe('Edit (Actual)');
@@ -48,7 +48,7 @@ describe('an edit while Actual is on screen', () => {
 	});
 	it('says so of recorded work too, which the baseline has where the plan tracks it there', () => {
 		const work = { task: 'a', resource: 'r', start: '2026-01-05', end: '+1d' };
-		expect(label({ type: 'addBooking', ...work, scenario: null })).toBe('Edit (also in baseline)');
+		expect(label({ type: 'addBooking', ...work, scenario: null })).toBe('Edit (all scenarios)');
 		expect(label({ type: 'addBooking', ...work, scenario: 'late' })).toBe('Edit');
 		const gone = (n: number): string => {
 			const { file, from, to } = index.bookings[n]?.statement ?? { file: '', from: 0, to: 0 };
@@ -56,8 +56,8 @@ describe('an edit while Actual is on screen', () => {
 			return label({ type: 'removeBooking', task: 'a', booking, basedOn: index.version });
 		};
 		expect([0, 1, 2].map(gone)).toEqual([
-			'Edit (also in baseline)',
-			'Edit (also in baseline)',
+			'Edit (all scenarios)',
+			'Edit (all scenarios)',
 			'Edit (Actual)',
 		]);
 	});

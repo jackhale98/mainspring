@@ -116,6 +116,9 @@ describe('the families', () => {
 			'addScenario',
 			'renameScenario',
 			'deleteScenario',
+			'setBaseline',
+			'renameBaseline',
+			'deleteBaseline',
 			'format',
 		];
 		const known = new Set<string>([...ENFORCED, ...PENDING.map((p) => p.type)]);

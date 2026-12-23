@@ -8,7 +8,7 @@ import { Deriver, type Arrival, type StepOutcome } from './run-derive';
 import { message, result, task } from './testing/fake-engine-client';
 import { FILES } from './testing/history-fixture';
 import { applyEdit, PLAN, TASKS, typeInto } from './testing/runner-fixture';
-import { createWorkspace, type Workspace } from './workspace';
+import { createWorkspace, scheduleRequestOf, type Workspace } from './workspace';
 
 let clock = 0;
 const now = () => clock;
@@ -25,7 +25,7 @@ function setup(files: Record<string, string> = { 'plan.tjp': PLAN }): {
 function arrival(ws: Workspace, over: Parameters<typeof result>[1] = {}, revision = 1): Arrival {
 	const snapshot = ws.snapshot();
 	return {
-		sent: { revision, snapshot, at: 0, wall: 0 },
+		sent: { revision, request: scheduleRequestOf(ws, revision), snapshot, at: 0, wall: 0 },
 		started: 0,
 		result: result(revision, over),
 		latest: true,

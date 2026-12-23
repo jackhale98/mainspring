@@ -26,6 +26,7 @@
  * `renameScenario` and `deleteScenario` (ADR-0026).
  */
 import type { ChangeSet } from '@codemirror/state';
+import type { BaselineTask } from '../../baselines/file';
 import type { WorkspaceEdit, WorkspaceSnapshot } from '../../workspace/workspace';
 import type { WorkspacePath } from '../../workspace/paths';
 import type {
@@ -111,6 +112,10 @@ export type EditIntent =
 	| { type: 'renameScenario'; id: string; name: string }
 	/** Removes a scenario with every value written for it. Not the top one (scenarios-manage.ts). */
 	| { type: 'deleteScenario'; id: string }
+	/** ADR-0026: the baselines beside the plan. `at` is when it is set, in epoch minutes. */
+	| { type: 'setBaseline'; name: string; at: number; tasks: readonly BaselineTask[] }
+	| { type: 'renameBaseline'; id: string; name: string }
+	| { type: 'deleteBaseline'; id: string }
 	/**
 	 * `id`: also set the task's local id, in the same edit (polish item 15; task-rename-id.ts says
 	 * when that is allowed and `followingId` gives the id that follows the name).

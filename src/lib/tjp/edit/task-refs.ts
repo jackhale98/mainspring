@@ -25,10 +25,11 @@
  * that would be left empty goes whole) and refuses the unfixable ones (refs.ts
  * `unfixableReferences`, with the removed blocks ignored).
  */
+import { baselinesPath, movedIds } from '../../baselines/path';
 import type { DependencySite, ReferenceSite, SourceRange, SymbolIndex } from '../index';
 import { parseTaskRef } from '../values';
 import { checkReferences, dependenciesNaming, rewrittenRef } from './refs';
-import { refused, type Refused, type Span } from './types';
+import { refused, type EditContext, type EditOp, type Refused, type Span } from './types';
 
 export interface Rewrite {
 	readonly at: SourceRange;
@@ -48,6 +49,18 @@ const key = (r: SourceRange): string => `${r.file}\0${r.from}\0${r.to}`;
 /** The id map of a move: the subtree of `old` below `next`. */
 export function idMap(old: string, next: string): (id: string) => string {
 	return (id) => (id === old || id.startsWith(`${old}.`) ? next + id.slice(old.length) : id);
+}
+
+/** The ids in the plan's baselines follow a move, in the same edit (ADR-0026 #4). */
+export function baselineIds(ctx: EditContext, map: (id: string) => string): readonly EditOp[] {
+	const path = baselinesPath(ctx.ws.entry);
+	const f = ctx.ws.files.get(path);
+	if (!f) return [];
+	return movedIds(f.text.sliceString(0), map).map((x) => ({
+		file: path,
+		...x,
+		element: { from: x.from, to: x.to },
+	}));
 }
 
 /** The new written path of a supplement reference, or null when none names the new target. */

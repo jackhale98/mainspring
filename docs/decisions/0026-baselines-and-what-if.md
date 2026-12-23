@@ -15,8 +15,8 @@ and agreed to this design ("Do it"). Replaces ADR-0023 #6 (the baseline is the p
 
 ## Decision
 
-1. **A baseline is a snapshot with a name.** It holds the start, end and effort of every task and group, as scheduled in the scenario on
-   screen when it is set, with the day it was set. Nothing done to the plan later changes it. A plan can have any number.
+1. **A baseline is a snapshot with a name.** It holds the start and end of every task and group, as scheduled in the scenario on screen
+   when it is set, with the day it was set. Not the effort: the engine's result does not have it. Nothing done to the plan later changes it. A plan can have any number.
 2. **They are kept in a file beside the plan,** `plan.baselines.tji` for `plan.tjp`. It has comment lines only, and the plan does not
    include it, so TaskJuggler never reads it. It is a `.tji` so that it is saved, committed, merged, exported and undone as the
    rest of the plan is. The app does not call it "Not included", and does not send it to the scheduler.
@@ -26,13 +26,14 @@ and agreed to this design ("Do it"). Replaces ADR-0023 #6 (the baseline is the p
    ```
    # Baselines of plan.tjp, kept by Mainspring. TaskJuggler does not read this file.
    #
-   # baseline b1 "Approved in March" 2026-03-02T14:30Z
-   # task design 2026-03-02T09:00Z 2026-03-20T17:00Z -
-   # task design.research 2026-03-02T09:00Z 2026-03-06T17:00Z 2400
+   # baseline bhl606 "Approved in March" 2026-03-02T14:30Z
+   # task design 2026-03-02T09:00Z 2026-03-20T17:00Z "Design"
+   # task design.research 2026-03-02T09:00Z 2026-03-06T17:00Z "Research"
    # end
    ```
 
-   The last value is the effort in working minutes, or `-`. A line the app cannot read is left as it is and ignored; what follows the known
+   The id is made from the time, so that two people's baselines stay two after a merge. The name says what a
+   task was once it is deleted. A task without dates has `-` for each. A line the app cannot read is left as it is and ignored; what follows the known
    values on a line is ignored, so later versions can add some.
 4. **A task is known by its full id.** When the app moves a task or changes its id, the same edit changes the id in the baselines. After a
    change by hand in the text, the task is "not in the baseline". A task added later is too; one deleted since is listed as removed.

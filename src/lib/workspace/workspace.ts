@@ -58,6 +58,7 @@ import {
 	type TjpFile,
 	type TopContext,
 } from '../tjp/document';
+import { withoutBaselines } from '../baselines/path';
 import { buildIncludeGraph, type IncludeGraph } from './includes';
 import {
 	assertWorkspacePath,
@@ -178,9 +179,13 @@ export function decodeWorkspaceFile(bytes: BufferSource): string {
 	return new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes);
 }
 
-/** The engine request for the workspace as it is now. The runner never sends `options.now`. */
+/**
+ * The engine request for the workspace as it is now, without the plan's baselines (ADR-0026). The runner
+ * never sends `options.now`.
+ */
 export function scheduleRequestOf(ws: Workspace, revision: Revision): ScheduleRequest {
-	return { files: ws.texts(), entry: ws.snapshot().entry, revision };
+	const { entry, includes } = ws.snapshot();
+	return { files: withoutBaselines(ws.texts(), includes.order), entry, revision };
 }
 
 export function createWorkspace(seed: WorkspaceSeed, opts: WorkspaceOptions = {}): Workspace {

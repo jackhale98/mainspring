@@ -250,6 +250,9 @@ export function subjectsOf(i: EditIntent): Subjects {
 				| 'addScenario'
 				| 'renameScenario'
 				| 'deleteScenario'
+				| 'setBaseline'
+				| 'renameBaseline'
+				| 'deleteBaseline'
 				| 'format'
 			>;
 			return [[], []];

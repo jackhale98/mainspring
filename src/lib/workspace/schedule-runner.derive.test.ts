@@ -296,7 +296,7 @@ describe('results in idle tasks', () => {
 				[entry]: ws.state(entry).changes({
 					from: at,
 					to: text.indexOf('\n', at),
-					insert: 'effort 3d',
+					insert: 'effort 4d',
 				}),
 			},
 		});

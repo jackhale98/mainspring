@@ -106,7 +106,7 @@ import type { ScheduleRequest, ScheduleResult, WorkspacePath } from '../../engin
 import { BUILD } from '../app/build';
 import type { RunRecord, ScheduleRunner } from '../workspace/run-types';
 import type { SampleId } from '../workspace/samples';
-import type { Workspace } from '../workspace/workspace';
+import { scheduleRequestOf, type Workspace } from '../workspace/workspace';
 import { OPEN_TIMEOUT_MS, ScheduleDb } from './schedule-cache-db';
 import type { WorkspaceId } from './types';
 
@@ -211,7 +211,7 @@ export interface ScheduleCache {
 	 *   flight: at most one write is in flight, and one per plan waits (review, 2026-12-17).
 	 *   `pagehide` forces nothing: a missed write costs one run at the next open.
 	 * - **The write:** in its own task, it checks the version again, takes the key from
-	 *   `ws.texts()` and `ws.snapshot().entry`, decides `clock` (`isClockBound`) with `ranFrom` and
+	 *   `ws.texts()` without the baselines and `ws.snapshot().entry`, decides `clock` (`isClockBound`) with `ranFrom` and
 	 *   `seenAt` (contract notes), and puts `{ v, text, build, host, ranFrom, clock, result }`.
 	 * - **Limits:** before each write, the quota estimate: above 80% used, nothing is written and
 	 *   every entry is deleted; a `QuotaExceededError` does the same, with no retry. Past
@@ -361,15 +361,15 @@ export const createScheduleCache: CreateScheduleCacheFn = (o = {}) => {
 	) {
 		const snap = ws.snapshot();
 		if (runner.state.pending || snap.version !== r.workspaceVersion) return;
-		const files = ws.texts();
+		const request = scheduleRequestOf(ws, 0);
 		const ranFrom = ranFromOf(r, seenAt);
 		const e: CachedSchedule = {
 			v: 1,
-			text: await textKey({ files, entry: snap.entry }),
+			text: await textKey(request),
 			build: id.build,
 			host: id.host,
 			ranFrom,
-			clock: isClockBound(r.result, files, ranFrom, seenAt),
+			clock: isClockBound(r.result, request.files, ranFrom, seenAt),
 			result: r.result,
 		};
 		const q = await estimate?.().catch(() => null);

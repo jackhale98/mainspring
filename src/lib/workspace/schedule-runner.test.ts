@@ -82,6 +82,29 @@ describe('runs', () => {
 		expect(client.requests).toHaveLength(2);
 	});
 
+	it('answers the text of the last answer itself: a baseline set', async () => {
+		ws.addFile('plan.baselines.tji', '');
+		start();
+		expect(client.lastRequest.files).toEqual({ 'plan.tjp': PLAN });
+		client.done(1, { tasks: TASKS });
+		await shown();
+		const { result: before } = runner.state.lastGood ?? {};
+		const path = 'plan.baselines.tji';
+		ws.apply({
+			id: 'e1',
+			intent: { type: 'setBaseline' },
+			base: { [path]: ws.snapshot().files.get(path)?.version ?? 0 },
+			changes: { [path]: ws.state(path).changes({ from: 0, insert: '# x\n' }) },
+		});
+		await shown();
+		expect(client.requests).toHaveLength(1);
+		expect(runner.state).toMatchObject({ status: 'ok', pending: false, version: 2 });
+		expect(runner.state.lastGood?.result).toEqual({ ...before, revision: expect.any(Number) });
+		type('# a\n');
+		vi.advanceTimersByTime(300);
+		expect(client.requests).toHaveLength(2);
+	});
+
 	it('honours debounceMs and sends a version only once while it is open', () => {
 		start({ debounceMs: 50 });
 		runner.changed('now');

@@ -250,10 +250,27 @@ type AttrIntent =
 
 /** Edits while a scenario below the plan's top one is on screen (gantt/intents-scenario.ts). */
 export const scenarioEditStrings = {
-	set: 'Set baseline',
 	one: (label: string, name: string) => `${label} (${name})`,
-	every: (label: string) => `${label} (also in baseline)`,
-	fromAbove: 'This value comes from the baseline. Switch to the baseline to change it.',
+	every: (label: string) => `${label} (all scenarios)`,
+	fromAbove: 'Inherited from another scenario. Switch to that scenario to change it.',
+} as const;
+
+/** The button with the scenario on screen; its card has strings-scenarios.ts. */
+export const chipStrings = {
+	chip: 'Scenario:',
+	title: 'Scenario',
+	/** What the schedule on screen is compared with. */
+	compare: 'Compare with',
+	versus: (name: string) => `vs ${name}`,
+	compareShort: 'Compare',
+} as const;
+
+/** How far a date moved (schedule/shift.ts). */
+export const shiftStrings = {
+	/** "+3 days", "−2 hours". */
+	shift: (n: number, unit: 'day' | 'hour', later: boolean) =>
+		`${later ? '+' : '−'}${n} ${unit}${n === 1 ? '' : 's'}`,
+	soon: (later: boolean) => `${later ? '+' : '−'}<1 hour`,
 } as const;
 
 /**
@@ -345,6 +362,9 @@ export const historyStrings = {
 		addScenario: 'add scenario',
 		renameScenario: 'rename scenario',
 		deleteScenario: 'delete scenario',
+		setBaseline: 'set baseline',
+		renameBaseline: 'rename baseline',
+		deleteBaseline: 'delete baseline',
 		format: 'format',
 	} satisfies Record<Exclude<IntentType, AttrIntent>, string>,
 } as const;
@@ -561,7 +581,7 @@ export const gestureStrings = {
 		later: 'Later by a working day',
 		earlier: 'Earlier by a working day',
 		link: 'Link from this task',
-		baseline: 'Baseline',
+		baseline: 'Baselines',
 		shortcuts: 'Keyboard shortcuts',
 		/** The export entries of the menu (phase-4.md 18.20); what they say when done is strings-export.ts. */
 		exportPng: 'Copy Gantt as image',
@@ -1065,9 +1085,9 @@ export const strings = {
 		milestoneOn: (name: string, at: string) => `${name}: milestone on ${at}`,
 		/** The task's line with the people on it, e.g. "Code: 3 Mar to 9 Mar 2026. Ana, Ben". */
 		withPeople: (line: string, people: string) => `${line}. ${people}`,
-		/** The baseline's dates of the task, e.g. "Baseline: Mar 3 to Mar 6". */
-		inBaseline: (from: string, to: string | null) =>
-			to === null ? `Baseline: ${from}` : `Baseline: ${from} to ${to}`,
+		/** Its dates in what the schedule is compared with, e.g. "Approved in March: Mar 3 to Mar 6 (+3 days)". */
+		compared: (name: string, from: string, to: string | null, by: string | null) =>
+			`${name}: ${from}${to === null ? '' : ` to ${to}`}${by === null ? '' : ` (${by})`}`,
 		/** The task's line with its estimate note, e.g. "Code: 3 Mar to 9 Mar 2026. On the critical path (estimate)". */
 		withNote: (line: string, note: string) => `${line}. ${note}`,
 		unscheduledRow: (name: string) => `${name}: not scheduled yet`,

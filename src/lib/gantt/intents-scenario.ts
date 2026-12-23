@@ -43,6 +43,9 @@ const QUIET: ReadonlySet<EditIntent['type']> = new Set([
 	'addScenario',
 	'renameScenario',
 	'deleteScenario',
+	'setBaseline',
+	'renameBaseline',
+	'deleteBaseline',
 	'format',
 ]);
 
@@ -68,7 +71,7 @@ function workIn(i: EditIntent, index: SymbolIndex): string | null | undefined {
 }
 
 /**
- * The label of what `inScenario` gave: which scenario it changes, or that it changes the baseline too.
+ * The label of what `inScenario` gave: which scenario it changes, or that it changes every one.
  * `index`: of the text the intent is for.
  */
 export function scenarioLabel(

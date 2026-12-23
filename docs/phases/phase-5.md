@@ -125,7 +125,7 @@ Done when:
 
 Added on 2026-12-23 at the user's request, before release 6's controls.
 
-- Any number of baselines, each with a name. A baseline is a snapshot of every task's dates and effort, kept beside the plan in
+- Any number of baselines, each with a name. A baseline is a snapshot of every task's dates, kept beside the plan in
   `plan.baselines.tji`. Nothing done later moves it, and it costs no scheduling time.
 - Scenarios for what-if: new, with a name, below the one on screen; rename; delete.
 - "Compare with" a baseline or another scenario: thin bars under the tasks, the days each task moved beside its bar, and the Variance.

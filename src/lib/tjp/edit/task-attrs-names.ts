@@ -23,7 +23,7 @@ import { checkSafeText, checkTextOnly } from './refuse';
 import { fileOf, taskOf } from './task-attrs-checks';
 import { readBefore } from './task-attrs-value';
 import { planIdChange } from './task-rename-id';
-import { idMap } from './task-refs';
+import { baselineIds, idMap } from './task-refs';
 import { afterEdit, verifyTree } from './task-verify';
 import {
 	isRefused,
@@ -65,8 +65,9 @@ export function planRenameTask(ctx: EditContext, intent: IntentOf<'renameTask'>)
 	const next = sym.parent === null ? intent.id : `${sym.parent}.${intent.id}`;
 	const map = idMap(sym.id, next);
 	return (
-		verifyTree(ctx, afterEdit(ctx, ops, map), { map }, 'unfixable-reference', [sym.decl.header]) ??
-		ops
+		verifyTree(ctx, afterEdit(ctx, ops, map), { map }, 'unfixable-reference', [
+			sym.decl.header,
+		]) ?? [...ops, ...baselineIds(ctx, map)]
 	);
 }
 
