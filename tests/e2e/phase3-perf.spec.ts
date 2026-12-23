@@ -32,7 +32,8 @@ const count = (page: Page, sel: string): Promise<number> =>
 
 /**
  * About twice what each view mounted when measured (2026-11-23, fedora-res, desktop and Pixel 7:
- * lanes 170 and 239, table 495, calendar 112 and 120).
+ * lanes 170 and 239, table 495, calendar 112 and 120). A desktop's lanes are the rows of the table
+ * (ADR-0025), so they have the table's room there: 716 with both on 2026-12-23.
  */
 const MAX_NODES: Record<string, number> = { lanes: 500, calendar: 300, team: 1000 };
 
@@ -40,7 +41,8 @@ function checkDom(view: string, info: TestInfo, n: number): void {
 	record(`dom-${view}-${info.project.name}`, { nodes: n });
 	console.log('DOM nodes', view, info.project.name, n);
 	expect(n, `${view} mounted ${n} elements`).toBeGreaterThan(20);
-	expect(n, `${view} mounted ${n} elements`).toBeLessThanOrEqual(MAX_NODES[view] ?? 0);
+	const most = MAX_NODES[view === 'lanes' && !isTouch(info) ? 'team' : view] ?? 0;
+	expect(n, `${view} mounted ${n} elements`).toBeLessThanOrEqual(most);
 }
 
 test('the DOM of the Calendar is counted', async ({ page }, info) => {

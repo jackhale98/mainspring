@@ -89,7 +89,8 @@ export const ICONS = {
 		'M8 10v4',
 		'M16 18v4',
 	],
-	grip: ['M9 5h.01', 'M9 12h.01', 'M9 19h.01', 'M15 5h.01', 'M15 12h.01', 'M15 19h.01'],
+	/** One path: every row of a table has it. */
+	grip: ['M9 5h.01M9 12h.01M9 19h.01M15 5h.01M15 12h.01M15 19h.01'],
 	users: [
 		'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2',
 		circle(9, 7, 4),
