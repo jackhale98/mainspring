@@ -203,6 +203,11 @@ test.describe('every fix kind makes an exact patch that Undo takes back', () => 
 		await fix(h1, 'pick').click();
 		const picker = page.getByTestId('depends-picker');
 		await expect(picker).toBeVisible();
+		// Long names and ids take their room: no row lies over the next one.
+		const rows = await picker
+			.getByRole('option')
+			.evaluateAll((all) => all.slice(0, 20).map((el) => el.scrollHeight - el.clientHeight));
+		expect(rows.filter((over) => over > 1)).toEqual([]);
 		await picker
 			.locator('[role="option"][data-task="f20.PlanningPhase.start_features_cal"]')
 			.click();

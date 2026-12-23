@@ -214,6 +214,7 @@
 	}
 	.radios {
 		display: grid;
+		grid-auto-rows: max-content;
 		max-block-size: 8.5rem;
 		overflow-y: auto;
 	}

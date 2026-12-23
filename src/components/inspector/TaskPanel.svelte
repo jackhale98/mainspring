@@ -189,6 +189,7 @@
 		grid-template-columns: var(--beside) minmax(0, 1fr);
 		align-items: start;
 		column-gap: var(--space-3);
+		--picker-pull: calc(-1 * (var(--beside) + var(--space-3)));
 	}
 	h3,
 	h4 {

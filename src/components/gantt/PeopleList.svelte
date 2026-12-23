@@ -236,6 +236,7 @@
 	}
 	[role='listbox'] {
 		display: grid;
+		grid-auto-rows: max-content;
 		max-block-size: var(--people-list-max, min(16rem, 50vh));
 		margin: 0;
 		padding: 0;

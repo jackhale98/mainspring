@@ -244,6 +244,8 @@
 	.picker {
 		display: grid;
 		gap: var(--space-2);
+		/* The names of tasks need the panel's width, also when the Add button stands in its second column. */
+		margin-inline-start: var(--picker-pull, 0px);
 		padding: var(--space-2);
 		border: 1px solid var(--color-border-strong);
 		border-radius: var(--radius-md);
@@ -267,6 +269,8 @@
 	}
 	[role='listbox'] {
 		display: grid;
+		/* As tall as their text: with a least height of their own, rows shrink to it in a list that is full. */
+		grid-auto-rows: max-content;
 		gap: var(--space-1);
 		max-block-size: min(16rem, 40vh);
 		margin: 0;

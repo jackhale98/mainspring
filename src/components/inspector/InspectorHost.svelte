@@ -327,10 +327,11 @@
 		background: var(--color-surface);
 		box-shadow: var(--shadow-panel);
 	}
-	/* Over the view's right edge: the editor keeps its width. */
+	/* Over the view's right edge: the editor keeps its width. Only Split has too little room to dock it, and
+	   there it stays under the Gantt's toolbar (49px), whose picture controls end on the right. */
 	.panel.drawer {
 		position: absolute;
-		inset-block: 0;
+		inset-block: 53px 0;
 		inset-inline-end: 0;
 		z-index: 10;
 		box-shadow: var(--shadow-dock);
