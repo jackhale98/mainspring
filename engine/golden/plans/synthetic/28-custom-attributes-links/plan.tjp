@@ -1,0 +1,131 @@
+# Feature: custom attributes from extend (text, number, date, richtext, reference) on tasks and resources, with values; a placeholder flag on a resource and one inherited from its group; an allocation with alternative, select order, persistent and mandatory; a start-to-start (depends with onstart) and a finish-to-finish link (precedes with onend), with gaps, and a finish-to-start that says onend; a resource limit from the group kept beside an own one
+# Binding: the group crew is flagged placeholder before its members, so june and kai inherit it; lee has his own flag. june's own weeklymax 20h sits beside crew's dailymax 6h. design to api is start-to-start with a 2-day gap; design has a priority so that ivy starts it first, else api could not start 2 days after it; draft to proof is finish-to-finish with a 1-day gap, so draft is planned backwards from the end of proof; api to ui is finish-to-start with a 1-day gap. review_a allocates ivy, then the crew in order.
+# SPDX-License-Identifier: GPL-2.0-or-later
+project custom28 "Custom attributes and links" 2026-01-05 - 2026-03-27 {
+  now 2026-02-02-09:00
+  extend task {
+    text Owner "Owner"
+    number Points "Story points"
+    date Due "Due date"
+    richtext Notes "Notes"
+    reference Spec "Specification"
+  }
+  extend resource {
+    text Phone "Phone"
+    number Rate "Daily rate"
+    date Badge "Badge expiry"
+    richtext Bio "Biography"
+    reference Profile "Profile"
+  }
+}
+
+flags placeholder
+
+resource ivy "Ivy" {
+  Phone "555-0100"
+  Rate 420
+  Badge 2026-06-30
+  Bio "Lead for *design*"
+  Profile "https://example.org/people/ivy" { label "Profile page" }
+}
+
+resource crew "Crew" {
+  flags placeholder
+  limits { dailymax 6h }
+  resource june "June" {
+    limits { weeklymax 20h }
+  }
+  resource kai "Kai" {
+  }
+}
+
+resource lee "Lee" {
+  flags placeholder
+  Rate 310
+}
+
+task build "Build" {
+  task design "Design" {
+    start 2026-01-05
+    effort 4d
+    priority 700
+    Owner "Ivy"
+    Points 3
+    Due 2026-01-16
+    Notes "Agree *scope* with users"
+    Spec "https://example.org/specs/design" { label "Design spec" }
+    allocate ivy
+  }
+  task api "API" {
+    effort 6d
+    depends !design { onstart gapduration 2d }
+    Owner "June"
+    Points 5
+    allocate june
+  }
+  task ui "UI" {
+    effort 5d
+    depends !api { onend gaplength 1d }
+    Owner "Kai"
+    allocate kai
+  }
+  task qa "QA" {
+    effort 2d
+    depends !ui
+    allocate june
+  }
+}
+
+task review "Review" {
+  task review_a "Review A" {
+    effort 6d
+    Points 2
+    allocate ivy {
+      alternative crew
+      select order
+      persistent
+      mandatory
+    }
+  }
+  task review_b "Review B" {
+    effort 4d
+    depends !review_a
+    allocate lee
+  }
+}
+
+task docs "Docs" {
+  task draft "Draft" {
+    effort 3d
+    Owner "Lee"
+    Due 2026-02-27
+    allocate lee
+    precedes !proof { onend gapduration 1d }
+  }
+  task proof "Proofread" {
+    start 2026-02-09
+    length 8d
+  }
+  task publish "Publish" {
+    milestone
+    depends !draft, !proof
+  }
+}
+
+task release "Release" {
+  depends !build.qa, !review.review_b
+  task sign "Sign-off" {
+    effort 1d
+    allocate ivy
+  }
+  task cut "Cut" {
+    milestone
+    depends !sign
+  }
+  task handover "Handover" {
+    effort 2d
+    depends !cut
+    Notes "Hand the *plan* to the next team"
+    allocate lee
+  }
+}

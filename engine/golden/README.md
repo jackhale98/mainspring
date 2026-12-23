@@ -4,8 +4,8 @@ Plans whose native TaskJuggler outputs the browser engine must reproduce exactly
 (`docs/phases/phase-0.md`, section 6). `manifest.json` lists them; `expected/<id>.json`
 holds each plan's recorded output.
 
-The manifest holds 76 plans: the five upstream examples (read in place from
-`engine/tj/examples/`), the PoC sample, the 27 synthetic plans below, the 9 bridge fixtures
+The manifest holds 77 plans: the five upstream examples (read in place from
+`engine/tj/examples/`), the PoC sample, the 28 synthetic plans below, the 9 bridge fixtures
 (see "Bridge fixtures" further down), the three Gantt plans (see "Gantt fixtures" below),
 `fedora-res` (Fedora 20 plus a generated resource pool, `generators/fedora-res.mjs`; phase-3
 18.1), the 12 workload fixtures in `tests/fixtures/workload/` (kind `workload`) and the 18 health
@@ -126,8 +126,9 @@ ruby -I /ABS/WORKTREE/poc/stubs -I /ABS/WORKTREE/engine/tj/lib /ABS/WORKTREE/eng
 | syn-25-bookings-no-tracking | `plans/synthetic/25-bookings-no-tracking/plan.tjp` | bookings on running tasks without `trackingscenario`: `sloppy` across nights, a weekend and a leave; two people; lines out of order, in the task, in the person and for one scenario | ok (exit 0); a booked task gets no other work before `now`, `plain` (no booking) starts before it |
 | syn-26-bookings-tracking | `plans/synthetic/26-bookings-tracking/plan.tjp` | bookings with a `trackingscenario`, a scenario below it that inherits them and one outside it; two people; tasks without bookings | ok (exit 0); `silent` starts 01-05 in `plan` and 01-14 (`now`) in `actual` and `forecast` |
 | syn-27-limits-allocation-options | `plans/synthetic/27-limits-allocation-options/plan.tjp` | limits with `period`, `start` and `end`, and for some people only; `maximum` and `minimum`; limits from the project, a group and a parent task; limits in one scenario; persistent and mandatory with alternatives; `select random` with one candidate; weekstartssunday; 30-minute slots | ok (exit 0); the limits of ana, dee and eli start on Sunday 01-04, before the frame |
+| syn-28-custom-attributes-links | `plans/synthetic/28-custom-attributes-links/plan.tjp` | `extend task` and `extend resource` with text, number, date, richtext and reference, with values; a placeholder flag on a resource and one inherited from its group; an allocation with `alternative`, `select order`, `persistent` and `mandatory`; a start-to-start (`depends { onstart }`) and a finish-to-finish (`precedes { onend }`) link with gaps, and a finish-to-start that says `onend`; a group's resource limit beside an own one | ok (exit 0), no warnings |
 
-Expected task counts (lines starting with `task`, including included files): 5, 5, 6, 8, 5, 5, 9, 9, 5, 5, 6, 4, 6, 6, 15, 4, 9, 4, 2 (plan 19 fails to parse at the include), 1,225 for plan 20, 14 for plan 21, 1 for plan 22 (never parsed: the header fails), 3 for plan 23, and 23, 6, 5 and 7 for plans 24 to 27.
+Expected task counts (lines starting with `task`, including included files): 5, 5, 6, 8, 5, 5, 9, 9, 5, 5, 6, 4, 6, 6, 15, 4, 9, 4, 2 (plan 19 fails to parse at the include), 1,225 for plan 20, 14 for plan 21, 1 for plan 22 (never parsed: the header fails), 3 for plan 23, and 23, 6, 5, 7 and 16 for plans 24 to 28.
 
 ## Regenerating plan 20
 

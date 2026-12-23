@@ -461,6 +461,26 @@
     ]
   },
   {
+    "id": "syn-28-custom-attributes-links",
+    "kind": "synthetic",
+    "root": "engine/golden/plans/synthetic/28-custom-attributes-links",
+    "entry": "plan.tjp",
+    "now": null,
+    "features": [
+      "extend",
+      "flags",
+      "limits",
+      "allocate",
+      "alternatives",
+      "persistent",
+      "mandatory",
+      "select",
+      "depends",
+      "gaps",
+      "milestones"
+    ]
+  },
+  {
     "id": "bridge-header-only",
     "kind": "bridge",
     "root": "engine/golden/plans/bridge/header-only",

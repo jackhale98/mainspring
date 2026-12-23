@@ -84,15 +84,19 @@ describe.skipIf(!REQUIRED && !fs.existsSync(ENGINE))('addInclude on the engine',
 			const req = included(c.req, `${dirOf(c.req.entry)}parts/mainspring-new.tji`, '', kind);
 			const key = typeof req === 'string' ? req : 'edit';
 			answers.set(key, (answers.get(key) ?? 0) + 1);
-			if (typeof req === 'string') return;
+			if (typeof req === 'string') {
+				// The one plan with a syntax error, where the error is next to the new line.
+				if (c.id !== 'bridge-parse-failure') failures.push(`${c.id} (${kind}): ${req}`);
+				return;
+			}
 			const before = normalized(base(e, c), false);
 			const after = normalized(schedule(e, req), false);
 			if (before !== after) failures.push(`${c.id} (${kind})`);
 		});
 		console.log(`addInclude on the goldens: ${JSON.stringify(Object.fromEntries(answers))}`);
 		expect(failures).toEqual([]);
-		// Every golden entry has its own header, so every plan takes the include.
-		expect(answers.get('edit') ?? 0).toBe(CORPUS.length);
+		// Every golden entry has its own header, so every other plan takes the include.
+		expect(answers.get('edit') ?? 0).toBeGreaterThanOrEqual(CORPUS.length - 1);
 	}, 900_000);
 
 	it('fast-check: any plan, kind and folder still schedules the same', async () => {

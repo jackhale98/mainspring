@@ -267,6 +267,14 @@
       "totalMs": 133.7,
       "processMs": 641.5
     },
+    "syn-28-custom-attributes-links": {
+      "tasks": 16,
+      "parseMs": 159.7,
+      "scheduleMs": 8.4,
+      "serializeMs": 1.6,
+      "totalMs": 170,
+      "processMs": 548.9
+    },
     "bridge-header-only": {
       "tasks": 0,
       "parseMs": 60.6,
