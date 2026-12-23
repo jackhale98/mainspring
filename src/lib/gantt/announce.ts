@@ -6,7 +6,7 @@
  * leaves the plan where it was does not chatter. Display only (ADR-0007).
  */
 import type { ScheduleResult } from '../../engine/protocol';
-import { finishOf, finishScenario, formatFinish, isoAt } from '../schedule/finish';
+import { finishOf, shownScenario, formatFinish, isoAt } from '../schedule/finish';
 import { formatDelta } from '../state/status';
 import { strings } from '../strings';
 
@@ -15,7 +15,7 @@ const MINUTE_MS = 60_000;
 /** The instants a scheduled task starts and ends at, by task id, in the first active scenario. */
 function spans(r: ScheduleResult): Map<string, readonly [number, number]> {
 	const out = new Map<string, readonly [number, number]>();
-	const scenario = finishScenario(r);
+	const scenario = shownScenario(r);
 	if (scenario === null || r.project === null) return out;
 	const origin = Date.parse(r.project.start);
 	for (const t of r.tasks) {

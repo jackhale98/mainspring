@@ -12,7 +12,7 @@
  *   can narrow what books (`limits`, `shifts`), so the context is kept for the index it was made
  *   with, as the heatmap keeps its demand (`workload/heat-state.svelte.ts`).
  * - **Demand once per context** (its first call in a fresh worker is 8 to 21 ms on fedora-res).
- * - **The scenario** is the one the Gantt draws (`finishScenario`), as the driving analysis is.
+ * - **The scenario** is the one the Gantt draws (`shownScenario`), as the driving analysis is.
  *   A result that has no project, no scenario or no analysis has no context: the callers say so.
  * - **Errors** in the checks go to the app's error path (report.ts) and give no report; the count
  *   then stays as it was.
@@ -23,7 +23,7 @@ import { analysisOf } from '../gantt/analysis';
 import { report } from '../report';
 import { demandOf } from '../schedule/demand';
 import type { DemandMarks, ExplainContext } from '../schedule/explain-types';
-import { finishScenario } from '../schedule/finish';
+import { shownScenario } from '../schedule/finish';
 import { workingTimeOf } from '../schedule/working-time';
 import type { SymbolIndex } from '../tjp/index';
 import { availabilityOf } from '../workload/availability';
@@ -50,7 +50,7 @@ export function contextFor(result: ScheduleResult, index: SymbolIndex): ExplainC
 	if (known && known.index === index) return known.ctx;
 	let ctx: ExplainContext | null = null;
 	const project = result.project;
-	const scenario = finishScenario(result);
+	const scenario = shownScenario(result);
 	const analysis = analysisOf(result);
 	if (project && scenario !== null && analysis) {
 		ctx = {

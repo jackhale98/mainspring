@@ -6,7 +6,8 @@
 // schedule-runner.client.test.ts, the real engine in schedule-runner.engine.test.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createScheduleRunner, TYPING_PAUSE_MS, type ScheduleRunner } from './schedule-runner';
-import { FakeEngineClient, flush, message, task } from './testing/fake-engine-client';
+import type { ScheduleResult } from '../../engine/protocol';
+import { FakeEngineClient, flush, message, result, task } from './testing/fake-engine-client';
 import { IdleQueue } from './testing/idle-queue';
 import { applyEdit, PLAN, sliceOf, TASKS, typeInto, type TypeAt } from './testing/runner-fixture';
 import { createWorkspace, type Workspace } from './workspace';
@@ -177,6 +178,67 @@ describe('results', () => {
 			revision: 3,
 			error: { kind: 'timeout', message: 'slow' },
 		});
+	});
+});
+
+describe('the shown scenario (phase-5.md 5.5)', () => {
+	const project = {
+		...result(1).project!,
+		scenarios: [
+			{ id: 'plan', name: 'Plan', parent: null, active: true },
+			{ id: 'actual', name: 'Actual', parent: 'plan', active: true },
+		],
+	};
+	/** `b` ends at `plan` in the plan and at `actual` in the other. */
+	const tasks = (plan: number, actual: number) => {
+		const b = task('b', 6, plan);
+		return [
+			{ ...b, scenarios: { ...b.scenarios, actual: { ...b.scenarios['plan']!, end: actual } } },
+		];
+	};
+	const good = async (n: number, of: Partial<ScheduleResult>): Promise<void> => {
+		client.done(n, { project, ...of });
+		await shown();
+	};
+
+	it('changes the results on show and those to come, and says no "later" for a switch', async () => {
+		start();
+		await good(1, { tasks: tasks(600, 900) });
+		const before = runner.state;
+		runner.show('actual');
+		const s = runner.state;
+		expect(s.finish).toMatchObject({ scenario: 'actual', minutes: 900, delta: null });
+		// Another object, for whatever is kept per result.
+		expect(s.lastGood?.result).not.toBe(before.lastGood?.result);
+		expect(s.latest).toBe(s.lastGood);
+		expect(client.open).toEqual([]);
+		runner.show('actual');
+		expect(runner.state).toBe(s);
+
+		apply('setAttr', 'effort 2d', 'effort 3d');
+		await good(2, { tasks: tasks(700, 1000) });
+		expect(runner.state.finish).toMatchObject({ scenario: 'actual', minutes: 1000, delta: 100 });
+		runner.show(null);
+		expect(runner.state.finish).toMatchObject({ scenario: 'plan', minutes: 700, delta: null });
+		expect(runner.state.lastGood?.result).not.toHaveProperty('shown');
+	});
+
+	it('keeps the choice while the scenario is gone, and over errors', async () => {
+		start();
+		runner.show('actual');
+		await good(1, { tasks: tasks(600, 900) });
+		apply('setAttr', 'effort 2d', 'effort 3d');
+		await good(2, { project: { ...project, scenarios: project.scenarios.slice(0, 1) } });
+		expect(runner.state.finish?.scenario ?? 'plan').toBe('plan');
+		apply('setAttr', 'effort 3d', 'effort 4d');
+		await good(3, { tasks: tasks(600, 950) });
+		expect(runner.state.finish).toMatchObject({ scenario: 'actual', minutes: 950, delta: null });
+		apply('setAttr', 'effort 4d', 'effort x');
+		client.done(4, { ok: false, project, messages: [message('error', 7)] });
+		await shown();
+		expect(runner.state.latest).not.toBe(runner.state.lastGood);
+		runner.show(null);
+		expect(runner.state.finish).toMatchObject({ scenario: 'plan', minutes: 600 });
 	});
 });
 

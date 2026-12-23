@@ -39,7 +39,7 @@ import { visibleRows, type OutlineNode, type OutlineReason } from '../state/outl
 import type { DependencySite, TaskId } from '../tjp/index';
 import type { ZoneOffsets } from '../tjp/values';
 import { expectedBeside } from '../tracking/expected';
-import { finishScenario } from '../schedule/finish';
+import { shownScenario } from '../schedule/finish';
 import type { FilterView } from './filter';
 import { rowInfoOf, type RowInfo } from './row-links';
 import { MIN_PER_DAY } from './scale';
@@ -48,6 +48,8 @@ import type { GanttCalendar } from './ticks';
 export interface GanttAnalysis {
 	/** The result revision it was computed from; when given, it must be the shown result's. */
 	readonly revision?: Revision;
+	/** The scenario it is of; as `revision`. */
+	readonly scenario?: string;
 	readonly critical: ReadonlySet<string>;
 	/** `${pred}>${succ}` */
 	readonly criticalLinks: ReadonlySet<string>;
@@ -235,13 +237,15 @@ function extentOf(
 
 export function buildGanttModel(i: ModelInput): GanttModel {
 	const result = i.result;
-	// An analysis of an older (or newer) result is not drawn over this one.
+	const project = result?.project ?? null;
+	const scenario = result ? shownScenario(result) : null;
+	// An analysis of another result, or of another scenario, is not drawn over this one.
 	const analysis =
-		i.analysis && (i.analysis.revision === undefined || i.analysis.revision === result?.revision)
+		i.analysis &&
+		(i.analysis.revision === undefined || i.analysis.revision === result?.revision) &&
+		(i.analysis.scenario === undefined || i.analysis.scenario === scenario)
 			? i.analysis
 			: null;
-	const project = result?.project ?? null;
-	const scenario = result ? finishScenario(result) : null;
 	const byId = new Map<string, TaskResult>();
 	const resourceName = new Map<string, string>();
 	const resourceIndex = new Map<string, number>();

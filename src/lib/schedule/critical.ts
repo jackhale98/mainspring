@@ -38,7 +38,7 @@
  */
 import type { Minutes, Revision, ScheduleResult } from '../../engine/protocol';
 import type { ZoneOffsets } from '../tjp/values/civil';
-import { finishScenario } from './finish';
+import { shownScenario } from './finish';
 import { latePass, latestUnder, type LatePass } from './float';
 import { buildGraph, type Edge, type Graph } from './graph';
 import { workingTimeOf, type WorkingTime } from './working-time';
@@ -265,7 +265,7 @@ export function analyse(r: ScheduleResult, scenario: string, wt: WorkingTime): D
 
 /** The analysis of the first active scenario (the one the Gantt draws), or null without one. */
 export function analyseResult(r: ScheduleResult, zones?: ZoneOffsets): DrivingAnalysis | null {
-	const scenario = finishScenario(r);
+	const scenario = shownScenario(r);
 	if (scenario === null || r.project === null) return null;
 	return analyse(r, scenario, workingTimeOf(r.project, zones));
 }

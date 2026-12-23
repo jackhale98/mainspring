@@ -5,7 +5,7 @@
  * keyword), and its dates in the scenario the Gantt draws. Pure reads of the index and the result.
  */
 import type { ProjectInfo, ScheduleResult, TaskScenarioResult } from '../../engine/protocol';
-import { finishScenario } from '../schedule/finish';
+import { shownScenario } from '../schedule/finish';
 import type { AttrSite, SourceRange, SymbolIndex, TaskId, TaskSymbol } from '../tjp/index';
 import type { DurationUnit } from '../tjp/values/duration';
 
@@ -53,13 +53,13 @@ const lastOf = (attrs: readonly AttrSite[], keys: readonly string[]): AttrSite |
 
 const resultCache = new WeakMap<ScheduleResult, Map<string, TaskScenarioResult>>();
 
-/** The task's entry in the scenario the Gantt draws (`finishScenario`), or null. */
+/** The task's entry in the scenario the Gantt draws (`shownScenario`), or null. */
 export function scenarioOf(result: ScheduleResult | null, id: TaskId): TaskScenarioResult | null {
 	if (!result) return null;
 	let byId = resultCache.get(result);
 	if (!byId) {
 		byId = new Map();
-		const scenario = finishScenario(result);
+		const scenario = shownScenario(result);
 		if (scenario !== null) {
 			for (const t of result.tasks) {
 				const s = t.scenarios[scenario];

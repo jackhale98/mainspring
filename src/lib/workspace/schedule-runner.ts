@@ -73,7 +73,7 @@ import type {
 	WorkspacePath,
 } from '../../engine/protocol';
 import { report } from '../report';
-import { finishOf } from '../schedule/finish';
+import { finishOf, showing } from '../schedule/finish';
 import type { SymbolIndex } from '../tjp/index';
 import { answer, Checks, GAVE_UP, Others, type Held } from './run-check';
 import { Deriver, type Sent, type Shown } from './run-derive';
@@ -143,6 +143,7 @@ class Runner implements ScheduleRunner {
 	#received: Revision = 0;
 	#latest: RunRecord | null = null;
 	#lastGood: RunRecord | null = null;
+	#scenario: string | null = null;
 	#failure: RunnerFailure | null = null;
 	/** The snapshots `#latest` and `#failure` scheduled (what `checked` answers with). */
 	#latestSnap: WorkspaceSnapshot | null = null;
@@ -446,9 +447,26 @@ class Runner implements ScheduleRunner {
 		});
 	}
 
+	show(scenario: string | null): void {
+		if (scenario === this.#scenario) return;
+		this.#scenario = scenario;
+		const again = (r: RunRecord | null): RunRecord | null => {
+			if (!r) return null;
+			const result = showing(r.result, scenario);
+			// Not "later" or "earlier": it is another scenario's finish.
+			return result === r.result ? r : { ...r, result, finish: finishOf(result) };
+		};
+		this.#batch(() => {
+			const same = this.#latest === this.#lastGood;
+			this.#lastGood = again(this.#lastGood);
+			this.#latest = same ? this.#lastGood : again(this.#latest);
+		});
+	}
+
 	/** Records a result the derive step just showed. */
 	#show(s: Shown): void {
-		const { sent, result, latest, at, started, cached } = s.arrival;
+		const { sent, latest, at, started, cached } = s.arrival;
+		const result = showing(s.arrival.result, this.#scenario);
 		const record: RunRecord = {
 			revision: sent.revision,
 			workspaceVersion: sent.snapshot.version,

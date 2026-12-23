@@ -59,7 +59,7 @@ export const summarize: SummarizeFn = (
 	const names = new Map<string, string>();
 	for (const p of r.resources) names.set(p.id, p.name);
 	return {
-		finish: finishMinutes(r),
+		finish: finishMinutes(r, scenario),
 		start: r.project?.start ?? '',
 		zone: r.project?.timezone ?? null,
 		tasks,

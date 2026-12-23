@@ -55,7 +55,7 @@
 	import { showsRing } from '../../lib/ui/input-modality';
 	import { flushSync, onMount, tick, untrack } from 'svelte';
 	import { createTimeZoneHost } from '../../engine/timezone';
-	import { finishScenario } from '../../lib/schedule/finish';
+	import { shownScenario } from '../../lib/schedule/finish';
 	import { RescheduleAnnouncer } from '../../lib/gantt/announce';
 	import {
 		DEFAULT_COLUMNS,
@@ -219,7 +219,7 @@
 		}) ?? null,
 	);
 	const model = $derived.by(() => {
-		const scenario = result ? finishScenario(result) : null;
+		const scenario = result ? shownScenario(result) : null;
 		return buildGanttModel({
 			nodes: app.outline.tasks,
 			// A filter opens what it finds; the tree as it was left comes back when it is cleared.

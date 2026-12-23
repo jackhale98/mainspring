@@ -18,7 +18,7 @@
  *   resource nothing allocates), so a drag offers exactly the drops the planner accepts.
  */
 import type { Minutes, ScheduleResult } from '../../engine/protocol';
-import { finishScenario } from '../schedule/finish';
+import { shownScenario } from '../schedule/finish';
 import type { DropRow, Tree } from '../gantt/reorder';
 import { placeNow, rootsOf } from '../gantt/reorder';
 import type { OutlineNode, OutlineRow } from '../state/outline';
@@ -47,7 +47,7 @@ export function tableRows(
 	index: SymbolIndex | null,
 	result: ScheduleResult | null,
 ): TableRow[] {
-	const scenario = result ? finishScenario(result) : null;
+	const scenario = result ? shownScenario(result) : null;
 	const booked = bookedMinutes(result);
 	const engine = new Map(
 		(result?.resources ?? []).map((r) => [

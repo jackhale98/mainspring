@@ -9,7 +9,7 @@
  */
 import type { ScheduleResult } from '../../engine/protocol';
 import type { GanttAction } from '../gantt/intents';
-import { finishScenario } from '../schedule/finish';
+import { shownScenario } from '../schedule/finish';
 import type { Workspace } from '../workspace/workspace';
 import type { DispatchOutcome, EditDispatcher, Settlement } from './edits.svelte';
 import type { RunnerState, Timers } from '../workspace/run-types';
@@ -122,7 +122,7 @@ export function installEditHooks(
 		},
 		end(task) {
 			const r = app.run?.lastGood?.result;
-			const scenario = r ? finishScenario(r) : null;
+			const scenario = r ? shownScenario(r) : null;
 			const t = r?.tasks.find((x) => x.id === task);
 			return (scenario === null ? null : t?.scenarios[scenario]?.end) ?? null;
 		},

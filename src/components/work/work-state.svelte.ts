@@ -15,7 +15,7 @@ import { memoZones } from '../../lib/gantt/zones';
 import { readField } from '../../lib/inspector/field';
 import { assignable } from '../../lib/inspector/task';
 import { peopleByLogin } from '../../lib/issues/links';
-import { finishScenario } from '../../lib/schedule/finish';
+import { shownScenario } from '../../lib/schedule/finish';
 import type { AppState } from '../../lib/state/app.svelte';
 import { browserStorage } from '../../lib/state/storage';
 import type { GitHubLocation } from '../../lib/storage/types';
@@ -125,7 +125,7 @@ export class WorkState {
 		() => this.#app.index?.project?.attrs.some((a) => a.keyword === 'now') ?? false,
 	);
 	readonly #scheduled = $derived.by(() => {
-		const scenario = this.result && finishScenario(this.result);
+		const scenario = this.result && shownScenario(this.result);
 		return this.result && scenario ? workItems(this.result, scenario) : [];
 	});
 	readonly items = $derived.by((): readonly WorkItem[] => {

@@ -32,7 +32,7 @@ import { demandOf } from '../../lib/schedule/demand';
 import type { DemandMarks } from '../../lib/schedule/explain-types';
 import { workingTimeOf } from '../../lib/schedule/working-time';
 import { report } from '../../lib/report';
-import { finishScenario } from '../../lib/schedule/finish';
+import { shownScenario } from '../../lib/schedule/finish';
 import { browserStorage, readPref, writePref, type PrefStorage } from '../../lib/state/storage';
 import type { SymbolIndex } from '../../lib/tjp/index';
 import { availabilityOf } from '../../lib/workload/availability';
@@ -227,7 +227,7 @@ export class HeatState {
 
 	#marksOf(result: ScheduleResult, index: SymbolIndex): DemandMarks | null {
 		const project = result.project;
-		const scenario = finishScenario(result);
+		const scenario = shownScenario(result);
 		const analysis = analysisOf(result);
 		if (!project || scenario === null || !analysis) return null;
 		const t0 = performance.now();
@@ -273,7 +273,7 @@ export class HeatState {
 	#rebuild(): void {
 		const i = this.#input;
 		if (!i) return;
-		const scenario = finishScenario(i.result);
+		const scenario = shownScenario(i.result);
 		if (scenario === null || !i.result.project) {
 			this.built = null;
 			return;

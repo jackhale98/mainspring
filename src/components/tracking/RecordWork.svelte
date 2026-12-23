@@ -13,7 +13,7 @@
 	import type { GanttCalendar } from '../../lib/gantt/ticks';
 	import { memoZones } from '../../lib/gantt/zones';
 	import { assignable } from '../../lib/inspector/task';
-	import { finishScenario } from '../../lib/schedule/finish';
+	import { shownScenario } from '../../lib/schedule/finish';
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { trackingStrings } from '../../lib/strings-tracking';
 	import '../../lib/tjp/edit/bookings';
@@ -69,7 +69,7 @@
 				)
 			: null,
 	);
-	const views = $derived(result ? finishScenario(result) : null);
+	const views = $derived(result ? shownScenario(result) : null);
 	/** Said when the views show another scenario: there the record changes nothing. */
 	const elsewhere = $derived.by(() => {
 		const id = scenario ?? top;

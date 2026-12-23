@@ -18,7 +18,7 @@
  *   person: a person who is allocated cannot become a group (`regroup.ts`, `not-a-group`).
  */
 import type { Minutes, ScheduleResult } from '../../engine/protocol';
-import { finishScenario } from '../schedule/finish';
+import { shownScenario } from '../schedule/finish';
 import type { OutlineReason } from '../state/outline';
 import type {
 	AttrSite,
@@ -141,7 +141,7 @@ export function managersOf(
 /** Booked minutes per resource in the first active scenario (a group sums its members). */
 export function bookedMinutes(result: ScheduleResult | null): ReadonlyMap<ResourceId, Minutes> {
 	const out = new Map<ResourceId, Minutes>();
-	const scenario = result ? finishScenario(result) : null;
+	const scenario = result ? shownScenario(result) : null;
 	if (!result || scenario === null) return out;
 	const parent = new Map(result.resources.map((r) => [r.id, r.parent]));
 	for (const b of result.bookings) {
@@ -161,7 +161,7 @@ export function bookedMinutes(result: ScheduleResult | null): ReadonlyMap<Resour
 
 /** The tasks booked on a person (or a group's members), most time first, in the first scenario. */
 export function bookedTasks(result: ScheduleResult | null, id: ResourceId): BookedTask[] {
-	const scenario = result ? finishScenario(result) : null;
+	const scenario = result ? shownScenario(result) : null;
 	if (!result || scenario === null) return [];
 	const parent = new Map(result.resources.map((r) => [r.id, r.parent]));
 	const within = (r: ResourceId): boolean => {

@@ -58,6 +58,7 @@
 import type { Minutes, ProjectInfo, ScheduleResult } from '../../engine/protocol';
 import { refusalMessage, type Planned } from '../gantt/intents';
 import { dateText, displayDate } from '../schedule/date-text';
+import { shownScenario } from '../schedule/finish';
 import { leavePaintStrings as S } from '../strings-calendar';
 import type { EditIntent, LeaveSpec, LeaveType } from '../tjp/edit/types';
 import type { ResourceId, SourceRange, SymbolIndex } from '../tjp/index';
@@ -192,7 +193,7 @@ function engineLeaveIn(
 	to: Minutes,
 ): boolean {
 	const project = result.project;
-	const scenario = project?.scenarios.find((s) => s.active)?.id ?? null;
+	const scenario = shownScenario(result);
 	const hit = (iv: readonly [Minutes, Minutes]): boolean => iv[1] > from && iv[0] < to;
 	if (scope.kind === 'global') return (project?.leaves ?? []).some((l) => hit(l.interval));
 	const r = result.resources.find((x) => x.id === scope.resource);

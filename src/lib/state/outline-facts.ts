@@ -8,7 +8,7 @@
  */
 import type { ScheduleResult } from '../../engine/protocol';
 import { createTimeZoneHost } from '../../engine/timezone';
-import { finishScenario } from '../schedule/finish';
+import { shownScenario } from '../schedule/finish';
 import { dayOf, type GanttCalendar } from '../gantt/ticks';
 import { scenarioChain, sizingOf } from '../gantt/grid';
 import { memoZones } from '../gantt/zones';
@@ -35,7 +35,7 @@ export function rowFacts(
 	locale?: string,
 ): (id: TaskId) => RowFacts {
 	const project = result?.project ?? null;
-	const scenario = result ? finishScenario(result) : null;
+	const scenario = result ? shownScenario(result) : null;
 	const chain = scenarioChain(project, scenario);
 	const tasks = new Map((result?.tasks ?? []).map((t) => [t.id, t]));
 	const cal: GanttCalendar | null = project

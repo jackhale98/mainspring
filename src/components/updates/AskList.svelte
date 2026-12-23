@@ -5,7 +5,7 @@
 	came as text is pasted here.
 -->
 <script lang="ts">
-	import { finishScenario } from '../../lib/schedule/finish';
+	import { shownScenario } from '../../lib/schedule/finish';
 	import { resourceOrder } from '../../lib/gantt/resource-order';
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { updatesStrings as S } from '../../lib/strings-updates';
@@ -35,7 +35,7 @@
 			const status = app.run?.status;
 			return status === 'errors' || status === 'failed' ? S.noSchedule : S.waiting;
 		}
-		if (!finishScenario(app.run.lastGood.result)) return S.noSchedule;
+		if (!shownScenario(app.run.lastGood.result)) return S.noSchedule;
 		if (!u.source) return S.waiting;
 		return u.rows.length === 0 ? S.nobody : null;
 	});

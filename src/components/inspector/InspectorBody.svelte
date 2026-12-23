@@ -9,7 +9,7 @@
 -->
 <script lang="ts">
 	import type { Component } from 'svelte';
-	import { finishScenario } from '../../lib/schedule/finish';
+	import { shownScenario } from '../../lib/schedule/finish';
 	import { resolveLinks } from '../../lib/gantt/links';
 	import { findLink, linksOfTask } from '../../lib/inspector/links';
 	import { taskDetails } from '../../lib/inspector/task';
@@ -32,7 +32,7 @@
 			? resolveLinks({
 					sites: index.dependencies,
 					result,
-					scenario: result ? finishScenario(result) : null,
+					scenario: result ? shownScenario(result) : null,
 					current: view?.current ?? true,
 				})
 			: [],

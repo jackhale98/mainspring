@@ -409,8 +409,11 @@ export interface CustomDecl { id: string; name: string; type: CustomValue['type'
 ### 5.5 Scenario data for the views (`src/lib/schedule/scenarios.ts`)
 
 ```ts
-/** The scenario on screen: the person's choice when it is active in this result, else `finishScenario`. */
-export function shownScenario(r: ScheduleResult, chosen: string | null): string | null;
+/** finish.ts. The scenario on screen: the person's choice when it is active in this result, else `finishScenario`. */
+export interface ShownResult extends ScheduleResult { readonly shown?: string }
+export function shownScenario(r: ShownResult): string | null;
+/** ScheduleRunner: shows another scenario of the results on screen and of those to come. */
+show(scenario: string | null): void;
 
 export interface TaskDiff {
 	readonly task: TaskId;
@@ -423,6 +426,10 @@ export function compareScenarios(r: ScheduleResult, a: string, b: string): reado
 
 - About a dozen modules call `finishScenario` today (the Gantt's model, inspector, people, health, calendar and
   others). The views move to `shownScenario` in one PR with no visible change, before the switcher.
+- As built (T14, 2026-12-23): the choice goes **with the result**, not beside it as a second argument. The runner gives every
+  view the result as a new object with `shown`, so nothing can be drawn from two scenarios at once, and what is kept per
+  result is made again after a switch. `shown.test.ts` compares every view with the same schedule that has only that
+  scenario.
 - The commit message keeps `finishScenario`: a choice in one browser must not change what others read.
 - `ActionContext` gains `scenario`. While a derived scenario is shown, size, dates and progress are written with its
   prefix. Moves write `start`, not a gap. Links, people and tree changes say "This changes every scenario" and go to the

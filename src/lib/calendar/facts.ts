@@ -22,7 +22,7 @@
  * Built once per result, index, scope and grid; a day's facts are made when asked for and kept.
  */
 import type { Minutes, ScheduleResult } from '../../engine/protocol';
-import { finishScenario } from '../schedule/finish';
+import { shownScenario } from '../schedule/finish';
 import type { ResourceId, SymbolIndex, TaskId } from '../tjp/index';
 import type { LeaveType } from '../tjp/values';
 import type { CalendarGrid } from './grid';
@@ -108,7 +108,7 @@ function ancestors(index: SymbolIndex, id: ResourceId): ResourceId[] {
 export function prepareFacts(input: FactsInput): (day: number) => DayFacts {
 	const { result, index, scope, grid } = input;
 	const project = result.project;
-	const scenario = finishScenario(result);
+	const scenario = shownScenario(result);
 	const startEpoch = project ? Math.round(Date.parse(project.start) / 1000) : 0;
 
 	const globalItems = scopeItems(index, { kind: 'global' }, startEpoch);

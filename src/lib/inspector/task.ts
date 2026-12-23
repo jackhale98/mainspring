@@ -26,7 +26,7 @@ import { scenarioChain, sizingSite } from '../gantt/grid';
 import { scenarioOf } from '../gantt/intents-facts';
 import type { OutlineReason } from '../state/outline';
 import type { Driver, DrivingAnalysis } from '../schedule/critical';
-import { finishScenario } from '../schedule/finish';
+import { shownScenario } from '../schedule/finish';
 import type {
 	ResourceId,
 	SourceRange,
@@ -259,7 +259,7 @@ export function taskDetails(i: InspectInput, id: TaskId): TaskDetails | null {
 	const sym = index.tasks.get(id);
 	if (!sym) return null;
 	const project = result?.project ?? null;
-	const scenario = result ? finishScenario(result) : null;
+	const scenario = result ? shownScenario(result) : null;
 	const chain = scenarioChain(project, scenario);
 	const engine = scenarioOf(result, id);
 	const engineTask = result?.tasks.find((t) => t.id === id);

@@ -18,7 +18,7 @@ import type { EditOptions } from '../tjp/edit/types';
 import { createWorkspace, type WorkspaceSnapshot } from '../workspace/workspace';
 import { checkAction, type ActionContext, type ActionOutcome, type GanttAction } from './intents';
 import { resolveLinks } from './links';
-import { finishScenario } from '../schedule/finish';
+import { shownScenario } from '../schedule/finish';
 import type { RawLink } from './model';
 
 export const FIXTURE = 'gantt-manipulation';
@@ -57,7 +57,7 @@ export function fixtureFrom(
 	const links = resolveLinks({
 		sites: index.dependencies,
 		result,
-		scenario: finishScenario(result),
+		scenario: shownScenario(result),
 		current: true,
 	});
 	return {

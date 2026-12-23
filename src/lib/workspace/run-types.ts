@@ -74,6 +74,11 @@ export interface ScheduleRunner extends ScheduleChecker, OtherScheduler {
 	 * call (the runner subscribes); this is for a retry button and the like.
 	 */
 	changed(kind: 'typing' | 'now'): void;
+	/**
+	 * Shows another scenario of the results on screen and of those to come; null: the plan's own
+	 * (finish.ts `ShownResult`, phase-5.md 5.5). Nothing runs again: a run has every active scenario.
+	 */
+	show(scenario: string | null): void;
 	readonly state: RunnerState;
 	/** Svelte store contract: `l` is called at once with the current state, then on changes. */
 	subscribe(l: RunnerListener): () => void;

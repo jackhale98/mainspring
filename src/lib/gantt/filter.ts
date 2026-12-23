@@ -21,6 +21,7 @@
  *   `allocate` a milestone inherits (TaskScenario.rb:583).
  */
 import type { ScheduleResult } from '../../engine/protocol';
+import { shownScenario } from '../schedule/finish';
 import type { OutlineNode } from '../state/outline';
 import type { ReferenceSite, SourceRange, TaskId, TaskSymbol } from '../tjp/index';
 import { compareParseOrder } from '../workspace/include-order';
@@ -44,7 +45,8 @@ const within = (r: SourceRange, outer: SourceRange): boolean =>
 function scenarioChain(result: ScheduleResult | null): ReadonlySet<string> {
 	const all = result?.project?.scenarios ?? [];
 	const out = new Set<string>();
-	for (let s = all.find((x) => x.active); s; s = all.find((x) => x.id === s?.parent)) {
+	const shown = result && shownScenario(result);
+	for (let s = all.find((x) => x.id === shown); s; s = all.find((x) => x.id === s?.parent)) {
 		if (out.has(s.id)) break;
 		out.add(s.id);
 	}
@@ -117,8 +119,7 @@ export function taskFlags(
 /** The ids of the tasks that are "of" a person (see the module comment) in the shown scenario. */
 export function tasksOfPerson(result: ScheduleResult | null, person: string): ReadonlySet<TaskId> {
 	const out = new Set<TaskId>();
-	// The shown scenario, as schedule/finish.ts names it (not imported: this module is a chunk of its own).
-	const scenario = result?.project?.scenarios.find((s) => s.active)?.id ?? null;
+	const scenario = result && shownScenario(result);
 	if (!result || scenario === null) return out;
 	for (const t of result.tasks) {
 		const s = t.scenarios[scenario];

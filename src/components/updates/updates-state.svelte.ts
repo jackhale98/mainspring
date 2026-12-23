@@ -14,7 +14,7 @@ import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { createTimeZoneHost } from '../../engine/timezone';
 import { workingTimeFor } from '../../lib/gantt/context';
 import { memoZones } from '../../lib/gantt/zones';
-import { finishScenario } from '../../lib/schedule/finish';
+import { shownScenario } from '../../lib/schedule/finish';
 import { sitePath } from '../../lib/site-path';
 import type { AppState } from '../../lib/state/app.svelte';
 import { browserStorage, readPref, writePref } from '../../lib/state/storage';
@@ -101,7 +101,7 @@ export class UpdatesState {
 	readonly source = $derived.by((): ReviewSource | null => {
 		const result = this.#app.run?.lastGood?.result ?? null;
 		const { index, workspace } = this.#app;
-		const scenario = result && finishScenario(result);
+		const scenario = result && shownScenario(result);
 		const wt = workingTimeFor(result, zones);
 		if (!result?.project || !scenario || !wt || !index || !workspace) return null;
 		const snap = workspace.snapshot();
