@@ -41,14 +41,15 @@
 	const DATES = 100;
 	const days = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 	const times = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-	/** The start and the finish, those that differ: as days, with the time when it is the same day. */
+	const time = new Intl.DateTimeFormat(undefined, { timeStyle: 'short' });
+	/** The start and the finish, those that differ: as days, or as times when it is the same day. */
 	function moved({ was, now, differs }: DateChange): { what: string; from: string; to: string }[] {
 		if (!now) return [];
 		return (['start', 'end'] as const).flatMap((k) => {
 			if (!differs[k]) return [];
 			const [a, b] = [new Date(was[k] * 60_000), new Date(now[k] * 60_000)];
-			const f = days.format(a) === days.format(b) ? times : days;
-			return [{ what: k === 'start' ? S.start : S.finish, from: f.format(a), to: f.format(b) }];
+			const [f, g] = days.format(a) === days.format(b) ? [times, time] : [days, days];
+			return [{ what: k === 'start' ? S.start : S.finish, from: f.format(a), to: g.format(b) }];
 		});
 	}
 	const named = (n: ImportNote, name: string): string =>
@@ -292,7 +293,7 @@
 		justify-content: flex-end;
 		gap: var(--space-2);
 		margin: 0 calc(var(--space-4) * -1) calc(var(--sheet-foot) * -1);
-		padding: var(--space-3) var(--space-4) var(--space-6);
+		padding: var(--space-3) var(--space-4) var(--sheet-foot);
 		border-block-start: 1px solid var(--color-border);
 		background: var(--color-surface);
 	}

@@ -311,7 +311,7 @@
 		display: grid;
 		gap: var(--space-2);
 		margin: 0 calc(var(--space-4) * -1) calc(var(--sheet-foot) * -1);
-		padding: var(--space-3) var(--space-4) var(--space-6);
+		padding: var(--space-3) var(--space-4) var(--sheet-foot);
 		border-block-start: 1px solid var(--color-border);
 		background: var(--color-surface);
 	}

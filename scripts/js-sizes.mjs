@@ -70,8 +70,8 @@ import zlib from 'node:zlib';
  * Raised from 935,000 to 960,000 (2026-12-23; phase-5.md decision 10): release 6 measured 956,911 (the details'
  * depth chunk with custom fields and placeholders, the edits it sends, limits in the Workload); nothing of the
  * controls is in a first load, whose caps stay.
- * Raised from 960,000 to 990,000 (2026-12-23; phase-5.md decision 10): the import from Microsoft Project measured 982,143
- * (the converter in its worker, 18,632, and the report, 6,031); nothing of it is in a first load.
+ * Raised from 960,000 to 990,000 (2026-12-23; phase-5.md decision 10): the import from Microsoft Project measured 987,082
+ * (the converter in its worker, 21,507, and the report, 6,731); nothing of it is in a first load.
  */
 export const TOTAL_CAP = 990_000;
 /**
@@ -243,9 +243,9 @@ export const CHUNK_CAPS = [
 	{ name: 'depth', pattern: /^depth\.(?!svelte)/, cap: 19_500, lazy: true },
 	{ name: 'plan-tab', pattern: /^PlanTab\./, cap: 4_800, lazy: true },
 	// Import from Microsoft Project (ADR-0027): the report with its copy, fetched when a file is chosen, and the
-	// reader and converter in a worker of their own (6,031 and 18,632 bytes on 2026-12-23).
-	{ name: 'import-sheet', pattern: /^ImportSheet\./, cap: 6_800, lazy: true },
-	{ name: 'import-worker', pattern: /^import-worker-/, cap: 20_500, lazy: true },
+	// reader and converter in a worker of their own (6,731 and 21,507 bytes on 2026-12-23, after the review).
+	{ name: 'import-sheet', pattern: /^ImportSheet\./, cap: 7_400, lazy: true },
+	{ name: 'import-worker', pattern: /^import-worker-/, cap: 23_000, lazy: true },
 	// "Which plan?" and the question about bytes that are not UTF-8 (T15): fetched when one is asked
 	// (976 bytes on 2026-11-30).
 	{ name: 'files-questions', pattern: /^FilesQuestions\./, cap: 1_300, lazy: true },
