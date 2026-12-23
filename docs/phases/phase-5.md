@@ -147,7 +147,20 @@ Workload and heatmap details revamped for phone and desktop as the task details 
 
 - Step 1: on a desktop, what opens as a sheet at the foot is a dialog in the middle, as small as what is in it; toasts are one
   low line; Ask for updates has one line per person.
-- Step 2: People, Workload and the heatmap's cell details. A mock-up first; the user approves it before it is built.
+- Step 2: People, Workload and the heatmap's cell details, as in the mock-up the user approved on 2026-12-23
+  (`docs/phases/evidence/people-workload-mock-up.html`; it opens in a browser and has both screens):
+  - **Workload.** On the bar only Day/Week/Month, Hours/%, one Legend button and Today. The thresholds are in the legend's card,
+    beside the bands they set. The line about the hovered cell goes from the desktop's bar (it stays the cell's name for a
+    screen reader). An empty cell is quieter than one with work. A person's name opens their details.
+  - **A cell's details.** Person and period with buttons to the period before and after; "40 of 40 h", one bar and the band's
+    word, and the reason when it is over; then the tasks, one row each with hours and a bar. A press on a task opens, under it,
+    Person and Week (a choice moves the task), Record work, Show in Gantt and Why here?. No other buttons on the row.
+    On a desktop they are in the shared panel, with its Details and Health tabs. On a phone one tap on a cell opens them in
+    the grid, right under its row; the rows below move down, and a second tap or the cross closes them.
+  - **People.** A name has its initial. On a phone each person has a strip of the next weeks' load, and one tap opens, under the
+    row, this week's hours, tasks, the next leave, and Details, Workload, Move and Delete. A bar's label is not cut by its bar.
+  - **A person's details.** The name with its initial and group; booked hours, tasks and the next leave; the booked tasks with
+    their hours and dates, each a way to the task; then the fields and short rows, as a task has.
 
 Done when:
 
