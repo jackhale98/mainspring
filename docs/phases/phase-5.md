@@ -214,7 +214,8 @@ Done when:
 
 1. Each imported fixture is accepted by the engine and by native `tj3`, and every task, link, person and assignment of the file is in
    the plan or in the report.
-2. The report lists every task whose start or end differs from the file's, and no other.
+2. The report lists every task whose start or end differs from the file's, and no other. Two times with no working time of the task's
+   people between them (Friday 17:00 and Monday 8:00) are the same.
 3. A file that is no Project XML, is cut off, or is an `.mpp` gets one clear message, and the open plan is untouched.
 4. A file with 2,000 tasks imports without blocking the page. The importer is in no first load.
 
@@ -230,7 +231,9 @@ interface Imported {
   readonly entry: WorkspacePath;
   readonly files: ReadonlyMap<WorkspacePath, string>; // the plan, and its baselines file when it has any
   readonly notes: readonly ImportNote[]; // { kind, count, names }: no sentences, the view has them
-  readonly dates: readonly { task: TaskId; name: string; start: string; end: string }[]; // Project's own
+  readonly dates: readonly { task: TaskId; name: string; start: string; end: string; by?: 'people' | 'clock' }[]; // Project's own
+  readonly tasks: number; // for the report's head, with people
+  readonly people: number;
 }
 function convertProject(p: MspProject, zone: string | null): Imported; // zone: the browser's, Project has none
 // src/lib/import/msproject/compare.ts: after the first schedule
@@ -249,19 +252,21 @@ function dateChanges(result: ScheduleResult, dates: Imported['dates']): readonly
 | Work with people | `effort` and `allocate`; a share under 100 % is a daily limit of that person on the task |
 | Fixed duration, or nobody assigned | `length` (`duration` for elapsed time), with `allocate` where people are assigned |
 | Milestone | `milestone` |
-| Links | Finish to start, start to start and finish to finish as the app writes them (`setLinkEnds`), with their lag; a lead and start to finish are in the report |
-| Must start on, start no earlier than, manually scheduled | `start`; when the task also has a predecessor, "no earlier than" is a milestone with that date that it depends on |
+| Links | Finish to start and start to start as the app writes them (`setLinkEnds`), with their lag. Finish to finish, start to finish and a lead are in the report: TaskJuggler writes finish to finish in the first task and then plans that one backwards, which moves it and all that follows it |
+| Must start on, start no earlier than, manually scheduled | `start`; when the task also has a predecessor, "no earlier than" is a milestone with that date that it depends on. A manual summary task keeps its start, and the report says so |
 | Must finish on, finish no later than, start no later than, deadline | `end`, `maxend`, `maxstart`, `maxend` |
 | As late as possible | `scheduling alap`, where something after it holds its end; else in the report |
 | Priority, percent complete, notes | `priority`, `complete`, `note` |
 | People: e-mail, rate, maximum units, own calendar | `email`, `rate`, a daily limit under 100 % and `efficiency` over it, `workinghours` and `leaves` |
 | Baselines 0 to 10 | Named baselines (ADR-0026) |
-| Material and cost resources, costs, custom fields, inactive tasks, splits, task calendars, links to other files | In the report |
+| Actual dates and work, material and cost resources, costs, custom fields, inactive tasks, splits, task calendars, links to other files | In the report |
 
 - **The plan must schedule.** What would make TaskJuggler refuse it (a date before its predecessor's, a loop through a summary task) is
-  left out and in the report, never written.
+  left out and in the report, never written. `loops.ts` repeats TaskJuggler's own search for loops, which also goes through the ends of
+  summary tasks.
 - **Tests.** Written fixtures for each row above; real files of other projects' test suites are run on this machine and not committed;
-  native `tj3` accepts every result; TaskJuggler's own `mspxml` export of the golden plans, imported again, has the same dates; a
+  native `tj3` accepts every result; TaskJuggler's own `mspxml` export of the golden plans, imported again, is accepted (it cannot have the
+  same dates: the export leaves out limits, gaps and what holds a start); a
   fuzz test on cut and changed files; 2,000 tasks within 2 s in the worker.
 
 ### Release 8: OneDrive and Dropbox (ADR-0028)

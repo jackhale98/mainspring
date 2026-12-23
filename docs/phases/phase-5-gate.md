@@ -14,6 +14,7 @@ One gate at the end of the phase; each release goes live by itself. Each release
 | 5b. Named baselines and what-if | Live since 2026-12-23 (`25a3f85`, CI green: 44 passed, 1 skipped); evidence below |
 | 5c. Desktop sizes, People and Workload | Live since 2026-12-23: step 1 (`dc4b837`) and step 2 (`4c6e074`), CI green each time: 44 passed, 1 skipped; evidence below |
 | 6. Depth | Done and reviewed, waiting for CI; evidence below |
+| 7. Import from Microsoft Project | Done, second review of the converter running; evidence below |
 
 ## Release 1: Board and My work (ADR-0022)
 
@@ -350,3 +351,25 @@ person it replaced; and the keyboard's place was lost when a control took itself
 
 Left: tasks that someone is on only through an allocated group are not swapped or counted; no edit renames or deletes a declared shift;
 a new shift and putting someone on it are two undo steps; custom fields that differ by scenario are read only.
+
+## Release 7: Import from Microsoft Project (ADR-0027)
+
+| Done when | Evidence |
+| --- | --- |
+| 1. Each imported file is accepted, and all of it is in the plan or in the report | `cases.engine.test.ts` and `convert.engine.test.ts` in the app's engine; `notes.test.ts` and `convert.property.test.ts`: every link, person and assignment of each fixture and of random files. Native `tj3` accepted 395 of 395 random projects, 500 of 500 with nested summary tasks, and all 102 real files of other projects' tests that hold a plan |
+| 2. The report lists every task whose dates differ, and no other | `compare.test.ts`, `import-project.spec.ts`. In the real files 2,455 of 2,529 tasks have Project's dates |
+| 3. One clear message for a file that is no plan; the open plan untouched | `import-project.spec.ts` on desktop, Pixel 7 and iPhone 14 |
+| 4. 2,000 tasks without blocking the page; in no first load | The file is read in a worker, in about 0.3 s; `scripts/js-sizes.mjs` |
+
+Pictures, phone and desktop: `screenshots/phase-5/import-*`.
+
+Sizes: the report 6,731 bytes and the worker 21,507 (guards 7,400 and 23,000); the whole app 987,082 (guard 990,000); first loads 364,578 and
+477,941, within their limits.
+
+**Two independent reviews.** The converter's found eleven problems, all fixed: the ones that mattered were a plan that TaskJuggler refused, finish
+to finish links that moved tasks which were right before, date changes on weekends that were not listed, and a damaged file that could
+keep the worker busy for minutes. The screen's found fifteen: a plan too large to open is now refused before the report, Cancel after
+"Open plan" now cancels, "Open files…" now offers Project's files too, and the report no longer claims that everything was taken over.
+
+Left: after "Open plan" the plan is scheduled a second time, although the report has scheduled it already; two Project files at once are
+not taken.
