@@ -28,7 +28,7 @@
  * goldens hold the schema `GOLDEN_SCHEMA_VERSION` names (engine/golden/lib.mjs).
  *
  * Result schema v5 (phase-5 spec, "Releases 9 to 11"; ADR-0029, ADR-0030) adds `ScheduleResult.journal`
- * and `costs` (T42), each absent when the plan has none.
+ * and `costs` (T42), each absent when the plan has none. Every v4 field keeps its meaning.
  */
 
 /** Strictly increasing per EngineClient. */
@@ -97,8 +97,15 @@ export interface ScheduleResult {
 	bookings: BookingResult[];
 	/** Emission order. */
 	messages: EngineMessage[];
-	/** v5. Absent when the plan has no `journalentry`, and after a run that failed. */
+	/** v5. Absent when the plan has no `journalentry`, and when it did not parse. */
 	journal?: JournalResult;
+	/**
+	 * v5. Absent when the plan has no `balance` at its top level (one inside a report does not count),
+	 * and when it did not parse. After a run that stopped while scheduling (`ok` false) the amounts are
+	 * those of what was booked until then: show the last good run's, as for the dates.
+	 */
+	// T42: absent also when an amount is no finite number, which needs a `dailyworkinghours 0.0`.
+	costs?: CostsResult;
 	/** Never compared. */
 	timings: Timings;
 }
@@ -130,6 +137,51 @@ export interface JournalEntryResult {
 	details: string | null;
 	flags: string[];
 	source: { file: WorkspacePath; /** From 1. */ line: number } | null;
+}
+
+/** v5. Amounts in `CostsResult.currency`, not rounded. */
+export interface Amount {
+	/** Over the whole project. */
+	total: number;
+	/** Up to `ProjectInfo.now`. */
+	toDate: number;
+}
+
+/**
+ * v5. The plan's costs and revenues (ADR-0030), by the formulas TaskJuggler's reports use:
+ * engine/bridge/serialize_costs.rb says which.
+ */
+export interface CostsResult {
+	currency: string;
+	/** The two account ids of `balance`. */
+	costAccount: string;
+	revenueAccount: string;
+	/** The two accounts and all below them, in declaration pre-order. */
+	accounts: Array<{ id: string; name: string; parent: string | null }>;
+	/** Start of each calendar month in the plan's zone; the first is the project's start, so 0. */
+	months: Minutes[];
+	/** Keyed by scenario id; active scenarios only. */
+	scenarios: Record<string, ScenarioCosts>;
+}
+
+export interface ScenarioCosts {
+	/** By task id, every task with an amount. A group has the sum of its subtasks and its own charges. */
+	tasks: Record<string, { cost: Amount; revenue: Amount }>;
+	/**
+	 * By resource id, every person (no groups) with an amount: booked time times rate on tasks charged to
+	 * the cost account, by the task's share for it.
+	 */
+	people: Record<string, Amount>;
+	/**
+	 * By account id, every one of `CostsResult.accounts`. `byMonth` runs parallel to `months`. `credits`
+	 * are included, and a group has the sum of its accounts.
+	 */
+	accounts: Record<string, Amount & { byMonth: number[] }>;
+	/**
+	 * Ids of the tasks without subtasks that have booked work or a charge, and no cost or revenue
+	 * account: they are in no amount. In declaration pre-order.
+	 */
+	withoutAccount: string[];
 }
 
 export interface ProjectInfo {

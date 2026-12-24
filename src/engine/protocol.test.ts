@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Result schema v3 (phase-3.md 6.1) and v4 types (phase-5.md 5.3, ADR-0023): compile checks, which
-// `npm run typecheck` enforces. The engine writes every field, so all are required: a result of an
-// older shape does not typecheck.
+// Result schema v3 (phase-3.md 6.1), v4 (phase-5.md 5.3, ADR-0023) and v5 types (phase-5.md, releases
+// 9 to 11): compile checks, which `npm run typecheck` enforces. The engine writes every field, so all
+// are required, but for v5's two keys: a plan without status notes or costs has none.
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import type { LeaveType as EditLeaveType } from '../lib/tjp/edit/types';
 import type { LeaveType as ValueLeaveType } from '../lib/tjp/values/leave';
 import type {
 	AllocateItem,
 	AllocateSelect,
+	Amount,
+	CostsResult,
 	EngineLeaveType,
+	JournalResult,
 	LimitResult,
 	Minutes,
 	ProjectInfo,
@@ -17,6 +20,7 @@ import type {
 	ResourceLeaves,
 	ResourceResult,
 	ResourceScenarioResult,
+	ScenarioCosts,
 	ScheduleResult,
 	TaskGauge,
 	TaskScenarioResult,
@@ -209,5 +213,69 @@ describe('schema v4 types (phase-5 5.3)', () => {
 			tasks: v4Result.tasks.map((t) => ({ ...t, scenarios: { actual: task } })),
 		};
 		expect(result.tasks[0]?.scenarios['actual']?.recorded[0]?.intervals).toEqual([[540, 1020]]);
+	});
+});
+
+describe('schema v5 types (phase-5, releases 9 to 11)', () => {
+	it('has two keys that a plan without notes and costs lacks', () => {
+		expect(v4Result).not.toHaveProperty('journal');
+		expectTypeOf<Pick<ScheduleResult, 'journal' | 'costs'>>().toEqualTypeOf<{
+			journal?: JournalResult;
+			costs?: CostsResult;
+		}>();
+		expectTypeOf<Amount>().toEqualTypeOf<{ total: number; toDate: number }>();
+		expectTypeOf<ScenarioCosts>().toEqualTypeOf<{
+			tasks: Record<string, { cost: Amount; revenue: Amount }>;
+			people: Record<string, Amount>;
+			accounts: Record<string, Amount & { byMonth: number[] }>;
+			withoutAccount: string[];
+		}>();
+	});
+
+	it('takes a v5 result with both', () => {
+		const amount: Amount = { total: 800, toDate: 400 };
+		const zero: Amount = { total: 0, toDate: 0 };
+		const result: ScheduleResult = {
+			...v4Result,
+			journal: {
+				levels: [{ id: 'green', name: 'Green', color: '#008000' }],
+				entries: [
+					{
+						of: { kind: 'task', id: 't' },
+						date: 540,
+						headline: 'Started',
+						alert: 'green',
+						author: 'dev1',
+						summary: null,
+						details: null,
+						flags: [],
+						source: { file: 'plan.tjp', line: 3 },
+					},
+				],
+				alerts: {},
+			},
+			costs: {
+				currency: 'EUR',
+				costAccount: 'cost',
+				revenueAccount: 'rev',
+				accounts: [
+					{ id: 'cost', name: 'Cost', parent: null },
+					{ id: 'rev', name: 'Revenue', parent: null },
+				],
+				months: [0, 27 * 1440],
+				scenarios: {
+					plan: {
+						tasks: { t: { cost: amount, revenue: zero } },
+						people: { dev1: amount },
+						accounts: {
+							cost: { ...amount, byMonth: [800, 0] },
+							rev: { ...zero, byMonth: [0, 0] },
+						},
+						withoutAccount: [],
+					},
+				},
+			},
+		};
+		expect(result.costs?.scenarios['plan']?.tasks['t']?.cost.toDate).toBe(400);
 	});
 });
