@@ -81,7 +81,10 @@ describe('release 6: any edit of a random plan', () => {
 					expect(asked(after, intent)).toEqual({ alternatives, select, persistent, mandatory });
 				}
 				const again = applyIntent(after.snap, after.index, intent);
-				if (intent.type !== 'addShift') expect(again.status).toBe('noop');
+				// Without a limit of their own a person has their group's, which is not theirs to remove.
+				if (again.status === 'refused' && intent.type === 'setLimit' && intent.value === null)
+					expect(again.reason).toBe('inherited');
+				else if (intent.type !== 'addShift') expect(again.status).toBe('noop');
 			}),
 			{
 				numRuns: Number(process.env['FC_RUNS'] ?? 2000),
