@@ -44,8 +44,10 @@
 		calendar: 'calendar',
 		costs: 'costs',
 	};
-	/** Costs is in the bar only while the plan has them (ADR-0030). */
-	const views = $derived(app.run?.lastGood?.result.costs ? VIEWS : VIEWS.slice(0, -1));
+	/** Costs is in the bar only while the plan has them (ADR-0030), or while it is what shows. */
+	const views = $derived(
+		app.run?.lastGood?.result.costs || view === 'costs' ? VIEWS : VIEWS.slice(0, -1),
+	);
 	const THEME: Record<ThemePref, IconName> = { system: 'system', light: 'sun', dark: 'moon' };
 	const P = strings.theme.pref;
 	const themeName = $derived(strings.theme.button(P[theme.pref], P[nextPref(theme.pref)]));

@@ -290,9 +290,10 @@ export const CHUNK_CAPS = [
 	// the view, what they share of money, and the edit side (what the handlers need is fetched for plans with cost
 	// statements). The row is fetched with Settings themselves, so that it does not appear late, in one chunk with
 	// the list of baselines and scenarios, which both settings use too. 9,869, 3,193, 1,421, 6,764, 727, 2,317,
-	// 5,264 and 5,024 bytes on 2026-12-24.
+	// 5,264 and 5,024 bytes on 2026-12-24. The task's part is 3,620 since the review: an amount being typed is
+	// kept until the plan has it, and the accounts offered are those that keep an amount on its side.
 	{ name: 'costs-setting', pattern: /^CostsSetting\./, cap: 10_300, lazy: true },
-	{ name: 'costs-task', pattern: /^TaskCost\./, cap: 3_400, lazy: true },
+	{ name: 'costs-task', pattern: /^TaskCost\./, cap: 3_800, lazy: true },
 	{ name: 'costs-person', pattern: /^PersonCosts\./, cap: 1_600, lazy: true },
 	{ name: 'costs-view', pattern: /^CostsView\./, cap: 7_300, lazy: true },
 	{ name: 'costs-money', pattern: /^money\./, cap: 900, lazy: true },

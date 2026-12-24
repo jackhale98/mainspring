@@ -117,7 +117,7 @@ import { historyLabel } from '../workspace/history';
 import type { WorkspacePath } from '../workspace/paths';
 import type { RunnerState } from '../workspace/run-types';
 import { Coalescer, type Gesture } from './coalesce';
-import { afterPaint } from './edits-yield';
+import { afterPaint, endsWithin } from './edits-yield';
 import { emptiesPlan } from './empty-plan';
 import {
 	changesIds,
@@ -153,6 +153,8 @@ export { movedId, renamedBy } from './edits-plan';
 export const COALESCE_MS = 300;
 /** Plans per call before it is refused as `stale`. */
 const MAX_PLANS = 3;
+/** How long an edit waits for what the plan needs loaded. */
+const LOAD_MS = 4000;
 const CANCELLED: DispatchOutcome = { status: 'cancelled' };
 const stale = (): DispatchOutcome => refused('stale', [], refusalMessage('stale'));
 /** A gesture back at its start: the text is as before it (no toast). */
@@ -172,6 +174,8 @@ export class EditDispatcher {
 	readonly #ledger: Ledger;
 	readonly #d: EditDispatcherDeps;
 	readonly #timers: KeyTimers;
+	/** What did not load in time (`EditDispatcherDeps.load`). */
+	#late: Promise<unknown> | null = null;
 	readonly #co: Coalescer<Job, DispatchOutcome>;
 	readonly #off: Array<() => void>;
 	/** The last published indexes, for the checks (edits-rebase.ts). */
@@ -373,7 +377,9 @@ export class EditDispatcher {
 	async #run(job: Job): Promise<DispatchOutcome> {
 		const g = job.gesture;
 		const loading = this.#d.load?.();
-		if (loading) await loading.catch(() => undefined);
+		// One that hangs is waited for once: then the edits that need it are refused, and say so.
+		if (loading && loading !== this.#late && !(await endsWithin(loading, LOAD_MS, this.#timers)))
+			this.#late = loading;
 		if (g?.broken) return this.#done(job, CANCELLED);
 		// A later call replaces the gesture's edit and plans on its base: not checked (ADR-0018).
 		const later = !!g?.applied;

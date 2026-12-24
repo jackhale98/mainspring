@@ -132,7 +132,7 @@ export const refusalStrings = {
 		'Those days are outside the fixed dates of the group this task is in. Change those dates first.',
 	'booking-outside': 'Those days are outside the project.',
 	'booking-resolution': 'Those times do not fit the time steps of the plan.',
-	'costs-loading': 'The costs of this plan are still loading. Try again in a moment.',
+	'costs-loading': 'The costs of this plan have not loaded yet. Try again, or reload the page.',
 } satisfies Record<Exclude<RefusalReason, FreezeRefusal | CostRefusal>, string> as Record<
 	RefusalReason,
 	string

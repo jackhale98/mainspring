@@ -36,3 +36,16 @@ describe('toggle', () => {
 		expect(costsView.closed.has('cost')).toBe(false);
 	});
 });
+
+describe('forPlan', () => {
+	it('keeps what was chosen for the plan it is of, and drops it for another', () => {
+		costsView.forPlan('one');
+		costsView.budget = 'none';
+		costsView.toggle('cost');
+		costsView.forPlan('one');
+		expect(costsView.budget).toBe('none');
+		costsView.forPlan('two');
+		expect(costsView.budget).toBeNull();
+		expect(costsView.closed.size).toBe(0);
+	});
+});

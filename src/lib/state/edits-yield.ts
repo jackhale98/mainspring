@@ -34,3 +34,20 @@ export function afterFirstPaint(
 	}
 	return afterPaint(timers);
 }
+
+/** Whether `loading` ended, arrived or not, within `ms`. */
+export async function endsWithin(
+	loading: Promise<unknown>,
+	ms: number,
+	timers: KeyTimers,
+): Promise<boolean> {
+	let timer: unknown;
+	const late = new Promise<false>((go) => (timer = timers.setTimeout(() => go(false), ms)));
+	const ended = loading.then(
+		() => true,
+		() => true,
+	);
+	const inTime = await Promise.race([ended, late]);
+	timers.clearTimeout(timer);
+	return inTime;
+}

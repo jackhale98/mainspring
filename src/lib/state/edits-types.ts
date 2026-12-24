@@ -176,7 +176,8 @@ export interface EditDispatcherDeps {
 	readonly onEmptied?: () => void;
 	/**
 	 * What the open plan needs loaded before any edit (the handlers of costs, which also place new and moved
-	 * tasks in their accounts); null when there is nothing to load.
+	 * tasks in their accounts); null when there is nothing to load. The same promise while it loads: one that
+	 * takes too long is not waited for again.
 	 */
 	readonly load?: () => Promise<unknown> | null;
 	/** Coalescing, the Android gate and toast timers; default the global timers. */

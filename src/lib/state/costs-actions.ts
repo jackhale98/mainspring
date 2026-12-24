@@ -12,7 +12,7 @@ import { costsView } from './costs-view.svelte';
 
 type Host = Pick<AppState, 'edits' | 'inspector'>;
 
-/** One edit and one Undo, named `text` in the history. False when the plan did not take it. */
+/** One edit and one Undo, named `text` in the history. False when the plan did not change. */
 export async function costEdit(app: Host, intent: EditIntent, text: string): Promise<boolean> {
 	try {
 		await import('../tjp/edit/costs');
@@ -26,12 +26,13 @@ export async function costEdit(app: Host, intent: EditIntent, text: string): Pro
 	});
 	const edit: Edit = { intent, label: { text, approx: false } };
 	const o = await actions.edit(edit);
-	return o.status === 'applied' || o.status === 'noop';
+	return o.status === 'applied';
 }
 
 /** The Costs view, from Settings and the plan's menu: what was open over the views closes. */
 export function openCosts(app: Pick<AppState, 'inspector' | 'shell' | 'phoneTab'>): void {
 	if (app.phoneTab !== 'costs') costsView.from = app.phoneTab;
 	app.inspector.projectOpen = false;
+	costsView.focus = true;
 	app.shell?.showView?.('costs');
 }

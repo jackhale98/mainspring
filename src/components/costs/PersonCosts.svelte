@@ -60,7 +60,7 @@
 	async function setRate(typed: string): Promise<boolean> {
 		wrong = false;
 		const text = typed.trim();
-		const amount = text === '' ? null : parseAmount(text);
+		const amount = text === '' ? null : parseAmount(text, currency);
 		if (text !== '' && amount === null) {
 			wrong = true;
 			return false;
@@ -90,6 +90,7 @@
 					{describedby}
 					inputmode="decimal"
 					oncommit={setRate}
+					onkeydown={(e) => void (e.key === 'Escape' && (wrong = false))}
 				/>
 			{/snippet}
 		</Field>

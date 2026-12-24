@@ -122,6 +122,7 @@ export const costsViewStrings = {
 		added: 'Added',
 		removed: 'Removed',
 		waiting: 'Scheduling…',
+		stuck: 'Costs show once the plan can be scheduled.',
 		outdated: 'The plan has errors. These are the last amounts.',
 		noPeople: 'Nobody has a cost yet. Assign people and set their rates.',
 		noTasks: 'No tasks yet.',
@@ -134,5 +135,6 @@ export const costsViewStrings = {
 		collapse: (name: string) => `Close ${name}`,
 		scenario: (name: string) => `Scenario: ${name}`,
 	},
-	loadFailed: 'Could not load Costs. Check the connection and try again.',
+	/** Not "try again" alone: Safari keeps a failed load until the page is loaded again. */
+	loadFailed: 'Could not load Costs. Check the connection, then reload the page.',
 } as const;

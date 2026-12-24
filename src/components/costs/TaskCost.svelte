@@ -89,9 +89,11 @@
 </script>
 
 <script lang="ts">
+	import { untrack } from 'svelte';
+	import { accountOptions } from '../../lib/costs/account-options';
+	import { ChargeDraft, type ChargeWhen } from '../../lib/costs/charge-draft.svelte';
 	import { parseAmount, typedForm } from '../../lib/costs/money';
 	import { costEdit } from '../../lib/state/costs-actions';
-	import { accountChoices } from '../../lib/tjp/edit/costs-read';
 	import type { SourceRange } from '../../lib/tjp/index';
 	import CommitInput from '../inspector/CommitInput.svelte';
 	import Field from '../inspector/Field.svelte';
@@ -132,35 +134,21 @@
 	const account = $derived.by(() => {
 		const costing = read?.costing;
 		if (!costing || !t) return null;
-		const row = (id: string) => costing.accounts.find((a) => a.id === id);
 		const names = (ids: readonly string[]): string =>
-			ids.map((id) => row(id)?.name ?? id).join(', ');
+			ids.map((id) => costing.accounts.find((a) => a.id === id)?.name ?? id).join(', ');
 		const current = t.account?.ids ?? [];
-		const own = t.account && t.account.from === null && current.length === 1 ? current[0]! : '';
-		const side = row(current[0] ?? '')?.side ?? null;
 		const parent = (sym?.children.length ?? 0) > 0;
-		// A payment stays one; a task with others in it stays on its side (one new account counts theirs too).
-		const sides =
-			t.charge && t.chargeIs === 'payment'
-				? (['revenue'] as const)
-				: parent
-					? [side ?? 'cost']
-					: (['cost', 'revenue'] as const);
-		const groups = sides.map((s) => ({
-			side: s,
-			label: s === 'cost' ? S.setting.costAccount : S.setting.revenueAccount,
-			list: accountChoices(costing, s),
-		}));
 		const above = t.inherited;
 		const inherited = above?.ids.length
 			? S.details.inherited(names(above.ids), nameOf(above.from ?? task))
 			: S.details.none;
 		return {
-			own,
+			...accountOptions(costing, t, parent),
 			inherited,
-			groups,
 			parent,
-			shown: current.length === 0 ? S.details.none : names(current),
+			names,
+			// Null: nothing is there, or only the text can say what.
+			shown: current.length === 0 ? null : names(current),
 			counted: current.length > 0,
 		};
 	});
@@ -181,40 +169,41 @@
 	const paid = $derived(!!t && isPayment(t));
 	const perUnit = $derived(t?.charge?.when === 'perhour' || t?.charge?.when === 'perweek');
 	const chargeLock = $derived(t?.lock ?? (perUnit ? 'unit' : null));
-	let chosen = $state<'onstart' | 'onend' | 'perday' | null>(null);
-	const when = $derived(
-		t?.charge && t.charge.when !== 'perhour' && t.charge.when !== 'perweek'
-			? t.charge.when
-			: (chosen ?? (t?.milestone ? 'onstart' : 'onend')),
-	);
+	const draft = new ChargeDraft();
+	const when = $derived(draft.when(t?.charge ?? null, t?.milestone ? 'onstart' : 'onend'));
+	/** The text as it is now has been read: only the plan counts. */
+	function settle(): void {
+		if (t && app.index?.version === app.workspace?.snapshot().version) draft.settle(t.charge);
+	}
+	$effect(() => {
+		if (t) untrack(settle);
+	});
 	let wrong = $state(false);
-	let sent: string | null = null;
 	const example = typedForm('1200');
 
-	function write(
-		amount: string | null,
-		at: 'onstart' | 'onend' | 'perday',
-		label?: string,
-	): Promise<boolean> {
+	async function write(amount: string | null, at: ChargeWhen, label?: string): Promise<boolean> {
 		const name = nameOf(task);
 		const shown = amount === null ? '' : typedForm(amount);
-		sent = amount;
-		return paid
-			? costEdit(
-					app,
-					{ type: 'setPayment', task, amount },
-					amount === null ? S.edit.paymentCleared(name) : S.edit.payment(name, shown),
-				)
-			: costEdit(
-					app,
-					{ type: 'setFixedCost', task, cost: amount === null ? null : { amount, when: at } },
-					label ?? (amount === null ? S.edit.fixedCleared(name) : S.edit.fixed(name, shown)),
-				);
+		const ok = await draft.send(amount, at, () =>
+			paid
+				? costEdit(
+						app,
+						{ type: 'setPayment', task, amount },
+						amount === null ? S.edit.paymentCleared(name) : S.edit.payment(name, shown),
+					)
+				: costEdit(
+						app,
+						{ type: 'setFixedCost', task, cost: amount === null ? null : { amount, when: at } },
+						label ?? (amount === null ? S.edit.fixedCleared(name) : S.edit.fixed(name, shown)),
+					),
+		);
+		settle();
+		return ok;
 	}
 	async function setAmount(typed: string): Promise<boolean> {
 		wrong = false;
 		const text = typed.trim();
-		const amount = text === '' ? null : parseAmount(text);
+		const amount = text === '' ? null : parseAmount(text, engine.currency);
 		if (text !== '' && amount === null) {
 			wrong = true;
 			return false;
@@ -223,10 +212,9 @@
 	}
 	function setWhen(to: string): void {
 		const at = to === 'onstart' || to === 'perday' ? to : 'onend';
-		chosen = at;
-		// The amount just typed counts too, while the index has not read it yet.
-		const amount = t?.charge?.amount ?? sent;
-		if (amount !== null) void write(amount, at, S.edit.charged(nameOf(task), S.details[at]));
+		const amount = draft.amount(t?.charge ?? null);
+		if (amount === null) draft.choose(at);
+		else void write(amount, at, S.edit.charged(nameOf(task), S.details[at]));
 	}
 </script>
 
@@ -268,10 +256,17 @@
 						value={account.own}
 						onchange={(v) => void setAccount(v)}
 					>
-						<option value="" selected={account.own === ''}>{account.inherited}</option>
+						{#if account.inherit}
+							<option value="" selected={account.own === ''}>{account.inherited}</option>
+						{/if}
+						{#if account.other !== null}
+							<option value={account.other} selected>{account.names([account.other])}</option>
+						{/if}
 						{#each account.groups as g (g.side)}
 							{#if g.list.length > 0}
-								<optgroup label={g.label}>
+								<optgroup
+									label={g.side === 'cost' ? S.setting.costAccount : S.setting.revenueAccount}
+								>
 									{#each g.list as a (a.id)}
 										<option value={a.id} selected={account.own === a.id}>{a.name}</option>
 									{/each}
@@ -294,10 +289,7 @@
 		{#if chargeLock}
 			<div class="block">
 				{#if !inRow}<span class="name">{named}</span>{/if}
-				{@render locked(
-					inRow ? null : (chargeText(engine.currency, t) ?? S.details.none),
-					chargeLock,
-				)}
+				{@render locked(inRow ? null : chargeText(engine.currency, t), chargeLock)}
 			</div>
 		{:else}
 			<div class="charge">
@@ -310,6 +302,7 @@
 							{describedby}
 							inputmode="decimal"
 							oncommit={setAmount}
+							onkeydown={(e) => void (e.key === 'Escape' && (wrong = false))}
 						/>
 					{/snippet}
 				</Field>

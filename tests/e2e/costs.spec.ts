@@ -380,6 +380,65 @@ test.describe('costs', () => {
 		}
 	});
 
+	test('opens at once, keeps what was taken back away, and says when a plan has an error', async ({
+		page,
+	}, info) => {
+		await open(page);
+		const row = await costSettings(page, info);
+		await row.getByLabel(S.setting.rate).fill('400');
+		await row.getByLabel(S.setting.currency, { exact: true }).fill('EUR');
+		await press(info, row.getByTestId('costs-on'));
+		// Before the first result with costs: the view waits for it, and has the focus.
+		await press(info, row.getByTestId('costs-open'));
+		await expect(view(page).getByRole('radio', { name: S.view.tasks })).toBeFocused();
+		await expect.poll(() => tile(page, S.view.atCompletion)).toBe(21_200);
+
+		await details(page, info, 'Parts');
+		const part = await costPart(page, info, 'charge');
+		const fixed = part.getByLabel(phone(info) ? S.details.amount : S.details.fixed, {
+			exact: true,
+		});
+		const when = part.getByLabel(S.details.when);
+		// The time goes with the amount just typed, not with the one of before.
+		await fixed.fill('700');
+		await fixed.press('Enter');
+		await when.selectOption('onstart');
+		await expect.poll(() => text(page, 'plan.tjp')).toContain('charge 700 onstart');
+		await undo(page, info);
+		await expect.poll(() => text(page, 'plan.tjp')).toContain('charge 700 onend');
+		await undo(page, info);
+		await expect.poll(() => text(page, 'plan.tjp')).not.toContain('charge ');
+		await expect(fixed).toHaveValue('');
+		// Alone it writes nothing: one Undo after the next amount leaves none.
+		await when.selectOption('perday');
+		await fixed.fill('1.200');
+		await fixed.press('Enter');
+		await expect(part).toContainText(S.details.badAmount('1200'));
+		await fixed.fill('5');
+		await fixed.press('Enter');
+		await expect.poll(() => text(page, 'plan.tjp')).toContain('charge 5 perday');
+		await undo(page, info);
+		await expect.poll(() => text(page, 'plan.tjp')).not.toContain('charge ');
+		if (phone(info)) {
+			await closeDetails(page, info);
+			await press(info, page.getByTestId('costs-back'));
+			await expect(page.getByRole('tab', { selected: true })).toBeFocused();
+			return;
+		}
+
+		// A plan that cannot be scheduled, opened on this view: not "Scheduling…" for ever.
+		await show(page, info, 'text');
+		await typeInto(page, 'plan.tjp', 'task broken "Broken" { depends nowhere }\n');
+		await show(page, info, 'gantt');
+		await toCosts(page, info);
+		await expect(view(page)).toContainText(S.view.outdated, { timeout: READY_TIMEOUT_MS });
+		await kept(page, 'nowhere');
+		await page.goto('/app');
+		await expect(view(page)).toContainText(S.view.stuck, { timeout: READY_TIMEOUT_MS });
+		const bar = page.getByRole('radiogroup', { name: 'Views' });
+		await expect(bar.getByRole('radio', { name: S.title })).toBeChecked();
+	});
+
 	test('a budget from a baseline, and a task without an account', async ({ page }, info) => {
 		await open(page);
 		await turnOn(page, info);

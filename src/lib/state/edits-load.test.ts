@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // `EditDispatcherDeps.load`: what the open plan needs is there before an edit is planned.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { harness, type Harness } from './edits-testing';
 
 let h: Harness;
-afterEach(() => h.dispose());
+afterEach(() => {
+	h.dispose();
+	vi.useRealTimers();
+});
 
 const effort = { type: 'setAttr', task: 'a', attr: 'effort', value: '9d' } as const;
 const label = { text: 'E', approx: false };
@@ -35,5 +38,20 @@ describe('load', () => {
 			status: 'applied',
 		});
 		expect(asked).toBe(1);
+	});
+
+	it('is not waited for for ever, and only once', async () => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		const never = new Promise<void>(() => undefined);
+		h = harness({ entry: 'plan.tjp', files: { 'plan.tjp': PLAN } }, { load: () => never });
+		await h.finish();
+		const first = h.edits.dispatch(effort, { label });
+		await vi.advanceTimersByTimeAsync(3900);
+		expect(h.text()).toBe(PLAN);
+		await vi.advanceTimersByTimeAsync(200);
+		await expect(first).resolves.toMatchObject({ status: 'applied' });
+		const next = h.edits.dispatch({ ...effort, value: '3d' }, { label });
+		await vi.advanceTimersByTimeAsync(0);
+		await expect(next).resolves.toMatchObject({ status: 'applied' });
 	});
 });

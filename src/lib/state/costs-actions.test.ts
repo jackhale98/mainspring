@@ -15,6 +15,7 @@ describe('openCosts', () => {
 		expect(showView).toHaveBeenCalledWith('costs');
 		expect(app.inspector.projectOpen).toBe(false);
 		expect(costsView.from).toBe('plan');
+		expect(costsView.focus).toBe(true);
 		app.phoneTab = 'costs';
 		openCosts(app);
 		expect(costsView.from).toBe('plan');

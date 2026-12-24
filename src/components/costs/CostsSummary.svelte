@@ -19,10 +19,12 @@
 		without: readonly string[];
 		/** Opens a task's details. */
 		onopen: (id: string) => void;
+		/** The tasks have their accounts: the button goes with the notice. */
+		ongiven: () => void;
 		/** A narrow view's "Budget from", under the totals. */
 		from?: Snippet | undefined;
 	}
-	let { app, tiles, without, onopen, from }: Props = $props();
+	let { app, tiles, without, onopen, ongiven, from }: Props = $props();
 
 	const giving = textRead(
 		() => app,
@@ -36,12 +38,15 @@
 		const intent = giving.value?.intent;
 		if (!intent || busy) return;
 		busy = true;
-		await costEdit(app, intent, S.edit.given(without.length));
+		const ok = await costEdit(app, intent, S.edit.given(without.length));
 		busy = false;
+		if (ok) ongiven();
 	}
+	/** Amounts from ten millions up need more room than a third of a small phone. */
+	const long = $derived(tiles.some((t) => t.value.length > 10));
 </script>
 
-<dl class="totals" aria-label={S.view.totals} data-testid="costs-totals">
+<dl class="totals" class:long aria-label={S.view.totals} data-testid="costs-totals">
 	{#each tiles as tile (tile.name)}
 		<div>
 			<dt>{tile.name}</dt>
@@ -122,8 +127,13 @@
 			gap: var(--space-3) var(--space-2);
 			padding: var(--space-3) var(--space-4);
 		}
+		.totals.long {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
 		dd {
 			font-size: var(--text-md);
+			overflow-wrap: anywhere;
+			white-space: normal;
 		}
 	}
 	.without {

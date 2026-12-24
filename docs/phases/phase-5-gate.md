@@ -454,6 +454,22 @@ merges and 300 plans with moves that the engine accepts, and the review of the e
 TaskJuggler: none refused. A plan without costs merges as fast as before; one with costs takes 21 to 26 ms more on 1,000
 tasks, and 35 to 75 ms more with conflicts, in steps that are mostly under 12.5 ms.
 
+**Review.** One review of the edits before the screens were built on them, and one of the screens before they went live. In the second, 484
+figures of the views (tasks, accounts, people, months; actual, remaining, balance; three scenarios) were compared with native
+TaskJuggler: all agree but 14, which the script that prepared the native report had left out; two of those were checked by hand. Rounded
+rows can differ from their total by 1. It found two faults that blocked, both fixed:
+
+- A fixed cost taken back with Undo came back when its time was changed. The same cause could write the old amount over one just typed.
+- "As the group has it" in Account could turn a payment into a cost. A choice that moves an amount to the other side, or leaves it
+  without an account, is not offered any more.
+
+Fixed too: "1.200" in an English browser was read as 1.2 and is asked for again now; "Open Costs" did nothing until the first result with
+costs; a plan with an error said "Scheduling…" for ever; an edit waited without end for a load that hangs; the focus was lost after the
+buttons that go away; amounts from ten millions up overlapped at 320 px; what was closed in one plan stayed closed in the next.
+
+Known: Safari keeps a failed load until the page is loaded again, and the message says so. A task on an account outside `balance` is
+listed as having no account. Not tried: two tabs on one plan's costs at once, and a screen reader.
+
 **Loading.** The cost edits are fetched at the first touch or key in a plan that has costs, and every edit waits for them. So a plan
-with costs opens as light as any other: first loads 364,056 and 474,769 bytes, within their limits. The People views are
-183,337 (guard raised to 185,000: a person's rate and costs) and the whole app 1,076,485 (guard 1,080,000).
+with costs opens as light as any other: first loads 364,188 and 474,906 bytes, within their limits. The People views are
+184,055 (guard raised to 185,000: a person's rate and costs) and the whole app 1,077,911 (guard 1,080,000).

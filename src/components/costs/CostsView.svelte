@@ -8,7 +8,7 @@
 	the totals, and a row keeps one amount and says the rest under its name.
 -->
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { budgetOf } from '../../lib/costs/budget';
 	import { isLarge, moneyFormat } from '../../lib/costs/money';
 	import {
@@ -32,11 +32,13 @@
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { COSTS_BY, costsView, type CostsBy } from '../../lib/state/costs-view.svelte';
 	import { costsViewStrings as S } from '../../lib/strings-costs-view';
+	import { costsState } from '../../lib/tjp/edit/costs-read';
 	import Icon from '../Icon.svelte';
 	import SegmentTabs from '../people/SegmentTabs.svelte';
 	import Select from '../ui/Select.svelte';
 	import CostsSummary from './CostsSummary.svelte';
 	import CostsTable from './CostsTable.svelte';
+	import { textRead } from './read.svelte';
 
 	interface Props {
 		app: AppState;
@@ -66,10 +68,44 @@
 		baseline && result && scenario !== null ? budgetOf(baseline, result, scenario) : null,
 	);
 
-	// Costs were turned off, or the plan has none: there is no view to stay on.
+	$effect.pre(() => costsView.forPlan(app.planKey));
+
+	const status = $derived(app.run?.status);
+	const stuck = $derived(status === 'errors' || status === 'failed');
+	const said = textRead(
+		() => app,
+		() => app.planKey,
+		(ws, index) => costsState(ws, index).on,
+	);
+	// Costs were turned off, or the plan has none: there is no view to stay on. Just turned on, the text
+	// says so a run before the result does, and the view waits for it.
+	const none = $derived(
+		!!app.run && !costs && (status === 'ok' || (said.value === false && (!!result || stuck))),
+	);
 	$effect(() => {
-		if (result && !result.costs) app.shell?.showView?.('gantt');
+		if (none) app.shell?.showView?.('gantt');
 	});
+
+	let section: HTMLElement | undefined = $state();
+	/** The choices have the focus where the button that had it is gone. */
+	const toChoices = (): void =>
+		section?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]')?.focus();
+	$effect(() => {
+		if (!costsView.focus || !section) return;
+		costsView.focus = false;
+		void tick().then(() => {
+			// A sheet it was asked from holds the focus until it has closed, and gives it back to its opener.
+			const sheet = document.querySelector('dialog:modal');
+			if (sheet) sheet.addEventListener('close', () => void tick().then(toChoices), { once: true });
+			else toChoices();
+		});
+	});
+	async function back(): Promise<void> {
+		const to = costsView.from;
+		app.phoneTab = to;
+		await tick();
+		document.getElementById(`tab-${to}`)?.focus();
+	}
 
 	let width = $state(0);
 	let height = $state(0);
@@ -185,15 +221,10 @@
 	{/if}
 {/snippet}
 
-<section class="costs" aria-labelledby="{uid}-title" data-testid="costs-view">
+<section class="costs" aria-labelledby="{uid}-title" data-testid="costs-view" bind:this={section}>
 	<div class="bar">
 		{#if phone}
-			<button
-				type="button"
-				class="back"
-				data-testid="costs-back"
-				onclick={() => (app.phoneTab = costsView.from)}
-			>
+			<button type="button" class="back" data-testid="costs-back" onclick={back}>
 				<Icon name="chevronLeft" size={18} /><span class="sr-only">{S.view.back}</span>
 			</button>
 			<h2 id="{uid}-title" class="sr-only">{S.title}</h2>
@@ -217,7 +248,7 @@
 	>
 		<div class="above" bind:offsetHeight={above}>
 			{#if !totals}
-				<p class="note" role="status">{S.view.waiting}</p>
+				<p class="note" role="status">{stuck ? S.view.stuck : S.view.waiting}</p>
 			{:else}
 				{#if app.run?.status === 'errors'}
 					<p class="note" role="status">{S.view.outdated}</p>
@@ -230,6 +261,7 @@
 					{tiles}
 					{without}
 					onopen={openTask}
+					ongiven={toChoices}
 					from={narrow ? budgetChoice : undefined}
 				/>
 			{/if}

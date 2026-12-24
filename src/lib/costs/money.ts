@@ -38,13 +38,24 @@ export function moneyFormat(currency: string, whole = false, locale?: string): M
 			return (n) => (currency === '' ? f.format(n) : `${f.format(n)} ${currency}`);
 		}
 	};
-	// Never "-0".
-	const clean = (n: number): number => (Math.abs(n) < (whole ? 0.5 : 0.005) ? 0 : n);
+	// Never "-0", in a currency without cents too.
+	const least = 0.5 * 10 ** -(whole ? 0 : centsOf(currency));
+	const clean = (n: number): number => (Math.abs(n) < least ? 0 : n);
 	const plain = make({});
 	const sign = make({ signDisplay: 'exceptZero' });
 	const format = ((n: number) => plain(clean(n))) as Money;
 	format.signed = (n) => sign(clean(n));
 	return format;
+}
+
+/** The digits a currency has after its decimal separator: two for most, none for yen. */
+function centsOf(currency: string): number {
+	try {
+		const f = new Intl.NumberFormat('en', { style: 'currency', currency });
+		return f.resolvedOptions().maximumFractionDigits ?? 2;
+	} catch {
+		return 2;
+	}
 }
 
 /** Whether a set of amounts is large enough to be shown without cents. */
@@ -66,18 +77,24 @@ const escaped = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /**
  * What a person typed as the digits of an amount, or null when it is not one. Takes the locale's decimal and
  * group separators; a single point or comma with one or two digits after it is a decimal in every locale,
- * since it cannot group thousands.
+ * since it cannot group thousands. Three digits after it are thousands to many people, so where the locale
+ * reads them as decimals ("1.200" in English) the amount is asked for again rather than taken as 1.2.
+ * `currency`: the plan's, which may stand before or behind.
  */
-export function parseAmount(typed: string, locale?: string): string | null {
+export function parseAmount(typed: string, currency = '', locale?: string): string | null {
+	const bare = (s: string): string => s.replace(/[\s\u00a0\u202f]/g, '');
 	// Spaces group digits in several locales; a currency sign in front or behind is left out.
 	// Either apostrophe groups digits in Switzerland.
-	let t = typed
-		.replace(/[\s\u00a0\u202f]/g, '')
+	let t = bare(typed)
 		.replace(/\u2019/g, "'")
 		.replace(/^\p{Sc}|\p{Sc}$/gu, '');
+	const name = escaped(bare(currency));
+	if (name) t = t.replace(new RegExp(`^${name}|${name}$`, 'iu'), '');
 	const { decimal, group: g1 } = separators(locale);
 	const group = g1.replace('\u2019', "'");
 	const short = /^(\d+)[.,](\d{1,2})$/.exec(t);
+	const unsure = /^[1-9]\d{0,2}([.,])\d{3}$/.exec(t);
+	if (unsure?.[1] === decimal) return null;
 	if (short) t = `${short[1]}.${short[2]}`;
 	else {
 		const g = escaped(group.trim() === '' ? '' : group);

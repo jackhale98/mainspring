@@ -8,14 +8,14 @@
 	Over 400 lines: the form that turns costs on and the one that has them share their fields and styles.
 -->
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { moneyFormat, parseAmount, typedForm } from '../../lib/costs/money';
 	import { costEdit, openCosts } from '../../lib/state/costs-actions';
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { costsViewStrings as S } from '../../lib/strings-costs-view';
 	import { quoted } from '../../lib/tjp/edit/custom-text';
 	import { costsState, leftOut } from '../../lib/tjp/edit/costs-read';
-	import { isRefused } from '../../lib/tjp/edit/types';
+	import { isRefused, type EditIntent } from '../../lib/tjp/edit/types';
 	import CommitInput from '../inspector/CommitInput.svelte';
 	import DetailRow from '../inspector/DetailRow.svelte';
 	import Select from '../ui/Select.svelte';
@@ -94,7 +94,7 @@
 		if (!costing || busy) return;
 		problem = null;
 		const typed = rateText.trim();
-		const rate = typed === '' ? null : parseAmount(typed);
+		const rate = typed === '' ? null : parseAmount(typed, currencyText);
 		if (typed !== '' && rate === null) {
 			problem = { at: 'rate', text: S.setting.badRate(example) };
 			return;
@@ -109,8 +109,7 @@
 			return;
 		}
 		busy = true;
-		await costEdit(
-			app,
+		await turn(
 			{
 				type: 'setUpCosts',
 				// A rate that only the text can change is left as it is.
@@ -123,11 +122,31 @@
 		busy = false;
 	}
 
+	// Turned on or off, the button that was pressed goes: the row has the focus then.
+	let turned = false;
+	let part: HTMLDivElement | undefined = $state();
+	const isOn = $derived(costing?.on);
+	$effect(() => {
+		void isOn;
+		if (!turned) return;
+		turned = false;
+		const row = part?.closest('details');
+		void tick().then(() => {
+			const at = document.activeElement;
+			if (!at || at === document.body || row?.contains(at)) row?.querySelector('summary')?.focus();
+		});
+	});
+	async function turn(intent: EditIntent, name: string): Promise<void> {
+		turned = true;
+		if (!(await costEdit(app, intent, name))) turned = false;
+	}
+
 	let wrong = $state<string | null>(null);
+	const onkeydown = (e: KeyboardEvent): void => void (e.key === 'Escape' && (wrong = null));
 	async function setRate(typed: string): Promise<boolean> {
 		wrong = null;
 		const t = typed.trim();
-		const rate = t === '' ? null : parseAmount(t);
+		const rate = t === '' ? null : parseAmount(t, currency);
 		if (t !== '' && rate === null) {
 			wrong = S.setting.badRate(example);
 			return false;
@@ -174,7 +193,7 @@
 	{open}
 	{onopen}
 >
-	<div class="costs" data-testid="costs-setting">
+	<div class="costs" data-testid="costs-setting" bind:this={part}>
 		{#if !costing}
 			<p class="note" role="status">{S.view.waiting}</p>
 		{:else if !costing.on}
@@ -278,6 +297,7 @@
 					inputmode="decimal"
 					describedby={costing.rate.lock || costing.rate.late ? `${uid}-ratenote` : undefined}
 					oncommit={setRate}
+					{onkeydown}
 				/>
 				<CommitInput
 					id="{uid}-currency"
@@ -285,6 +305,7 @@
 					disabled={off}
 					list="{uid}-currencies"
 					oncommit={setCurrency}
+					{onkeydown}
 				/>
 			</div>
 			<datalist id="{uid}-currencies">
@@ -314,7 +335,7 @@
 						data-testid="costs-off"
 						disabled={off}
 						aria-describedby="{uid}-offnote"
-						onclick={() => void costEdit(app, { type: 'turnOffCosts' }, S.edit.off)}
+						onclick={() => void turn({ type: 'turnOffCosts' }, S.edit.off)}
 						>{S.setting.offButton}</button
 					>
 				</div>

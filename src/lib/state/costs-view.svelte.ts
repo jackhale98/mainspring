@@ -16,6 +16,19 @@ class CostsViewState {
 	closed = $state.raw<ReadonlySet<string>>(new Set());
 	/** The phone's tab the view was opened from: where its Back goes. */
 	from: PhoneTab = 'gantt';
+	/** Asked for with a button that has gone since: the view takes the focus once it is there. */
+	focus = $state(false);
+	#plan: string | null = null;
+
+	/** What was chosen for one plan's accounts and baselines is not another's. */
+	forPlan(key: string): void {
+		if (this.#plan === key) return;
+		if (this.#plan !== null) {
+			this.budget = null;
+			this.closed = new Set();
+		}
+		this.#plan = key;
+	}
 
 	toggle(account: string): void {
 		const next = new Set(this.closed);
