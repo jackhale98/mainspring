@@ -152,6 +152,13 @@ export const EDITED: readonly Edited[] = [
 		'scheduling alap | actual:start 2026-01-13 | effort 2d | allocate r',
 		'01-13 01-14 16',
 	),
+	// The end it has from the plan is no error before a dependency. Its own would be one there.
+	e(
+		`${END} | allocate r | actual:effort 1d | depends !z`,
+		'actual:end 2026-01-28',
+		`${END} | allocate r | actual:effort 1d | depends !z | actual:end 2026-01-28`,
+		'01-27 01-27 8',
+	),
 	// Read before the plain one, a value is lost: it is written again after it.
 	e(
 		'effort 2d | actual:complete 50 | complete 10 | allocate r',

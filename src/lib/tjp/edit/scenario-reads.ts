@@ -18,8 +18,9 @@
  * scenario has of its own would be lost; and `conflicting-attribute` when a scenario the change reaches
  * gets a combination TaskJuggler does not take: the timing checks (task-attrs-timing.ts), and
  *
- * - a start and an end over a size. When one of them is inherited there is no error
- *   (`task_overspecified` counts the scenario's own), but the size is silently ignored;
+ * - a start and an end over a size, or one of them and a dependency at the other side. When a date is
+ *   inherited there is no error (`task_overspecified` counts the scenario's own), but the size is
+ *   silently ignored;
  * - a size counted from the side that has no date, where nothing is booked;
  * - a milestone with two dates (`milestone_start_end`), an effort nobody is allocated to
  *   (`effort_no_allocations`), a task left without a size (`task_underspecified`), and a start after
@@ -233,14 +234,19 @@ function conflictsIn(ctx: EditContext, sym: TaskSymbol, scenario: string, plain:
 	});
 	const known = (r: Read | null): TypedValue | null =>
 		r?.value && r.value !== true && r.keyword !== 'period' ? r.value : null;
-	const out: Conflict[] = timingChecks(ctx, sym, scenario, bookings.length > 0).map(
-		(bad) => (v) => bad(timing(v)),
-	);
+	const checks = timingChecks(ctx, sym, scenario, bookings.length > 0);
+	const out: Conflict[] = checks.map((bad) => (v) => bad(timing(v)));
 	out.push(
 		(v) => v.twice,
-		// TaskJuggler's own count of the two, which a plain `scheduled` does not lift.
+		// TaskJuggler's own count of the dates, which a plain `scheduled` does not lift.
 		(v) =>
-			sized(v) && v.cells.start.provided && v.cells.end.provided && !v.scheduled.provided && !group,
+			!group &&
+			checks[0]({
+				...timing(v),
+				start: v.cells.start.provided,
+				end: v.cells.end.provided,
+				ownScheduled: v.scheduled.provided,
+			}),
 		(v) =>
 			sized(v) &&
 			!v.scheduled.own &&
