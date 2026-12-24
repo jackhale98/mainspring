@@ -19,8 +19,10 @@
  * - **Repeatable** (`allocate`, `flags`, `booking` …): changes clash only when their items meet:
  *   `depends`/`precedes` by target (`a` and `!a` are one), `workinghours` by weekday (each
  *   statement replaces the hours of its days), `booking` by person and time (bookings.ts), anything
- *   else by its text.
- * - **`purge X`** changed on one side clashes with any change to `X` on the other.
+ *   else by its text. `charge` and `chargeset` always meet: two fixed costs would both count, where each
+ *   side set the one, and two accounts of one kind are an error (ADR-0030).
+ * - **`purge X`** changed on one side clashes with any change to `X` on the other, and a changed account
+ *   (`chargeset`, or its `purge`) with a changed `charge`: the account decides what the amount is.
  * - **Declarations** (nested blocks, macros, includes, accounts, shifts, reports …) are merged
  *   in turn; both sides adding one with the same key is a clash.
  * - A statement-level macro call changed on either side, or an error node, cannot be keyed or
@@ -176,7 +178,7 @@ function itemsOf(st: SyntaxNode, text: string): string[] {
 	const kw = keywordOf(st, text);
 	const body = text.slice(st.from, st.to);
 	// A macro call can stand for any item (`depends ${X}`, `workinghours ${D} …`).
-	if (body.includes('${')) return [ANY];
+	if (body.includes('${') || /^charge(set)?$/.test(kw)) return [ANY];
 	if (kw === 'depends' || kw === 'precedes') {
 		const out: string[] = [];
 		for (let c = st.firstChild; c; c = c.nextSibling) {
@@ -376,6 +378,19 @@ export function checkBlock(
 			if ((grew(x, 1) && grew(y, 2)) || (grew(y, 1) && grew(x, 2))) return 'whole';
 		}
 	}
+	// The account of a block and its charge (module comment).
+	const changes = (s: 1 | 2, kw: string): boolean =>
+		[...slots].some((slot) => slot.slice(slot.indexOf(':') + 1) === kw && touched(slot, s));
+	const alike = (['charge', 'chargeset'] as const).every((kw) => {
+		const [x, y] = [a, b].map((s) => (s.bySlot.get(kw) ?? []).map((n) => said(s, n)).join('\n'));
+		return x === y;
+	});
+	if (
+		!alike &&
+		((changes(1, 'chargeset') && changes(2, 'charge')) ||
+			(changes(2, 'chargeset') && changes(1, 'charge')))
+	)
+		return 'whole';
 	// `purge X` changed on one side clashes with any change to X on the other.
 	for (const [s, other] of [
 		[1, 2],

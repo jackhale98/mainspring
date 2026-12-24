@@ -4,12 +4,13 @@
  *
  * - **Fixed cost.** An amount that is there gets the new number and time, nothing else of the statement
  *   changes. A new one uses the account the task has; without one it gets the first cost account. A
- *   milestone in a group that counts as revenue gets a cost account of its own. Removing it takes the
- *   `charge` away and leaves the account.
+ *   milestone in a group that counts as revenue gets a cost account of its own, which goes again with the
+ *   amount. Otherwise removing it takes the `charge` away and leaves the account.
  * - **Payment**, for milestones only: `charge ... onstart` on the first revenue account, unless the
  *   milestone has one already. `purge chargeset` comes first where something is inherited, or it would
  *   count as a cost too. Removing a payment takes all of it away; a milestone at the top level, which
- *   inherits nothing, then gets the first cost account back.
+ *   inherits nothing, then gets the first cost account back. Another account of its own, whose place the
+ *   payment took, is not known any more; Undo has it.
  * - **Account.** The same as the inherited one means none of its own. Subtasks and their amounts go along
  *   (`TaskCosts.follow`).
  *
@@ -136,7 +137,13 @@ function planSetFixedCost(ctx: EditContext, intent: IntentOf<'setFixedCost'>): I
 	const payment = !!charge && milestone && isRevenue(t.plan, facts.inForce);
 	if (cost === null && (!charge || payment)) return noop('not-present');
 	if (t.locks.charge) return lockRefusal(t.locks.charge, charge ? [charge.at] : t.at);
-	if (cost === null) return charge ? removeSites(ctx, t.sym, [charge]) : noop('not-present');
+	if (cost === null) {
+		if (!charge) return noop('not-present');
+		const whole = milestone && !t.locks.account && isRevenue(t.plan, facts.inherited);
+		return whole
+			? finish(ctx, t, removeSites(ctx, t.sym, facts.own))
+			: removeSites(ctx, t.sym, [charge]);
+	}
 	if (!AMOUNT.test(cost.amount)) return refused('invalid-value', t.at);
 	if (!['onstart', 'onend', 'perday'].includes(cost.when)) return refused('invalid-value', t.at);
 	if (milestone && cost.when === 'perday') return refused('milestone-per-day', t.at);
