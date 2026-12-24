@@ -30,6 +30,13 @@ export const trackingStrings = {
 		/** The shown scenario takes its recorded work from the one it is recorded in (`trackingscenario`). */
 		shared: (scenario: string, shown: string) => `Recorded in ${scenario}, and so in ${shown} too.`,
 		all: (name: string) => `${name}’s work on this task is recorded.`,
+		/** Days a freeze recorded for other tasks (tracking/frozen-days.ts). */
+		replaces: (tasks: readonly string[]) => `Replaces frozen work on ${tasks.join(', ')}.`,
+		/** Taking them from `task` would stop the plan: it is not done, and work after it has begun. */
+		leaves: (task: string, later: readonly string[]) =>
+			`These days are frozen for ${task}, and work after it has begun: ${later.join(', ')}.`,
+		/** Why a task that is over in a frozen plan cannot have more work. */
+		begun: (later: readonly string[]) => `Work after it has begun: ${later.join(', ')}.`,
 		other: 'Record more days',
 		done: (name: string) => `Recorded ${name}’s work`,
 		removed: (name: string) => `Removed ${name}’s recorded work`,

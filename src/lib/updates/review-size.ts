@@ -105,7 +105,10 @@ export function effortFor(
 	let done = 0;
 	if (days || worked.length > 0) {
 		for (const r of worked) {
-			for (const [from, to] of r.intervals) done += (to - from) * efficiencyOf(s, r.resource);
+			// The days recorded in the same edit take the place of what a freeze has for them.
+			const again = days?.person === r.resource ? overlap(r.intervals, days.spans) : 0;
+			const all = r.intervals.reduce((sum, [from, to]) => sum + to - from, 0);
+			done += (all - again) * efficiencyOf(s, r.resource);
 		}
 		if (days) done += workIn(s, days.person, days.spans);
 	} else if (at > start) {
@@ -135,12 +138,16 @@ export interface Booked {
 	readonly left: RecordRefusal | null;
 }
 
-/** The days a person says they worked, without those with a record of theirs (`recorded`, of any task). */
+/**
+ * The days a person says they worked, without those with a record of theirs (`recorded`, of any task), nor,
+ * without a word, those that are frozen for this very task (`kept`).
+ */
 export function bookedDays(
 	s: AskSource,
 	days: ReadonlyArray<readonly [Day, Day]>,
 	recorded: readonly Span[],
 	working: readonly Span[],
+	kept: (day: Span) => boolean = () => false,
 ): Booked {
 	const p = s.result.project;
 	const range = p && recordable(p, s.cal);
@@ -166,6 +173,7 @@ export function bookedDays(
 				left ??= 'recorded';
 				continue;
 			}
+			if (kept([a, b])) continue;
 			const run = free.at(-1);
 			if (run && run[1] === d - 1) run[1] = d;
 			else free.push([d, d]);

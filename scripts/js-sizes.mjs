@@ -79,8 +79,10 @@ import zlib from 'node:zlib';
  * names of chunks.
  * Raised from 1,005,000 to 1,015,000 (2026-12-24; phase-5.md decision 10): with the screens of status notes it measured
  * 1,010,961 (the form and the list, the row in the details and the cards, the marks); 130 of it is in every first load.
+ * Raised from 1,015,000 to 1,022,000 (2026-12-24; phase-5.md decision 10): with updates on a frozen plan it measured
+ * 1,020,290 (the edits of a freeze, 5,875, fetched by the review of an update only when the plan is frozen).
  */
-export const TOTAL_CAP = 1_015_000;
+export const TOTAL_CAP = 1_022_000;
 /**
  * Raised from 360,000 and 470,000 by the user (2026-12-23): scenarios measured 363,219 and 476,463. The edits per
  * scenario and the scenario on screen are part of every edit and every view, so they are in the first load.

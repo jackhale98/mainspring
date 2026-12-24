@@ -5,7 +5,7 @@
  * no tick; what is ticked goes out as one `batch`, one edit and one Undo (`intentsOf`). Nothing here writes.
  *
  * - **Progress** is `complete`, as the board writes it. **Days** become `booking`s: whole days, without
- *   those that have a record of the person already or lie after the status date.
+ *   those that have a record of the person already or lie after the status date (review-days.ts).
  * - **The size** follows the work left or the expected end (review-size.ts). It moves dates, so it starts
  *   unticked. With the days taken in, the records say what is done: `Offer.withDays` is the size then.
  * - **The status** becomes a status note of the task (ADR-0029 #5): the level and the words, by the person
@@ -17,19 +17,19 @@
 import type { TaskScenarioResult } from '../../engine/protocol';
 import { factsOf, type TaskFacts } from '../gantt/intents-facts';
 import { refusalMessage } from '../gantt/intents-check';
-import { formatMinutes, midnightOf } from '../gantt/ticks';
+import { midnightOf } from '../gantt/ticks';
 import { trackingStrings } from '../strings-tracking';
-import { bookingScenario, inScenario } from '../tjp/edit/bookings-checks';
 import { topScenario } from '../tjp/edit/dep-graph';
 import type { BatchIntent } from '../tjp/edit/types';
 import '../tjp/edit/status-notes';
 import { alertLevels, noteDate, statusNotes } from '../tjp/edit/status-read';
 import { headlineWords, noteParts } from '../tjp/edit/status-text';
 import type { ResourceId, TaskId } from '../tjp/index';
-import { recordLines, recordScenario } from '../tracking/lines';
+import { begunAfter, hasFrozen } from '../tracking/frozen-days';
 import { byRef } from './ask';
 import { refOf } from './bytes';
 import { dayText } from './form';
+import { daysOffer, recordsIn, type Who } from './review-days';
 import {
 	draft,
 	endAt,
@@ -40,7 +40,7 @@ import {
 	type ReviewSource,
 	type Words,
 } from './review-offer';
-import { bookedDays, effortFor, workedIn, workingOf, type Span } from './review-size';
+import { effortFor, workedIn, type Span } from './review-size';
 import { standing, type AskedPerson, type Round, type Standing } from './round';
 import { STATUSES, type Answer, type Reply, type Status } from './types';
 
@@ -69,22 +69,6 @@ export interface Review {
 	readonly standing: Standing;
 	readonly tasks: readonly TaskReview[];
 }
-
-interface Who {
-	readonly id: ResourceId | null;
-	readonly name: string;
-	/** When they answered, in minutes of the plan. */
-	readonly at: number;
-}
-
-/** Where work is recorded: in the tracking scenario, else in the one on screen (tracking/lines.ts). */
-const recordsIn = (s: ReviewSource): string | null =>
-	recordScenario(
-		bookingScenario(s.snap, s.index),
-		topScenario(s.index),
-		s.result.project?.trackingScenario ?? null,
-		s.writes,
-	);
 
 /** The plan's level for an answer: its lowest, its highest, and the one above the lowest for "At risk". */
 function levelOf(levels: readonly string[] | null, status: Status): string | null {
@@ -138,49 +122,15 @@ function statusOffer(
 	return offer(s, { ...d, intents: [{ type: 'addStatusNote', task: f.id, note }] }, sure);
 }
 
-function daysOffer(
-	s: ReviewSource,
-	f: TaskFacts,
-	a: Answer,
-	who: Who,
-	sure: boolean,
-): Offer | null {
-	if (a.days.length === 0) return null;
-	const day = (d: number): string => formatMinutes(s.cal, midnightOf(s.cal, d), 'month-day');
-	const all = a.days.map(([x, y]) => (x === y ? day(x) : `${day(x)} – ${day(y)}`)).join(', ');
-	const none = { kind: 'days', from: null, to: all, intents: [] } as const;
-	if (who.id === null)
-		return offer(s, { ...none, refused: refusalMessage('unknown-target') }, sure);
-	const person = who.id;
-	const top = topScenario(s.index);
-	const scenario = recordsIn(s);
-	const recorded = recordLines(
-		s.index.bookings.filter(
-			(b) => b.resource === person && inScenario(s.index, b, scenario ?? top),
-		),
-		s.cal.startEpoch,
-		(r) => r,
-	).map((l): Span => [l.start, l.end]);
-	const b = bookedDays(s, a.days, recorded, workingOf(s, person));
-	const why = b.left && trackingStrings.record.problem[b.left](who.name);
-	if (b.dates.length === 0) return offer(s, { ...none, refused: why ?? '' }, sure);
-	const intents = b.dates.map((d): BatchIntent => ({
-		type: 'addBooking',
-		task: f.id,
-		resource: person,
-		...d,
-		scenario,
-	}));
-	const to = b.texts.join(', ');
-	return offer(
-		s,
-		{ ...none, to, intents, spans: b.spans, ...(why ? { note: `${all}: ${why}` } : {}) },
-		sure,
-	);
-}
-
 const hasDates = (f: TaskFacts): f is TaskFacts & { readonly s: TaskScenarioResult } =>
 	f.s !== null;
+
+/** Why a task that is over in a frozen plan cannot go on after the status date, or null. */
+function goesOn(s: ReviewSource, f: TaskFacts, a: Answer): string | null {
+	if (a.end === null && !(a.left && a.left.amount > 0)) return null;
+	const names = begunAfter(s.snap, s.index, f.id).map((t) => s.index.tasks.get(t)?.name ?? t);
+	return names.length === 0 ? null : trackingStrings.record.begun(names);
+}
 
 function sizeOffer(
 	s: ReviewSource,
@@ -190,6 +140,7 @@ function sizeOffer(
 	days: Offer | null,
 	words: Words,
 ): Offer | null {
+	const refused = goesOn(s, f, a);
 	const z = f.sizing;
 	const from = z && z.amount !== null && z.unit !== null ? `${z.amount}${z.unit}` : null;
 	if (a.end !== null) {
@@ -206,7 +157,7 @@ function sizeOffer(
 		const to = typeof i !== 'string' && i.type === 'setAttr' ? String(i.value) : dayText(a.end);
 		return offer(
 			s,
-			draft({ kind: 'size', from: attr === z?.attr ? from : null, to, attr }, i),
+			draft({ kind: 'size', from: attr === z?.attr ? from : null, to, attr }, refused ?? i),
 			false,
 		);
 	}
@@ -230,7 +181,7 @@ function sizeOffer(
 		);
 		if (to === null) return null;
 		const i = { type: 'setAttr', task: f.id, attr: 'effort', value: to } as const;
-		return offer(s, draft({ kind: 'size', from, to, attr: 'effort' }, i), false);
+		return offer(s, draft({ kind: 'size', from, to, attr: 'effort' }, refused ?? i), false);
 	};
 	const alone = make(null);
 	if (!days?.spans) return alone;
@@ -309,6 +260,8 @@ export async function reviewReply(
 	words: Words,
 	stop: () => boolean = () => false,
 ): Promise<Review | null> {
+	// What records work on a frozen day (`clearBookings`).
+	if (hasFrozen(s.index, s.snap.entry)) await import('../tjp/edit/freeze');
 	const round = rounds.find((r) => r.round === reply.round);
 	const { asked, known, inPlan } = personOf(s, round, reply.person);
 	const stand = known ? standing(rounds, reply, known.id) : 'unknown';
