@@ -71,6 +71,8 @@ import {
 	type TjpEdit,
 	type WorkspacePath,
 } from './types';
+import type { LateIntent } from '../../strings';
+import { addNames } from './late-names';
 
 export interface IntentHandler<K extends IntentType> {
 	/** The ops of the intent, built with the layout helpers, or a refusal or no-op. */
@@ -118,9 +120,16 @@ export const HANDLERS: { -readonly [K in keyof IntentHandlers]: IntentHandlers[K
 	...CUSTOM_ATTR_HANDLERS,
 };
 
-/** Adds the handlers of a module that loads after the first view; adding them again changes nothing. */
-export function addHandlers(more: IntentHandlers): void {
+/**
+ * Adds the handlers of a module that loads after the first view, and the names of its edits
+ * (strings-edit-names.ts); adding them again changes nothing.
+ */
+export function addHandlers(
+	more: IntentHandlers,
+	names: Readonly<Record<LateIntent, string>>,
+): void {
 	Object.assign(HANDLERS, more);
+	addNames(names);
 }
 
 let seq = 0;

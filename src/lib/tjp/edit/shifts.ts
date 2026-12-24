@@ -75,6 +75,7 @@ import {
 	type IntentPlan,
 	type Refused,
 } from './types';
+import { lateEditNames } from '../../strings-edit-names';
 
 /** `workinghours` lines of a new shift: days with the same hours together, in the order given. */
 function hoursText(hours: IntentOf<'addShift'>['hours'], at: SourceRange): string[] | Refused {
@@ -338,8 +339,11 @@ export function planRemoveShift(ctx: EditContext, intent: IntentOf<'removeShift'
 	return noop('not-present');
 }
 
-addHandlers({
-	addShift: { plan: planAddShift },
-	assignShift: { plan: planAssignShift },
-	removeShift: { plan: planRemoveShift },
-});
+addHandlers(
+	{
+		addShift: { plan: planAddShift },
+		assignShift: { plan: planAssignShift },
+		removeShift: { plan: planRemoveShift },
+	},
+	lateEditNames,
+);

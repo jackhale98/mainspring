@@ -81,6 +81,7 @@ import {
 	type Refused,
 	type SourceRange,
 } from './types';
+import { lateEditNames } from '../../strings-edit-names';
 
 const ENDS: Readonly<Record<string, 'onstart' | 'onend'>> = {
 	OnstartStatement: 'onstart',
@@ -293,4 +294,4 @@ export function planSetLinkEnds(ctx: EditContext, intent: IntentOf<'setLinkEnds'
 	return check(ctx, ops, [succ.id, pred.id], heads, finish) ?? ops;
 }
 
-addHandlers({ setLinkEnds: { plan: planSetLinkEnds } });
+addHandlers({ setLinkEnds: { plan: planSetLinkEnds } }, lateEditNames);

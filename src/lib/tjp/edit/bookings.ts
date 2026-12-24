@@ -70,6 +70,7 @@ import {
 	type IntentPlan,
 	type Refused,
 } from './types';
+import { lateEditNames } from '../../strings-edit-names';
 
 const sameRange = (a: SourceRange, b: SourceRange): boolean =>
 	a.file === b.file && a.from === b.from && a.to === b.to;
@@ -272,4 +273,4 @@ export const BOOKING_HANDLERS: {
 };
 
 // Not in apply.ts's list: the views that record work load this module (addHandlers).
-addHandlers(BOOKING_HANDLERS);
+addHandlers(BOOKING_HANDLERS, lateEditNames);

@@ -59,6 +59,7 @@ import {
 	type Refused,
 	type Span,
 } from './types';
+import { lateEditNames } from '../../strings-edit-names';
 
 /** The flags of a `flags` statement, with their places. */
 function flagsIn(file: TjpFile | undefined, at: SourceRange): Array<Span & { flag: string }> {
@@ -199,4 +200,4 @@ export function planSetResourceFlag(
 	return on ? setOn(ctx, sym, flag, own, others) : setOff(ctx, flag, own, others);
 }
 
-addHandlers({ setResourceFlag: { plan: planSetResourceFlag } });
+addHandlers({ setResourceFlag: { plan: planSetResourceFlag } }, lateEditNames);

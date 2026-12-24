@@ -122,7 +122,8 @@ describe('typing groups', () => {
 });
 
 describe('labelOf', () => {
-	it('names attributes and intents', () => {
+	it('names attributes and intents', async () => {
+		await Promise.all([import('../tjp/edit/scenarios'), import('../tjp/edit/scenarios-manage')]);
 		expect(labelOf({ type: 'setAttr', task: 't', attr: 'effort', value: '5d' })).toBe('set effort');
 		const at = { task: 't', attr: 'effort', scenario: 'actual' } as const;
 		expect(labelOf({ type: 'setAttr', ...at, value: '5d' })).toBe('set effort in actual');

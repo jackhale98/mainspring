@@ -56,6 +56,7 @@ import {
 	type IntentPlan,
 	type Refused,
 } from './types';
+import { lateEditNames } from '../../strings-edit-names';
 
 /** The limits TaskJuggler knows. Only the `max` ones hold work back; it never checks the `min` ones. */
 export const LIMITS = [
@@ -281,4 +282,4 @@ export function planSetLimit(ctx: EditContext, intent: IntentOf<'setLimit'>): In
 	return isRefused(ops) ? ops : reading(ops, [last]);
 }
 
-addHandlers({ setLimit: { plan: planSetLimit } });
+addHandlers({ setLimit: { plan: planSetLimit } }, lateEditNames);

@@ -17,6 +17,7 @@ import type { TjpFile } from '../document';
 import { addHandlers } from './apply';
 import { fileText, lineBreakNear } from './lines';
 import { refused, type EditContext, type EditOp, type IntentOf, type IntentPlan } from './types';
+import { lateEditNames } from '../../strings-edit-names';
 
 const fileOf = (ctx: EditContext): TjpFile | undefined =>
 	ctx.ws.files.get(baselinesPath(ctx.ws.entry));
@@ -83,8 +84,11 @@ function planDelete(ctx: EditContext, intent: IntentOf<'deleteBaseline'>): Inten
 	return at ? [op(at[0], at[1].from, at[1].to, '')] : refused('unknown-target');
 }
 
-addHandlers({
-	setBaseline: { plan: planSet },
-	renameBaseline: { plan: planRename },
-	deleteBaseline: { plan: planDelete },
-});
+addHandlers(
+	{
+		setBaseline: { plan: planSet },
+		renameBaseline: { plan: planRename },
+		deleteBaseline: { plan: planDelete },
+	},
+	lateEditNames,
+);

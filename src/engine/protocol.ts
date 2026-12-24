@@ -26,6 +26,9 @@
  * `expectedComplete`, `gauge`, `recorded` and `limits`, per `allocate` item `select`, `persistent`
  * and `mandatory`, and per resource scenario `limits`. Every v3 field keeps its meaning. The
  * goldens hold the schema `GOLDEN_SCHEMA_VERSION` names (engine/golden/lib.mjs).
+ *
+ * Result schema v5 (phase-5 spec, "Releases 9 to 11"; ADR-0029, ADR-0030) adds `ScheduleResult.journal`
+ * and `costs` (T42), each absent when the plan has none.
  */
 
 /** Strictly increasing per EngineClient. */
@@ -94,8 +97,39 @@ export interface ScheduleResult {
 	bookings: BookingResult[];
 	/** Emission order. */
 	messages: EngineMessage[];
+	/** v5. Absent when the plan has no `journalentry`, and after a run that failed. */
+	journal?: JournalResult;
 	/** Never compared. */
 	timings: Timings;
+}
+
+/** v5. The plan's status notes (ADR-0029). */
+export interface JournalResult {
+	/** `alertlevels`, least severe first. */
+	levels: Array<{ id: string; name: string; /** '#RRGGBB' */ color: string }>;
+	/** In reading order. */
+	entries: JournalEntryResult[];
+	/**
+	 * Task id to level id, for tasks above the first level only: TaskJuggler's own rule
+	 * (`Journal#alertLevel`) at the project's end. A task has the level of its newest entry; a group the
+	 * worst of its subtasks, unless its own entry is newer.
+	 */
+	alerts: Record<string, string>;
+}
+
+export interface JournalEntryResult {
+	of: { kind: 'project' | 'task' | 'resource'; /** '' for the project. */ id: string };
+	date: Minutes;
+	headline: string;
+	/** A level's id. */
+	alert: string;
+	/** A resource id. */
+	author: string | null;
+	/** As written in the plan (rich text source). */
+	summary: string | null;
+	details: string | null;
+	flags: string[];
+	source: { file: WorkspacePath; /** From 1. */ line: number } | null;
 }
 
 export interface ProjectInfo {

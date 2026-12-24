@@ -62,6 +62,7 @@ import {
 	type Refused,
 	type Span,
 } from './types';
+import { lateEditNames } from '../../strings-edit-names';
 
 /** An `alternative` statement of an item, with the ids it names. */
 interface Alternatives {
@@ -333,4 +334,4 @@ export function planReplacePerson(ctx: EditContext, intent: IntentOf<'replacePer
 	return ops.length > 0 ? ops : noop('not-present');
 }
 
-addHandlers({ replacePerson: { plan: planReplacePerson } });
+addHandlers({ replacePerson: { plan: planReplacePerson } }, lateEditNames);

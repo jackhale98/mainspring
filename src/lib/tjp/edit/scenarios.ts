@@ -46,6 +46,7 @@ import {
 	type IntentPlan,
 	type Refused,
 } from './types';
+import { lateEditNames } from '../../strings-edit-names';
 
 /** What a macro that declares a scenario, or says where work is recorded, has in it. */
 const DECLARING = ['scenario', 'trackingscenario', 'include'];
@@ -142,4 +143,4 @@ function planAddScenario(ctx: EditContext, intent: IntentOf<'addScenario'>): Int
 	return [...ops.map((op) => ({ ...op, opaque: scenarios.map((s) => s.statement) })), ...work];
 }
 
-addHandlers({ addScenario: { plan: planAddScenario } });
+addHandlers({ addScenario: { plan: planAddScenario } }, lateEditNames);

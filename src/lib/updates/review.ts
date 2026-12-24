@@ -174,7 +174,7 @@ function sizeOffer(
 		)
 			return null;
 		const i = endAt(s, f, at, words);
-		const attr = typeof i === 'string' || i.type === 'addBooking' ? 'end' : i.attr;
+		const attr = typeof i !== 'string' && 'attr' in i ? i.attr : 'end';
 		const to = typeof i !== 'string' && i.type === 'setAttr' ? String(i.value) : dayText(a.end);
 		return offer(
 			s,

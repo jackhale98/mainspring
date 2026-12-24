@@ -43,6 +43,7 @@ import {
 	type Text,
 } from '@codemirror/state';
 import { historyStrings } from '../strings';
+import { lateName } from '../tjp/edit/late-names';
 import { newEditId, type AppliedEdit } from '../tjp/edit/apply';
 import type { SourceRange } from '../tjp/tree';
 import type { EditIntent, TjpEdit } from '../tjp/edit/types';
@@ -145,7 +146,11 @@ export function labelOf(intent: HistoryIntent): string {
 		case 'setCustomAttr':
 			return historyStrings[intent.value === null ? 'removeAttr' : 'setAttr'](intent.attr);
 		default:
-			return historyStrings.intent[intent.type];
+			return (
+				(historyStrings.intent as Readonly<Record<string, string>>)[intent.type] ??
+				lateName(intent.type) ??
+				historyStrings.edit
+			);
 	}
 }
 

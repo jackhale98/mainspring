@@ -41,6 +41,7 @@ import {
 	type IntentPlan,
 	type Refused,
 } from './types';
+import { lateEditNames } from '../../strings-edit-names';
 
 /** TaskJuggler's ways to choose among the candidates (rule_allocationSelectionMode). */
 export const SELECT_MODES = ['maxloaded', 'minloaded', 'minallocated', 'order', 'random'] as const;
@@ -202,4 +203,4 @@ export function planSetAllocation(ctx: EditContext, intent: IntentOf<'setAllocat
 	return ops.length > 0 ? reading(ops, item.body ? [item.body] : []) : noop('already-set');
 }
 
-addHandlers({ setAllocation: { plan: planSetAllocation } });
+addHandlers({ setAllocation: { plan: planSetAllocation } }, lateEditNames);

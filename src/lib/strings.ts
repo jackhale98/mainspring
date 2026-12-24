@@ -248,6 +248,29 @@ type AttrIntent =
 	| 'removeProjectAttr'
 	| 'setCustomAttr';
 
+/** Edits offered by views that load later: their names come with their handlers (strings-edit-names.ts). */
+export type LateIntent =
+	| 'batch'
+	| 'addBooking'
+	| 'removeBooking'
+	| 'addScenario'
+	| 'renameScenario'
+	| 'deleteScenario'
+	| 'setBaseline'
+	| 'renameBaseline'
+	| 'deleteBaseline'
+	| 'setAllocation'
+	| 'setLimit'
+	| 'addShift'
+	| 'assignShift'
+	| 'removeShift'
+	| 'setLinkEnds'
+	| 'replacePerson'
+	| 'setResourceFlag'
+	| 'addStatusNote'
+	| 'setStatusNote'
+	| 'removeStatusNote';
+
 /** Edits while a scenario below the plan's top one is on screen (gantt/intents-scenario.ts). */
 export const scenarioEditStrings = {
 	one: (label: string, name: string) => `${label} (${name})`,
@@ -353,28 +376,11 @@ export const historyStrings = {
 		removeLeave: 'remove leave',
 		clearLeave: 'clear leave',
 		gapToTask: 'convert gap to task',
-		batch: 'several changes',
 		declareFlag: 'declare flag',
 		addInclude: 'include file',
 		moveToFile: 'move to file',
-		addBooking: 'record work',
-		removeBooking: 'remove recorded work',
-		addScenario: 'add scenario',
-		renameScenario: 'rename scenario',
-		deleteScenario: 'delete scenario',
-		setBaseline: 'set baseline',
-		renameBaseline: 'rename baseline',
-		deleteBaseline: 'delete baseline',
-		setAllocation: 'change allocation',
-		setLimit: 'change limit',
-		addShift: 'add shift',
-		assignShift: 'assign shift',
-		removeShift: 'remove shift',
-		setLinkEnds: 'change link type',
-		replacePerson: 'replace person',
-		setResourceFlag: 'set flag',
 		format: 'format',
-	} satisfies Record<Exclude<IntentType, AttrIntent>, string>,
+	} satisfies Record<Exclude<IntentType, AttrIntent | LateIntent>, string>,
 } as const;
 
 /**

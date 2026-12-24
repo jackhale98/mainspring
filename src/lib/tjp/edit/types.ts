@@ -27,7 +27,7 @@
  * from `inherits-bookings` on (bookings-checks.ts); `scenario`, `addScenario` and `not-in-scenario`;
  * `renameScenario` and `deleteScenario` (ADR-0026);
  * and the intents of release 6: `setAllocation`, `setLimit`, the three of shifts, `setLinkEnds`,
- * `replacePerson` and `setResourceFlag`.
+ * `replacePerson` and `setResourceFlag`; and those of release 9, status notes (ADR-0029).
  */
 import type { ChangeSet } from '@codemirror/state';
 import type { BaselineTask } from '../../baselines/file';
@@ -101,6 +101,20 @@ export interface LeaveRef {
 	readonly item: SourceRange;
 	/** The workspace version `item` was read in (the index's `version`). Required. */
 	readonly basedOn: number;
+}
+
+/** What a status note says (ADR-0029). The planner makes text TaskJuggler accepts from it. */
+export interface StatusNote {
+	/** On the plan's timing resolution, inside its dates: '2026-12-24-14:00'. */
+	readonly date: string;
+	/** One line. */
+	readonly headline: string;
+	/** A level's id (`green`, `yellow`, `red`, or one of the plan's own); null writes none. */
+	readonly alert: string | null;
+	/** Left out, and named at the start of the headline, when declared after the task (ADR-0029). */
+	readonly author: ResourceId | null;
+	/** Plain text of any length, written so that TaskJuggler reads no markup in it. */
+	readonly details: string | null;
 }
 
 export type EditIntent =
@@ -249,6 +263,14 @@ export type EditIntent =
 	 * in workspace version `basedOn` (ADR-0018).
 	 */
 	| { type: 'removeBooking'; task: TaskId; booking: SourceRange; basedOn: number }
+	/** ADR-0029: a status note is a `journalentry` in the task's own body (status-notes.ts). */
+	| { type: 'addStatusNote'; task: TaskId; note: StatusNote }
+	/**
+	 * `at`: the range of the entry's statement, read in workspace version `basedOn` (ADR-0018). Its flags
+	 * and its summary stay as they are.
+	 */
+	| { type: 'setStatusNote'; task: TaskId; at: SourceRange; basedOn: number; note: StatusNote }
+	| { type: 'removeStatusNote'; task: TaskId; at: SourceRange; basedOn: number }
 	/**
 	 * The options of a person's `allocate` item on a task, all four of them (allocation-options.ts).
 	 * `select`: how one is chosen among the person and the alternatives; null for none written.
@@ -297,7 +319,10 @@ export type EditIntent =
 	| { type: 'format'; file: WorkspacePath };
 
 /** What a `batch` may hold: intents that name their target by its id, and change no id. */
-export type BatchIntent = Extract<EditIntent, { type: 'setAttr' | 'removeAttr' | 'addBooking' }>;
+export type BatchIntent = Extract<
+	EditIntent,
+	{ type: 'setAttr' | 'removeAttr' | 'addBooking' | 'addStatusNote' }
+>;
 
 export type IntentType = EditIntent['type'];
 export type IntentOf<K extends IntentType> = Extract<EditIntent, { type: K }>;

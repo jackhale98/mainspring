@@ -28,6 +28,7 @@ import {
 	type TjpEdit,
 	type WorkspacePath,
 } from './types';
+import { lateEditNames } from '../../strings-edit-names';
 
 /** `r` in the text before `done`, for a refusal at a later step. */
 function before(
@@ -93,4 +94,4 @@ export function applyBatch(ctx: EditContext, intent: IntentOf<'batch'>): EditRes
 	return { status: 'edit', edit };
 }
 
-addHandlers({ batch: { apply: applyBatch } });
+addHandlers({ batch: { apply: applyBatch } }, lateEditNames);

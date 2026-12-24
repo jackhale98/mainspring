@@ -72,6 +72,7 @@ import {
 	type IntentPlan,
 	type Refused,
 } from './types';
+import { lateEditNames } from '../../strings-edit-names';
 
 const macro = (at: readonly SourceRange[]): Refused =>
 	refused('text-only', at, { textOnly: 'macro-call' });
@@ -295,7 +296,10 @@ function planDelete(ctx: EditContext, { id }: IntentOf<'deleteScenario'>): Inten
 	];
 }
 
-addHandlers({
-	renameScenario: { plan: planRename },
-	deleteScenario: { plan: planDelete, sameInEveryVisit: true },
-});
+addHandlers(
+	{
+		renameScenario: { plan: planRename },
+		deleteScenario: { plan: planDelete, sameInEveryVisit: true },
+	},
+	lateEditNames,
+);

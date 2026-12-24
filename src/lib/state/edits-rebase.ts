@@ -203,6 +203,7 @@ export function subjectsOf(i: EditIntent): Subjects {
 		case 'deleteTask':
 		case 'moveTask':
 		case 'removeBooking':
+		case 'removeStatusNote':
 			return [[i.task], []];
 		case 'addDepends':
 		case 'removeDepends':
@@ -218,6 +219,9 @@ export function subjectsOf(i: EditIntent): Subjects {
 			return [[i.task], [i.resource]];
 		case 'setAllocation':
 			return [[i.task], [i.resource, ...i.alternatives]];
+		case 'addStatusNote':
+		case 'setStatusNote':
+			return [[i.task], i.note.author === null ? [] : [i.note.author]];
 		case 'setLimit':
 			return i.of === 'task' ? [[i.id], []] : [[], [i.id]];
 		case 'replaceAllocation':
