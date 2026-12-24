@@ -82,7 +82,7 @@ import zlib from 'node:zlib';
  * Raised from 1,015,000 to 1,022,000 (2026-12-24; phase-5.md decision 10): with updates on a frozen plan it measured
  * 1,020,290 (the edits of a freeze, 5,875, fetched by the review of an update only when the plan is frozen).
  * Raised from 1,022,000 to 1,045,000 (2026-12-24; phase-5.md decision 10): with the screens of the freeze it
- * measured 1,040,650 (the sheet and its flow, the way out, Record work on a frozen day, each a lazy chunk); a
+ * measured 1,040,180 (the sheet and its flow, the way out, Record work on a frozen day, each a lazy chunk); a
  * first load has 196 more, the notice's condition and names of chunks.
  */
 export const TOTAL_CAP = 1_045_000;
@@ -105,7 +105,7 @@ export const TEXT_FIRST_CAP = 480_000;
  * (2026-12-23): 142,449 with release 6, as a person's details reach the depth chunk and its edits. Raised to 158,000
  * (2026-12-24): 156,632 with the edits of leaves, working hours and "Move to file…", which left the first load (4,500 less
  * there), and with what keeps the status notes of a deleted person, fetched by the delete. Raised to 164,000
- * (2026-12-24): 162,832 with the freeze's edits, which a lane's "Record work" fetches on a frozen plan.
+ * (2026-12-24): 162,834 with the freeze's edits, which a lane's "Record work" fetches on a frozen plan.
  */
 export const PEOPLE_VIEWS_CAP = 164_000;
 /**
@@ -267,14 +267,13 @@ export const CHUNK_CAPS = [
 	{ name: 'status', pattern: /^StatusPart\./, cap: 5_600, lazy: true },
 	{ name: 'status-notes', pattern: /^status-notes\./, cap: 4_800, lazy: true },
 	// The freeze (ADR-0029; phase-5.md release 10), none of it in a first load: the row and words beside the
-	// status date, fetched with its card; the sheet with its flow; what both read of the app and of the plan;
-	// the edits; the way out of an error; the date in the Plan tab's head; and Record work on a frozen day
-	// (1,488, 3,710, 1,649, 938, 4,520, 4,099, 1,544, 504 and 705 bytes on 2026-12-24).
-	{ name: 'freeze-part', pattern: /^FreezePart\./, cap: 1_700, lazy: true },
+	// status date with the flow's date text, fetched with its card; the sheet; what the screens read of the app
+	// and of the plan; the edits; the way out of an error; the date in the Plan tab's head, which fetches nothing
+	// else of the freeze; and Record work on a frozen day (2,925, 3,717, 5,167, 4,090, 1,531, 518 and 706 bytes
+	// on 2026-12-24).
+	{ name: 'freeze-part', pattern: /^FreezePart\./, cap: 3_200, lazy: true },
 	{ name: 'freeze-sheet', pattern: /^FreezeSheet\./, cap: 4_100, lazy: true },
-	{ name: 'freeze-flow', pattern: /^freeze-flow\./, cap: 1_900, lazy: true },
-	{ name: 'freeze-host', pattern: /^freeze-host\./, cap: 1_200, lazy: true },
-	{ name: 'freeze-plan', pattern: /^freeze-plan\./, cap: 5_000, lazy: true },
+	{ name: 'freeze-host', pattern: /^freeze-host\./, cap: 5_600, lazy: true },
 	{ name: 'freeze-edits', pattern: /^freeze\./, cap: 4_500, lazy: true },
 	{ name: 'way-out', pattern: /^WayOutNotice\./, cap: 1_800, lazy: true },
 	{ name: 'plan-date', pattern: /^PlanDate\./, cap: 700, lazy: true },
