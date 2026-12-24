@@ -27,6 +27,30 @@ export function startsStatement(
 	return !!defs && defs.every((d) => /^\s*[a-z]\w*\s/i.test(d.text));
 }
 
+/** Whether a text, or a macro called in it, holds one of `words`; `bodies`: the texts of a macro's definitions. */
+export function wordFinder(
+	bodies: (name: string) => readonly string[] | undefined,
+	words: readonly string[],
+): (text: string) => boolean {
+	const word = new RegExp(`\\b(${words.join('|')})\\b`);
+	const seen = new Map<string, boolean>();
+	const inText = (s: string): boolean =>
+		UNREADABLE.test(s) ||
+		word.test(s) ||
+		[...s.matchAll(CALL)].some(([, optional, name = '']) => inMacro(name, !!optional));
+	const inMacro = (name: string, optional: boolean): boolean => {
+		const texts = bodies(name);
+		if (!texts) return !optional;
+		const known = seen.get(name);
+		if (known !== undefined) return known;
+		seen.set(name, false);
+		const out = texts.some(inText);
+		seen.set(name, out);
+		return out;
+	};
+	return inText;
+}
+
 /** The calls among `calls` that may write one of `words` (module comment). */
 export function mayWrite(
 	ws: WorkspaceSnapshot,
@@ -35,24 +59,9 @@ export function mayWrite(
 	words: readonly string[],
 ): SourceRange[] {
 	if (calls.length === 0) return [];
-	const word = new RegExp(`\\b(${words.join('|')})\\b`);
-	const seen = new Map<string, boolean>();
-	const text = (s: string): boolean =>
-		UNREADABLE.test(s) ||
-		word.test(s) ||
-		[...s.matchAll(CALL)].some(([, optional, name = '']) => macro(name, !!optional));
-	const macro = (name: string, optional: boolean): boolean => {
-		const defs = index.macros.get(name);
-		if (!defs) return !optional;
-		const known = seen.get(name);
-		if (known !== undefined) return known;
-		seen.set(name, false);
-		const out = defs.some((d) => text(d.text));
-		seen.set(name, out);
-		return out;
-	};
+	const found = wordFinder((name) => index.macros.get(name)?.map((d) => d.text), words);
 	return calls.filter((c) => {
 		const s = ws.files.get(c.file)?.text.sliceString(c.from, c.to) ?? '';
-		return !s.startsWith('${') || text(s);
+		return !s.startsWith('${') || found(s);
 	});
 }

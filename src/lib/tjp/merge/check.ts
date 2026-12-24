@@ -34,7 +34,6 @@
 import type { SyntaxNode } from '@lezer/common';
 import { SIDES, type SideIx, type Tri } from './emit';
 import { bookingsMeet } from './bookings';
-import { chargeMeetsAccount } from './charges';
 import { fuller } from './comments';
 import { attrName, blockKind, statementKey } from './hints';
 import { keywordOf, repeatable } from './keywords';
@@ -377,7 +376,6 @@ export function checkBlock(
 			if ((grew(x, 1) && grew(y, 2)) || (grew(y, 1) && grew(x, 2))) return 'whole';
 		}
 	}
-	if (chargeMeetsAccount(sides)) return 'whole';
 	// `purge X` changed on one side clashes with any change to X on the other.
 	for (const [s, other] of [
 		[1, 2],

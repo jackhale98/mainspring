@@ -7,8 +7,10 @@
  * the file, and merges a file
  * all three have with tjp/merge/file.ts. `mergeWorkspace` is the same loop over every path of
  * ours, then theirs, then the base, without yielding; conflicts come out by file (code-unit
- * order), then by position. `resolve` is tjp/merge/resolve.ts.
+ * order), then by position. At the end `costSteps` looks at the accounts and amounts of the whole
+ * plan (tjp/merge/charges.ts). `resolve` is tjp/merge/resolve.ts.
  */
+import { costSteps } from '../tjp/merge/charges';
 import { drive, mergeTextSteps } from '../tjp/merge/file';
 import { hash } from '../tjp/merge/out';
 import type {
@@ -91,8 +93,11 @@ export const mergeWorkspace: MergeWorkspaceFn = (base, ours, theirs, ctx) => {
 		conflicts.push(...m.conflicts);
 	}
 	conflicts.sort((x, y) => (x.file < y.file ? -1 : x.file > y.file ? 1 : x.at.from - y.at.from));
-	return { files, conflicts };
+	return drive(costSteps({ files, conflicts }, [base, ours, theirs], c));
 };
+
+/** The last step of a workspace merge, for a caller that runs `mergeFileSteps` itself (tjp/merge/charges.ts). */
+export { costSteps };
 
 export const resolve: ResolveFn = resolveMerge;
 

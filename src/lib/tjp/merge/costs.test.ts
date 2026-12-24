@@ -80,7 +80,11 @@ describe('costs in a merge', () => {
 	});
 	it('so is a payment beside a fixed cost, which the revenue account would make another payment', () => {
 		conflicts(ON, pay('5'), cost('a.m', '6'));
-		conflicts(go(ON, cost('a.y', '5')), account('a.y', 'other'), cost('a.y', '6'));
+		// An account of the same kind and another amount: both hold.
+		const paid = go(ON, cost('a.y', '5'));
+		const kept = merge(paid, go(paid, account('a.y', 'other')), go(paid, cost('a.y', '6')));
+		expect(kept.conflicts).toEqual([]);
+		expect(kept.files.get(E)).toBe(go(paid, account('a.y', 'other'), cost('a.y', '6')));
 		const both = go(ON, account('b', 'other'));
 		const m = merge(ON, both, go(both, cost('b', '6')));
 		expect(m.conflicts).toEqual([]);

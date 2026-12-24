@@ -29,8 +29,13 @@
  *   it, and any block both sides changed whose kind the table does not cover (every brace body
  *   but task, resource, project and supplement bodies, the top level, and a declaration with its
  *   supplements), is a conflict.
- * - **G3 (a requirement on the caller).** The merge does not see, by design: interactions across
- *   different blocks or files (a supplement in another file; a parent's attribute and a child's,
+ * - **G4 (costs).** After a workspace merge, every fixed cost, payment and account of a task counts below the
+ *   top-level account it had in a version that wrote it, whatever the other side did to the groups around it,
+ *   and no choice leaves an amount without an account, two accounts of one kind on a task, or a task
+ *   on an account that has others in it, unless a version had that itself (charges.ts). `mergeWorkspace` does
+ *   this; a caller that runs `mergeFileSteps` itself ends with `costSteps`.
+ * - **G3 (a requirement on the caller).** But for costs (G4), the merge does not see, by design:
+ *   interactions across different blocks or files (a supplement in another file; a parent's attribute and a child's,
  *   as inheritance; `purge` in a child of what its parent allocates; a move to another file whose
  *   id also changes, unless `MergeContext.others` shows the move), and meanings that span keywords
  *   (`start`/`end`/`duration` together, `scheduling` against `start` or `end`, `depends` against

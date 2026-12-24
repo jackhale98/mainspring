@@ -5,12 +5,15 @@
 // (a clean merge), and with the same plus one attribute set both ways (a merge with a conflict,
 // which parses and refines), cold and computed again from newer ours (8.3). The process's CPU
 // time per merge is printed too: on a shared, loaded machine the wall time is not the work. Like the other timing tests, it asserts only a sanity bound ten
-// times the target; the timing tier enforces the budget in the browser.
+// times the target; `costSteps` is measured apart, on the 1,000-task plan with costs; the timing tier enforces the budget in the browser.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { mergeFileSteps } from '../../sync/merge';
+import { costSteps, mergeFileSteps } from '../../sync/merge';
 import { createWorkspace } from '../../workspace/workspace';
+import '../edit/costs';
 import type { EditIntent } from '../edit/types';
+import { setup } from '../edit/testing';
+import type { Files, MergeConflict } from './types';
 import type { Change } from '../../../../tests/fidelity/families/types';
 import {
 	applier,
@@ -180,6 +183,96 @@ describe.each(PLANS)('%s', (id) => {
 			expect(clean.conflicts).toBe(0);
 			expect(stats(clean.ms).p90).toBeLessThan(TARGET_MS * SANITY);
 			if (both) expect(stats(both.ms).p90).toBeLessThan(TARGET_MS * SANITY);
+		},
+		120_000,
+	);
+});
+
+/**
+ * The costs of the whole plan after the files (charges.ts): 20 amounts per side on a plan with costs, clean,
+ * with an amount both sides set, and with a group whose account one side changes around the other's amount.
+ */
+describe.each(['syn-20-scale-1000'])('the costs of %s', (id) => {
+	const p = goldenPlan(id);
+	it.skipIf(!p)(
+		'are read within the budget',
+		() => {
+			if (!p) return;
+			const on: EditIntent = { type: 'setUpCosts', rate: '400', currency: 'USD' };
+			const base = applyTo(p, p.files, on)?.files;
+			if (!base) throw new Error('costs cannot be turned on');
+			const { index } = setup(base, {}, p.entry);
+			const leaves = [...index.tasks.values()].filter((t) => t.children.length === 0);
+			const apply = applier(p, base);
+			const amount = (task: string, n: number): EditIntent => ({
+				type: 'setFixedCost',
+				task,
+				cost: { amount: String(n), when: 'onstart' },
+			});
+			/** Twenty amounts on every other task, and `more`. */
+			const amounts = (from: number, ...more: EditIntent[]): Texts => {
+				const changes = leaves
+					.slice(0, 40)
+					.flatMap((t, i) => (i % 2 === from ? (apply(amount(t.id, i + 1))?.changes ?? []) : []));
+				return withChanges(base, [...changes, ...more.flatMap((m) => apply(m)?.changes ?? [])]);
+			};
+			const last = leaves.findLast((t) => t.parent !== null);
+			const [id2, up] = [last?.id ?? '', last?.parent?.split('.')[0] ?? ''];
+			const group: EditIntent = { type: 'setTaskAccount', task: up, account: 'revenue' };
+			const other: EditIntent = { type: 'setAttr', task: id2, attr: 'priority', value: '700' };
+			const cases = [
+				['clean', amounts(0), amounts(1)],
+				['costs and another setting', amounts(0), withChanges(base, apply(other)?.changes ?? [])],
+				['an amount set twice', amounts(0, amount(id2, 7)), amounts(1, amount(id2, 8))],
+				['an amount in a group', amounts(0, group), amounts(1, amount(id2, 8))],
+			] as const;
+			for (const [name, ours, theirs] of cases) {
+				const ms: number[][] = [[], [], []];
+				let conflicts = 0;
+				for (let i = 0; i < 15; i++) {
+					const mark = (f: Texts): Texts =>
+						Object.fromEntries(Object.entries(f).map(([k, v]) => [k, `${v}# run ${i}\n`]));
+					const [b, o, t] = [base, ours, theirs].map(mark) as [Texts, Texts, Texts];
+					const snap = createWorkspace({ entry: p.entry, files: { ...o } }).snapshot();
+					const map = (f: Texts): Files => new Map(Object.entries(f));
+					const [bm, om, tm] = [map(b), map(o), map(t)];
+					const c = { includes: snap.includes, files: snap.files };
+					let [files, costs, longest] = [0, 0, 0];
+					const drive = <T>(steps: Generator<void, T, void>, add: (d: number) => void): T => {
+						for (;;) {
+							const t0 = performance.now();
+							const r = steps.next();
+							const d = performance.now() - t0;
+							longest = Math.max(longest, d);
+							add(d);
+							if (r.done) return r.value;
+						}
+					};
+					const merged = new Map<string, string>();
+					const found: MergeConflict[] = [];
+					for (const path of om.keys()) {
+						const [x, y, z] = [bm, om, tm].map((m) => m.get(path) ?? null);
+						const r = drive(
+							mergeFileSteps(path, x ?? null, y ?? null, z ?? null, c),
+							(d) => (files += d),
+						);
+						merged.set(path, r.text ?? '');
+						found.push(...r.conflicts);
+					}
+					const all = { files: merged, conflicts: found };
+					const m = drive(costSteps(all, [bm, om, tm], c), (d) => (costs += d));
+					conflicts = m.conflicts.length;
+					if (i > 2) [files, costs, longest].forEach((x, k) => ms[k]?.push(x));
+				}
+				const [f, c, l] = ms.map(stats);
+				console.info(
+					`costs ${id}, ${name}: files p90 ${f?.p90.toFixed(1)} ms, costs median ` +
+						`${c?.median.toFixed(1)} / p90 ${c?.p90.toFixed(1)} ms, longest step p90 ${l?.p90.toFixed(1)} ms ` +
+						`(${conflicts} conflicts)`,
+				);
+				expect(conflicts > 0).toBe(name.startsWith('an amount'));
+				expect(c?.p90).toBeLessThan(TARGET_MS * SANITY);
+			}
 		},
 		120_000,
 	);

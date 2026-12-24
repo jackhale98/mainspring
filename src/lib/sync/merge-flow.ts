@@ -54,6 +54,8 @@ const U = syncStrings.undo;
 const stop = (outcome: SyncOutcome): Taken => ({ kind: 'stop', outcome });
 const SLICE_MS = 8;
 
+type Side = string | null;
+
 /** For one conflict id, the last choice wins; earlier ids keep their order. */
 export function withChoices(old: readonly Resolution[], add: readonly Resolution[]): Resolution[] {
 	const by = new Map<string, Resolution>();
@@ -270,14 +272,7 @@ export class MergeFlow {
 		const files = new Map<WorkspacePath, string>();
 		const conflicts: MergeConflict[] = [];
 		let since = now();
-		for (const p of paths) {
-			const steps = m.mergeFileSteps(
-				p,
-				base.get(p) ?? null,
-				ours.get(p) ?? null,
-				theirs.get(p) ?? null,
-				ctx,
-			);
+		const run = async <T>(steps: Generator<void, T, void>): Promise<T> => {
 			let r = steps.next();
 			while (!r.done) {
 				if (now() - since >= SLICE_MS) {
@@ -287,11 +282,16 @@ export class MergeFlow {
 				}
 				r = steps.next();
 			}
-			if (r.value.text !== null) files.set(p, r.value.text);
-			conflicts.push(...r.value.conflicts);
+			return r.value;
+		};
+		for (const p of paths) {
+			const [b, o, t] = [base, ours, theirs].map((x) => x.get(p) ?? null) as [Side, Side, Side];
+			const done = await run(m.mergeFileSteps(p, b, o, t, ctx));
+			if (done.text !== null) files.set(p, done.text);
+			conflicts.push(...done.conflicts);
 		}
 		conflicts.sort((x, y) => (x.file < y.file ? -1 : x.file > y.file ? 1 : x.at.from - y.at.from));
-		return { files, conflicts };
+		return run(m.costSteps({ files, conflicts }, [base, ours, theirs], ctx));
 	}
 
 	/**
