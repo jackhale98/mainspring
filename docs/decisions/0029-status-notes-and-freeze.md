@@ -32,21 +32,37 @@ Status: **Accepted**, 2026-12-24. The user asked for status notes, freeze and co
 7. **`trackingscenario` is written by a freeze only,** because only then does the past have its bookings.
 8. **The work comes from the schedule on screen,** made with the old status date. It must be up to date and free of errors. Work recorded by
    hand stays where it is and is not written twice.
+   The day begins at midnight in the plan's time zone.
+   **The app tries it first:** the frozen text is scheduled before it is written. If that brings a new error, nothing is written and the
+   message names the task. Before the person confirms, the sheet says which tasks would move.
 9. **In a frozen plan, a new status date is a new freeze.** "Follow today" is not offered.
 10. **Freeze records work as planned.** TaskJuggler does not read `complete` for it. The freeze sheet lists tasks that are behind, each
     with "Work left", not ticked, because it moves dates.
 11. **There is always a way out.** When a frozen task can no longer fit before the work that followed it, the message offers Undo and
-    "Clear recorded work" for that later work. "Unfreeze" removes the file's contents, the `include` and `trackingscenario`.
+    "Clear recorded work" for all the later work that has begun; clearing one of two is not enough. The same goes for a frozen task that
+    gets a subtask, becomes a milestone or is planned backwards. "Unfreeze" removes the file's contents, the `include` and `trackingscenario`.
 
 ## Consequences
 
-- Native `tj3` runs a frozen plan unchanged, and `tj3 --freeze` can refresh the same file.
+- Native `tj3` runs a frozen plan unchanged. `tj3 --freeze` can refresh the same file, unless work is recorded by hand elsewhere: it
+  would write that work a second time.
 - About 40 bytes for each person, task and day: 20 people for a year is about 200 KB. T41 measures what that costs.
-- The remaining work can still shift a little after a freeze. The app says which tasks moved.
+- The remaining work can still shift a little after a freeze: natively, 145 of 162 frozen plans moved no task, the others a few tasks
+  by up to five days. The app says which, before and after.
+- People with efficiencies other than 1 need care. TaskJuggler adds up booked hours person by person, and 0.8 and 1.2 can give
+  23.999999999999993 of 24 hours, which reopens a finished task. The app then writes that task's people in the order that adds up.
+  TaskJuggler also warns for every such task that it is booked a little over its effort; the app shows these warnings as one line.
 - Two people who freeze on two branches get a conflict in the bookings file. Either side is a valid answer; the next freeze rewrites it.
 - Work recorded by hand is written with `sloppy 2`, so a leave entered later can still take hours from it.
-- Freeze is refused, with the tasks named, for: a task planned backwards with work before the date, `effortdone` or `effortleft`,
-  bookings made by a macro, and scenarios more than one level below the tracked one.
+- Freeze is refused, with the tasks named, for: a task planned backwards with work before the date; `effortdone` or `effortleft` on a
+  task with work between the old status date and the new one; a scenario below the tracked one that is more than one level down, or that
+  differs before the date; and a date before the status date or before work recorded by hand. A `persistent` choice of people gets a
+  warning only: dates hold, but another person of the choice may do the rest.
+
+## Amended after the trial (T41, 2026-12-24)
+
+195 native freezes of the golden plans showed what is written above on trying first, midnight, the order of people, the way out and the
+refusals. Bookings made by a macro are no longer refused: the engine's result has them as recorded work.
 
 ## Rejected
 

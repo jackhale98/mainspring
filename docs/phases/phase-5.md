@@ -511,7 +511,7 @@ task walls "Walls" {
 }
 ```
 
-The first line of the note is the headline; the rest goes to `details`. A status without words uses its name as the headline. An author declared later in the text than the task cannot be named there: the entry is written without `author` and the name starts the headline.
+The first line of the note is the headline; the rest goes to `details`. A new note starts from the task's level now, because TaskJuggler takes a note without a level as the lowest, so a plain remark would clear a red. The newest note counts for a task; a group's own note counts when it is newest, of the same date, or worse than all its subtasks. A status without words uses its name as the headline. An author declared later in the text than the task cannot be named there: the entry is written without `author` and the name starts the headline.
 
 **Waits:** notes on people and on the project, flags, trends, editing `alertlevels`, notes in exports.
 
@@ -525,8 +525,9 @@ Done when:
 2. After a freeze, a leave in the past, a smaller effort and a new urgent task change nothing before the date, and new work starts on or after it.
 3. The bookings written equal those of native `tj3 --freeze` for the same plan and date, apart from work recorded by hand.
 4. Tasks that are behind are listed with "Work left". Ticked ones change in the same edit.
-5. Tasks whose remaining dates moved are named after the run. One Undo gives the text back byte for byte.
-6. The hard error of a frozen plan has a way out from its message, and it leaves a plan that schedules.
+5. The freeze is tried first. If it brings a new error, nothing is written; otherwise the sheet names the tasks that would move before
+   the person confirms. One Undo gives the text back byte for byte.
+6. The hard errors of a frozen plan have a way out from their message, and it leaves a plan that schedules.
 7. Record work and accepted updates on a frozen day replace what was frozen for that person on that day.
 8. Moving, renaming and deleting a frozen task keeps the bookings file right.
 
@@ -544,13 +545,18 @@ include "plan-bookings.tji"
 `plan-bookings.tji`:
 
 ```
+supplement resource team {
+}
 supplement resource ann {
   booking p.a 2026-01-05-09:00-+0000 + 8.0h,
-    2026-01-06-09:00-+0000 + 8.0h { overtime 2 }
+          2026-01-06-09:00-+0000 + 8.0h { overtime 2 }
+  booking p.b 2026-01-20-09:00-+0000 + 8.0h { overtime 2 }
 }
 ```
 
-The exact line breaks and order are native's; T41 records them. The `include` stays last in the main file: a freeze moves it down when something was added after it. A `now` in an included header file is changed there. The scenario is the one Record work writes to.
+This is native's text (T41, `tests/fixtures/freeze/`): a block for every person and group, even an empty one, in reading order; a person's work in time order, with a new `booking` at each change of task; the shortest decimal; the plan's offset (`-+0100`). It differs only where the order of people has to change for the hours to add up (ADR-0029).
+
+**`length` and `duration` tasks with people** can shift when frozen, because a start without a date jumps to the first booking. T46 finds the text that holds them, with native as proof; what is left is caught by trying first. The `include` stays last in the main file: a freeze moves it down when something was added after it. A `now` in an included header file is changed there. The scenario is the one Record work writes to.
 
 **Work left** is offered only for a task with no begun successor; otherwise the row says why not. Its value starts from the recorded progress. The new effort is what is booked plus what is left.
 
@@ -604,7 +610,7 @@ task build "Build" {
 - An id already taken gets a number, as elsewhere.
 - A top-level task with a `chargeset` anywhere inside it is left alone and listed if it has no cost account.
 - The currency goes to `currency` in the project header.
-- A fixed cost is an amount at the start, at the end, or per day. Payment is for milestones only.
+- A fixed cost is an amount at the start, at the end, or per calendar day (not on a milestone). Payment is for milestones only.
 
 **Layout.** On a desktop, Costs is an entry in the left bar, only while costs are on. On a phone it opens from the plan's menu; there is no sixth tab. It starts with the totals and the table by task; Accounts, People and Months are the other choices.
 
@@ -692,8 +698,10 @@ export interface ScenarioCosts {
 }
 ```
 
-- Tasks: `TaskScenario#turnover`. Months: the same method, called only for tasks that are active in the month and only for accounts they are charged to. This skips zeros and changes no formula.
-- People: `ResourceScenario#cost` for each task, times the task's share for the cost account. Native's own `cost` column for a person reads the person's `chargeset`, so it shows 0 here. The native proof is a test copy of the plan with `chargeset` on each person.
+- Tasks: `TaskScenario#turnover`'s formula, each group once: its own turnover and its subtasks' results. Months: the same, only for tasks active in the month (one that ends exactly at its start included) and for accounts they are charged to.
+- People: `ResourceScenario#cost`'s formula (daily load of the booked slots times rate) for each task, times the task's share for the cost account.
+- An account with `aggregate resources` is summed by TaskJuggler's own method.
+- Native's own `cost` column for a person reads the person's `chargeset`, so it shows 0 here. The native proof is a test copy of the plan with `chargeset` on each person.
 
 #### Edit intents (`src/lib/tjp/edit/types.ts`)
 
@@ -801,10 +809,10 @@ Order, at most two tracks here beside release 8: T41, T42; then T43 to T45 (**re
 
 | Question | Limit | If it fails |
 | --- | --- | --- |
-| Costs on the two large goldens, with rates and accounts added | At most 10 % more engine time | Months are asked for when the Costs view opens. Then, only with native parity as proof, months are added up from booked time and rate |
-| A frozen large plan against the same plan not frozen | At most 1.25 times the run | The user is told the size from which it slows down, before release 10 |
-| Typing with a large bookings file open in the plan | No task over 50 ms at 4x CPU | The bookings file is indexed after the rest |
-| The fast path (ADR-0010) on a frozen plan | Same result as a full run | Frozen plans run in full |
+| Costs on the two large goldens, with rates and accounts added | At most 10 % more engine time. **Measured: 3.8 % and 3.6 %** with the bridge's own sums (ADR-0030 #4) | Months are asked for when the Costs view opens. Then, only with native parity as proof, months are added up from booked time and rate |
+| A frozen large plan against the same plan not frozen | At most 1.25 times the run. **Measured: 1.0 with 118 KB of bookings, 1.13 with 224 KB** | The user is told the size from which it slows down, before release 10 |
+| Typing with a large bookings file open in the plan | No worse than the same plan not frozen (it said: no task over 50 ms at 4x CPU, which the largest golden misses without a freeze too). **Measured: the same** | The bookings file is indexed after the rest |
+| The fast path (ADR-0010) on a frozen plan | Same result as a full run. **10 of 10 edits** | Frozen plans run in full |
 
 #### Tests
 
@@ -827,7 +835,7 @@ Order, at most two tracks here beside release 8: T41, T42; then T43 to T45 (**re
 | Freeze records work nobody did | The sheet says "as planned" and lists tasks that are behind |
 | A frozen plan stops scheduling | The way out is a "Done when" line, tested with the error itself |
 | The freeze file differs from native's | Compared byte for byte in T46 |
-| Amounts differ from native's | TaskJuggler's own methods, compared to the cent |
+| Amounts differ from native's | TaskJuggler's formula, compared to the cent with native reports |
 | Rates reach people who should not see them | Said when costs are turned on |
 | Notes make long tasks hard to read in the text | One line for a short note; `details` only when there is more |
 
