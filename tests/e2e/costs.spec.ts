@@ -10,6 +10,7 @@ import type { ScheduleResult } from '../../src/engine/protocol';
 import { costsViewStrings as S } from '../../src/lib/strings-costs-view';
 import { openPlanSettings, openSection } from './lib/details-rig';
 import { openWithHooks } from './lib/folder-rig';
+import { kept } from './lib/stored';
 import { READY_TIMEOUT_MS, phone, press, show, text, typeInto } from './lib/new-file-rig';
 import { chip, pressFileButton } from './lib/plan-chooser';
 
@@ -293,6 +294,8 @@ test.describe('costs', () => {
 		// 15 + 30 + 8 days at 400.
 		await expect.poll(() => tile(page, S.view.atCompletion)).toBe(21_200);
 		await expect(task(page, 'Parts')).toBeVisible();
+		// No revenue yet: no revenue and no balance.
+		await expect(totals(page)).not.toContainText(S.view.balance);
 
 		// A person's rate: their own, or what reaches them and from where.
 		await choose(page, info, S.view.people);
@@ -316,7 +319,10 @@ test.describe('costs', () => {
 		await choose(page, info, S.view.tasks);
 		await details(page, info, 'Parts');
 		let part = await costPart(page, info, 'charge');
-		const fixed = part.getByLabel(S.details.fixed);
+		// A sheet's row names the amount; the side panel's section has both fields under "Cost".
+		const fixed = part.getByLabel(phone(info) ? S.details.amount : S.details.fixed, {
+			exact: true,
+		});
 		await fixed.fill('1,200.50');
 		await fixed.press('Enter');
 		await expect.poll(() => text(page, 'plan.tjp')).toContain('charge 1200.50 onend');
@@ -330,7 +336,9 @@ test.describe('costs', () => {
 		// A payment at a milestone is revenue.
 		await details(page, info, 'Ship');
 		part = await costPart(page, info, 'charge');
-		const payment = part.getByLabel(S.details.payment);
+		const payment = part.getByLabel(phone(info) ? S.details.amount : S.details.payment, {
+			exact: true,
+		});
 		await payment.fill('40000');
 		await payment.press('Enter');
 		await expect.poll(() => text(page, 'plan.tjp')).toContain('charge 40000');
@@ -408,6 +416,10 @@ test.describe('costs', () => {
 		await expect(without).toContainText(S.view.without(1));
 		await press(info, without.getByRole('button', { name: S.view.showTasks }));
 		await expect(without.getByRole('button', { name: 'Training' })).toBeVisible();
+		// The picture from the top of the view.
+		await view(page)
+			.locator('.scroller')
+			.evaluate((el) => el.scrollTo(0, 0));
 		await both(page, info, 'budget', '[data-testid="costs-view"]', true);
 
 		await press(info, without.getByTestId('costs-give'));
@@ -474,6 +486,69 @@ test.describe('costs', () => {
 			.evaluate((el) => el.scrollTo(0, el.scrollHeight));
 		await expect(task(page, 'Step 399')).toBeVisible();
 		await expect.poll(() => rows.count()).toBeLessThan(80);
+	});
+
+	test('a task added right after a plan with costs is opened gets its account', async ({
+		page,
+	}, info) => {
+		await open(page);
+		await turnOn(page, info);
+		const on = await text(page, 'plan.tjp');
+		// The plan is kept in the browser. A new start of the app, without the sample in the address: nothing
+		// of costs is loaded yet.
+		await kept(page, 'balance cost revenue');
+		await page.goto('/app?mode=text&hooks=files,edits');
+		await expect
+			.poll(() => text(page, 'plan.tjp').catch(() => ''), { timeout: READY_TIMEOUT_MS })
+			.toBe(on);
+		if (phone(info)) {
+			await press(info, page.getByRole('tab', { name: 'Plan', exact: true }));
+		} else await show(page, info, 'gantt');
+		const add = phone(info)
+			? page.locator('#panel-plan').getByTestId('add-task')
+			: page.getByTestId('add-task');
+		await expect(add).toBeEnabled({ timeout: READY_TIMEOUT_MS });
+		await press(info, add);
+		if (phone(info)) {
+			const form = page.getByTestId('plan-add-task');
+			await form.getByRole('textbox').fill('New task');
+			await press(info, form.getByRole('button', { name: 'Add', exact: true }));
+		}
+		await expect
+			.poll(() => text(page, 'plan.tjp'), { timeout: READY_TIMEOUT_MS })
+			.toMatch(/task new_task "New task" \{\s*chargeset \w+/);
+	});
+
+	test('a phone has Back and the four choices in one row, also at 320 px', async ({
+		page,
+	}, info) => {
+		test.skip(!phone(info), 'the phone head');
+		await open(page);
+		await turnOn(page, info);
+		await closeSheets(page);
+		await toCosts(page, info);
+		const back = view(page).getByTestId('costs-back');
+		const choices = view(page).getByRole('radiogroup', { name: S.view.by }).getByRole('radio');
+		await expect(choices).toHaveCount(4);
+		for (const width of [360, 320]) {
+			await page.setViewportSize({ width, height: 700 });
+			await still(page);
+			const first = (await back.boundingBox())!;
+			const boxes = await choices.evaluateAll((all) =>
+				all.map((el) => {
+					const r = el.getBoundingClientRect();
+					const cut = el.scrollWidth > el.clientWidth + 1;
+					return { y: r.y + r.height / 2, height: r.height, right: r.right, cut };
+				}),
+			);
+			for (const box of boxes) {
+				expect(Math.abs(box.y - (first.y + first.height / 2))).toBeLessThan(2);
+				expect(box.height).toBeGreaterThanOrEqual(44);
+				expect(box.right).toBeLessThanOrEqual(width);
+				expect(box.cut).toBe(false);
+			}
+		}
+		await shot(page, info, 'narrow');
 	});
 
 	test('the Costs view goes by keyboard', async ({ page }, info) => {
