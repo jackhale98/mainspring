@@ -174,6 +174,11 @@ export interface EditDispatcherDeps {
 	readonly target?: () => Target;
 	/** An edit deleted the plan's last task and its result is in (the empty state takes the focus). */
 	readonly onEmptied?: () => void;
+	/**
+	 * What the open plan needs loaded before any edit (the handlers of costs, which also place new and moved
+	 * tasks in their accounts); null when there is nothing to load.
+	 */
+	readonly load?: () => Promise<unknown> | null;
 	/** Coalescing, the Android gate and toast timers; default the global timers. */
 	readonly timers?: KeyTimers;
 }

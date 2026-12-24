@@ -372,6 +372,8 @@ export class EditDispatcher {
 
 	async #run(job: Job): Promise<DispatchOutcome> {
 		const g = job.gesture;
+		const loading = this.#d.load?.();
+		if (loading) await loading.catch(() => undefined);
 		if (g?.broken) return this.#done(job, CANCELLED);
 		// A later call replaces the gesture's edit and plans on its base: not checked (ADR-0018).
 		const later = !!g?.applied;
