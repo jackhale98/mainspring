@@ -5,8 +5,9 @@
  *
  * - **Looks**: every `checkEveryMs` while the page is in use, every `IDLE_CHECK_MS` after
  *   `IDLE_AFTER_MS` without input, each a tenth earlier or later at random so that devices do not move
- *   in step; never while the page is hidden. Input after a rest looks at once when a look is due by the
- *   shorter time. On return to the page and when online again it looks and sends (`sync`).
+ *   in step; never while the page is hidden, and always while it is shown, whatever runs. Input after a
+ *   rest looks at once when a look is due by the shorter time. On return to the page and when online
+ *   again it looks and sends (`sync`). The looks are the retry of what waits (cloud-flow.ts).
  * - **Saves**: `SAVE_AFTER_MS` after the last change, but at most `SAVE_AT_LEAST_MS` after the first
  *   one that is not saved, and at once when the page is hidden.
  */
@@ -58,10 +59,9 @@ export class CloudTimers {
 		on(page.win, 'online', () => void this.#sync());
 		on(page.win, 'pagehide', () => this.#now());
 		on(page.doc, 'visibilitychange', () => {
-			if (page.doc.visibilityState === 'hidden') {
-				clearTimeout(this.#look);
-				this.#now();
-			}
+			// `onReturn` leaves out a return while the sync of the last one runs: the looks go on.
+			this.#arm();
+			if (page.doc.visibilityState === 'hidden') this.#now();
 		});
 		this.#offs.push(onReturn(() => this.#sync(), page));
 		this.#arm();
@@ -124,9 +124,12 @@ export class CloudTimers {
 
 	async #check(): Promise<void> {
 		this.#looked = Date.now();
-		const o = await this.#o.flow.check();
-		// What a merge left to send has its moment too.
-		if (o.kind === 'synced' && o.pulled && this.#o.unsent()) this.soon();
-		this.#arm();
+		try {
+			const o = await this.#o.flow.check();
+			// What a merge left to send has its moment too.
+			if (o.kind === 'synced' && o.pulled && this.#o.unsent()) this.soon();
+		} finally {
+			this.#arm();
+		}
 	}
 }

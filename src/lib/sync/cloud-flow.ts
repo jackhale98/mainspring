@@ -5,31 +5,37 @@
  *
  * - **Look** (`sync`, `check`): one `head`; only when it moved is the plan read, and taken in or
  *   merged. A look that finds nothing changes nothing on screen. `sync` then sends what is left, if
- *   the plan saves itself; `check`, the timer's, sends only what waited for the service.
+ *   the plan saves itself; `check`, the timer's, sends what a save has left waiting.
  * - **Save** (`save`, `saveItself`): the text is kept in the browser first and checked by the engine;
- *   the fingerprints of what goes out are stored (sending.ts); then one conditional write on the base's
- *   revision. `moved` reads, merges and goes on, `ROUNDS` times. A write that stopped half-way is
- *   finished by the next one: what landed is known by its fingerprint.
- * - **Held back**: new errors (hold.ts) are `blocked`; `save()` asks, and `anyway` sends that version.
- *   A merge that is not at the service yet is never sent with them. Files that had invalid bytes ask
- *   too, and wait for the answer.
- * - **Waiting**: offline, busy or signed out, the changes are `queued`, in files, and go by themselves.
- *   While the service asked for a wait, nothing calls it. With nothing to send, all of that is quiet.
- * - **The plan's main file is gone**: looked for once more after `MAIN_AGAIN_MS`, because some editors
- *   delete and rename when they save. Then it is a failure, and `save()` puts the plan's files back.
+ *   what goes out is stored as such (sending.ts); then one conditional write on the base's revision.
+ *   `moved` reads, merges and goes on, `ROUNDS` times. A write that stopped half-way is finished by the
+ *   next one: what arrived is known again.
+ * - **Held back** (hold.ts): new errors are `blocked`; `save()` asks, and `anyway` sends that version. A
+ *   merge that is not at the service yet is never sent unless it schedules. Files that had invalid bytes
+ *   ask too, and wait for the answer. What only a failure of the engine held goes after its next result.
+ * - **What went wrong is one record** (`Trouble`), and what is shown follows from it (`#show`): offline,
+ *   busy or signed out, the changes are `queued`, in files; anything else is a failure. It ends as soon
+ *   as its cause is gone: a look's with the next look that works, a write's with a write or when nothing
+ *   is left to send, the files' when they are others or can be taken in. With nothing to send, waiting is
+ *   quiet.
+ * - **The timer's look is the retry**, with `sync` on return and when online again. Only a wait that the
+ *   service asked for has a time of its own, and until then nothing calls the service.
+ * - **The plan's main file is gone, or empty**: looked for once more after `MAIN_AGAIN_MS`, because some
+ *   editors delete, rename or empty it when they save. Nothing is taken in or sent meanwhile. Then it is a
+ *   failure, and `save()` puts the plan's files back.
  *
- * Over 400 lines: looking, saving and waiting share one state (the wait the service asked for, a missing
- * answer, what the person agreed to), and each changes it for the others.
+ * Over 400 lines: looking, saving and waiting share one state (the trouble, the wait the service asked
+ * for, a missing answer, what the person agreed to), and each changes it for the others.
  */
 import { isStorageFailure, StorageFailure, storageError } from '../storage/types';
-import type { StorageError, WorkspacePath } from '../storage/types';
+import type { StorageError, WorkspacePath, WriteResult } from '../storage/types';
 import { cloudStrings } from '../strings-cloud';
 import type { RunRecord, ScheduleCheck } from '../workspace/run-types';
 import type { SyncCore } from './core';
 import { ErrorHold } from './hold';
 import type { Taken, Theirs } from './merge-flow';
-import { backoff, baseAfter, bytesOf, CANCELLED, changedPaths, textsOf, waitOf } from './queue';
-import { recognise, remember, without } from './sending';
+import { baseAfter, bytesOf, CANCELLED, changedPaths, textsOf, waitOf, type Texts } from './queue';
+import { recognise, remember, unsent, without } from './sending';
 import { savesItself } from './traits';
 import type { SaveOptions, SyncOutcome } from './types';
 
@@ -39,15 +45,33 @@ export const ROUNDS = 4;
 export const MAIN_AGAIN_MS = 10_000;
 /** An upload that was given up does not arrive any more after this. */
 export const LATE_MS = 5 * 60_000;
+/** The shortest wait a service can ask for; 0 or less is no answer. */
+export const MIN_WAIT_MS = 5_000;
 
-/** What a `confirm` named, and what the person then agreed to send. */
+/** What went wrong (module comment). */
+interface Trouble {
+	readonly error: StorageError;
+	/** `files`: the files at `head` cannot be taken in: the main file is gone, or a name clashes. */
+	readonly from: 'look' | 'write' | 'files';
+	readonly head?: string;
+	/** The workspace a name clashed with; null for the main file. */
+	readonly version?: number | null;
+	/** Since when. */
+	readonly at: number;
+	/** Not yet: the main file is looked for once more. */
+	readonly secret?: boolean;
+}
+
+/** What a `confirm` named, and whether the person then agreed to send it. */
 interface Asked {
 	readonly version: number;
 	readonly errors: number;
 	readonly lossy: ReadonlySet<WorkspacePath>;
+	readonly agreed: boolean;
 }
 
 const stop = (outcome: SyncOutcome): Taken => ({ kind: 'stop', outcome });
+const gone = (what: string): StorageError => storageError('not-found', `sync: ${what}`);
 
 export class CloudFlow {
 	readonly #c: SyncCore;
@@ -56,22 +80,17 @@ export class CloudFlow {
 	#itself: boolean;
 	/** The person asked for a save that has to wait: it goes later, also with the switch off. */
 	#wanted = false;
+	/** A save was tried and has to wait: the next look that works sends it. */
+	#due = false;
+	#trouble: Trouble | null = null;
 	/** The service asked for a wait: nothing calls it before then. */
 	#notBefore = 0;
-	#attempts = 0;
 	#asked: Asked | null = null;
-	#agreed: Asked | null = null;
-	/** The version `blocked` was found at: an older result does not end it. */
-	#blockedAt = 0;
+	/** The version `blocked` was found at (an older result does not end it), and if the engine failed. */
+	#blocked = { at: 0, engine: false };
 	/** An answer is missing: the service may hold something else than the base says. */
 	#unsure: boolean;
 	#sentAt: number;
-	/** When the main file was first missing. */
-	#missedAt: number | null = null;
-	/** The failure shown came from a look, so a look that works ends it. */
-	#lookFailed = false;
-	/** A revision that was read and could not be taken in: the timer does not read it again. */
-	#refused: string | null = null;
 
 	constructor(core: SyncCore) {
 		this.#c = core;
@@ -97,18 +116,27 @@ export class CloudFlow {
 
 	/** The switch was turned: off, what waited by itself does not go any more. */
 	setItself(on: boolean): void {
-		const c = this.#c;
 		this.#itself = on;
-		if (on || this.#wanted || !c.wait) return;
-		c.wait = null;
-		c.pushes.clear();
-		c.emit();
+		this.#show();
+	}
+
+	/** The person signed in, or was given access. */
+	reconnected(): void {
+		if (this.#trouble && waitOf(this.#trouble.error) === 'needs-access') this.#trouble = null;
 	}
 
 	/** What was read holds what this device sent: that is the base now (sending.ts). */
 	async recognise(theirs: Theirs): Promise<void> {
-		const next = await recognise(this.#c.base, theirs);
-		if (next) await this.#c.setBase(next);
+		const c = this.#c;
+		if (!c.base.sending) return;
+		const from = c.d.workspace.snapshot();
+		const next = await recognise(c.base, textsOf(from), theirs, async (p, base, ours, their) => {
+			const one = (t: string): Texts => new Map([[p, t]]);
+			const m = await c.merges.merge(from, one(base), one(ours), one(their), [p]);
+			return { text: m.files.get(p) ?? null, conflicts: m.conflicts };
+		});
+		c.live();
+		if (next) await c.setBase(next);
 	}
 
 	// Looking ------------------------------------------------------------------------------------
@@ -119,7 +147,7 @@ export class CloudFlow {
 		return c.run(async () => {
 			// It cannot go now: still, what holds it back is found, so "waiting" is true.
 			if (this.#closed() && this.#goes() && c.changes > 0 && !c.stored) return this.#send({}, true);
-			const t = await this.#look(false);
+			const t = await this.#look();
 			if (t.kind !== 'clean') return t.outcome;
 			return this.#goes() && c.changes > 0
 				? this.#send({}, true, t.pulled)
@@ -131,13 +159,13 @@ export class CloudFlow {
 	check(): Promise<SyncOutcome> {
 		const c = this.#c;
 		return c.run(async () => {
-			if (this.#closed()) return CANCELLED;
-			const waited = c.wait !== null || this.#lookFailed || c.access === 'signed-out';
-			const t = await this.#look(true);
+			const no = this.#closed();
+			if (no) return no.kind === 'offline' ? this.#failed(no, 'look') : CANCELLED;
+			const t = await this.#look();
 			if (t.kind !== 'clean') return t.outcome;
-			if (!waited || !this.#goes() || c.changes === 0) return this.#synced(t.pulled);
-			if (!c.wait || (c.wait.retryAt ?? 0) <= c.now()) return this.#send({}, true, t.pulled);
-			return { kind: 'queued', writes: this.left(), why: c.wait.why };
+			return this.#due && this.#goes() && c.changes > 0
+				? this.#send({}, true, t.pulled)
+				: this.#synced(t.pulled);
 		}, true);
 	}
 
@@ -146,26 +174,25 @@ export class CloudFlow {
 		const c = this.#c;
 		if (!c.online()) return storageError('offline', 'sync: offline');
 		const ms = this.#notBefore - c.now();
-		return ms > 0 ? storageError('rate-limited', 'sync: the service asked to wait', ms) : null;
+		return ms > 0 ? storageError('rate-limited', 'sync: the service asked to wait') : null;
 	}
 
-	async #look(timer: boolean): Promise<Taken> {
+	async #look(): Promise<Taken> {
 		const c = this.#c;
 		const no = this.#closed();
-		if (no) return stop(this.failed(no));
+		if (no) return stop(this.#failed(no, 'look'));
 		return this.#asking(async () => {
 			const head = await c.d.provider.head(c.d.location, c.abort.signal);
 			c.live();
 			if (head === null) throw new StorageFailure(gone('the folder is gone'));
-			if (timer && head === this.#refused)
-				return stop({ kind: 'failed', error: c.failure ?? gone('still') });
-			if (head !== (c.stored?.theirs.revision ?? c.base.revision)) return this.#read(head);
-			if (c.stored) return c.merges.again(null);
-			await c.merges.unpend();
-			if (c.base.sending && c.now() - this.#sentAt > LATE_MS)
-				await c.setBase({ ...c.base, sending: null });
-			this.#reached();
-			return { kind: 'clean', pulled: false };
+			if (head === (c.stored?.theirs.revision ?? c.base.revision)) {
+				if (!c.stored) await c.merges.unpend();
+				if (c.base.sending && c.now() - this.#sentAt > LATE_MS)
+					await c.setBase({ ...c.base, sending: null });
+				await this.#reached();
+				return c.stored ? c.merges.again(null) : { kind: 'clean', pulled: false };
+			}
+			return this.#still(head) ?? this.#read();
 		});
 	}
 
@@ -175,76 +202,85 @@ export class CloudFlow {
 			return await f();
 		} catch (e) {
 			if (!isStorageFailure(e)) throw e;
-			const o = this.failed(e.error);
-			if (this.#c.failure === e.error) this.#lookFailed = true;
-			return stop(o);
+			return stop(this.#failed(e.error, 'look'));
 		}
 	}
 
-	/** Reads the plan and takes it in; `head`: the revision a look saw. */
-	async #read(head: string | null = null): Promise<Taken> {
+	/** The files at `head` could not be taken in, and nothing has changed since: they are not read again. */
+	#still(head: string): Taken | null {
+		const t = this.#trouble;
+		if (t?.from !== 'files' || t.head !== head) return null;
+		if (t.version !== null && t.version !== this.#c.d.workspace.snapshot().version) return null;
+		return stop(t.version === null ? this.#missing(head) : { kind: 'failed', error: t.error });
+	}
+
+	/** Reads the plan and takes it in. */
+	async #read(): Promise<Taken> {
 		const c = this.#c;
 		c.setWorking('pulling');
 		const theirs = await c.merges.readFolder();
 		c.live();
-		this.#unsure = false;
-		this.#refused = head;
-		const { entry } = c.d.workspace.snapshot();
-		if (!theirs.files.has(entry) && c.base.files.has(entry)) return stop(this.#missing());
+		if (this.#lost(theirs)) return stop(this.#missing(theirs.revision));
+		const { version } = c.d.workspace.snapshot();
 		const t = c.stored ? await c.merges.again(theirs) : await c.merges.take(theirs);
-		// Only a name that clashes stays refused; text that kept changing is read again.
-		if (c.clashes.length === 0) this.#refused = null;
-		if (t.kind === 'clean') this.#reached();
+		if (t.kind === 'stop' && t.outcome.kind === 'failed') {
+			const { error } = t.outcome;
+			if (c.clashes.length > 0 && error !== c.storeFailure) {
+				this.#trouble = { error, from: 'files', head: theirs.revision, version, at: c.now() };
+			}
+			this.#show();
+		} else await this.#reached();
 		return t;
 	}
 
-	/** The service answered with a plan that is taken in: what a failed look showed is over. */
-	#reached(): void {
+	/** The files at the service are taken in, or in a conflict that is shown: what that ends is over. */
+	async #reached(): Promise<void> {
 		const c = this.#c;
-		this.#missedAt = null;
-		this.#refused = null;
 		this.#unsure = false;
-		const idle = c.changes === 0;
-		const over =
-			(this.#lookFailed && c.failure !== null) ||
-			c.access === 'signed-out' ||
-			(idle && (c.wait !== null || c.access !== 'granted'));
-		if (this.#lookFailed) c.failure = null;
-		this.#lookFailed = false;
-		if (idle || c.access === 'signed-out') c.access = 'granted';
+		const idle = c.count() === 0;
+		const t = this.#trouble;
+		// A refused write is still refused; one that waits goes now, or does not wait any more.
+		const refused = t !== null && (waitOf(t.error) === 'failed' || t.error.kind === 'permission');
+		const goes = this.#due && this.#goes();
+		if (idle || t?.from !== 'write' || !(refused || goes)) this.#trouble = null;
+		if (t?.from === 'files') c.clashes = [];
 		if (idle) this.#rest();
-		if (over) c.emit();
+		// The store works again: this look wrote what it had to.
+		if (c.storeFailure && (await c.flushed())) c.emit();
+		this.#show();
 	}
 
 	/** Nothing waits any more. */
 	#rest(): void {
-		this.#c.wait = null;
-		this.#c.pushes.clear();
-		this.#attempts = 0;
-		this.#wanted = false;
+		this.#due = this.#wanted = false;
 	}
 
-	#missing(): SyncOutcome {
+	/** Whether the main file is gone or empty at the service, and was not in what we know of it. */
+	#lost(theirs: Theirs): boolean {
+		const { entry } = this.#c.d.workspace.snapshot();
+		const { files } = this.#c.base;
+		const text = theirs.files.get(entry);
+		return text === undefined ? files.has(entry) : text === '' && files.get(entry) !== '';
+	}
+
+	#missing(head: string): SyncOutcome {
 		const c = this.#c;
+		const old = this.#trouble;
+		const at = old?.from === 'files' && old.version === null ? old.at : c.now();
 		const error = gone('the main file is gone');
-		const now = c.now();
-		if (this.#missedAt === null) {
-			this.#missedAt = now;
-			c.pushes.schedule(MAIN_AGAIN_MS);
-		} else if (now - this.#missedAt >= MAIN_AGAIN_MS) {
-			c.wait = null;
-			c.failure = error;
-			this.#lookFailed = true;
-		}
+		const secret = c.now() - at < MAIN_AGAIN_MS;
+		this.#trouble = { error, from: 'files', head, version: null, at, secret };
+		if (secret) c.pushes.schedule(at + MAIN_AGAIN_MS - c.now());
+		this.#show();
 		return { kind: 'failed', error };
 	}
 
-	/** "Save again": every file the service lost is an added file from here on. */
+	/** "Save again": a file the service lost is an added one from here on, an empty main file a changed one. */
 	async #putBack(): Promise<Taken> {
 		const c = this.#c;
 		const theirs = await c.merges.readFolder();
 		c.live();
-		if (!theirs.files.has(c.d.workspace.snapshot().entry)) {
+		if (this.#lost(theirs)) {
 			const files = new Map(c.base.files);
 			const kept = new Set(c.base.kept);
 			for (const p of c.base.files.keys()) {
@@ -252,12 +288,11 @@ export class CloudFlow {
 				files.delete(p);
 				kept.delete(p);
 			}
+			const { entry } = c.d.workspace.snapshot();
+			if (theirs.files.has(entry)) files.set(entry, '');
 			await c.setBase({ ...c.base, files, kept });
 		}
-		this.#missedAt = null;
-		this.#refused = null;
-		this.#lookFailed = false;
-		c.failure = null;
+		this.#trouble = null;
 		return { kind: 'clean', pulled: false };
 	}
 
@@ -269,13 +304,14 @@ export class CloudFlow {
 		return c.run(async () => {
 			this.#wanted = false;
 			if (c.stored) return this.#conflict();
-			if (this.#missedAt !== null && c.failure && !this.#closed()) {
+			const t = this.#trouble;
+			if (t?.from === 'files' && t.version === null && !t.secret && !this.#closed()) {
 				const back = await this.#asking(() => this.#putBack());
 				if (back.kind !== 'clean') return back.outcome;
 			}
 			if (c.count() > 0) return this.#send(o, false);
-			const t = await this.#look(false);
-			return t.kind === 'clean' ? this.#synced(t.pulled) : t.outcome;
+			const look = await this.#look();
+			return look.kind === 'clean' ? this.#synced(look.pulled) : look.outcome;
 		});
 	}
 
@@ -302,9 +338,12 @@ export class CloudFlow {
 
 	async #send(o: SaveOptions, itself: boolean, pulled = false): Promise<SyncOutcome> {
 		const c = this.#c;
-		// A plan whose main file is gone is put back by the person only.
-		if (itself && this.#missedAt !== null)
-			return { kind: 'failed', error: gone('the main file is gone') };
+		const t = this.#trouble;
+		if (itself && t?.from === 'files') {
+			// The files there cannot be taken in: only the person writes now.
+			this.#due = true;
+			return { kind: 'failed', error: t.error };
+		}
 		for (let round = 0; round < ROUNDS; round++) {
 			if (c.count() === 0) return this.#synced(pulled);
 			const check = await c.checked(c.d.workspace.snapshot().version);
@@ -317,40 +356,67 @@ export class CloudFlow {
 			if (held) return held;
 			if (!itself) this.#wanted = true;
 			const no = this.#closed();
-			if (no) return this.failed(no);
+			if (no) return this.#failed(no, 'write');
 			const access = await c.d.provider.access(c.d.location);
 			c.live();
 			if (access !== 'granted')
-				return this.failed(storageError(access === 'denied' ? 'permission' : 'auth', access));
+				return this.#failed(
+					storageError(access === 'denied' ? 'permission' : 'auth', access),
+					'write',
+				);
 			c.setWorking('saving');
-			await c.setBase({ ...c.base, sending: await remember(c.base.sending, files, changed) });
-			this.#unsure = true;
-			const r = await c.d.provider.write(
-				c.d.location,
-				{ base: c.base.revision, files: bytesOf(files, changed), message: null },
-				c.abort.signal,
-			);
-			this.#sentAt = c.now();
-			c.live();
-			if (r.status === 'written') {
-				const next = baseAfter(c.base, r.revision, files, changed, null);
-				await c.setBase({ ...next, sending: without(c.base.sending, changed) });
-				this.#hold.saved(check);
-				this.#unsure = false;
-				this.#asked = this.#agreed = null;
-				this.#lookFailed = false;
-				c.failure = null;
-				c.access = 'granted';
-				this.#rest();
-				c.savedAt = c.now();
-				return this.#synced(pulled, 1);
+			const before = c.base.sending;
+			const r = await this.#write(check, files, changed);
+			if (r.status === 'written') return this.#synced(pulled, 1);
+			if (r.status === 'failed') return this.#failed(r.error, 'write');
+			const taken = await this.#asking(() => this.#read());
+			if (taken.kind === 'clean' || taken.outcome.kind === 'conflict') {
+				// `moved` is a clear answer: a file that is as it was did not go out this time.
+				const open = changed.filter((p) => c.base.sending?.has(p));
+				if (open.length > 0)
+					await c.setBase({ ...c.base, sending: unsent(c.base.sending, before, open) });
 			}
-			if (r.status === 'failed') return this.failed(r.error);
-			const t = await this.#asking(() => this.#read());
-			if (t.kind !== 'clean') return t.outcome;
+			if (taken.kind !== 'clean') return taken.outcome;
 			pulled = true;
 		}
-		return this.failed(storageError('server', 'sync: the files keep moving'));
+		return this.#failed(storageError('server', 'sync: the files keep moving'), 'write');
+	}
+
+	/** One write, with what goes out stored before and what its answer says after. */
+	async #write(
+		check: ScheduleCheck,
+		files: Texts,
+		changed: readonly WorkspacePath[],
+	): Promise<WriteResult> {
+		const c = this.#c;
+		const before = c.base.sending;
+		const sure = !this.#unsure;
+		await c.setBase({ ...c.base, sending: remember(before, files, changed) });
+		this.#unsure = true;
+		const r = await c.d.provider.write(
+			c.d.location,
+			{ base: c.base.revision, files: bytesOf(files, changed), message: null },
+			c.abort.signal,
+		);
+		c.live();
+		if (r.status === 'written') {
+			this.#sentAt = c.now();
+			const next = baseAfter(c.base, r.revision, files, changed, null);
+			await c.setBase({ ...next, sending: without(c.base.sending, changed) });
+			this.#hold.saved(check);
+			this.#unsure = false;
+			this.#asked = this.#trouble = null;
+			this.#rest();
+			c.savedAt = c.now();
+			this.#show();
+		} else if (r.status === 'failed') {
+			const kept = changed.filter((p) => !(r.sent ?? changed).includes(p));
+			if (kept.length > 0)
+				await c.setBase({ ...c.base, sending: unsent(c.base.sending, before, kept) });
+			if (kept.length < changed.length) this.#sentAt = c.now();
+			else if (sure) this.#unsure = false;
+		} else this.#sentAt = c.now();
+		return r;
 	}
 
 	/** What holds this version back; null when it may go (module comment, "Held back"). */
@@ -361,96 +427,119 @@ export class CloudFlow {
 		itself: boolean,
 	): Promise<SyncOutcome | null> {
 		const c = this.#c;
-		const errors = await this.#hold.of(check);
-		const n = errors ? Math.max(errors.length, 1) : 0;
+		const held = await this.#hold.of(check);
+		const n = held ? Math.max(held.errors.length, 1) : 0;
 		const { base } = c;
 		const lossy = changed.filter(
 			(p) => base.lossy.has(p) || (!base.files.has(p) && (c.d.lossy?.has(p) ?? false)),
 		);
-		const agreed = (a: Asked | null): boolean =>
+		const merge = held !== null && c.merging();
+		c.blocked = null;
+		if (n === 0 && lossy.length === 0) return null;
+		const a = this.#asked;
+		const same =
 			a !== null &&
 			a.version === check.version &&
 			n <= a.errors &&
 			lossy.every((p) => a.lossy.has(p));
-		const merge = c.merging();
-		c.blocked = null;
-		if (n === 0 && lossy.length === 0) return null;
-		if (!(errors && merge) && (agreed(this.#agreed) || (o.anyway && agreed(this.#asked)))) {
-			this.#agreed = { version: check.version, errors: n, lossy: new Set(lossy) };
+		if (!merge && same && (a.agreed || o.anyway)) {
+			this.#asked = { ...a, agreed: true };
 			return null;
 		}
-		c.wait = null;
-		if (errors) {
-			c.blocked = n;
-			this.#blockedAt = check.version;
-			if (merge || itself) return { kind: 'blocked', errors };
-		}
-		if (!itself) this.#asked = { version: check.version, errors: n, lossy: new Set(lossy) };
-		return { kind: 'confirm', version: check.version, errors: errors ?? [], lossy };
+		this.#due = false;
+		if (held) this.#block(n, check.version, held.engine);
+		if (held && (merge || itself)) return { kind: 'blocked', errors: held.errors };
+		if (!itself)
+			this.#asked = { version: check.version, errors: n, lossy: new Set(lossy), agreed: false };
+		return { kind: 'confirm', version: check.version, errors: held?.errors ?? [], lossy };
+	}
+
+	#block(errors: number, at: number, engine: boolean): void {
+		this.#c.blocked = errors;
+		this.#blocked = { at, engine };
+		this.#show();
 	}
 
 	/** After `resolve` applied a merge as `version`: whether it schedules, so may go. */
 	async resolved(version: number): Promise<SyncOutcome> {
 		const c = this.#c;
 		const check = await c.checked(version);
-		const errors = c.count() > 0 ? await this.#hold.of(check) : null;
-		if (!errors) return { kind: 'merged', commit: c.changes > 0 };
-		c.blocked = Math.max(errors.length, 1);
-		this.#blockedAt = check.version;
-		return { kind: 'blocked', errors };
+		const held = c.count() > 0 ? await this.#hold.of(check) : null;
+		if (!held) return { kind: 'merged', commit: c.changes > 0 };
+		this.#block(Math.max(held.errors.length, 1), check.version, held.engine);
+		return { kind: 'blocked', errors: held.errors };
 	}
 
-	/** A new result, or other text: whether the errors that hold it back are still there. */
+	/** A new result, or other text: whether what held it back, or went wrong, is still there. */
 	evaluate(r: RunRecord | null): void {
 		const c = this.#c;
+		const t = this.#trouble;
+		if (t?.from === 'write' && c.changes === 0 && !this.#unsure) {
+			this.#trouble = null;
+			this.#rest();
+			this.#show(false);
+		}
 		if (c.blocked === null) return;
 		if (c.changes === 0 || c.stored) c.blocked = null;
-		else if (r && r.workspaceVersion >= this.#blockedAt) {
+		else if (r && r.workspaceVersion >= this.#blocked.at) {
 			const errors = this.#hold.peek(r);
-			if (errors !== undefined) c.blocked = errors && Math.max(errors.length, 1);
+			if (this.#blocked.engine) {
+				// The engine works again: the next look sends it, or finds what else holds it.
+				c.blocked = null;
+				this.#due = true;
+			} else if (errors !== undefined) c.blocked = errors && Math.max(errors.length, 1);
 		}
 	}
 
-	// Waiting ------------------------------------------------------------------------------------
+	// What went wrong ----------------------------------------------------------------------------
 
-	/** A call that failed (module comment, "Waiting"); shown only when it changes what is shown. */
+	/** A call of a flow that is not this one's (core.ts, merge-flow.ts) failed. */
 	failed(e: StorageError): SyncOutcome {
-		const c = this.#c;
-		const shown = () => `${c.access} ${c.failure?.kind} ${c.wait?.why} ${c.wait?.retryAt}`;
-		const was = shown();
-		const o = this.#failed(e);
-		if (shown() !== was) c.emit();
-		return o;
+		return this.#failed(e, 'look');
 	}
 
-	#failed(e: StorageError): SyncOutcome {
+	#failed(error: StorageError, from: 'look' | 'write'): SyncOutcome {
 		const c = this.#c;
-		const why = waitOf(e);
-		if (e.retryAfterMs !== null)
-			this.#notBefore = Math.max(this.#notBefore, c.now() + e.retryAfterMs);
-		if (why === 'needs-access') {
-			c.access = e.kind === 'auth' ? 'signed-out' : 'denied';
-			// Signing in again helps the first alone: the second waits for the person.
-			if (e.kind === 'permission') c.wait = null;
+		const why = waitOf(error);
+		const asked = error.retryAfterMs ?? 0;
+		if (asked > 0)
+			this.#notBefore = Math.max(this.#notBefore, c.now() + Math.max(asked, MIN_WAIT_MS));
+		const waits = why === 'offline' || why === 'retrying';
+		// Files that cannot be taken in are still so when the network is gone.
+		if (!(waits && this.#trouble?.from === 'files')) this.#trouble = { error, from, at: c.now() };
+		this.#show();
+		if (c.stored) return this.#conflict();
+		if (c.wait) {
+			this.#due = true;
+			return { kind: 'queued', writes: this.left(), why: c.wait.why };
 		}
-		if (why === 'failed') {
-			c.wait = null;
-			c.failure = e;
-			return { kind: 'failed', error: e };
-		}
-		const writes = this.left();
-		if (writes === 0 || !this.#goes() || c.blocked !== null || e.kind === 'permission') {
-			if (why === 'needs-access') return { kind: 'needs-access', access: c.access };
-			if (c.stored) return this.#conflict();
-			return why === 'offline' && writes === 0 ? this.#synced(false) : { kind: 'failed', error: e };
-		}
-		const delay = e.retryAfterMs ?? backoff(this.#attempts++);
-		const retryAt = why === 'needs-access' ? null : c.now() + delay;
-		c.wait = { why, retryAt };
-		c.failure = null;
-		if (retryAt !== null) c.pushes.schedule(delay);
-		return { kind: 'queued', writes, why };
+		if (why === 'needs-access') return { kind: 'needs-access', access: c.access };
+		if (why === 'offline' && this.left() === 0) return this.#synced(false);
+		return { kind: 'failed', error };
+	}
+
+	/** What is shown of it: a failure, a missing access, or a wait. `emit` only when that changes. */
+	#show(emit = true): void {
+		const c = this.#c;
+		const t = this.#trouble;
+		// Files that cannot be taken in are a failure, whatever the error is: waiting does not help.
+		const why = !t || t.secret ? null : t.from === 'files' ? 'failed' : waitOf(t.error);
+		const access =
+			why !== 'needs-access' ? 'granted' : t?.error.kind === 'auth' ? 'signed-out' : 'denied';
+		// Asking again does not help who has no permission: that waits for the person.
+		const waits =
+			why !== null &&
+			why !== 'failed' &&
+			access !== 'denied' &&
+			this.#goes() &&
+			c.blocked === null &&
+			this.left() > 0;
+		const at = why === 'retrying' && this.#notBefore > c.now() ? this.#notBefore : null;
+		const was = JSON.stringify([c.failure, c.access, c.wait]);
+		c.failure = why === 'failed' && t ? t.error : null;
+		c.access = access;
+		c.wait = waits ? { why, retryAt: at } : null;
+		if (c.wait && at !== null) c.pushes.schedule(at - c.now());
+		if (emit && JSON.stringify([c.failure, c.access, c.wait]) !== was) c.emit();
 	}
 }
-
-const gone = (what: string): StorageError => storageError('not-found', `sync: ${what}`);

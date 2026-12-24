@@ -81,6 +81,22 @@ describe.skipIf(!REQUIRED && !fs.existsSync(ENGINE))('what is held back, on the 
 		expect(cloud.texts()['more.tji']).toContain('effort 2d');
 	});
 
+	it.each([
+		['a task that is not there', '  depends !nob\n', '\n  depends !zzz'],
+		['a syntax error', '  effo\n', '\n  effo'],
+	])(
+		'text that is held stays here when the text at the service breaks too: %s',
+		async (_, mine, theirs) => {
+			const { cloud, d, itself } = await rig({ ...PLAN });
+			d.type(MAIN, '  effort 3d\n', `  effort 3d\n${mine}`);
+			expect((await itself()).kind).toBe('blocked');
+			cloud.put('more.tji', PLAN['more.tji'].replace('effort 1d', `effort 1d${theirs}`));
+			expect((await d.c.sync()).kind).toBe('blocked');
+			expect((await itself()).kind).toBe('blocked');
+			expect(cloud.uploads).toEqual([]);
+		},
+	);
+
 	it('a merge that does not schedule is never sent (task_overspecified)', async () => {
 		const { cloud, d, itself } = await rig({ ...PLAN });
 		d.type(MAIN, '  effort 3d\n', '  effort 3d\n  end 2027-02-01\n');

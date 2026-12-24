@@ -3,9 +3,9 @@
 // works" and "What the person sees"), on a fake service that keeps files (cloud-testing.ts).
 // Over 400 lines: one test per state and rule, on one rig.
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { StorageFailure, storageError } from '../storage/types';
 import { FakeCloud } from './cloud-testing';
 import { LATE_MS, MAIN_AGAIN_MS } from './cloud-flow';
-import { fingerprint } from './sending';
 import { engineMessage, type Device, type DeviceOptions, type Judge } from './sync-testing';
 import type { SyncStatus } from './types';
 
@@ -42,7 +42,7 @@ async function rig(o: DeviceOptions & { files?: Record<string, string>; auto?: b
 }
 
 describe('saving', () => {
-	it('writes the changed files on the base, the fingerprints stored before the first byte', async () => {
+	it('writes the changed files on the base, the texts stored before the first byte', async () => {
 		const { cloud, p, d, edit, status } = await rig();
 		edit(1, 5);
 		let stored: unknown;
@@ -53,7 +53,7 @@ describe('saving', () => {
 		};
 		expect(await d.c.save()).toMatchObject({ kind: 'synced', pushed: 1, pulled: false });
 		const text = PLAN[MAIN].replace('1d', '5d');
-		expect(stored).toEqual([text, [[MAIN, [await fingerprint(text)]]]]);
+		expect(stored).toEqual([text, [[MAIN, [text]]]]);
 		expect(p.calls).toEqual(['list', 'put plan.tjp']);
 		expect(cloud.texts()[MAIN]).toBe(text);
 		expect(d.c.core.base.sending).toBeNull();
@@ -119,7 +119,7 @@ describe('saving', () => {
 		expect(again.c.status.kind).toBe('saved');
 	});
 
-	it('knows an upload that arrives after a later one was tried: every fingerprint counts', async () => {
+	it('knows an upload that arrives after a later one was tried: every text counts', async () => {
 		const { p, d, cloud, edit } = await rig();
 		edit(1, 5);
 		p.fault = { kind: 'late', at: 0 };
@@ -150,7 +150,7 @@ describe('saving', () => {
 		expect(status().kind).toBe('saved');
 	});
 
-	it('forgets old fingerprints once no upload can arrive any more', async () => {
+	it('forgets old texts once no upload can arrive any more', async () => {
 		const { p, d, time, edit } = await rig();
 		edit(1, 5);
 		p.fault = { kind: 'cut', at: 0 };
@@ -161,6 +161,105 @@ describe('saving', () => {
 		time.now += LATE_MS + 1;
 		await d.c.sync();
 		expect(d.c.core.base.sending).toBeNull();
+	});
+});
+
+describe('what arrived, though its answer did not', () => {
+	/** Two devices on one plan; the answer to a's first save is lost, and a is offline then. */
+	async function two(network: 'offline' | 'dead' = 'offline') {
+		const cloud = new FakeCloud(PLAN);
+		const time = { now: 1_000_000 };
+		const a = await cloud.device('a', { now: () => time.now });
+		const b = await cloud.device('b', { now: () => time.now });
+		opened.push(a.d, b.d);
+		const type = ({ d }: typeof a, from: number, to: number) => {
+			d.type(MAIN, `effort ${from}d`, `effort ${to}d`);
+			d.c.core.recount();
+		};
+		type(a, 1, 5);
+		a.p.fault = { kind: 'lost', at: 0 };
+		await a.d.c.core.cloud!.saveItself();
+		a.p[network] = true;
+		const efforts = () => cloud.texts()[MAIN]!.match(/effort \d+d/g);
+		return { cloud, time, a, b, type, efforts };
+	}
+
+	it('is known after any number of saves on a dead network, which sent nothing', async () => {
+		const { a, type, efforts, time } = await two('dead');
+		for (let v = 100; v < 120; v++) {
+			type(a, v === 100 ? 5 : v - 1, v);
+			time.now += 10_000;
+			await a.d.c.core.cloud!.saveItself();
+		}
+		expect(a.d.c.core.base.sending!.get(MAIN)).toHaveLength(1);
+		a.p.dead = false;
+		expect(await a.d.c.sync()).toMatchObject({ kind: 'synced', pushed: 1 });
+		expect(efforts()).toEqual(['effort 119d', 'effort 2d']);
+	});
+
+	it('is known under what someone else built on it: more typing is no conflict with oneself', async () => {
+		const { a, b, type, efforts } = await two();
+		type(a, 5, 6);
+		await b.d.c.sync();
+		type(b, 2, 7);
+		await b.d.c.save();
+		a.p.offline = false;
+		expect(await a.d.c.sync()).toMatchObject({ kind: 'synced', pushed: 1 });
+		expect(efforts()).toEqual(['effort 6d', 'effort 7d']);
+	});
+
+	it('is known there too when it was undone here: the undo goes out', async () => {
+		const { a, b, type, efforts } = await two();
+		type(a, 5, 1);
+		await b.d.c.sync();
+		type(b, 2, 7);
+		await b.d.c.save();
+		a.p.offline = false;
+		await a.d.c.sync();
+		expect(efforts()).toEqual(['effort 1d', 'effort 7d']);
+	});
+
+	it('is a conflict, not a loss, where someone typed over it and it was undone here', async () => {
+		const { a, b, type } = await two();
+		type(a, 5, 1);
+		await b.d.c.sync();
+		type(b, 5, 9);
+		await b.d.c.save();
+		a.p.offline = false;
+		expect((await a.d.c.sync()).kind).toBe('conflict');
+		const [c] = a.d.c.conflict!.merge.conflicts;
+		expect([c!.ours, c!.theirs]).toEqual(['effort 1d', 'effort 9d']);
+	});
+
+	it('is known after the page closed under the upload', async () => {
+		const { cloud, p, d, edit } = await rig();
+		edit(1, 5);
+		p.landsWhenClosed = true;
+		p.before = async (call) => {
+			if (!call.startsWith('put')) return;
+			await d.c.core.d.flush();
+			d.dispose();
+		};
+		await d.c.save();
+		p.before = null;
+		expect(cloud.texts()[MAIN]).toContain('effort 5d');
+		const again = await d.reload();
+		opened.push(again);
+		again.type(MAIN, 'effort 5d', 'effort 6d');
+		expect(await again.c.sync()).toMatchObject({ kind: 'synced', pushed: 1 });
+		expect(cloud.texts()[MAIN]).toContain('effort 6d');
+	});
+
+	// A known limit: the text at the service is the writer's base again, as if his save never arrived.
+	it('goes again when someone put the text from before it back meanwhile', async () => {
+		const { cloud, a, b, type, efforts } = await two();
+		await b.d.c.sync();
+		type(b, 5, 1);
+		await b.d.c.save();
+		expect(cloud.texts()[MAIN]).toBe(PLAN[MAIN]);
+		a.p.offline = false;
+		expect(await a.d.c.sync()).toMatchObject({ kind: 'synced', pushed: 1 });
+		expect(efforts()).toEqual(['effort 5d', 'effort 2d']);
 	});
 });
 
@@ -207,6 +306,41 @@ describe('waiting', () => {
 		vi.useRealTimers();
 		await vi.waitFor(() => expect(status().kind).toBe('saved'));
 		expect(cloud.texts()).toEqual(d.texts());
+	});
+
+	it.each([0, -1_000])('a wait of %d ms is no answer: the next look tries again', async (ms) => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		const { p, d, flow, edit, status } = await rig();
+		edit(1, 5);
+		let n = 0;
+		p.before = () => {
+			n++;
+			throw new StorageFailure(storageError('rate-limited', 'x', ms));
+		};
+		await d.c.save();
+		expect(status()).toMatchObject({ kind: 'queued', why: 'retrying', retryAt: null });
+		n = 0;
+		await vi.advanceTimersByTimeAsync(4_000);
+		expect(n).toBe(0);
+		p.before = null;
+		await flow.check();
+		expect(status().kind).toBe('saved');
+	});
+
+	it('a network that is back: the first look that works sends, however long it was away', async () => {
+		const { cloud, p, d, flow, edit, status, time } = await rig();
+		p.dead = true;
+		edit(1, 5);
+		await flow.saveItself();
+		for (let i = 0; i < 20; i++) {
+			time.now += 30_000;
+			await flow.check();
+		}
+		expect(status()).toMatchObject({ kind: 'queued', writes: 1 });
+		p.dead = false;
+		await flow.check();
+		expect(cloud.texts()).toEqual(d.texts());
+		expect(status().kind).toBe('saved');
 	});
 
 	it('busy with nothing to send shows nothing', async () => {
@@ -272,6 +406,34 @@ describe('waiting', () => {
 		await d.c.save();
 		expect(status().kind).toBe('saved');
 	});
+
+	it('and so does taking the edit back: nothing is left to send', async () => {
+		const { p, d, flow, edit, status } = await rig();
+		edit(1, 5);
+		p.refuse = 'quota';
+		await d.c.save();
+		edit(5, 1);
+		await flow.check();
+		expect(status().kind).toBe('saved');
+	});
+
+	it('a browser that does not keep the plan is shown, also by a quiet look', async () => {
+		const { p, d, flow, edit, status, time } = await rig();
+		edit(1, 5);
+		p.fault = { kind: 'cut', at: 0 };
+		await d.c.save();
+		edit(5, 1);
+		await d.c.sync();
+		time.now += LATE_MS + 1;
+		const refuses = vi
+			.spyOn(d.store, 'setBase')
+			.mockRejectedValue(new StorageFailure(storageError('quota', 'x')));
+		await flow.check();
+		expect(status()).toMatchObject({ kind: 'failed', where: 'store' });
+		refuses.mockRestore();
+		await flow.check();
+		expect(status().kind).toBe('saved');
+	});
 });
 
 describe('looking', () => {
@@ -331,6 +493,54 @@ describe('looking', () => {
 		await d.c.sync();
 		expect(status()).toMatchObject({ kind: 'failed', error: { kind: 'not-found' } });
 		expect(d.texts()[MAIN]).toContain('effort 5d');
+	});
+
+	it.each(['with nothing to send', 'with an edit that waits'])(
+		'an empty main file is a missing one: never taken in, %s',
+		async (which) => {
+			const { cloud, time, d, flow, edit, status } = await rig();
+			if (which !== 'with nothing to send') edit(3, 6, 'more.tji');
+			const here = d.texts();
+			const before = status().kind;
+			cloud.put(MAIN, '');
+			await flow.saveItself();
+			await flow.check();
+			expect(status().kind).toBe(before);
+			time.now += MAIN_AGAIN_MS;
+			await d.c.sync();
+			expect(status()).toMatchObject({ kind: 'failed', error: { kind: 'not-found' } });
+			expect(d.texts()).toEqual(here);
+			expect(cloud.uploads).toEqual([]);
+			// Save puts it back.
+			await d.c.save();
+			expect(cloud.texts()).toEqual(here);
+			expect(status().kind).toBe('saved');
+		},
+	);
+
+	it('a main file that was empty from the start is one like the others', async () => {
+		const { cloud, d, flow, status } = await rig({ files: { ...PLAN, [MAIN]: '' } });
+		cloud.put('more.tji', task('m', 9));
+		expect(await flow.check()).toMatchObject({ kind: 'synced', pulled: true });
+		expect(d.texts()['more.tji']).toBe(task('m', 9));
+		expect(status().kind).toBe('saved');
+	});
+
+	it('a name that clashes is a failure until it is gone again', async () => {
+		const { cloud, p, d, flow, status } = await rig();
+		cloud.put('More.tji', task('q', 4), 'colleague');
+		await flow.check();
+		expect(status().kind).toBe('failed');
+		expect(d.c.clashes).toEqual(['More.tji']);
+		// Nothing has changed: the files are not read again.
+		p.calls.length = 0;
+		await flow.check();
+		expect(p.calls).toEqual(['head']);
+		expect(status().kind).toBe('failed');
+		cloud.files.delete('More.tji');
+		await flow.check();
+		expect(status().kind).toBe('saved');
+		expect(d.c.clashes).toEqual([]);
 	});
 
 	it('an editor that deletes and renames as it saves is no failure', async () => {
@@ -437,6 +647,44 @@ describe('what it holds back', () => {
 		expect(cloud.uploads).toEqual([]);
 		edit(5, 6);
 		expect((await d.c.save()).kind).toBe('synced');
+		expect(status().kind).toBe('saved');
+	});
+
+	it('text that was held stays so when the text at the service breaks too', async () => {
+		// As TaskJuggler: the first error of a file is the only one.
+		const judge: Judge = (f) =>
+			/@@/.test(Object.values(f).join(''))
+				? { ok: false, messages: [engineMessage('error', 'unexpctd_token')] }
+				: {};
+		const { cloud, d, flow, status } = await rig({ judge });
+		d.type(MAIN, 'effort 1d', 'effort 1d @@mine');
+		d.c.core.recount();
+		expect((await flow.saveItself()).kind).toBe('blocked');
+		cloud.put('more.tji', task('m', 3).replace('3d', '3d @@theirs'));
+		expect((await d.c.sync()).kind).toBe('blocked');
+		expect((await flow.saveItself()).kind).toBe('blocked');
+		expect(status()).toEqual({ kind: 'blocked', errors: 1 });
+		expect(cloud.uploads).toEqual([]);
+	});
+
+	it('what only a failure of the engine held goes once it works again', async () => {
+		const { cloud, d, flow, edit, status } = await rig();
+		const real = d.runner.checked.bind(d.runner);
+		const fails = vi.spyOn(d.runner, 'checked').mockImplementation(async (v, s) => ({
+			...(await real(v, s))!,
+			ok: false,
+			errors: [],
+			record: null,
+		}));
+		edit(1, 5);
+		expect((await flow.saveItself()).kind).toBe('blocked');
+		await flow.check();
+		expect(cloud.uploads).toEqual([]);
+		fails.mockRestore();
+		await d.runner.checked(d.ws.snapshot().version);
+		expect(status().kind).toBe('changes');
+		await flow.check();
+		expect(cloud.texts()[MAIN]).toContain('effort 5d');
 		expect(status().kind).toBe('saved');
 	});
 

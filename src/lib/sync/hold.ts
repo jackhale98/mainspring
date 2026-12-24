@@ -6,6 +6,10 @@
  *
  * Errors are counted by their id, as "needs review" counts them (check.ts). The base is scheduled only
  * when the text has errors, once for each base; after a save its check is known already.
+ *
+ * **A merge that is not at the service yet is another matter:** it must schedule, whatever errors the
+ * base has. TaskJuggler stops at the first error of a file, so the count of the base's cannot say
+ * whether an error of ours came with it.
  */
 import type { ScheduleResult } from '../../engine/protocol';
 import type { TjpDiagnostic } from '../tjp/diagnostics-types';
@@ -13,6 +17,15 @@ import type { RunRecord, ScheduleCheck } from '../workspace/run-types';
 import { countsOf, isErrorKey, messagesOf, type Counts } from './check';
 import type { SyncCore } from './core';
 import type { Texts } from './queue';
+
+export interface Held {
+	/** The errors; empty when there was no result, or it does not say why. */
+	readonly errors: readonly TjpDiagnostic[];
+	/** The engine failed, on this text or on the base: another result may let it go. */
+	readonly engine: boolean;
+}
+
+const held = (errors: readonly TjpDiagnostic[], engine = false): Held => ({ errors, engine });
 
 export class ErrorHold {
 	readonly #c: SyncCore;
@@ -24,11 +37,12 @@ export class ErrorHold {
 		this.#c = core;
 	}
 
-	/** The errors that hold `check`'s text back; null when none does. It may be empty: no result at all. */
-	async of(check: ScheduleCheck): Promise<readonly TjpDiagnostic[] | null> {
+	/** What holds `check`'s text back; null when nothing does. */
+	async of(check: ScheduleCheck): Promise<Held | null> {
 		const c = this.#c;
 		if (check.ok) return null;
-		if (!check.record) return check.errors;
+		if (!check.record) return held(check.errors, true);
+		if (c.merging()) return held(check.errors);
 		const { files } = c.base;
 		if (this.#of !== files) {
 			const r = await c.d.runner.scheduleOther(
@@ -38,16 +52,18 @@ export class ErrorHold {
 			);
 			c.live();
 			// The base could not be scheduled: every error counts as new, the safe side.
-			if (!r) return check.errors;
+			if (!r) return held(check.errors, true);
 			this.#know(files, r);
 		}
-		return this.#over(check.record);
+		const over = this.#over(check.record);
+		return over && held(over);
 	}
 
 	/** As `of`, from a result and what is known already; undefined when the base was not scheduled. */
 	peek(r: RunRecord): readonly TjpDiagnostic[] | null | undefined {
-		const errors = r.diagnostics.some((d) => d.source === 'engine' && d.severity === 'error');
-		if (r.result.ok && !errors) return null;
+		const errors = r.diagnostics.filter((d) => d.source === 'engine' && d.severity === 'error');
+		if (r.result.ok && errors.length === 0) return null;
+		if (this.#c.merging()) return errors;
 		return this.#of === this.#c.base.files ? this.#over(r) : undefined;
 	}
 

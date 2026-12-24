@@ -33,12 +33,12 @@ function makePage() {
 	return { page: { win, doc }, show, fire: (t: string) => win.dispatchEvent(new Event(t)) };
 }
 
-function rig(o: { random?: number; on?: boolean; check?: () => SyncOutcome } = {}) {
+function rig(o: { random?: number; on?: boolean; check?: () => SyncOutcome; takes?: number } = {}) {
 	const did = { check: [] as number[], save: [] as number[], sync: [] as number[] };
 	const start = Date.now();
 	const at = (list: number[], out: SyncOutcome) => {
 		list.push(Date.now() - start);
-		return Promise.resolve(out);
+		return new Promise<SyncOutcome>((f) => (o.takes ? setTimeout(() => f(out), o.takes) : f(out)));
 	};
 	const on = { itself: o.on ?? true };
 	const flow = {
@@ -163,6 +163,19 @@ describe("looking for other people's changes", () => {
 		expect(did.check).toEqual([]);
 		await go(1);
 		expect(did.check).toHaveLength(1);
+	});
+
+	it('goes on when the page was hidden and shown again while the sync of the last return ran', async () => {
+		const { did, go, show } = rig({ takes: 3_000 });
+		show('hidden');
+		await go(60_000);
+		show('visible');
+		await go(1_000);
+		show('hidden');
+		await go(1_000);
+		show('visible');
+		await go(5 * EVERY);
+		expect(did.check.length).toBeGreaterThanOrEqual(3);
 	});
 
 	it('syncs when online again and on focus', async () => {

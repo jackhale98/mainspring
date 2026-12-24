@@ -3,9 +3,11 @@
  * Test-only: a service that keeps files with versions, as OneDrive and Dropbox do, and its provider,
  * by the contract of storage/types.ts (notes T33): `write` lists first, then writes one file after the
  * other, each only on the version that was read, new files first and the main file last; `read` lists,
- * downloads and lists again. Each device has a provider of its own, with its own faults: offline, signed
- * out, no permission, a wait the service asks for, and a write that is cut off, whose answer is lost,
- * or whose upload arrives after it was given up (`FakeCloud.arrive`). Not imported by application code.
+ * downloads and lists again. Each device has a provider of its own, with its own faults: offline (known
+ * to the browser, or a dead network that it does not see), signed out, no permission, a wait the service
+ * asks for, slow answers, and a write that is cut off, whose answer is lost, whose upload arrives after
+ * it was given up (`FakeCloud.arrive`), or that arrives although the page was closed. Not imported by
+ * application code.
  */
 import {
 	StorageFailure,
@@ -32,6 +34,7 @@ export interface Upload {
 	readonly by: string;
 	readonly path: WorkspacePath;
 	readonly over: number | null;
+	readonly version: number;
 	readonly known: boolean;
 	readonly text: string;
 }
@@ -94,7 +97,8 @@ export class FakeCloud {
 		const now = this.files.get(u.path)?.version ?? null;
 		if (now !== u.base) return false;
 		this.put(u.path, u.bytes, u.by);
-		this.uploads.push({ by: u.by, path: u.path, over: now, known: u.known, text: text(u.bytes) });
+		const { by, path, known } = u;
+		this.uploads.push({ by, path, over: now, version: this.#version, known, text: text(u.bytes) });
 		return true;
 	}
 
@@ -132,6 +136,8 @@ export class FakeCloudProvider implements StorageProvider<CloudLocation> {
 	/** `head`, `list`, `get plan.tjp`, `put plan.tjp`: every call that reached for the service. */
 	readonly calls: string[] = [];
 	offline = false;
+	/** No call gets through, and `online()` still says true. */
+	dead = false;
 	signedOut = false;
 	denied: false | 'all' | 'write' = false;
 	/** The next call answers "busy", and asks for this wait. */
@@ -143,6 +149,10 @@ export class FakeCloudProvider implements StorageProvider<CloudLocation> {
 	happened: Record<string, number> = {};
 	/** Runs before each call to the service. */
 	before: ((call: string) => void | Promise<void>) | null = null;
+	/** The time a call takes. */
+	latency: (() => Promise<void>) | null = null;
+	/** An upload under way arrives also when the page was closed; its answer goes nowhere. */
+	landsWhenClosed = false;
 	/** Versions this device downloaded or wrote. */
 	readonly #seen = new Set<number>();
 
@@ -168,13 +178,14 @@ export class FakeCloudProvider implements StorageProvider<CloudLocation> {
 	async #call(call: string, signal?: AbortSignal): Promise<void> {
 		signal?.throwIfAborted();
 		await this.before?.(call);
-		await Promise.resolve();
-		signal?.throwIfAborted();
+		await (this.latency?.() ?? Promise.resolve());
+		if (!(this.landsWhenClosed && call.startsWith('put'))) signal?.throwIfAborted();
 		const fail = (e: ReturnType<typeof storageError>): never => {
 			this.#count(e.kind);
 			throw new StorageFailure(e);
 		};
-		if (this.offline) fail(storageError('offline', call));
+		if (this.dead) this.#count('dead network');
+		if (this.offline || this.dead) fail(storageError('offline', call));
 		if (this.signedOut) fail(storageError('auth', call));
 		this.calls.push(call);
 		if (this.denied === 'all' || (this.denied === 'write' && call.startsWith('put')))
@@ -216,6 +227,8 @@ export class FakeCloudProvider implements StorageProvider<CloudLocation> {
 	async write(_loc: CloudLocation, req: WriteRequest, signal?: AbortSignal): Promise<WriteResult> {
 		const fault = this.fault;
 		this.fault = null;
+		// What went out, and was not refused.
+		const sent: WorkspacePath[] = [];
 		try {
 			await this.#call('list', signal);
 			if (this.#cloud.gone) throw new StorageFailure(storageError('not-found', 'folder'));
@@ -227,6 +240,7 @@ export class FakeCloudProvider implements StorageProvider<CloudLocation> {
 			const order = [...req.files].sort(([a], [b]) => rank(a) - rank(b));
 			for (const [i, [path, bytes]] of order.entries()) {
 				await this.#call(`put ${path}`, signal);
+				sent.push(path);
 				const base = at.get(path) ?? null;
 				const known = base === null || this.#seen.has(base);
 				const u: Pending = { by: this.by, path, base, bytes, known };
@@ -236,8 +250,12 @@ export class FakeCloudProvider implements StorageProvider<CloudLocation> {
 					this.#count(here);
 					throw new StorageFailure(storageError('offline', here));
 				}
-				if (!this.#cloud.upload(u))
-					return { status: 'moved', head: this.#cloud.revision(), commit: null };
+				const took = this.#cloud.upload(u);
+				if (signal?.aborted) {
+					if (took) this.#count('landed after the page closed');
+					signal.throwIfAborted();
+				}
+				if (!took) return { status: 'moved', head: this.#cloud.revision(), commit: null };
 				if (here === 'lost') {
 					this.#count(here);
 					throw new StorageFailure(storageError('offline', here));
@@ -248,7 +266,7 @@ export class FakeCloudProvider implements StorageProvider<CloudLocation> {
 			}
 			return { status: 'written', revision: JSON.stringify([...at].sort()) };
 		} catch (e) {
-			if (e instanceof StorageFailure) return { status: 'failed', error: e.error };
+			if (e instanceof StorageFailure) return { status: 'failed', error: e.error, sent };
 			throw e;
 		}
 	}

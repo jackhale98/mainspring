@@ -152,17 +152,23 @@ export interface SyncBase extends DecodedFiles {
 	/** A merge taken in and not written yet (T7, contract notes); absent or null when none. */
 	readonly merge?: StoredMerge | null;
 	/**
-	 * OneDrive and Dropbox only (ADR-0028 #4): the SHA-256 (hex) of each text a write sent and whose
-	 * answer is not known, oldest first, at most `MAX_SENDING` for a file. Set before the first byte goes
-	 * out, and dropped once a write of this plan is `written`. A file that is read back with such a text
-	 * is ours: that text becomes its base. Every attempt is kept, not the last alone, because an upload
-	 * that was given up can still arrive after the next one began.
+	 * OneDrive and Dropbox only (ADR-0028 #4): the whole text of each upload whose answer is not known,
+	 * oldest first, at most `MAX_SENDING` for a file. Set before the first byte goes out; what an attempt
+	 * did not send after all (`WriteResult` `failed.sent`) is taken out again. A file that is read back
+	 * with such a text, or with one that someone built on, is ours: that text becomes its base
+	 * (sync/sending.ts). It is the text and not a hash because only a text can be found again in another.
+	 * Every attempt is kept, not the last alone, because an upload that was given up can still arrive
+	 * after the next one began. For the same reason a `written` drops the texts of the files it wrote,
+	 * and other files keep theirs, until they are read with another version, or no upload can arrive.
 	 */
 	readonly sending?: ReadonlyMap<WorkspacePath, readonly string[]> | null;
 }
 
-/** Attempts of one file that `SyncBase.sending` remembers; the oldest go first. */
-export const MAX_SENDING = 20;
+/**
+ * Attempts of one file that `SyncBase.sending` remembers; the oldest go first. Few are enough: an
+ * attempt starts with a listing, which would have shown an earlier one that arrived.
+ */
+export const MAX_SENDING = 5;
 
 /**
  * A merge applied to the workspace whose text is not written yet (sync/types.ts, "History" and

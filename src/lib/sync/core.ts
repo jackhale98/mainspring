@@ -28,7 +28,7 @@
  * Saving is save-flow.ts, merging and taking remote text merge-flow.ts (what a merge records
  * merge-review.ts), pushing and waiting push-flow.ts.
  *
- * About 500 lines: the state every flow reads and changes (the base, the queue, the conflict, the
+ * About 550 lines: the state every flow reads and changes (the base, the queue, the conflict, the
  * review, the waits), the guards on it (`live`, `keep`) and the order the flows run in stay one
  * class; the flows themselves are the modules above.
  *
@@ -261,6 +261,8 @@ export class SyncCore {
 				if (this.disposed || e instanceof Cancelled) return CANCELLED;
 				if (e instanceof StoreFailed) {
 					this.storeFailure = e.error;
+					// Shown also after a quiet call: the text or the base is not kept.
+					this.emit();
 					return failed(e.error);
 				}
 				if (isStorageFailure(e)) return this.failed(e.error);
@@ -530,6 +532,7 @@ export class SyncCore {
 			this.emit();
 			if (a !== 'granted') return { kind: 'needs-access', access: a } as const;
 			this.wait = null;
+			this.cloud?.reconnected();
 			return this.sync();
 		});
 	}

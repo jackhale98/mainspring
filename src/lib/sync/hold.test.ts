@@ -21,7 +21,7 @@ async function rig(text: string) {
 	opened.push(d);
 	const hold = new ErrorHold(d.c.core);
 	const check = async () => (await d.runner.checked(d.ws.snapshot().version))!;
-	const held = async () => (await hold.of(await check()))?.map((e) => e.messageId) ?? null;
+	const held = async () => (await hold.of(await check()))?.errors.map((e) => e.messageId) ?? null;
 	return { d, hold, check, held };
 }
 
@@ -57,13 +57,24 @@ describe('errors that hold a text back', () => {
 		vi.spyOn(d.runner, 'scheduleOther').mockResolvedValue(null as never);
 		expect(await held()).toEqual(['a', 'end']);
 		const c = await check();
-		expect(await hold.of({ ...c, record: null, errors: [] })).toEqual([]);
+		// The engine failed: another result may let it go.
+		expect(await hold.of({ ...c, record: null, errors: [] })).toEqual({ errors: [], engine: true });
 	});
 
 	it('a base that schedules, and a text that does not without saying why, is held', async () => {
 		const { d, hold, check } = await rig('');
 		d.runner.judge = (f) => ({ ok: !f['plan.tjp']!.includes('# b') });
 		d.type('plan.tjp', '# end', '# b');
-		expect(await hold.of(await check())).toEqual([]);
+		expect(await hold.of(await check())).toEqual({ errors: [], engine: false });
+	});
+
+	it('of a merge that is not at the service yet are all of them, whatever the base has', async () => {
+		const { d, held } = await rig('# a\n');
+		d.type('plan.tjp', 'project d', 'project e');
+		expect(await held()).toBeNull();
+		const { base } = d.c.core;
+		await d.c.core.setBase({ ...base, merge: { chain: null } as never });
+		expect(d.c.core.merging()).toBe(true);
+		expect(await held()).toEqual(['a', 'end']);
 	});
 });

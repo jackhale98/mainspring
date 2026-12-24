@@ -302,8 +302,10 @@ export const CHUNK_CAPS = [
 	// pending merge dropped when the branch no longer reaches it), so the cap moved from 10,500.
 	{ name: 'sync', pattern: /^attach\./, cap: 11_500, lazy: true },
 	// What only a plan in OneDrive or Dropbox needs of it (T35, ADR-0028): looking, saving, waiting and the
-	// timers (cloud.ts), fetched by attach.ts for such a plan alone (3,974 bytes on 2026-12-23).
-	{ name: 'sync-cloud', pattern: /^cloud\./, cap: 4_500, lazy: true },
+	// timers (cloud.ts), fetched by attach.ts for such a plan alone (3,974 bytes on 2026-12-23; 4,727 on
+	// 2026-12-24 after the review: what was sent is found again under other people's changes, place by
+	// place, so that nobody is in conflict with himself).
+	{ name: 'sync-cloud', pattern: /^cloud\./, cap: 5_200, lazy: true },
 	// A browser-only plan's controller (T7): its status only (388 bytes on 2026-11-30).
 	{ name: 'sync-browser', pattern: /^browser-only\./, cap: 600, lazy: true },
 	// The three-way merge (T6, phase-4.md 6.4): fetched by the sync controller when a pull meets local

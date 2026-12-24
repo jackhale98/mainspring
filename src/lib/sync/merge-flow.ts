@@ -20,7 +20,7 @@
  *   the plan is open (`SyncCore.live`, T7 review C1); a merge with local text is marked pending in
  *   the base first (merge-review.ts). What the merge records is merge-review.ts.
  *
- * About 470 lines: the pull, a waiting conflict, its resolution and a landed write share the merge in
+ * About 560 lines: the pull, a waiting conflict, its resolution and a landed write share the merge in
  * steps and the new base, which must stay one rule for all three.
  */
 import { decodeSnapshot } from '../storage/codec';
@@ -241,12 +241,23 @@ export class MergeFlow {
 		this.#show(c.stored, m);
 	}
 
-	/** The workspace merge in steps, a slice of steps per task (tjp/merge/types.ts rule 5). */
-	async #merge(from: WorkspaceSnapshot, theirs: Texts): Promise<WorkspaceMerge> {
+	#merge(from: WorkspaceSnapshot, theirs: Texts): Promise<WorkspaceMerge> {
+		return this.merge(from, this.#c.base.files, textsOf(from), theirs);
+	}
+
+	/**
+	 * The workspace merge in steps, a slice of steps per task (tjp/merge/types.ts rule 5); `paths`: of
+	 * these files alone.
+	 */
+	async merge(
+		from: WorkspaceSnapshot,
+		base: Texts,
+		ours: Texts,
+		theirs: Texts,
+		paths: Iterable<WorkspacePath> = new Set([...ours.keys(), ...theirs.keys(), ...base.keys()]),
+	): Promise<WorkspaceMerge> {
 		const m = await import('./merge');
 		const c = this.#c;
-		const base = c.base.files;
-		const ours = textsOf(from);
 		const ctx = {
 			includes: from.includes,
 			files: from.files,
@@ -258,7 +269,7 @@ export class MergeFlow {
 		const files = new Map<WorkspacePath, string>();
 		const conflicts: MergeConflict[] = [];
 		let since = now();
-		for (const p of new Set([...ours.keys(), ...theirs.keys(), ...base.keys()])) {
+		for (const p of paths) {
 			const steps = m.mergeFileSteps(
 				p,
 				base.get(p) ?? null,
@@ -301,6 +312,14 @@ export class MergeFlow {
 			const from = c.d.workspace.snapshot();
 			const ours = textsOf(from);
 			const remote = residual(c.base, ours, theirs.files);
+			if (c.cloud && !brings(c.base, remote)) {
+				// Only what this device sent: nothing to apply, and no merge (hold.ts asks which it is).
+				const { pending: _pending, ...merge } = c.base.merge ?? EMPTY;
+				const next = this.#newBase(theirs, remote, ours, null);
+				await c.setBase({ ...next, merge: c.base.merge && next.merge ? merge : null });
+				this.#done();
+				return { kind: 'clean', pulled: false };
+			}
 			const local = changedPaths(ours, c.base.files).length > 0 || c.queue.length > 0;
 			const plain = c.queue.length > 0 && sameTexts(ours, c.queue.at(-1)?.files);
 			if (!local) {
@@ -511,6 +530,11 @@ function sameTexts(a: Texts, b: Texts | undefined): boolean {
 	if (!b || a.size !== b.size) return false;
 	for (const [p, t] of a) if (b.get(p) !== t) return false;
 	return true;
+}
+
+/** Whether `remote` has text that the base has not. */
+function brings(base: SyncBase, remote: Texts): boolean {
+	return [...remote].some(([p, t]) => base.files.get(p) !== t);
 }
 
 /** Base files the provider no longer has: kept (sync/types.ts "Files deleted on the provider"). */

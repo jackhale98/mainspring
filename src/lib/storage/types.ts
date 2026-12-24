@@ -99,7 +99,8 @@
  *   the files before it written. `written` carries that first listing with the versions just written,
  *   so a change someone else made meanwhile still shows in the next `head`.
  * - **A write's answer can be lost.** The file may then be there, or arrive a moment later. The caller
- *   knows its own text again by `SyncBase.sending`; the provider reports `failed` (`offline`).
+ *   knows its own text again by `SyncBase.sending`; the provider reports `failed` (`offline`), with the
+ *   files that went out in `sent`.
  * - **`read`** lists, downloads and lists again, and starts over when a version changed in between, at
  *   most three times; then it is `failed` (`server`), never a mix of two saves.
  * - **`head`** is one listing per folder that holds plan files. `rate-limited` carries the wait the
@@ -250,9 +251,15 @@ export type WriteResult =
 	 * Not written. folder: not atomic across files, so some files may have been written before the
 	 * failure; the next attempt finds them moved, and the caller's pull merges them cleanly
 	 * (identical changes on both sides), so only the rest is written (7.2). github: all or nothing
-	 * (objects made before the failure are on no branch).
+	 * (objects made before the failure are on no branch). onedrive, dropbox: `sent` is the files whose
+	 * upload went out without a clear refusal, so they are written, or may be a moment later; none when
+	 * the listing failed. Absent: not known, so it may be any of them.
 	 */
-	| { readonly status: 'failed'; readonly error: StorageError };
+	| {
+			readonly status: 'failed';
+			readonly error: StorageError;
+			readonly sent?: readonly WorkspacePath[];
+	  };
 
 export type StorageErrorKind =
 	| 'offline'
