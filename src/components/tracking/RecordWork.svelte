@@ -207,7 +207,7 @@
 	/** The edit the form asks for; null when it says why there is none. */
 	async function recordEdit(resource: string): Promise<EditIntent | null> {
 		problem = refusal = null;
-		const said = { form: $state.snapshot(form), cal: cal!, project: project! };
+		const said = { form: { ...form }, cal: cal!, project: project! };
 		let over: typeof frozen = null;
 		if (maybeFrozen) {
 			over = await loadFrozen().catch(() => null);

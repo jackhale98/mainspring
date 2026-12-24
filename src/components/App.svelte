@@ -596,7 +596,7 @@
 		<LazyMount
 			when={app.run?.status === 'errors' &&
 				(app.index?.project?.attrs.some((a) => a.keyword === 'trackingscenario') ?? false)}
-			load={() => import('./freeze/WayOutNotice.svelte')}
+			load={() => import('./freeze/load').then((m) => m.loadWayOut())}
 			props={{ app }}
 		/>
 		<LazyMount

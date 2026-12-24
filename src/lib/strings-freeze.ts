@@ -21,8 +21,6 @@ Object.assign(refusalStrings, freezeRefusals);
 /** What the freeze screens say (components/freeze, and the status date's place). */
 export const freezeStrings = {
 	freeze: 'Freeze…',
-	/** The status date where nothing is frozen. */
-	asOf: (day: string) => `As of ${day}`,
 	again: 'Freeze again…',
 	unfreeze: 'Unfreeze',
 	frozen: (day: string) => `Frozen before ${day}`,

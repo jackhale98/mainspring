@@ -336,7 +336,8 @@
 	}
 	.which {
 		display: flex;
-		flex: 1 1 11rem;
+		/* Beside "Work left" where both have room, as in the dialog; over it on a phone. */
+		flex: 1 1 14rem;
 		align-items: center;
 		gap: var(--space-2);
 		min-inline-size: 0;
@@ -435,10 +436,21 @@
 	}
 	/* Room for a row per task where there is room: the names left, the dates in two columns. */
 	@media (min-width: 600px) {
+		.moved {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto auto;
+			column-gap: var(--space-4);
+		}
 		.moved > li {
 			display: grid;
-			grid-template-columns: minmax(0, 1fr) 9.75rem 9.75rem;
-			column-gap: var(--space-3);
+			grid-column: 1 / -1;
+			grid-template-columns: subgrid;
+		}
+		.moved > li.hint {
+			display: block;
+		}
+		.moved .change {
+			flex-wrap: nowrap;
 		}
 		.moved .start {
 			grid-column: 2;
