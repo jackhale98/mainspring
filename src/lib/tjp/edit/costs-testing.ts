@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /** Test helpers for the cost intents: random ones on a plan. Test-only. */
 import fc from 'fast-check';
-import { costsOf, planCosts } from './costs-model';
+import { costsOf } from './costs-facts';
+import { planCosts } from './costs-model';
 import { taskCosts } from './costs-read';
 import type { WorkspaceSnapshot } from '../../workspace/workspace';
 import type { SymbolIndex } from '../index';

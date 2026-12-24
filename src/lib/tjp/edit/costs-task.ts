@@ -20,17 +20,8 @@
 import type { TjpFile } from '../document';
 import type { SourceRange, TaskId, TaskSymbol } from '../index';
 import type { IntentHandler } from './apply';
-import {
-	costsOf,
-	firstUsable,
-	idsOf,
-	planCosts,
-	sideOf,
-	type Account,
-	type CostSite,
-	type PlanCosts,
-	type TaskFacts,
-} from './costs-model';
+import { costsOf, idsOf, type CostSite, type TaskFacts } from './costs-facts';
+import { firstUsable, planCosts, sideOf, type Account, type PlanCosts } from './costs-model';
 import { isRevenue, locksOf, milestoneIn } from './costs-read';
 import {
 	accountOps,

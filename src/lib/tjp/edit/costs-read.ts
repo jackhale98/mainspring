@@ -6,15 +6,9 @@
 import type { WorkspaceSnapshot } from '../../workspace/workspace';
 import type { ResourceId, SymbolIndex, TaskId, TaskSymbol } from '../index';
 import { parseString } from '../values';
-import {
-	costsOf,
-	firstUsable,
-	idsOf,
-	planCosts,
-	sideOf,
-	type PlanCosts,
-	type SetInForce,
-} from './costs-model';
+import { mayWrite } from './costs-macros';
+import { costsOf, idsOf, type SetInForce } from './costs-facts';
+import { firstUsable, planCosts, sideOf, type PlanCosts } from './costs-model';
 import type {
 	AccountRow,
 	CostLock,
@@ -26,7 +20,6 @@ import type {
 } from './costs-types';
 import { accountOps, followers } from './costs-write';
 import { isMilestone, stateReader } from './dep-graph';
-import { checkBodyMacros } from './lists';
 import { inheritedSites, otherScenarioSites, ownSites, readBefore } from './props';
 import { isRefused, type EditContext, type EditOp, type IntentOf } from './types';
 
@@ -162,7 +155,9 @@ export const personRate: CostsApi['personRate'] = (
 	const global = planCosts(ws, index).rates.filter((r) => readBefore(ctx, r.at, sym.decl.header));
 	const plain = text(above) ?? global.at(-1)?.ids?.[0] ?? null;
 	const lock: CostLock | null =
-		sym.expandedOnly || own.some((s) => s.textOnly) || checkBodyMacros(ws, index, sym, ['rate'])
+		sym.expandedOnly ||
+		own.some((s) => s.textOnly) ||
+		mayWrite(ws, index, sym.bodyMacroCalls, ['rate']).length > 0
 			? 'macro'
 			: otherScenarioSites(index, sym.attrs, 'rate').length > 0
 				? 'scenario'
@@ -194,8 +189,9 @@ export function locksOf(
 	const f = costsOf(ws, index).of(sym);
 	const sets = f.own.filter((s) => s.what === 'set');
 	const charges = f.own.filter((s) => s.what === 'charge');
+	// A call right behind a statement of its own is read as a part of it: nothing can be written between them.
 	const whole: CostLock | null =
-		sym.expandedOnly || f.unknown === 'macro'
+		sym.expandedOnly || f.unknown === 'macro' || f.own.some((s) => s.lock === 'macro')
 			? 'macro'
 			: sym.sharedWith.length > 0
 				? 'shared'

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * What the text says about costs, as TaskJuggler reads it (ADR-0030). The index has `chargeset`, `charge` and
- * `purge` as opaque statements of a task and nothing about accounts, so this module reads them. Used by
- * costs-read.ts (views), the cost intents, and what a move does for costs (costs-move.ts).
+ * `purge` as opaque statements of a task and nothing about accounts, so this module reads the accounts, and
+ * costs-facts.ts what holds for each task. Used by costs-read.ts (views), the cost intents, and what a move
+ * does for costs (costs-move.ts).
  *
  * How TaskJuggler reads them (TjpSyntaxRules.rb, checked with native TaskJuggler):
  *
@@ -13,20 +14,17 @@
  * - Neither `chargeset` nor `charge` may follow a subtask, and a `charge` needs a chargeset read before it.
  *   Each charge counts for every chargeset of the task.
  * - `balance A B` wants two top-level accounts, `balance -` takes it back, and the last one holds.
- *
- * Statements for another scenario are not evaluated: they give the lock `scenario`.
  */
 import type { SyntaxNode } from '@lezer/common';
 import { compareParseOrder } from '../../workspace/include-order';
 import { visitsOf } from '../../workspace/includes';
 import type { WorkspaceSnapshot } from '../../workspace/workspace';
-import type { AttrSite, SourceRange, SymbolIndex, TaskId, TaskSymbol } from '../index';
+import type { SourceRange, SymbolIndex } from '../index';
 import { bodyOf, statementKeyword, statementsIn } from '../tree';
 import { parseString } from '../values';
 import type { CostLock } from './costs-types';
 import { fileText } from './lines';
-import { statementNode } from './layout';
-import { checkBodyMacros } from './lists';
+import { mayWrite } from './costs-macros';
 
 export interface Account {
 	readonly id: string;
@@ -63,20 +61,20 @@ export interface PlanCosts {
 	readonly on: { readonly cost: string; readonly revenue: string } | null;
 }
 
-const before = (ws: WorkspaceSnapshot, a: SourceRange, b: SourceRange): boolean =>
+export const before = (ws: WorkspaceSnapshot, a: SourceRange, b: SourceRange): boolean =>
 	compareParseOrder(ws.includes, a, b, 'first') < 0;
 
 const SKIP = /^(Keyword|ScenarioPrefix|Body|LineComment|BlockComment)$/;
-const MACRO = /^(Macro|Env|Template)/;
+export const MACRO = /^(Macro|Env|Template)/;
 
 /** The words of a statement behind its keyword, without comments and body. */
-const words = (stmt: SyntaxNode): SyntaxNode[] => {
+export const words = (stmt: SyntaxNode): SyntaxNode[] => {
 	const out: SyntaxNode[] = [];
 	for (let c = stmt.firstChild; c; c = c.nextSibling) if (!SKIP.test(c.name)) out.push(c);
 	return out;
 };
 
-const isShared = (ws: WorkspaceSnapshot, file: string): boolean =>
+export const isShared = (ws: WorkspaceSnapshot, file: string): boolean =>
 	visitsOf(ws.includes, file).length > 1;
 
 /** Whether an include gives the ids of its accounts a prefix. The include graph leaves that out. */
@@ -152,8 +150,7 @@ function readPlan(ws: WorkspaceSnapshot, index: SymbolIndex): PlanCosts {
 		const [idNode, nameNode] = words(s.node);
 		if (idNode?.name !== 'Identifier' || nameNode?.name !== 'String') {
 			// One without an id counts, but nothing can name it.
-			if (idNode?.name !== 'String') hidden ??= 'macro';
-			return;
+			return void (idNode?.name !== 'String' && (hidden ??= 'macro'));
 		}
 		const id = s.text.slice(idNode.from, idNode.to);
 		const name = parseString(s.text.slice(nameNode.from, nameNode.to));
@@ -197,7 +194,7 @@ function readPlan(ws: WorkspaceSnapshot, index: SymbolIndex): PlanCosts {
 		}
 	}
 	const macros = (keywords: string[]): CostLock | null =>
-		checkBodyMacros(ws, index, { bodyMacroCalls: calls }, keywords) ? 'macro' : null;
+		mayWrite(ws, index, calls, keywords).length > 0 ? 'macro' : null;
 	const last = balances.at(-1);
 	const [cost, revenue] = last?.ids ?? [];
 	const rows = accounts.map((a) => (groups.has(a.id) ? { ...a, group: true } : a));
@@ -236,149 +233,3 @@ export const firstUsable = (
 ): Account | null =>
 	p.accounts.find((a) => a.top === top && !a.group && !a.people && (!at || before(ws, a.at, at))) ??
 	null;
-
-// --- Tasks -------------------------------------------------------------------------------------
-
-export interface CostSite {
-	readonly what: 'set' | 'purge' | 'charge';
-	readonly at: SourceRange;
-	/** The accounts of a chargeset. */
-	readonly ids: readonly string[];
-	/** The amount of a charge; the account of a chargeset with one. */
-	readonly value: SourceRange | null;
-	/** `onstart`, `perday`, ... */
-	readonly when: string;
-	readonly lock: CostLock | null;
-}
-
-/** A chargeset that holds for a task, and the task it is written in. */
-export interface SetInForce {
-	readonly from: TaskId;
-	readonly site: CostSite;
-}
-
-export interface TaskFacts {
-	/** Its own statements about costs, in reading order. */
-	readonly own: readonly CostSite[];
-	readonly inherited: readonly SetInForce[];
-	readonly inForce: readonly SetInForce[];
-	/** Why its account is unknown: a macro or another scenario's statement, here or above. */
-	readonly unknown: CostLock | null;
-}
-
-const KINDS: Readonly<Record<string, CostSite['what']>> = {
-	chargeset: 'set',
-	charge: 'charge',
-	purge: 'purge',
-};
-export const COST_KEYWORDS: readonly string[] = ['chargeset', 'charge', 'purge', 'include'];
-
-/** The facts of every task of a plan, each worked out when it is asked for. */
-export class TaskCostsReader {
-	readonly #facts = new Map<TaskId, TaskFacts>();
-	readonly #sites = new Map<TaskId, CostSite[]>();
-	constructor(
-		readonly ws: WorkspaceSnapshot,
-		readonly index: SymbolIndex,
-	) {}
-
-	/** The task's own statements, in reading order. */
-	own(sym: TaskSymbol): readonly CostSite[] {
-		let out = this.#sites.get(sym.id);
-		if (!out) {
-			out = sym.attrs.flatMap((a) => this.#site(a) ?? []);
-			this.#sites.set(sym.id, out);
-		}
-		return out;
-	}
-
-	#site(a: AttrSite): CostSite | null {
-		const what = KINDS[a.keyword];
-		if (!what) return null;
-		const file = this.ws.files.get(a.statement.file);
-		const node = file && statementNode(file, a.statement);
-		const text = file ? fileText(file) : '';
-		const list = node ? words(node) : [];
-		const texts = list.map((n) => text.slice(n.from, n.to));
-		if (what === 'purge' && texts[0] !== 'chargeset') return null;
-		const top = this.index.scenarios[0]?.id ?? null;
-		const ids = what === 'set' ? texts.filter((t) => /^[A-Za-z_]/.test(t)) : [];
-		const lock: CostLock | null =
-			!node || (a.textOnly && a.textOnly.reason !== 'opaque')
-				? 'macro'
-				: isShared(this.ws, a.statement.file)
-					? 'shared'
-					: a.scenario !== null && a.scenario !== top
-						? 'scenario'
-						: what === 'set' && list.length > 1
-							? 'split'
-							: what === 'charge' && !/^on(start|end)$|^perday$/.test(texts[1] ?? '')
-								? 'unit'
-								: null;
-		const first = list[0];
-		const value = first ? { file: a.statement.file, from: first.from, to: first.to } : null;
-		return { what, at: a.statement, ids, value, when: texts[1] ?? '', lock };
-	}
-
-	/** What holds after the task's statements read before `until` (all of them without it). */
-	#after(
-		sym: TaskSymbol,
-		until: SourceRange | null,
-	): { sets: SetInForce[]; unknown: CostLock | null } {
-		let { sets, unknown } = this.#above(sym);
-		for (const s of this.own(sym)) {
-			if (s.what === 'charge' || (until && !before(this.ws, s.at, until))) continue;
-			if (s.lock === 'macro' || s.lock === 'scenario') unknown ??= s.lock;
-			else if (s.what === 'purge') sets = [];
-			else sets = [...sets, { from: sym.id, site: s }];
-		}
-		if (checkBodyMacros(this.ws, this.index, sym, COST_KEYWORDS)) unknown ??= 'macro';
-		return { sets, unknown };
-	}
-
-	#above(sym: TaskSymbol): { sets: SetInForce[]; unknown: CostLock | null } {
-		const up = sym.parent === null ? undefined : this.index.tasks.get(sym.parent);
-		return up ? this.#after(up, sym.decl.header) : { sets: [], unknown: null };
-	}
-
-	of(sym: TaskSymbol): TaskFacts {
-		let f = this.#facts.get(sym.id);
-		if (!f) {
-			const { sets, unknown } = this.#after(sym, null);
-			f = { own: this.own(sym), inherited: this.#above(sym).sets, inForce: sets, unknown };
-			this.#facts.set(sym.id, f);
-		}
-		return f;
-	}
-}
-
-const readers = new WeakMap<SymbolIndex, TaskCostsReader>();
-
-export function costsOf(ws: WorkspaceSnapshot, index: SymbolIndex): TaskCostsReader {
-	let r = readers.get(index);
-	if (!r) readers.set(index, (r = new TaskCostsReader(ws, index)));
-	return r;
-}
-
-export const idsOf = (sets: readonly SetInForce[]): string[] => sets.flatMap((s) => s.site.ids);
-
-/** The same accounts in the same way: the text of the sets, which holds the shares too. */
-export function sameSets(
-	a: { ws: WorkspaceSnapshot; sets: readonly SetInForce[] },
-	b: { ws: WorkspaceSnapshot; sets: readonly SetInForce[] },
-): boolean {
-	const key = (x: typeof a): string => x.sets.map((s) => setText(x.ws, s.site)).join(';');
-	return key(a) === key(b);
-}
-
-/** What a chargeset says, behind the keyword, without comments. */
-export function setText(ws: WorkspaceSnapshot, site: CostSite): string {
-	const file = ws.files.get(site.at.file);
-	const node = file && statementNode(file, site.at);
-	if (!file || !node) return '';
-	const text = fileText(file);
-	return words(node)
-		.map((n) => text.slice(n.from, n.to))
-		.join(' ')
-		.replace(/ (%|,)/g, '$1');
-}

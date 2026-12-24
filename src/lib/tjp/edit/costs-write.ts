@@ -18,14 +18,8 @@
 import type { TjpFile } from '../document';
 import type { SourceRange, TaskId, TaskSymbol } from '../index';
 import { bodyOf, statementsIn } from '../tree';
-import {
-	costsOf,
-	COST_KEYWORDS,
-	planCosts,
-	type CostSite,
-	type PlanCosts,
-	type TaskCostsReader,
-} from './costs-model';
+import { costsOf, COST_KEYWORDS, type CostSite, type TaskCostsReader } from './costs-facts';
+import { planCosts, type PlanCosts } from './costs-model';
 import type { CostLock } from './costs-types';
 import {
 	fileText,
@@ -35,7 +29,8 @@ import {
 	statementNode,
 	type Placement,
 } from './layout';
-import { checkBodyMacros, listPlacement } from './lists';
+import { mayWrite } from './costs-macros';
+import { listPlacement } from './lists';
 import { reading } from './opaque-body';
 import { fileOf } from './props';
 import { checkOp } from './refuse';
@@ -111,7 +106,7 @@ function passable(ctx: EditContext, block: SourceRange): Span[] {
 		if (s.name === 'MacroCallStatement') {
 			const call = { file: block.file, from: s.from, to: s.to };
 			const words = ['task', ...COST_KEYWORDS];
-			if (checkBodyMacros(ctx.ws, ctx.index, { bodyMacroCalls: [call] }, words)) break;
+			if (mayWrite(ctx.ws, ctx.index, [call], words).length > 0) break;
 		}
 		out.push({ from: s.from, to: s.to });
 	}

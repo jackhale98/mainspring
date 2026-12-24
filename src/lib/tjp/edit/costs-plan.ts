@@ -20,8 +20,8 @@ import type { SourceRange, SymbolIndex } from '../index';
 import { statementsIn } from '../tree';
 import { slugId, slugOf } from '../values';
 import type { IntentHandler } from './apply';
+import { costsOf } from './costs-facts';
 import {
-	costsOf,
 	firstUsable,
 	planCosts,
 	type Account,

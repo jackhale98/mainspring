@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// What addTask and moveTask write for costs (ADR-0030). task-tree.semantics.test.ts has the same moves without
+// What addTask and moveTask write for costs (ADR-0030). costs-hook.test.ts has the same moves without
 // costs-move.ts, which are then refused.
 import { describe, expect, it } from 'vitest';
 import { applyIntent } from './apply';
@@ -123,12 +123,70 @@ describe('moveTask', () => {
 		const early = plan.replace('account cost', 'task early "E" { length 1d }\n\naccount cost');
 		expect(run(early, move('a.x', null, 0))).toMatchObject({ reason: 'unfixable-reference' });
 	});
-	it('refuses what it cannot see', () => {
-		const macro = PLAN.replace('  chargeset labor\n', '  chargeset labor\n  ${m}\n').replace(
-			HEAD,
-			`${HEAD}macro m [ purge chargeset chargeset other ]\n`,
+	it('does all this with costs off too: the accounts stay in the text', () => {
+		const off = PLAN.replace('balance cost revenue\n', '');
+		expect(after(off, move('a.x', null, 3))).toContain('task x "X" {\n  chargeset labor\n');
+		expect(after(off, move('b', 'a', 2))).toContain('    purge chargeset\n    chargeset other\n');
+		// Only the first cost account at the top level needs to know which two count.
+		expect(after(off, move('c.w', null, 0))).toContain('task w "W" { length 1d }');
+	});
+});
+
+describe('moveTask past what the text does not show', () => {
+	const hidden = { status: 'refused', reason: 'cost-hidden' };
+	const with_ = (macro: string, body: string): string =>
+		PLAN.replace(HEAD, `${HEAD}${macro}\n`).replace(
+			'  chargeset labor\n  task x',
+			`  ${body}\n  task x`,
 		);
-		expect(run(macro, move('a.x', null, 0))).toMatchObject({ status: 'refused' });
+	it('refuses it where a macro has a say in the account above', () => {
+		const plan = with_('macro m [ chargeset revenue ]', '${m}');
+		for (const to of ['b', 'c', null]) expect(run(plan, move('a.x', to))).toMatchObject(hidden);
+		expect(run(plan, move('b.z', 'a'))).toMatchObject(hidden);
+		const nested = with_('macro n [ chargeset revenue ]\nmacro m [ ${n} ]', '${m}');
+		expect(run(nested, move('a.x', 'b'))).toMatchObject(hidden);
+	});
+	it('refuses it where a statement for another scenario does', () => {
+		const plan = with_('', 'chargeset labor\n  slow:chargeset revenue').replace(
+			'+6m\n',
+			'+6m { scenario plan "Plan" { scenario slow "Slow" } }\n',
+		);
+		expect(run(plan, move('a.x', 'b'))).toMatchObject(hidden);
+		expect(run(plan, move('a.x', null))).toMatchObject(hidden);
+	});
+	it('lets it through where the same statements hold at both places', () => {
+		const plan = with_('macro m [ chargeset revenue ]', '${m}\n  task g "G" { }');
+		expect(after(plan, move('a.x', 'a.g'))).toContain(
+			'    task x "X" {\n      length 1d\n      charge 5 onstart\n    }',
+		);
+	});
+	it('lets it through with an account of its own in front of everything', () => {
+		const plan = with_('macro m [ chargeset revenue ]', '${m}').replace(
+			'length 1d\n    charge 5',
+			'purge chargeset\n    chargeset other\n    length 1d\n    charge 5',
+		);
+		expect(after(plan, move('a.x', 'b'))).toContain('    purge chargeset\n    chargeset other\n');
+	});
+	it('takes one inside the task along where the account from above is the same', () => {
+		const plan = PLAN.replace(HEAD, `${HEAD}macro m [ purge chargeset chargeset other ]\n`)
+			.replace('  task x "X" {\n', '  task x "X" {\n    ${m}\n')
+			.replace('  task z "Z"', '  chargeset labor\n  task z "Z"')
+			.replace('  chargeset other\n', '');
+		expect(after(plan, move('a.x', 'b'))).toContain('  task x "X" {\n    ${m}\n    length 1d\n');
+		// The account written in front of the call would stand next to it.
+		expect(run(plan, move('a.x', 'c'))).toMatchObject({ status: 'refused' });
+	});
+	it('is not stopped by a macro without a word about costs', () => {
+		const step = 'macro step [ task ${1} "Step" { length 1d } ]';
+		const plan = with_(step, 'chargeset labor\n  ${step "s"}');
+		expect(after(plan, move('a.x', 'b'))).toContain('purge chargeset\n    chargeset labor');
+		const { snap, index } = setup(plan);
+		expect(taskCosts(snap, index, 'a.x')).toMatchObject({ lock: null, accountLock: null });
+		const elsewhere = setup(with_(step, 'chargeset labor\n  length 1d\n  ${step "s"}'));
+		expect(taskCosts(elsewhere.snap, elsewhere.index, 'a')).toMatchObject({
+			lock: null,
+			accountLock: null,
+		});
 	});
 });
 
