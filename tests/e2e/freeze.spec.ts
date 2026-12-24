@@ -137,10 +137,11 @@ async function toStatusDate(page: Page, info: TestInfo): Promise<void> {
 	await expect(dateButton(page)).toBeVisible({ timeout: READY_TIMEOUT_MS });
 }
 
-async function openSheet(page: Page, info: TestInfo): Promise<void> {
+async function openSheet(page: Page, info: TestInfo, picture = false): Promise<void> {
 	await toStatusDate(page, info);
 	await press(info, dateButton(page));
 	await expect(card(page).getByTestId('freeze')).toBeVisible({ timeout: 30_000 });
+	if (picture) await both(page, info, 'card', '[data-testid="status-date-card"]');
 	await press(info, card(page).getByTestId('freeze'));
 	await expect(sheet(page).getByTestId('freeze-date')).toBeVisible({ timeout: 30_000 });
 }
@@ -176,7 +177,7 @@ test.describe('freeze', () => {
 		page,
 	}, info) => {
 		await open(page);
-		await openSheet(page, info);
+		await openSheet(page, info, true);
 		const at = sheet(page);
 		await expect(at.getByText(S.hint)).toBeVisible();
 		await at.getByTestId('freeze-date').fill(DAY);
