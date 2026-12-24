@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * Geometry for the landing page's drawings (ADR-0011): the Gantt in the product mocks, the
- * power-reserve gauge, the guilloché rosette and a small syntax highlighter for the plan text.
+ * guilloché rosette and a small syntax highlighter for the plan text.
  * Pure functions, so the Astro components only place what these return. Nothing here schedules
  * anything: the sample plan's bars are positioned by hand in landing-sample.ts, the way the real
  * scheduler would lay them out.
@@ -189,44 +189,6 @@ export function ganttLayout(plan: readonly SampleTask[], o: GanttOptions): Gantt
 		weekends,
 		weeks,
 		todayX: round(dayX(o.today)),
-	};
-}
-
-// ---- Power-reserve gauge ---------------------------------------------------------------------
-
-export interface Gauge {
-	track: string;
-	arc: string;
-	ticks: string[];
-	needle: { x2: number; y2: number };
-	hub: { cx: number; cy: number };
-}
-
-const G = { cx: 48, cy: 54, r: 36, tickIn: 42, tickOut: 46, needle: 29 };
-
-function onArc(percent: number, radius: number): { x: number; y: number } {
-	const theta = Math.PI * (1 - Math.min(100, Math.max(0, percent)) / 100);
-	return { x: round(G.cx + radius * Math.cos(theta)), y: round(G.cy - radius * Math.sin(theta)) };
-}
-
-/** A half-circle gauge in a 96 by 62 box: a brass tick arc, a track and the needle at `percent`. */
-export function gauge(percent: number): Gauge {
-	const start = onArc(0, G.r);
-	const end = onArc(100, G.r);
-	const here = onArc(percent, G.r);
-	const tip = onArc(percent, G.needle);
-	const ticks: string[] = [];
-	for (let p = 0; p <= 100; p += 10) {
-		const a = onArc(p, G.tickIn);
-		const b = onArc(p, G.tickOut);
-		ticks.push(`M${a.x} ${a.y}L${b.x} ${b.y}`);
-	}
-	return {
-		track: `M${start.x} ${start.y}A${G.r} ${G.r} 0 0 1 ${end.x} ${end.y}`,
-		arc: percent <= 0 ? '' : `M${start.x} ${start.y}A${G.r} ${G.r} 0 0 1 ${here.x} ${here.y}`,
-		ticks,
-		needle: { x2: tip.x, y2: tip.y },
-		hub: { cx: G.cx, cy: G.cy },
 	};
 }
 

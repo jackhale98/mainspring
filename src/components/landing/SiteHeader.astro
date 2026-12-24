@@ -16,6 +16,9 @@ const n = landing.nav;
 		<a class="link" href="#repo">
 			{n.repo}
 		</a>
+		<a class="link" href="#run">
+			{n.run}
+		</a>
 		<a class="link" href="#scheduler">
 			{n.scheduler}
 		</a>
@@ -70,6 +73,7 @@ const n = landing.nav;
 		font-size: 0.95rem;
 		font-weight: 500;
 		text-decoration: none;
+		white-space: nowrap;
 	}
 	.link:hover {
 		color: var(--lp-text);
@@ -77,7 +81,7 @@ const n = landing.nav;
 		text-decoration-color: var(--lp-brass);
 		text-underline-offset: 0.35em;
 	}
-	@media (min-width: 52rem) {
+	@media (min-width: 60rem) {
 		.link {
 			display: inline-block;
 		}

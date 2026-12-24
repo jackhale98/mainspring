@@ -1,0 +1,103 @@
+# The plan in the landing page's pictures (scripts/landing-pictures.mjs). The people are made up.
+project hub "Sensor hub" 2026-02-02 +6m {
+  timezone "UTC"
+  currency "EUR"
+  now 2026-03-11
+}
+
+rate 480
+account cost "Cost" {
+  account labor "Labor"
+  account parts "Parts"
+}
+account revenue "Revenue"
+balance cost revenue
+
+resource team "Team" {
+  resource ana "Ana"
+  resource ben "Ben" { rate 560 }
+  resource cleo "Cleo"
+  resource dev "Dev"
+}
+
+task spec "Requirements" {
+  chargeset labor
+  effort 8d
+  allocate ana
+  complete 100
+}
+task boards "Boards" {
+  chargeset labor
+  task schematic "Schematic" {
+    depends spec
+    effort 9d
+    allocate cleo
+    complete 100
+  }
+  task layout "Board layout" {
+    depends !schematic
+    effort 15d
+    allocate cleo
+    complete 60
+  }
+  task proto "Prototype run" {
+    depends !layout
+    purge chargeset
+    chargeset parts
+    charge 6400 onstart
+    duration 2w
+  }
+}
+task firmware "Firmware" {
+  chargeset labor
+  task drivers "Drivers" {
+    depends spec
+    effort 12d
+    allocate ben
+    complete 100
+  }
+  task radio "Radio link" {
+    depends !drivers
+    effort 14d
+    allocate ben
+    complete 40
+    journalentry 2026-03-10 "Range is short in the test hall" {
+      author ben
+      alert yellow
+      summary "A second antenna is on order."
+    }
+  }
+  task updates "Updates over the air" {
+    depends !radio
+    effort 8d
+    allocate ben
+  }
+}
+task test "Test" {
+  chargeset labor
+  task rig "Test rig" {
+    depends spec
+    effort 22d
+    allocate dev
+    complete 80
+    journalentry 2026-03-09 "Fixtures arrived" { author dev alert green }
+  }
+  task field "Field test" {
+    depends !rig, boards.proto, firmware.updates
+    effort 10d
+    allocate dev, ana
+  }
+}
+task docs "Manual" {
+  chargeset labor
+  depends boards.schematic
+  effort 14d
+  allocate ana
+  complete 60
+}
+task ship "First shipment" {
+  chargeset revenue
+  depends test.field, docs
+  charge 90000 onend
+  milestone
+}

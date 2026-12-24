@@ -17,7 +17,7 @@ const f = landing.faq;
 		</h2>
 		<div class="grid">
 			{f.items.map((item) => (
-				<div class="qa">
+				<div class="qa" id={item.id}>
 					<h3>{item.q}</h3>
 					<p>{item.a}</p>
 					{item.link && (
@@ -42,7 +42,8 @@ const f = landing.faq;
 		margin-top: clamp(2rem, 1.5rem + 2vw, 3rem);
 	}
 	.qa {
-		padding: 1.5rem;
+		scroll-margin-top: 1rem;
+		padding: 1.25rem 1.5rem;
 		border: 1px solid var(--lp-border);
 		border-radius: 1.25rem;
 		background: var(--lp-panel);

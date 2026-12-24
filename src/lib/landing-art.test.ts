@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest';
 import {
 	flowerCentres,
-	gauge,
 	ganttLayout,
 	rosetteAngles,
 	tokenize,
@@ -114,25 +113,6 @@ describe('ganttLayout', () => {
 		expect(layout.weeks.map((w) => w.index)).toEqual([0, 1, 2, 3]);
 		expect(layout.todayX).toBe(84 + 8.5 * 12);
 		expect(layout.width).toBe(84 + 24 * 12);
-	});
-});
-
-describe('gauge', () => {
-	it('puts the needle on the left at 0 and on the right at 100', () => {
-		expect(gauge(0).needle.x2).toBeLessThan(gauge(0).hub.cx);
-		expect(gauge(100).needle.x2).toBeGreaterThan(gauge(100).hub.cx);
-		expect(gauge(50).needle.x2).toBeCloseTo(gauge(50).hub.cx, 0);
-	});
-
-	it('draws eleven ticks and no arc at zero', () => {
-		expect(gauge(30).ticks).toHaveLength(11);
-		expect(gauge(0).arc).toBe('');
-		expect(gauge(30).arc).toMatch(/^M[\d. ]+A36 36 0 0 1 [\d. ]+$/);
-	});
-
-	it('clamps out-of-range values', () => {
-		expect(gauge(250).needle).toEqual(gauge(100).needle);
-		expect(gauge(-5).needle).toEqual(gauge(0).needle);
 	});
 });
 

@@ -2,8 +2,9 @@
 /**
  * Copy for the public landing page (src/pages/index.astro, ADR-0011). The app keeps its own copy
  * in strings.ts; the marketing page has its own file so the two can change at different speeds.
- * This file holds the top of the page (hero, plans as code, no syntax, the scheduler, the
- * audience); landing-copy-more.ts holds the rest. `landing` joins them.
+ * This file holds the top of the page (hero, plans as code, no syntax, running the project, the
+ * scheduler) and the audience; landing-copy-more.ts holds the rest. Each point is made once: a
+ * feature card does not repeat what a section already says (user, 2026-12-24). `landing` joins them.
  *
  * Audience: technical project managers and engineering leads, not TaskJuggler users. The draw is
  * to build a plan with visual tools and get a plain-text file that can be version controlled;
@@ -57,12 +58,13 @@ const top = {
 	meta: {
 		title: 'Mainspring: plan visually, version it like code',
 		description:
-			'Mainspring is project planning for technical teams. Plan on a Gantt chart and keep the plan as a plain-text file you can commit, diff and review. A proven scheduling engine works out the dates. Free and open source.',
+			'Mainspring is project planning for technical teams. Plan on a Gantt chart, track progress and costs, and keep the plan as a plain-text file you can commit, diff and review. Imports Microsoft Project. Free and open source.',
 	},
 	nav: {
 		label: 'Main',
 		home: 'Mainspring, home',
 		repo: 'Why plain text',
+		run: 'Run the project',
 		scheduler: 'The scheduler',
 		features: 'Features',
 		faq: 'FAQ',
@@ -78,7 +80,8 @@ const top = {
 		openApp: 'Open the app',
 		secondary: 'Why plain text',
 		facts: ['No syntax to learn', 'Your files, your repo', 'Real resource leveling', 'Open source'],
-		note: 'Early preview: edit on the Gantt or in the text, and both stay in sync.',
+		note: 'Early preview. Open a TaskJuggler plan, or',
+		noteLink: 'import one from Microsoft Project',
 		mockLabel:
 			'Mainspring in Split view. The plain-text plan is on the left and its Gantt chart on the right, for the same four tasks. The Design task is selected in both, and its effort 5d line is highlighted.',
 	},
@@ -111,7 +114,7 @@ const top = {
 			{
 				icon: 'history',
 				title: 'History and who changed what',
-				body: 'Every version is a commit with an author and a message. See when a date moved, and why.',
+				body: 'Every version is a commit. Mainspring can commit to your GitHub repository, with a message drafted from the change.',
 			},
 			{
 				icon: 'git-branch',
@@ -121,15 +124,9 @@ const top = {
 			{
 				icon: 'unlock',
 				title: 'No vendor lock-in',
-				body: 'Your plan is a text file in your repository, not a record in someone else’s database.',
-			},
-			{
-				icon: 'file-text',
-				title: 'Plain text outlives any tool',
-				body: 'Any editor and any tool can read it, now and later.',
+				body: 'Your plan is a text file in your repository, not a record in someone else’s database. Any editor can read it, now and later.',
 			},
 		] satisfies FeatureCopy[],
-		note: 'Mainspring can commit your plan to a GitHub repository, with a message written from the change. Saving to a folder works in Chrome and Edge.',
 		pr: {
 			label:
 				'A pull request that changes one line of plan.tjp, from effort 5d to effort 8d. A note says the finish moves from Jan 6 to Jan 9.',
@@ -150,17 +147,12 @@ const top = {
 		before: 'No ',
 		accent: 'syntax',
 		after: ' to learn.',
-		lead: 'Build the plan on the Gantt chart. Every drag or field edit becomes a small, clean text change, so you never need to learn the file format. If you like the syntax, the text editor is right there, with completion and inline errors, and both views stay in sync.',
+		lead: 'Build the plan on the Gantt chart. Every drag or field edit changes only the lines it is about, so diffs stay clean and you never need to learn the file format.',
 		points: [
 			{
 				icon: 'move',
 				title: 'Drag, link and assign',
-				body: 'Resize a bar, draw a dependency, drop a person on a task.',
-			},
-			{
-				icon: 'file-text',
-				title: 'Every change is a small text edit',
-				body: 'Only the lines you touched change, so diffs stay clean and undo works.',
+				body: 'Resize a bar, draw a dependency, drop a person on a task. Undo takes any of it back.',
 			},
 			{
 				icon: 'code',
@@ -176,6 +168,45 @@ const top = {
 			writes: 'becomes',
 			drag: '8d',
 		},
+	},
+	run: {
+		id: 'run',
+		eyebrow: 'Run the project',
+		before: 'From plan to ',
+		accent: 'done',
+		after: '.',
+		lead: 'Track the work in the plan you made, on a desktop, a tablet or a phone. These are pictures of the app with an example plan.',
+		row: 'Pictures of the app',
+		items: [
+			{
+				shot: 'board',
+				wide: true,
+				title: 'Board',
+				body: 'Not started, in progress and done, with who is on it and when it is due. Drag a card to move it on.',
+				alt: 'The board of a plan named sensor-hub, with columns for Not started, In progress and Done. In progress, Board layout is at 60 percent and 67 percent is expected; Radio link is at 40 percent and carries an at-risk flag.',
+			},
+			{
+				shot: 'status',
+				wide: false,
+				title: 'Status',
+				body: 'Mark a task on track, at risk or in need of help, with a note. The flag shows on the board and the Gantt.',
+				alt: 'The status of a task: On track, At risk and Need help, with At risk chosen, and a note by Ben from March 10, Range is short in the test hall.',
+			},
+			{
+				shot: 'costs',
+				wide: false,
+				title: 'Costs',
+				body: 'Set rates and fixed costs. See actual, remaining and at completion by task, account, person or month.',
+				alt: 'The costs of the plan: actual 37,520 euros, remaining 25,360, at completion 62,880, revenue 90,000 and balance 27,120, with a line for each task below.',
+			},
+			{
+				shot: 'update',
+				wide: false,
+				title: 'Updates from the team',
+				body: 'Send each person a link to their own tasks. They answer in the browser, without an account, and you choose what goes into the plan.',
+				alt: 'The page a team member opens from the link. It asks Ben how it is going, and offers As planned, 50 percent, or Something else for the task Radio link.',
+			},
+		],
 	},
 	scheduler: {
 		id: 'scheduler',
@@ -218,8 +249,6 @@ const top = {
 			ben: 'Ben',
 			float: 'Has float',
 		},
-		poweredBy:
-			'Powered by TaskJuggler, a mature open-source scheduler. On our golden test plans, the results are identical to its own command-line tool.',
 	},
 	audience: {
 		id: 'audience',
@@ -232,7 +261,7 @@ const top = {
 			{
 				icon: 'code',
 				title: 'Engineering leads',
-				body: 'Keep the plan beside the code. Review a change to the schedule the way you review a change to the software.',
+				body: 'Keep the plan beside the code. Review a change to it the way you review a change to the software.',
 			},
 			{
 				icon: 'gantt',

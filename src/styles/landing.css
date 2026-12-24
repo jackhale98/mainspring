@@ -5,7 +5,9 @@
  * path. Where tokens.css already has a value (the Gantt tokens hold the enamel, brass and avatar
  * colours) the --lp-* tokens alias it, so the chart mocks restyle with the real chart. The few
  * values tokens.css lacks (page ground, ink, ruby, the brass text colour) are added here for
- * light and dark. Light and dark follow the system setting, like the app.
+ * light and dark. The page follows the reader's own choice in the app, which the inline boot script
+ * (layouts/Base.astro) puts on the root element as `data-theme`, and else the system's: every other
+ * token goes by that attribute, and a page that mixed the two could not be read (2026-12-24).
  */
 
 :root {
@@ -32,7 +34,6 @@
 	--lp-ruby: #a3123a;
 	--lp-ruby-top: #c2294f;
 	--lp-ruby-bottom: #8f1130;
-	--lp-ruby-soft: #f7e3e8;
 	--lp-ok: #2f7d4f;
 	--lp-ok-text: #1f6b3f;
 	--lp-ok-halo: rgb(47 125 79 / 0.16);
@@ -43,43 +44,38 @@
 		0 1px 2px rgb(60 45 10 / 0.08), 0 12px 24px -8px rgb(60 45 10 / 0.16),
 		0 40px 80px -24px rgb(60 45 10 / 0.28);
 	--lp-shadow-card: 0 1px 2px rgb(60 45 10 / 0.05), 0 8px 24px -12px rgb(60 45 10 / 0.12);
-	--lp-bezel: #1c1a17;
 	--lp-wash-a: rgb(176 141 60 / 0.16);
 	--lp-wash-b: rgb(35 70 160 / 0.05);
 	--lp-grid-line: rgb(120 100 50 / 0.07);
 }
 
-@media (prefers-color-scheme: dark) {
-	:root {
-		--lp-bg: #0d1117;
-		--lp-recess: #080b10;
-		--lp-surface2: #1c2230;
-		--lp-border: #2a3243;
-		--lp-border-strong: #3d4659;
-		--lp-ink: #eee7d7;
-		--lp-on-ink: #0d1117;
-		/* The body copy: the app's muted ink (7:1 here) read as dim on this ground at reading length
-		   (user, 2026-12-17), so the page lifts it to about 11:1. */
-		--lp-muted: #cdc6b6;
-		--lp-brass-text: #d2ae5c;
-		--lp-brass-wash: rgb(210 174 92 / 0.14);
-		--lp-ruby: #f0627e;
-		--lp-ruby-top: #c73a5e;
-		--lp-ruby-bottom: #a32447;
-		--lp-ruby-soft: #3a1620;
-		--lp-ok: #6fcf97;
-		--lp-ok-text: #6fcf97;
-		--lp-ok-halo: rgb(111 207 151 / 0.16);
-		--lp-guilloche: rgb(210 174 92 / 0.2);
-		--lp-shadow-mock:
-			0 1px 2px rgb(0 0 0 / 0.4), 0 16px 32px -8px rgb(0 0 0 / 0.5),
-			0 48px 96px -24px rgb(0 0 0 / 0.7);
-		--lp-shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -12px rgb(0 0 0 / 0.5);
-		--lp-bezel: #2a3243;
-		--lp-wash-a: rgb(210 174 92 / 0.1);
-		--lp-wash-b: rgb(125 155 232 / 0.07);
-		--lp-grid-line: rgb(238 231 215 / 0.04);
-	}
+:root[data-theme='dark'] {
+	--lp-bg: #0d1117;
+	--lp-recess: #080b10;
+	--lp-surface2: #1c2230;
+	--lp-border: #2a3243;
+	--lp-border-strong: #3d4659;
+	--lp-ink: #eee7d7;
+	--lp-on-ink: #0d1117;
+	/* The body copy: the app's muted ink (7:1 here) read as dim on this ground at reading length
+	   (user, 2026-12-17), so the page lifts it to about 11:1. */
+	--lp-muted: #cdc6b6;
+	--lp-brass-text: #d2ae5c;
+	--lp-brass-wash: rgb(210 174 92 / 0.14);
+	--lp-ruby: #f0627e;
+	--lp-ruby-top: #c73a5e;
+	--lp-ruby-bottom: #a32447;
+	--lp-ok: #6fcf97;
+	--lp-ok-text: #6fcf97;
+	--lp-ok-halo: rgb(111 207 151 / 0.16);
+	--lp-guilloche: rgb(210 174 92 / 0.2);
+	--lp-shadow-mock:
+		0 1px 2px rgb(0 0 0 / 0.4), 0 16px 32px -8px rgb(0 0 0 / 0.5),
+		0 48px 96px -24px rgb(0 0 0 / 0.7);
+	--lp-shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -12px rgb(0 0 0 / 0.5);
+	--lp-wash-a: rgb(210 174 92 / 0.1);
+	--lp-wash-b: rgb(125 155 232 / 0.07);
+	--lp-grid-line: rgb(238 231 215 / 0.04);
 }
 
 /* The page owns its ground, also behind overscroll. */
@@ -110,7 +106,7 @@ body:has(.lp) {
 	margin-inline: auto;
 }
 .lp-section {
-	padding-block: clamp(4rem, 3rem + 5vw, 7.5rem);
+	padding-block: clamp(2.5rem, 1rem + 7.4vw, 7.5rem);
 }
 .lp-section[id] {
 	scroll-margin-top: 1rem;
@@ -194,6 +190,92 @@ body:has(.lp) {
 }
 .lp-btn-secondary:hover {
 	border-color: var(--lp-brass-deep);
+}
+
+/*
+ * A list of points. On a phone one panel with a row for each, so that the page stays short; from a
+ * tablet's width a grid of cards, `--cols-md` of them beside each other and `--cols` on a desktop.
+ */
+.lp-cards {
+	display: grid;
+	margin: clamp(1.75rem, 1.25rem + 2vw, 3rem) 0 0;
+	padding: 0;
+	list-style: none;
+	border: 1px solid var(--lp-border);
+	border-radius: 1.25rem;
+	background: var(--lp-panel);
+	box-shadow: var(--lp-shadow-card);
+	overflow: hidden;
+}
+.lp-cards > li {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	align-content: start;
+	column-gap: var(--space-3);
+	padding: 1.1rem 1.15rem;
+}
+.lp-cards > li + li {
+	border-block-start: 1px solid var(--lp-border);
+}
+.lp-cards h3 {
+	grid-row: 1;
+	grid-column: 2;
+	align-self: center;
+	margin: 0;
+	font-size: 1.05rem;
+	font-weight: 650;
+	line-height: 1.3;
+}
+.lp-cards p {
+	grid-column: 2 / -1;
+	margin: 0.3rem 0 0;
+	color: var(--lp-muted);
+	line-height: 1.55;
+}
+.lp-icon {
+	grid-row: 1 / span 2;
+	grid-column: 1;
+	display: grid;
+	place-items: center;
+	inline-size: 2.1rem;
+	block-size: 2.1rem;
+	border-radius: 0.65rem;
+	background: var(--lp-surface2);
+	color: var(--lp-brass-deep);
+}
+.lp-icon svg {
+	inline-size: 1.15rem;
+	block-size: 1.15rem;
+}
+@media (min-width: 40rem) {
+	.lp-cards {
+		grid-template-columns: repeat(var(--cols-md, 2), minmax(0, 1fr));
+		gap: var(--space-4);
+		border: 0;
+		border-radius: 0;
+		background: none;
+		box-shadow: none;
+		overflow: visible;
+	}
+	.lp-cards > li,
+	.lp-cards > li + li {
+		padding: 1.5rem;
+		border: 1px solid var(--lp-border);
+		border-radius: 1rem;
+		background: var(--lp-panel);
+		box-shadow: var(--lp-shadow-card);
+	}
+}
+@media (min-width: 64rem) {
+	.lp-cards {
+		grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+	}
+}
+
+/* A picture for each theme. The other one is not shown, and `loading="lazy"` leaves it unloaded. */
+:root[data-theme='dark'] .lp-light,
+:root:not([data-theme='dark']) .lp-dark {
+	display: none;
 }
 
 /* The small brass "Coming" tag */

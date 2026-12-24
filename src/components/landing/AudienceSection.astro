@@ -16,10 +16,10 @@ const a = landing.audience;
 			</h2>
 			<p class="lp-lead">{a.lead}</p>
 		</div>
-		<ul class="grid">
+		<ul class="lp-cards">
 			{a.who.map((w) => (
-				<li class="card">
-					<span class="icon">
+				<li>
+					<span class="lp-icon">
 						<Icon name={w.icon} />
 					</span>
 					<h3>{w.title}</h3>
@@ -34,48 +34,15 @@ const a = landing.audience;
 	.head {
 		max-inline-size: 46rem;
 	}
-	.grid {
-		display: grid;
-		gap: var(--space-4);
-		margin: clamp(2rem, 1.5rem + 2vw, 3rem) 0 0;
-		padding: 0;
-		list-style: none;
+	.lp-cards {
+		--cols-md: 1;
 	}
-	.card {
-		padding: 1.75rem;
-		border: 1px solid var(--lp-border);
-		border-radius: 1.25rem;
-		background: var(--lp-panel);
-		box-shadow: var(--lp-shadow-card);
-	}
-	.icon {
-		display: grid;
-		place-items: center;
-		inline-size: 2.75rem;
-		block-size: 2.75rem;
-		border-radius: 0.85rem;
-		background: var(--lp-surface2);
-		color: var(--lp-brass-deep);
-	}
-	.icon :global(svg) {
-		inline-size: 1.4rem;
-		block-size: 1.4rem;
-	}
-	.card h3 {
-		margin: var(--space-4) 0 var(--space-2);
-		font-family: var(--font-display);
-		font-size: 1.75rem;
-		font-weight: 400;
-		line-height: 1.1;
-	}
-	.card p {
-		margin: 0;
-		color: var(--lp-muted);
-		line-height: 1.6;
-	}
-	@media (min-width: 56rem) {
-		.grid {
-			grid-template-columns: repeat(3, minmax(0, 1fr));
+	@media (min-width: 40rem) {
+		.lp-cards h3 {
+			font-family: var(--font-display);
+			font-size: 1.6rem;
+			font-weight: 400;
+			line-height: 1.1;
 		}
 	}
 </style>

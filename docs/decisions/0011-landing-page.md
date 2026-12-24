@@ -27,6 +27,30 @@ that the scheduling is serious; it is not a prerequisite. The page was restructu
 (the structure in decision 2 is the reworked one). Visual editing is still not built: the page
 leads with the aim and says plainly that it is the next step.
 
+## Amendment 2, 2026-12-24: running the project, with real pictures
+
+The user asked whether the page should be updated, and agreed to four changes. They replace what
+decisions 1, 2 and 9 below say about the same things.
+
+- **Real pictures.** A new section, "From plan to done", shows the board, status, costs and updates
+  from the team as pictures of the real app with an example plan. They are the only raster pictures
+  on the page: WebP, one for each theme, loaded only when they come into view and only in the theme
+  that is shown, with a description and their size given. `scripts/landing-pictures.mjs` takes them
+  from the plan `scripts/landing-pictures.tjp`, whose people are made up. Take them again when one of
+  those screens changes. The other mocks stay drawn, and there is still no client script.
+- **Microsoft Project near the top.** A line in the hero links to the FAQ answer about bringing in a
+  plan.
+- **Shorter.** Each point is made once. The twelve feature cards became six; what the sections
+  already say (visual editing, the editor, the engine, the themes, the licence, status and costs) has
+  no card of its own. The section with the drawn phone is gone, since the pictures are of a phone. On a
+  phone the lists are rows in one panel, and the pictures are a row to swipe. The page is 10,337 px
+  high at 390 px wide, from 15,170, and 9,601 px at 1360 px wide, from 9,789.
+- **The headline and the audience stay** until OneDrive works. Then the page can also speak to teams
+  without git.
+- **Light and dark follow the choice made in the app**, and else the system. The page's own colours
+  followed only the system before, so someone with the app in dark on a light system saw a page
+  that mixed the two.
+
 ## Decision
 
 1. **A static Astro page with no client script.** The page ships HTML, CSS and inline SVG only.

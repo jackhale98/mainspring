@@ -120,6 +120,12 @@ const b = landing.builtOn;
 		color: var(--lp-text);
 	}
 
+	/* On a phone the plate would only say again what the text says. */
+	@media (max-width: 39.99rem) {
+		.plate {
+			display: none;
+		}
+	}
 	@media (min-width: 64rem) {
 		.grid {
 			grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);

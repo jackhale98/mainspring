@@ -42,7 +42,9 @@ const h = landing.hero;
 					</li>
 				))}
 			</ul>
-			<p class="note">{h.note}</p>
+			<p class="note">
+				{h.note} <a href="#import">{h.noteLink}</a>
+			</p>
 		</div>
 		<div class="visual">
 			<div class="tilt">
@@ -130,6 +132,12 @@ const h = landing.hero;
 		margin: var(--space-4) 0 0;
 		font-size: 0.875rem;
 		color: var(--lp-muted);
+	}
+	.note a {
+		color: var(--lp-text);
+		font-weight: 600;
+		text-decoration-color: var(--lp-brass);
+		text-underline-offset: 0.25em;
 	}
 	.visual {
 		min-inline-size: 0;

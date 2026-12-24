@@ -25,7 +25,13 @@ describe('landing copy: honesty', () => {
 	});
 
 	it('does not offer a planned feature as available', () => {
-		const available = allText([landing.available, landing.syntax, landing.hero, landing.faq])
+		const available = allText([
+			landing.available,
+			landing.syntax,
+			landing.run,
+			landing.hero,
+			landing.faq,
+		])
 			.join(' ')
 			.toLowerCase();
 		for (const planned of ['schedule diff', 'onedrive', 'dropbox']) {
@@ -41,7 +47,6 @@ describe('landing copy: honesty', () => {
 	it('marks the schedule diff in the pull-request mock as coming', () => {
 		expect(landing.repo.pr.effectTag).toBe('Schedule diff');
 		expect(landing.repo.pr.caption).toContain('schedule diff is coming');
-		expect(landing.repo.note).toContain('can commit your plan to a GitHub repository');
 	});
 
 	it('uses no hype words and no invented numbers of users or speed', () => {

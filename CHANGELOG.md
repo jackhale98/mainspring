@@ -121,8 +121,10 @@ All notable changes to Mainspring are recorded here. The format follows
 - The status control in the top bar shows whether the plan is saved, and its panel says where the plan lives.
 - The scheduler now runs on an OpenSSL-free build of ruby.wasm.
 - The scheduler's compiled code is cached on Chromium browsers, so a repeat visit starts faster.
-- The landing page describes the app as it is now: visual editing, workload, plan health, folders,
-  GitHub and offline use are listed as working.
+- The landing page shows the app at work, with real pictures of the board, status, costs and updates from the team. It
+  says near the top that a Microsoft Project plan can be brought in, and it is about a third shorter on a phone.
+- Fixed: with the app set to dark on a light system (or the other way round), the landing page mixed the two themes and
+  could not be read.
 
 ### Security
 
