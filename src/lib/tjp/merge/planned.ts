@@ -9,6 +9,7 @@
  */
 import type { SyntaxNode } from '@lezer/common';
 import { at, independent, type BlockPlan } from './check';
+import { commentsAbove } from './comments';
 import type { Element } from './elements';
 import { attrName, blockKind, statementKey } from './hints';
 import { emit, SIDES, textOf, type Cx, type Parent, type SideIx, type Tri } from './emit';
@@ -125,6 +126,19 @@ function standIn(
 	return null;
 }
 
+/** The lines of a statement, with the comments above it or without; no more than itself where it shares them. */
+function ownLines(st: SyntaxNode, text: string, comments: boolean): Rng {
+	const first = (comments && commentsAbove(st, text)[0]) || st;
+	const ls = text.lastIndexOf('\n', first.from - 1) + 1;
+	const nl = text.indexOf('\n', st.to);
+	const le = nl < 0 ? text.length : nl + 1;
+	const before = text.slice(ls, first.from);
+	const alone =
+		before.trim() === '' && /^\s*(#.*|\/\/.*|\/\*.*\*\/)?\s*$/.test(text.slice(st.to, le));
+	if (alone) return { from: ls, to: le };
+	return { from: comments ? ls + before.trimEnd().length : first.from, to: st.to };
+}
+
 /** Emits one element of a run, a statement the plan holds as its conflict. */
 export function emitOne(
 	cx: Cx,
@@ -141,23 +155,23 @@ export function emitOne(
 		return;
 	}
 	const theirs = cx.sides[2].text;
-	if (hold.block) {
-		// The two blocks' own lines (each side's comments above stay outside the region).
-		emit(cx, 1, { from: e.from, to: e.lead });
-		const mine = { from: e.lead, to: e.to };
+	if (hold.block || hold.comments) {
+		// The two statements' own lines. Each side's comments above stay outside the region, unless they
+		// are what differs.
+		if (!hold.comments) emit(cx, 1, { from: e.from, to: e.lead });
+		const mine = { from: hold.comments ? e.from : e.lead, to: e.to };
 		const at0 = emit(cx, 1, mine);
-		const y = hold.theirs;
-		const ls = theirs.lastIndexOf('\n', y.from - 1) + 1;
-		const nl = theirs.indexOf('\n', y.to);
 		cx.out.conflict({
-			subject: {
-				kind: 'block',
-				owner: cx.naming.owner(st, cx.sides[1].text),
-				change: 'added-twice',
-			},
+			subject: hold.block
+				? {
+						kind: 'block',
+						owner: cx.naming.owner(st, cx.sides[1].text),
+						change: 'added-twice',
+					}
+				: { kind: 'attribute', owner: parent.owner, attr: hold.attr },
 			base: null,
 			ours: textOf(cx, 1, mine),
-			theirs: theirs.slice(ls, nl < 0 ? theirs.length : nl + 1),
+			theirs: textOf(cx, 2, ownLines(hold.theirs, theirs, hold.comments)),
 			at: at0,
 			atOurs: mine,
 			atBase: { from: pos[0], to: pos[0] },

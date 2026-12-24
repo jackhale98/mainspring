@@ -25,8 +25,8 @@
  *   in turn; both sides adding one with the same key is a clash.
  * - A statement-level macro call changed on either side, or an error node, cannot be keyed or
  *   read: the whole block is one conflict.
- * - Identical additions are kept once: the copy with a trailing comment if only one has one,
- *   else ours.
+ * - Identical additions are kept once, the copy with the comments of both (comments.ts); when each has a
+ *   comment the other lacks, they clash.
  *
  * A clash between one statement each side added becomes a conflict at ours' statement, theirs'
  * statement taken out (the plan); any other clash makes the whole block one conflict.
@@ -34,6 +34,7 @@
 import type { SyntaxNode } from '@lezer/common';
 import { SIDES, type SideIx, type Tri } from './emit';
 import { bookingsMeet } from './bookings';
+import { fuller } from './comments';
 import { attrName, blockKind, statementKey } from './hints';
 import { keywordOf, repeatable } from './keywords';
 
@@ -46,6 +47,8 @@ export interface Hold {
 	readonly attr: string;
 	/** Two blocks with one key (`block` `added-twice`), else an `attribute` conflict. */
 	readonly block: boolean;
+	/** The two differ in their comments alone, so the conflict holds those too. */
+	readonly comments: boolean;
 }
 
 /** How a block both sides changed merges (module comment). */
@@ -236,12 +239,6 @@ function delta(
 	return { added, removed };
 }
 
-/** Whether a statement's line goes on after it with a comment. */
-function commented(text: string, n: SyntaxNode): boolean {
-	const nl = text.indexOf('\n', n.to);
-	return /#|\/\//.test(text.slice(n.to, nl < 0 ? text.length : nl));
-}
-
 /** The texts of a block's statements (and stray nodes) that hold an error node, sorted. */
 function errorsIn(bodies: readonly SyntaxNode[], text: string): string[] {
 	const out: string[] = [];
@@ -287,10 +284,15 @@ export function checkBlock(
 		const d = changed.get(slot)?.[s];
 		return !!d && d.added.length + d.removed.length > 0;
 	};
+	const hold = (x: SyntaxNode, y: SyntaxNode, block: boolean, comments: boolean): void => {
+		holds.set(at(1, x), { theirs: y, attr: block ? '' : attrName(x, a.text), block, comments });
+		drops.add(at(2, y));
+	};
 	/** Keeps one of two identical additions (module comment). */
 	const collapse = (x: SyntaxNode, y: SyntaxNode): void => {
-		const cy = commented(b.text, y);
-		const [gone, kept] = cy && !commented(a.text, x) ? [at(1, x), at(2, y)] : [at(2, y), at(1, x)];
+		const full = fuller(x, a.text, y, b.text);
+		if (full === null) return hold(x, y, !!blockKind(x), true);
+		const [gone, kept] = full === 2 ? [at(1, x), at(2, y)] : [at(2, y), at(1, x)];
 		drops.add(gone);
 		twins.set(gone, kept);
 	};
@@ -300,10 +302,7 @@ export function checkBlock(
 		const [, da, db] = d;
 		if (da.removed.length > 0 || db.removed.length > 0) return false;
 		if (da.added.length !== 1 || db.added.length !== 1) return false;
-		const x = da.added[0] as SyntaxNode;
-		const y = db.added[0] as SyntaxNode;
-		holds.set(at(1, x), { theirs: y, attr: block ? '' : attrName(x, a.text), block });
-		drops.add(at(2, y));
+		hold(da.added[0] as SyntaxNode, db.added[0] as SyntaxNode, block, false);
 		return true;
 	};
 	for (const slot of slots) {

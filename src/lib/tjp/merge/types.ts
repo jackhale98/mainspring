@@ -99,7 +99,8 @@
  *   - **additive statements merge** (rule 3; user, 2026-11-23): statements that add to each
  *     other (`depends`, `allocate`, `flags`, `booking` and the others tjp/merge/keywords.ts lists
  *     from TaskJuggler's list attributes and accumulating rules) that the two sides each added
- *     to the same block merge cleanly, ours first; identical additions are kept once. The same
+ *     to the same block merge cleanly, ours first; identical additions are kept once, in the
+ *     copy with the comments of both, and conflict when each has a comment of its own. The same
  *     existing statement changed differently on both sides is still an `attribute` conflict;
  *   - **single-valued statements** (every other keyword, unknown ones included; the sizing
  *     criteria `effort`, `duration`, `length`, `milestone` are one value) added on both sides to
