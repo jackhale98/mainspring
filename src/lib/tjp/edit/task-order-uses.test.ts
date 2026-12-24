@@ -43,4 +43,51 @@ describe('moveTask and the reading order', () => {
 			`task b "B" { }\n${A}${WORK}`,
 		);
 	});
+
+	const DEV = 'task dev "Dev" { effort 2d allocate ann }\n';
+	const QA = 'task qa "QA" { effort 1d allocate ann }\n';
+	const down = (text: string): string => move(text, { task: 'dev', index: 1 });
+
+	it.each([
+		[
+			'a report above it that names it',
+			'textreport t "T" { header "dev" }\ntaskreport r "R" { taskroot dev }\n',
+			'',
+		],
+		[
+			'a report on the way with its name in a string',
+			'',
+			'textreport t "dev plan" { header "dev and qa" }\n',
+		],
+		['a string of two lines on the way', '', 'textreport t "T" { header "the\ndev plan" }\n'],
+		[
+			'a comment in a report on the way',
+			'',
+			'taskreport r "R" { # not dev\'s\n  columns name\n}\n',
+		],
+	])('goes past %s', (_, above, between) => {
+		expect(down(above + DEV + between + QA)).toBe(above + between + QA + DEV);
+	});
+
+	it('goes past a call of a macro with its name', () => {
+		const head = 'macro dev [columns name]\nmacro far [taskroot dev]\n';
+		const report = 'taskreport r "R" { ${dev} }\n';
+		expect(down(head + DEV + report + QA)).toBe(head + report + QA + DEV);
+	});
+
+	it.each([
+		['a report', 'taskreport r "it\'s" { taskroot dev }\n'],
+		[
+			'a report after a string of two lines',
+			'taskreport r "R" { headline "a\nb" taskroot dev header "c" }\n',
+		],
+		['a macro called there', 'taskreport r "R" { ${far} }\n'],
+	])('does not go past %s that uses it', (_, between) => {
+		expect(down(`macro far [taskroot dev]\n${DEV}${between}${QA}`)).toBe('unfixable-reference');
+	});
+
+	it('goes up past a person whose name is only in a string', () => {
+		const note = 'task b "B" { warn plan.id = "bob" }\n';
+		expect(move(`${A}resource bob "Bob"\n${note}`, {})).toBe(`${note}${A}resource bob "Bob"\n`);
+	});
 });

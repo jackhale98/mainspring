@@ -18,7 +18,7 @@
  *     parent's first child;
  *   - a definition of a macro the block calls (or that such a macro calls): the call would find
  *     another text, or none;
- * - `unfixable-reference`, at the use, when a use would be read before its declaration: moved later,
+ * - `unfixable-reference`, at the statement or macro, when a use would be read before its declaration: moved later,
  *   an `allocate` or an opaque statement (a report's `taskroot`, a `booking`, `limits { resources }`)
  *   that names the block's ids, or a macro call when a macro body names them; moved earlier, a use in
  *   the block, or in a macro it calls, of something declared in between (a flag, a shift, an account, a
@@ -33,6 +33,7 @@ import type { SyntaxNode } from '@lezer/common';
 import { compareParseOrder, type ParsePosition } from '../../workspace/include-order';
 import { visitsOf } from '../../workspace/includes';
 import type { PropertyKind, ResourceSymbol, TaskSymbol } from '../index';
+import { mentionPattern } from '../index/mentions';
 import { statementKeyword, statementsIn } from '../tree';
 import { fileText } from './lines';
 import { insideAny } from './resource-checks';
@@ -84,8 +85,11 @@ interface Statement {
 	readonly text: string;
 }
 
-/** The file-level statements read strictly between two positions, of every included file. */
-function readBetween(ctx: EditContext, from: ParsePosition, to: ParsePosition): Statement[] {
+/** Whether a range is read between the old place and the new one. */
+type Between = (r: SourceRange) => boolean;
+
+/** The file-level statements read there, of every included file. */
+function readBetween(ctx: EditContext, inBetween: Between): Statement[] {
 	const graph = ctx.ws.includes;
 	const out: Statement[] = [];
 	for (const path of graph.order) {
@@ -94,8 +98,7 @@ function readBetween(ctx: EditContext, from: ParsePosition, to: ParsePosition): 
 		const text = fileText(file);
 		for (const node of statementsIn(file.tree.topNode)) {
 			const at: SourceRange = { file: path, from: node.from, to: node.to };
-			if (compareParseOrder(graph, from, at, 'first') >= 0) continue;
-			if (compareParseOrder(graph, at, to, 'first') >= 0) continue;
+			if (!inBetween(at)) continue;
 			const src = text.slice(node.from, node.to);
 			out.push({ at, node, text: src, keyword: statementKeyword(node, text) });
 		}
@@ -103,10 +106,15 @@ function readBetween(ctx: EditContext, from: ParsePosition, to: ParsePosition): 
 	return out;
 }
 
-/** The dotted words of a text: `a.b` is one word. */
-const wordsOf = (text: string): ReadonlySet<string> => new Set(text.split(/[^\w.]+/));
+/** A text without its strings, comments and macro names, which use nothing. It starts outside of them. */
+const bare = (text: string): string =>
+	text.replace(
+		/#.*|\/\*[^]*?\*\/|-8<-[^]*?->8-|"(\\.|[^"\\])*"|'(\\.|[^'\\])*'|\$\{\??\s*\w+/g,
+		' ',
+	);
 
-const HAS_CALL = /\$\{/;
+/** The dotted words of a text: `a.b` is one word. */
+const wordsOf = (text: string): ReadonlySet<string> => new Set(bare(text).split(/[^\w.]+/));
 
 /** The macros a text calls, and the ones their bodies call, whichever definition is in force. */
 function macrosOf(ctx: EditContext, text: string): ReadonlySet<string> {
@@ -126,52 +134,42 @@ function macrosOf(ctx: EditContext, text: string): ReadonlySet<string> {
 }
 
 /**
- * Opaque mentions of a task by the id a `taskprefix` shortens (`taskroot b` for `a.b`), which
- * `mentions` does not look for. Any tail of the id counts in a file read under a prefix.
+ * Where a use of the block's own ids would be read before the block (module comment). One that was before the
+ * block already does not count.
  */
-function prefixedMentions(ctx: EditContext, id: string): SourceRange[] {
-	const tails = id.split('.').map((_, i, parts) => parts.slice(i).join('.'));
-	const words = new RegExp(`(?<![\\w.!]|^author\\s+)(?:${tails.join('|')})(?![\\w])`);
-	const out: SourceRange[] = [];
-	for (const path of ctx.ws.includes.order) {
-		const under = visitsOf(ctx.ws.includes, path).some(
-			(v) => v.taskPrefix !== null || v.taskPrefixUnknown || v.property?.kind === 'task',
-		);
-		const file = under ? ctx.ws.files.get(path) : undefined;
-		if (!file) continue;
-		const text = fileText(file);
-		for (const t of ctx.index.naming(path)) {
-			if (t.reason === 'opaque' && words.test(text.slice(t.at.from, t.at.to))) out.push(t.at);
-		}
-	}
-	return out;
-}
-
-/** Where a use of the block's own ids would be read before the block (module comment). */
 function usesLeftBehind(
 	ctx: EditContext,
 	kind: PropertyKind,
 	ids: readonly string[],
 	block: SourceRange,
-	pos: ParsePosition,
+	inBetween: Between,
 	between: readonly Statement[],
 ): SourceRange[] {
 	const { index } = ctx;
-	const early = (r: SourceRange): boolean =>
-		compareParseOrder(ctx.ws.includes, r, pos, 'first') < 0;
 	const at: SourceRange[] = [];
 	const set = new Set(ids);
 	if (kind === 'resource') {
 		for (const a of index.allocations) {
-			if (a.resource !== null && set.has(a.resource) && early(a.item)) at.push(a.item);
+			if (a.resource !== null && set.has(a.resource) && inBetween(a.item)) at.push(a.item);
 		}
 	}
-	const calls = between.filter((s) => s.node.name !== 'MacroStatement' && HAS_CALL.test(s.text));
-	for (const id of ids) {
-		for (const m of index.mentions(kind, id)) {
-			if (m.reason === 'opaque' ? early(m.at) : calls.length > 0) at.push(m.at);
+	const texts = between.map((s) => (s.node.name === 'MacroStatement' ? '' : s.text));
+	const called = [...macrosOf(ctx, texts.join('\n'))].flatMap((name) =>
+		(index.macros.get(name) ?? []).map((d) => d.body),
+	);
+	for (const path of ctx.ws.includes.order) {
+		// Under a `taskprefix` the id is shorter (`taskroot b` for `a.b`): any tail of it counts there.
+		const under = visitsOf(ctx.ws.includes, path).some(
+			(v) => v.taskPrefix !== null || v.taskPrefixUnknown || v.property?.kind === 'task',
+		);
+		const names = ids.flatMap((id) =>
+			kind === 'task' && under ? id.split('.').map((_, i, all) => all.slice(i).join('.')) : [id],
+		);
+		for (const { reason, at: r } of index.naming(path)) {
+			if (reason === 'opaque' ? !inBetween(r) : !insideAny(r, called)) continue;
+			const src = bare(ctx.ws.files.get(path)?.text.sliceString(r.from, r.to) ?? '');
+			if (names.some((id) => src.search(mentionPattern(kind, id)) >= 0)) at.push(r);
 		}
-		if (kind === 'task') at.push(...prefixedMentions(ctx, id).filter(early));
 	}
 	return at.filter((r) => !insideAny(r, [block]));
 }
@@ -180,16 +178,12 @@ function usesLeftBehind(
 function usesTooEarly(
 	ctx: EditContext,
 	block: SourceRange,
-	pos: ParsePosition,
-	old: ParsePosition,
+	inBetween: Between,
 	between: readonly Statement[],
 ): SourceRange[] {
 	const { index } = ctx;
 	const file = ctx.ws.files.get(block.file);
 	if (!file) return [];
-	const inBetween = (r: SourceRange): boolean =>
-		compareParseOrder(ctx.ws.includes, pos, r, 'first') < 0 &&
-		compareParseOrder(ctx.ws.includes, r, old, 'first') < 0;
 	const text = fileText(file);
 	const at: SourceRange[] = [];
 	for (const r of index.references) {
@@ -198,16 +192,16 @@ function usesTooEarly(
 		if (decl && inBetween(decl)) at.push(r.at);
 	}
 	// Accounts, shifts and project ids are not indexed: every id a statement in between declares.
-	const other = new Set<string>();
+	const names = new Set<string>();
 	const projects = new Set<string>();
 	for (const s of between) {
-		for (const m of s.text.matchAll(/\b(?:account|shift)\s+([A-Za-z_]\w*)/g)) other.add(m[1] ?? '');
+		for (const m of s.text.matchAll(/\b(?:account|shift)\s+([A-Za-z_]\w*)/g)) names.add(m[1] ?? '');
 		if (s.keyword === 'projectids' || s.keyword === 'projectid')
 			for (const w of wordsOf(s.text)) projects.add(w);
 	}
-	const names = new Set([...other, ...projects]);
-	for (const t of index.tasks.values()) if (inBetween(t.decl.block)) names.add(t.id);
-	for (const r of index.resources.values()) if (inBetween(r.decl.block)) names.add(r.id);
+	for (const w of projects) names.add(w);
+	for (const s of [...index.tasks.values(), ...index.resources.values()])
+		if (inBetween(s.decl.block)) names.add(s.id);
 	for (const [flag, decl] of index.flags) if (inBetween(decl)) names.add(flag);
 	const uses = (part: string): boolean => [...wordsOf(part)].some((w) => names.has(w));
 	for (const t of index.textOnly(block.file)) {
@@ -246,7 +240,9 @@ export function checkReadingOrder(
 	const c = compareParseOrder(graph, pos, old, 'first');
 	if (c === 0) return null;
 	const [from, to] = c > 0 ? [old, pos] : [pos, old];
-	const between = readBetween(ctx, from, to);
+	const inBetween: Between = (r) =>
+		compareParseOrder(graph, from, r, 'first') < 0 && compareParseOrder(graph, r, to, 'first') < 0;
+	const between = readBetween(ctx, inBetween);
 	const settings: SourceRange[] = between
 		.filter((s) => s.node.name === 'MacroCallStatement')
 		.map((s) => s.at);
@@ -261,9 +257,6 @@ export function checkReadingOrder(
 			? null
 			: ((kind === 'task' ? ctx.index.tasks : ctx.index.resources).get(sym.parent) ?? null);
 	if (parent) {
-		const inBetween = (r: SourceRange): boolean =>
-			compareParseOrder(graph, from, r, 'first') < 0 &&
-			compareParseOrder(graph, r, to, 'first') < 0;
 		for (const a of parent.attrs)
 			if ((!OWN[kind].has(a.keyword) || (c < 0 && FIRST.has(a.keyword))) && inBetween(a.statement))
 				settings.push(a.statement);
@@ -275,7 +268,7 @@ export function checkReadingOrder(
 	if (settings.length > 0 && !usesOnly) return refused('reading-order', settings);
 	const uses =
 		c > 0
-			? usesLeftBehind(ctx, kind, ids, block, pos, between)
-			: usesTooEarly(ctx, block, pos, old, between);
+			? usesLeftBehind(ctx, kind, ids, block, inBetween, between)
+			: usesTooEarly(ctx, block, inBetween, between);
 	return uses.length > 0 ? refused('unfixable-reference', uses) : null;
 }
