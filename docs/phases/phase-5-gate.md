@@ -398,3 +398,23 @@ own older level instead of its subtask's while the plan was being scheduled. Wor
 
 Left: after "Open" of a subtask, as after any dependency, the keyboard's place is at the start of the page; on a phone's Gantt the
 mark touches a name of two lines.
+
+## Release 10: Freeze (ADR-0029)
+
+| Done when | Evidence |
+| --- | --- |
+| 1. "Freeze" beside the status date, today unless changed, never later | `freeze.spec.ts` on desktop, Pixel 7 and iPhone 14; `freeze-flow.svelte.test.ts`; `freeze-plan.engine.test.ts` for today in the plan's zone |
+| 2. Changes to the past move nothing before the date | `freeze.property.test.ts`: any plan, frozen, "holds, stays as it is after changes, can be cleared and moved, and has a way out"; `freeze.spec.ts` puts a leave into the past in the app |
+| 3. The bookings equal native `tj3 --freeze` | `freeze.engine.test.ts` against native's own files in `tests/fixtures/freeze/`; the review of the edits compared 207 freezes with native TaskJuggler |
+| 4. Tasks behind, with "Work left" | `freeze-plan.engine.test.ts`: "Work left" in the same edit, and none where a later task has begun; `freeze.spec.ts` |
+| 5. Tried first; the tasks that would move are named; one Undo | `freeze.spec.ts`: shows what moves, and Undo gives the text back byte for byte; `freeze-flow.svelte.test.ts`: writes nothing before the yes, nor when the trial stops |
+| 6. A way out of a frozen plan's errors | `freeze-way.test.ts` and `freeze-out.test.ts`, on the engine; `freeze.spec.ts` |
+| 7. Record work and accepted updates on a frozen day | `frozen-days.test.ts`, `review-frozen.engine.test.ts`, `record-frozen.test.ts`; `freeze.spec.ts` records a day |
+| 8. Moving, renaming and deleting a frozen task | `freeze-ids.test.ts` |
+| 9. A person who wrote status notes can be deleted | `person-edit.test.ts`, `status-authors.test.ts` |
+
+Pictures, phone and desktop: `screenshots/phase-5/freeze-*`.
+
+Sizes: first loads 364,150 and 474,973 bytes, within their limits. Everything of the freeze loads when it is opened: the sheet 3,717,
+its steps 5,167, the edits 4,090. The People views are 162,827 (guard raised to 164,000: "Record work" of a lane loads the freeze's
+edits on a frozen plan) and the whole app 1,040,175 (guard 1,045,000).

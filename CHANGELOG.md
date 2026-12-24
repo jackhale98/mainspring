@@ -43,6 +43,10 @@ All notable changes to Mainspring are recorded here. The format follows
 - Status: say in a task's details, or on its card, whether it is on track, at risk or needs help, with a short note. The older notes
   stay below the newest. A task that is at risk or needs help has a mark on the Gantt, the Plan tab, the board and My work, and so has its
   group. Notes are TaskJuggler journal entries in the plan, and a plan that names levels of its own keeps them.
+- Freeze: keep the work before a date as it was planned, so that later changes move only what comes after it. It is beside the status
+  date. Before anything is written, the plan is tried and the tasks that would move are listed, and a task that is behind can
+  get the work it has left. The kept work is TaskJuggler's own bookings, in a file beside the plan. Unfreeze takes it out again,
+  and when a change makes a frozen plan impossible, the message offers a way out.
 - A reply to "Ask for updates" that you accept also becomes a status note on its task.
 - Baselines: "Set baseline" in the plan's settings keeps the schedule's dates under a name, as often as you like. A baseline
   does not change with the plan, and it is saved to Git with it.
