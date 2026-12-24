@@ -2,20 +2,21 @@
 
 # Freeze fixtures
 
-What native TaskJuggler 3.8.4 (`engine/tj`, commit `3b36c79`) writes for `tj3 --freeze`, and what it
-says of the frozen plan. Made on 2026-12-24 for the trial T41 (ADR-0029). The `*-bookings.tji` files
+What native TaskJuggler 3.8.4 (`engine/tj`, commit `3b36c79`) writes when its command line gets `--freeze`, and
+what it says of the frozen plan. The options below are those of that command line; its name is left out, as
+no file under `tests/` may name it (`scripts/ci/no-ruby.mjs`). Made on 2026-12-24 for the trial T41 (ADR-0029). The `*-bookings.tji` files
 are native output, byte for byte, except the two marked "edited" below: never reformat them.
 
 ## The text of a freeze
 
 For each plan `<name>.tjp`:
 
-- `<name>-bookings.tji`: the first freeze, `TZ=UTC tj3 --freeze --freezedate <date> <name>.tjp`.
+- `<name>-bookings.tji`: the first freeze, `TZ=UTC … --freeze --freezedate <date> <name>.tjp`.
 - `<name>-frozen.tjp`: the plan with its `now` line replaced by the one native wrote in
   `<name>-header.tji`, and `include "<name>-bookings.tji"` as its last line. It schedules with exit 0
   and no task moves.
 - `<name>-second-bookings.tji`: the second freeze,
-  `TZ=UTC tj3 --freeze --freezedate <date> <name>-frozen.tjp`.
+  `TZ=UTC … --freeze --freezedate <date> <name>-frozen.tjp`.
 
 | Plan       | First date         | Second date        | What it covers                                                               |
 | ---------- | ------------------ | ------------------ | ---------------------------------------------------------------------------- |
@@ -39,7 +40,7 @@ export x "day-x" { formats tjp definitions - taskattributes - resourceattributes
 
 ## Plans where a freeze goes wrong (`cases/`)
 
-Made the same way, one freeze each. The result is that of `tj3 --no-reports <file>`. Files without a
+Made the same way, one freeze each. The result is that of `--no-reports <file>`. Files without a
 date are edits of the frozen plan above them.
 
 | File                 | Date         | Native result                                                                                |
