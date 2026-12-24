@@ -15,6 +15,10 @@ One gate at the end of the phase; each release goes live by itself. Each release
 | 5c. Desktop sizes, People and Workload | Live since 2026-12-23: step 1 (`dc4b837`) and step 2 (`4c6e074`), CI green each time: 44 passed, 1 skipped; evidence below |
 | 6. Depth | Live since 2026-12-23 (`3602ac5`, CI green: 44 passed, 1 skipped); evidence below |
 | 7. Import from Microsoft Project | Live since 2026-12-23 (`1a73772`, CI green: 44 passed, 1 skipped); evidence below |
+| 8. OneDrive and Dropbox | The trial page and the interface are live; the rest waits for the app registrations and the trial's results (ADR-0028) |
+| 9. Status notes | Live since 2026-12-24 (`f56277d`, CI green); evidence below |
+| 10. Freeze | Live since 2026-12-24 (`0eff733`, CI green); evidence below |
+| 11. Costs | Live since 2026-12-24 (`12ca78d`, CI green: 44 passed, 1 skipped); evidence below. Tried on the live site: a plan opened from a file, costs turned on, the view opened, 18 days at €400 give €7,200 |
 
 ## Release 1: Board and My work (ADR-0022)
 
