@@ -230,8 +230,8 @@
 	}
 </script>
 
-{#snippet locked(value: string, why: keyof typeof S.lock)}
-	<p class="value">{value}</p>
+{#snippet locked(value: string | null, why: keyof typeof S.lock)}
+	{#if value !== null}<p class="value">{value}</p>{/if}
 	<p class="note">{S.lock[why]}</p>
 	{#if header}
 		<button type="button" class="link" onclick={() => onshow(header)}>{S.showInText}</button>
@@ -287,11 +287,17 @@
 		{/if}
 	{/if}
 	{#if t && part !== 'cost'}
-		{@const label = paid ? S.details.payment : S.details.fixed}
+		<!-- A sheet's row already names the amount and shows it. -->
+		{@const inRow = part === 'charge'}
+		{@const named = paid ? S.details.payment : S.details.fixed}
+		{@const label = inRow ? S.details.amount : named}
 		{#if chargeLock}
 			<div class="block">
-				<span class="name">{label}</span>
-				{@render locked(chargeText(engine.currency, t) ?? S.details.none, chargeLock)}
+				{#if !inRow}<span class="name">{named}</span>{/if}
+				{@render locked(
+					inRow ? null : (chargeText(engine.currency, t) ?? S.details.none),
+					chargeLock,
+				)}
 			</div>
 		{:else}
 			<div class="charge">

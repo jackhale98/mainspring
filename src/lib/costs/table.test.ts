@@ -106,24 +106,29 @@ describe('personRows and accountRows', () => {
 
 describe('tilesOf', () => {
 	const totals = { actual: 1, remaining: 2, total: 3, revenue: 0, balance: -3 };
+	const kept = { budget: 2, atCompletion: 3, variance: 1 };
+	const names = (...args: Parameters<typeof tilesOf>) => tilesOf(...args).map((t) => t.name);
 
-	it('is the five totals, and budget and variance with a baseline', () => {
-		expect(tilesOf(totals, null, money).map((t) => t.name)).toEqual([
-			'Actual',
-			'Remaining',
-			'At completion',
-			'Revenue',
-			'Balance',
-		]);
-		const tiles = tilesOf(totals, { budget: 2, atCompletion: 3, variance: 1 }, money);
-		expect(tiles.slice(5)).toEqual([
+	it('is the three of cost, then budget and variance with a baseline', () => {
+		expect(names(totals, null, money)).toEqual(['Actual', 'Remaining', 'At completion']);
+		expect(tilesOf(totals, kept, money).slice(3)).toEqual([
 			{ name: 'Budget', value: '€2' },
 			{ name: 'Variance', value: '+€1', over: true },
 		]);
 	});
 
-	it('colours a balance only for a plan that earns', () => {
-		expect(tilesOf(totals, null, money)[4]!.over).toBe(false);
-		expect(tilesOf({ ...totals, revenue: 1, balance: -2 }, null, money)[4]!.over).toBe(true);
+	it('ends with revenue and balance for a plan that earns', () => {
+		const earns = { ...totals, revenue: 1, balance: -2 };
+		expect(names(earns, kept, money)).toEqual([
+			'Actual',
+			'Remaining',
+			'At completion',
+			'Budget',
+			'Variance',
+			'Revenue',
+			'Balance',
+		]);
+		expect(tilesOf(earns, null, money)[4]!.over).toBe(true);
+		expect(tilesOf({ ...earns, balance: 0 }, null, money)[4]!.over).toBe(false);
 	});
 });

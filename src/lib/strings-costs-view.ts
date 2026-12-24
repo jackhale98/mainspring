@@ -54,6 +54,8 @@ export const costsViewStrings = {
 	details: {
 		row: 'Cost',
 		fixed: 'Fixed cost',
+		/** The field under a row that already says which amount it is. */
+		amount: 'Amount',
 		account: 'Account',
 		payment: 'Payment',
 		when: 'Charged',
@@ -124,7 +126,7 @@ export const costsViewStrings = {
 		noPeople: 'Nobody has a cost yet. Assign people and set their rates.',
 		noTasks: 'No tasks yet.',
 		without: (n: number) => many(n, 'task has no account', 'tasks have no account'),
-		withoutNote: 'Their work is not counted.',
+		withoutNote: (n: number) => (n === 1 ? 'Its' : 'Their') + ' work is not counted.',
 		give: (n: number) => (n === 1 ? 'Add account' : 'Add accounts'),
 		textOnly: 'Only the text can add them.',
 		showTasks: 'Show the tasks',

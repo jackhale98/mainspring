@@ -4,6 +4,7 @@
 	which count nothing until one press gives them the first cost account.
 -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import type { Tile } from '../../lib/costs/table';
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { costEdit } from '../../lib/state/costs-actions';
@@ -18,8 +19,10 @@
 		without: readonly string[];
 		/** Opens a task's details. */
 		onopen: (id: string) => void;
+		/** A narrow view's "Budget from", under the totals. */
+		from?: Snippet | undefined;
 	}
-	let { app, tiles, without, onopen }: Props = $props();
+	let { app, tiles, without, onopen, from }: Props = $props();
 
 	const giving = textRead(
 		() => app,
@@ -46,12 +49,13 @@
 		</div>
 	{/each}
 </dl>
+{@render from?.()}
 {#if without.length > 0}
 	<div class="without" data-testid="costs-without">
 		<div class="said">
 			<p>
 				<strong>{S.view.without(without.length)}.</strong>
-				{S.view.withoutNote}
+				{S.view.withoutNote(without.length)}
 			</p>
 			{#if giving.value && !giving.value.intent}
 				<p class="note">{S.view.textOnly}</p>

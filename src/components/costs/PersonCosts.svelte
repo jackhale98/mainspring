@@ -100,10 +100,14 @@
 		{/if}
 		{#if cost}
 			<dl>
-				<dt>{S.details.cost}</dt>
-				<dd>{money(cost.total)}</dd>
-				<dt>{S.details.actual}</dt>
-				<dd>{money(cost.toDate)}</dd>
+				<div>
+					<dt>{S.details.atCompletion}</dt>
+					<dd>{money(cost.total)}</dd>
+				</div>
+				<div>
+					<dt>{S.details.actual}</dt>
+					<dd>{money(cost.toDate)}</dd>
+				</div>
 			</dl>
 		{/if}
 	</div>
@@ -120,20 +124,23 @@
 		justify-self: stretch;
 	}
 	dl {
-		display: grid;
-		grid-template-columns: auto auto;
-		gap: 2px var(--space-4);
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2) var(--space-6);
 		margin: 0;
 		font-size: var(--text-sm);
 	}
+	dl div {
+		display: grid;
+	}
 	dt {
 		color: var(--color-text-muted);
+		font-size: var(--text-xs);
 	}
 	dd {
 		margin: 0;
 		font-variant-numeric: tabular-nums;
 		font-weight: 600;
-		text-align: end;
 	}
 	.link {
 		min-block-size: 24px;

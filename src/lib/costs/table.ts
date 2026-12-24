@@ -151,7 +151,7 @@ export function accountRows(
 	}));
 }
 
-/** The totals above the table. */
+/** The totals above the table; revenue and the balance only for a plan with revenue, as the tasks' table. */
 export function tilesOf(
 	totals: Money5,
 	budget: Budget['total'] | null,
@@ -162,16 +162,16 @@ export function tilesOf(
 		{ name: V.actual, value: money(totals.actual) },
 		{ name: V.remaining, value: money(totals.remaining) },
 		{ name: V.atCompletion, value: money(totals.total) },
-		{ name: V.revenue, value: money(totals.revenue) },
-		{
-			name: V.balance,
-			value: money(totals.balance),
-			over: totals.revenue !== 0 && totals.balance < -SAME,
-		},
 		...(budget
 			? [
 					{ name: V.budget, value: money(budget.budget) },
 					{ name: V.variance, value: money.signed(budget.variance), over: budget.variance > SAME },
+				]
+			: []),
+		...(totals.revenue !== 0
+			? [
+					{ name: V.revenue, value: money(totals.revenue) },
+					{ name: V.balance, value: money(totals.balance), over: totals.balance < -SAME },
 				]
 			: []),
 	];

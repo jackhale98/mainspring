@@ -4,7 +4,8 @@
 	person or month, for the scenario on screen. With a baseline that has costs, the budget and the variance
 	beside it. Every amount is the engine's (lib/costs/view.ts); a press on a task or a person opens its
 	details. A desktop and a tablet have it from the bar; a phone from the plan's menu and from Settings, with
-	Back to where it was. Narrow (a phone, Split), a row keeps one amount and says the rest under its name.
+	one row of head: Back to where it was and the choices. Narrow (a phone, Split), "Budget from" stands with
+	the totals, and a row keeps one amount and says the rest under its name.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -166,7 +167,7 @@
 
 {#snippet budgetChoice()}
 	{#if priced.length > 0}
-		<span class="from">
+		<span class="from" class:alone={narrow}>
 			<label for="{uid}-budget">{S.view.budgetFrom}</label>
 			<Select
 				id="{uid}-budget"
@@ -187,24 +188,23 @@
 <section class="costs" aria-labelledby="{uid}-title" data-testid="costs-view">
 	<div class="bar">
 		{#if phone}
-			<div class="head">
-				<button
-					type="button"
-					class="back"
-					data-testid="costs-back"
-					onclick={() => (app.phoneTab = costsView.from)}
-				>
-					<Icon name="chevronLeft" size={18} /><span class="sr-only">{S.view.back}</span>
-				</button>
-				<h2 id="{uid}-title">{S.title}</h2>
-				{@render budgetChoice()}
-			</div>
+			<button
+				type="button"
+				class="back"
+				data-testid="costs-back"
+				onclick={() => (app.phoneTab = costsView.from)}
+			>
+				<Icon name="chevronLeft" size={18} /><span class="sr-only">{S.view.back}</span>
+			</button>
+			<h2 id="{uid}-title" class="sr-only">{S.title}</h2>
 			{@render choices()}
 		{:else}
 			<h2 id="{uid}-title">{S.title}</h2>
 			{@render choices()}
-			<span class="space"></span>
-			{@render budgetChoice()}
+			{#if !narrow}
+				<span class="space"></span>
+				{@render budgetChoice()}
+			{/if}
 		{/if}
 	</div>
 
@@ -225,7 +225,13 @@
 				{#if scenarioName !== null}
 					<p class="note">{S.view.scenario(scenarioName)}</p>
 				{/if}
-				<CostsSummary {app} {tiles} {without} onopen={openTask} />
+				<CostsSummary
+					{app}
+					{tiles}
+					{without}
+					onopen={openTask}
+					from={narrow ? budgetChoice : undefined}
+				/>
 			{/if}
 		</div>
 		{#if totals}
@@ -271,12 +277,6 @@
 		border-block-end: 1px solid var(--color-gantt-border);
 		background: var(--color-gantt-surface);
 	}
-	.head {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		min-inline-size: 0;
-	}
 	h2 {
 		margin: 0;
 		font-family: var(--font-display);
@@ -293,6 +293,12 @@
 		min-inline-size: 0;
 		margin-inline-start: auto;
 	}
+	/* With the totals: a small line of its own. */
+	.from.alone {
+		display: flex;
+		margin: 0;
+		padding: 0 var(--space-4) var(--space-3);
+	}
 	.from label {
 		color: var(--color-text-muted);
 		font-size: var(--text-xs);
@@ -304,14 +310,13 @@
 		text-overflow: ellipsis;
 	}
 	:global([data-layout='phone']) .bar {
-		flex-direction: column;
-		align-items: stretch;
-		gap: var(--space-2);
-		padding: var(--space-2) var(--space-3);
+		gap: var(--space-1);
+		padding: var(--space-2);
 	}
 	.back {
 		display: inline-grid;
 		place-items: center;
+		flex: none;
 		inline-size: var(--size-tap);
 		block-size: var(--size-tap);
 		margin-inline-start: calc(-1 * var(--space-2));

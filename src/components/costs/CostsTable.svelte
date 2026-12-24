@@ -144,11 +144,11 @@
 								{#if row.tag}<span class="tag">{row.tag}</span>{/if}
 							</span>
 							{#if row.sub}
-								<!-- Breaks between amounts, never inside one. -->
-								{@const parts = row.sub.split(' · ')}
+								<!-- Breaks between amounts, never inside one; a dot that would start a line is cut off. -->
 								<span class="sub">
-									{#each parts as part, k (k)}<span>{part}{k < parts.length - 1 ? ' ·' : ''}</span
-										>{/each}
+									<span class="parts">
+										{#each row.sub.split(' · ') as part, k (k)}<span>{part}</span>{/each}
+									</span>
 								</span>
 							{/if}
 						</span>
@@ -276,12 +276,23 @@
 		font-weight: 600;
 	}
 	.sub {
-		display: flex;
-		flex-wrap: wrap;
-		column-gap: 0.25em;
+		display: block;
+		overflow: hidden;
 		color: var(--color-text-muted);
 		font-size: var(--text-xs);
 		line-height: 1.25;
+	}
+	/* Each amount has its dot before it, in a gutter; the first one of a line stands outside. */
+	.parts {
+		display: flex;
+		flex-wrap: wrap;
+		margin-inline-start: -1em;
+	}
+	.parts > span::before {
+		content: '·';
+		display: inline-block;
+		inline-size: 1em;
+		text-align: center;
 	}
 	.tag {
 		flex: none;
