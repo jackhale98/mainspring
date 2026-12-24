@@ -81,6 +81,13 @@ describe('costs in a merge', () => {
 	it('so is a payment beside a fixed cost, which the revenue account would make another payment', () => {
 		conflicts(ON, pay('5'), cost('a.m', '6'));
 		conflicts(go(ON, cost('a.y', '5')), account('a.y', 'other'), cost('a.y', '6'));
+		const both = go(ON, account('b', 'other'));
+		const m = merge(ON, both, go(both, cost('b', '6')));
+		expect(m.conflicts).toEqual([]);
+		expect(m.files.get(E)).toBe(go(both, cost('b', '6')));
+		// By hand: the purge alone would leave the amount without an account.
+		const purged = ON.replace('length 1d', 'purge chargeset\n    length 1d');
+		expect(merge(ON, purged, go(ON, cost('a.y', '5'))).conflicts).toHaveLength(1);
 	});
 	it('the same amount is kept once, and different tasks merge', () => {
 		const same = go(ON, cost('a.y', '5'));
