@@ -28,6 +28,7 @@
 	import Sheet from '../Sheet.svelte';
 	import Popover from '../ui/Popover.svelte';
 	import PlanChooserList from './PlanChooserList.svelte';
+	import { openCosts } from '../../lib/state/costs-actions';
 
 	interface Props {
 		app: AppState;
@@ -36,8 +37,10 @@
 		/** The popover's id: the chip's `popovertarget`. */
 		id: string;
 		panel: { open: boolean; ready: boolean };
+		/** A phone: the chooser is also the plan's menu, with its Costs (ADR-0030). */
+		phone?: boolean;
 	}
-	let { app, sheet, id, panel }: Props = $props();
+	let { app, sheet, id, panel, phone = false }: Props = $props();
 
 	const caps = capabilities();
 	let detent = $state<Detent | undefined>('full');
@@ -65,6 +68,15 @@
 		if (key === app.planKey && !app.past) return;
 		void (key.startsWith('ws:') ? app.openStored(key.slice(3)) : app.openSample(key));
 	}
+	/** A phone has no tab for Costs: the plan's menu leads there while costs are on. */
+	const costs = $derived(
+		phone && app.run?.lastGood?.result.costs
+			? () => {
+					panel.open = false;
+					openCosts(app);
+				}
+			: undefined,
+	);
 	function onnew(): void {
 		panel.open = false;
 		app.newPlanOpen = true;
@@ -127,7 +139,7 @@
 		ondetent={(d) => (detent = d)}
 		onclose={() => (panel.open = false)}
 	>
-		<PlanChooserList {app} {caps} {share} {onplan} {onnew} {onfile} />
+		<PlanChooserList {app} {caps} {share} {onplan} {onnew} {onfile} oncosts={costs} />
 	</Sheet>
 {:else}
 	<Popover

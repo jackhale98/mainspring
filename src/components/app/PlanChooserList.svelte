@@ -32,8 +32,10 @@
 		onplan: (key: string) => void;
 		onnew: () => void;
 		onfile: (action: FileAction) => void;
+		/** Opens the Costs view; given only where this list is the way there (a phone with costs on). */
+		oncosts?: (() => void) | undefined;
 	}
-	let { app, caps, share = false, onplan, onnew, onfile }: Props = $props();
+	let { app, caps, share = false, onplan, onnew, onfile, oncosts }: Props = $props();
 	/** Open folder, Save to… and Export need a lazy part loaded, so that their tap reaches the picker. */
 	const needsFiles = (a: FileAction): boolean =>
 		a === 'open-folder' || a === 'save-to' || a === 'export';
@@ -104,6 +106,12 @@
 <!-- The arrows move between the buttons: the keys belong to the list, which is not itself a control. -->
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="chooser" data-testid="plan-chooser-body" bind:this={root} {onkeydown}>
+	{#if oncosts}
+		<button type="button" class="row new" data-action="costs" onclick={oncosts}>
+			<Icon name="costs" size={16} /><span class="name">{C.costs}</span>
+		</button>
+	{/if}
+
 	<button type="button" class="row new" data-action="new-plan" onclick={onnew}>
 		<Icon name="plus" size={16} /><span class="name">{C.newPlan}</span>
 	</button>

@@ -60,7 +60,7 @@
 <LazyMount
 	when={asked}
 	load={() => import('./PlanChooser.svelte')}
-	props={{ app, sheet, id: popoverId, panel }}
+	props={{ app, sheet, id: popoverId, panel, phone: title }}
 />
 
 <style>
