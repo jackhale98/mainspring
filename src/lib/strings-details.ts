@@ -10,6 +10,7 @@ export const detailStrings = {
 		waitsFor: 'Dependencies',
 		followedBy: 'Successors',
 		issue: 'Issue',
+		status: 'Status',
 	},
 	percent: (n: string) => `${n} %`,
 	notSet: 'Not set',

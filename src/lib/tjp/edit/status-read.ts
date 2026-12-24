@@ -212,8 +212,11 @@ export function statusNotes(
 	return out.sort((a, b) => (when(a) === when(b) ? 0 : when(a) - when(b)));
 }
 
-/** The levels the plan's own `alertlevels` names, or TaskJuggler's; null when a macro may write them. */
-export function alertLevels(ws: WorkspaceSnapshot, index: SymbolIndex): readonly string[] | null {
+/**
+ * The plan's own `alertlevels` statement as written: null without one, `$` when a macro may write the
+ * levels.
+ */
+function ownLevels(ws: WorkspaceSnapshot, index: SymbolIndex): string | null {
 	for (const [path, file] of ws.files) {
 		const all = fileText(file);
 		if (!/\balertlevels\b/.test(all)) continue;
@@ -221,9 +224,28 @@ export function alertLevels(ws: WorkspaceSnapshot, index: SymbolIndex): readonly
 			.textOnly(path)
 			.find((t) => t.reason === 'opaque' && /^alertlevels\b/.test(all.slice(t.at.from, t.at.to)));
 		const text = at ? all.slice(at.at.from, at.at.to) : '$';
-		return text.includes('$') ? null : [...text.matchAll(/(\w+)\s+["']/g)].map((m) => m[1] ?? '');
+		return text.includes('$') ? '$' : text;
 	}
-	return ['green', 'yellow', 'red'];
+	return null;
+}
+
+/** The levels the plan's own `alertlevels` names, or TaskJuggler's; null when a macro may write them. */
+export function alertLevels(ws: WorkspaceSnapshot, index: SymbolIndex): readonly string[] | null {
+	const text = ownLevels(ws, index);
+	if (text === '$') return null;
+	if (text === null) return ['green', 'yellow', 'red'];
+	return [...text.matchAll(/(\w+)\s+["']/g)].map((m) => m[1] ?? '');
+}
+
+/** The names the plan's own `alertlevels` gives, by id; null without such a statement in plain text. */
+export function alertNames(
+	ws: WorkspaceSnapshot,
+	index: SymbolIndex,
+): ReadonlyMap<string, string> | null {
+	const text = ownLevels(ws, index);
+	if (text === null || text === '$') return null;
+	const named = [...text.matchAll(/(\w+)\s+(["'])(.*?)\2/g)];
+	return new Map(named.map((m) => [m[1] ?? '', m[3] ?? '']));
 }
 
 /** What `noteDate` needs of the engine's `ProjectInfo`: a result's `project` fits as it is. */

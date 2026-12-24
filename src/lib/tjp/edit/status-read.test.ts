@@ -2,7 +2,7 @@
 // The status notes of a task read from the text, and the date for a new one (status-read.ts).
 import { describe, expect, it } from 'vitest';
 import { createTimeZoneHost } from '../../../engine/timezone';
-import { alertLevels, noteDate, statusNotes, type NoteFrame } from './status-read';
+import { alertLevels, alertNames, noteDate, statusNotes, type NoteFrame } from './status-read';
 import { setup } from './testing';
 
 const HEAD =
@@ -103,6 +103,20 @@ it("alertLevels gives the plan's own, TaskJuggler's, or null when a macro may wr
 	const own = 'alertlevels ok "Fine" "#0F0", bad "Bad" "#F00"';
 	expect(levels(HEAD.replace('"UTC"', `"UTC"\n  ${own}`))).toEqual(['ok', 'bad']);
 	expect(levels(`macro l [ ${own} ]\n${HEAD.replace('"UTC"', '"UTC"\n  ${l}')}`)).toBeNull();
+});
+
+it("alertNames gives the names of the plan's own levels, else null", () => {
+	const names = (text: string) => {
+		const s = setup(text);
+		const map = alertNames(s.snap, s.index);
+		return map && [...map];
+	};
+	expect(names(HEAD)).toBeNull();
+	const own = 'alertlevels ok "All fine" "#0F0", bad "Bad" "#F00"';
+	expect(names(HEAD.replace('"UTC"', `"UTC"\n  ${own}`))).toEqual([
+		['ok', 'All fine'],
+		['bad', 'Bad'],
+	]);
 });
 
 describe('noteDate', () => {

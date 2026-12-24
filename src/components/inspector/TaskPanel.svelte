@@ -48,9 +48,26 @@
 		health: Snippet;
 		/** The task's id, and the ways to its text. */
 		text: Snippet;
+		/** The plan says something about its status. */
+		noted: boolean;
+		statusRow: Snippet<['main' | 'section']>;
 	}
-	let { d, model, waitsFor, followedBy, facts, extras, issue, problems, health, text }: Props =
-		$props();
+	let {
+		d,
+		model,
+		waitsFor,
+		followedBy,
+		facts,
+		extras,
+		issue,
+		problems,
+		health,
+		text,
+		noted,
+		statusRow,
+	}: Props = $props();
+	// Where "Status" stands is settled when the task is opened: the first note does not move it.
+	const statusFirst = untrack(() => noted);
 	const Depth = $derived(depth());
 	const { app } = getInspector();
 	const uid = $props.id();
@@ -140,6 +157,7 @@
 			<PeopleSection {d} />
 		</section>
 		<OptionsSection {d} only="complete" />
+		{#if statusFirst}{@render statusRow('main')}{/if}
 		<section class="line" aria-labelledby="{uid}-deps">
 			<h3 id="{uid}-deps">{S.section.waitsFor}</h3>
 			<div data-row>
@@ -160,6 +178,7 @@
 		<ScheduleBlock {d} {model} />
 	</DetailSection>
 	{#if d.declaration === null}
+		{#if !statusFirst}{@render statusRow('section')}{/if}
 		<DetailSection name="successors" label={S.section.followedBy} value={successors}>
 			<div data-row>
 				<DependencyList task={d.id} {waitsFor} {followedBy} only="successor" />

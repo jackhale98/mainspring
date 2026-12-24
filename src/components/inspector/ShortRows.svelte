@@ -19,10 +19,12 @@
 		/** The settings that keep their row while this selection lasts, also when they are cleared. */
 		added: SvelteSet<K>;
 		editor: Snippet<[K]>;
+		/** What a row shows before its value's words. */
+		lead?: Snippet<[string]> | undefined;
 		/** A row with several fields in it: their names show beside them. */
 		multi?: (key: K) => boolean;
 	}
-	let { rows, open, added, editor, multi }: Props = $props();
+	let { rows, open, added, editor, lead, multi }: Props = $props();
 
 	// What was set when the details opened keeps its row when it is cleared.
 	$effect.pre(() => {
@@ -50,6 +52,7 @@
 			name={r.key}
 			label={r.label}
 			value={r.value}
+			{lead}
 			muted={r.unset}
 			fields={multi?.(r.key) ?? false}
 			open={open.has(r.key)}

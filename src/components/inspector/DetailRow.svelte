@@ -15,6 +15,8 @@
 	interface Props {
 		label: string;
 		value: string;
+		/** Before the value's words, given the row's name. */
+		lead?: Snippet<[string]> | undefined;
 		/** The value is only the default: nothing is written. */
 		muted?: boolean;
 		/** The row's name in the plan's terms, for the tests. */
@@ -28,6 +30,7 @@
 	let {
 		label,
 		value,
+		lead,
 		muted = false,
 		name,
 		open,
@@ -48,7 +51,7 @@
 	<summary>
 		<svelte:element this={setting ? 'h4' : 'h3'} class="name">{label}</svelte:element>
 		<span class="value" class:muted={muted || setting} title={setting ? value : undefined}
-			>{value}</span
+			>{@render lead?.(name)}{value}</span
 		>
 		<span class="chevron"><Icon name="chevronDown" size={16} /></span>
 	</summary>

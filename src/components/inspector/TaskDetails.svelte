@@ -119,11 +119,26 @@
 			...(issue === undefined ? {} : { issue }),
 		}),
 	);
+	// Status notes (ADR-0029): one of the first rows once the plan says something, else offered.
+	const status = () => import('../status/StatusPart.svelte');
+	const noted = $derived(
+		d.sym.attrs.some((a) => a.keyword === 'journalentry') ||
+			Object.hasOwn(app.run?.lastGood?.result.journal?.alerts ?? {}, d.id),
+	);
 	const readExtras = keptExtras(app);
 	const extras = $derived(readExtras('task', d.id, { issue: issue !== undefined }));
 	const allRows = $derived({
 		main: rows.main,
-		other: [...rows.other, ...(extras ? (depth()?.extraRows(extras) ?? []) : [])],
+		other: [
+			{
+				key: 'status' as const,
+				label: D.label.status,
+				value: noted ? '' : D.notSet,
+				unset: !noted,
+			},
+			...rows.other,
+			...(extras ? (depth()?.extraRows(extras) ?? []) : []),
+		],
 	});
 	/** The rows that are open. A task with nobody's effort to book opens its size: it has a notice. */
 	const open = new SvelteSet<RowKey>(untrack(() => (d.openEnded ? ['size' as const] : [])));
@@ -172,8 +187,16 @@
 	<LazyMount when load={() => import('../health/TaskHealth.svelte')} props={{ app, task: d.id }} />
 {/snippet}
 
+{#snippet statusValue(key: string)}
+	{#if key === 'status' && noted}
+		<LazyMount when load={status} props={{ kind: 'summary', app, task: d.id }} />
+	{/if}
+{/snippet}
+
 {#snippet editor(key: RowKey)}
-	{#if key === 'size'}
+	{#if key === 'status'}
+		<LazyMount when load={status} props={{ kind: 'body', app, task: d.id, onshow: showInText }} />
+	{:else if key === 'size'}
 		<SizeSection {d} focusNow={sizeWanted} />
 	{:else if key === 'people'}
 		<PeopleSection {d} />
@@ -236,7 +259,14 @@
 						{@render health()}
 					</DetailRow>
 				{/if}
-				<ShortRows rows={allRows} {open} {added} {editor} multi={(k) => k === 'limits'} />
+				<ShortRows
+					rows={allRows}
+					{open}
+					{added}
+					{editor}
+					lead={statusValue}
+					multi={(k) => k === 'limits'}
+				/>
 			</div>
 		{:else}
 			<section aria-labelledby="{uid}-schedule">
@@ -274,10 +304,19 @@
 			{problems}
 			{health}
 			{text}
+			{noted}
+			{statusRow}
 		/>
 	{/if}
 </div>
 
+{#snippet statusRow(place: 'main' | 'section')}
+	<LazyMount
+		when
+		load={status}
+		props={{ kind: 'row', app, task: d.id, place, onshow: showInText }}
+	/>
+{/snippet}
 {#snippet id()}
 	<p class="id"><span class="k">{S.field.id}</span> <code>{d.id}</code></p>
 {/snippet}

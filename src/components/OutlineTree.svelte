@@ -58,6 +58,8 @@
 		actions?: Snippet<[node: OutlineNode, stop: boolean, labelId: string]> | undefined;
 		/** The app's selected key, followed while the tree is shown (the Plan tab); undefined: the tree's own. */
 		selected?: string | null | undefined;
+		/** The status mark of a task, when it has one (ADR-0029). */
+		mark?: Snippet<[id: string]> | undefined;
 		/** How many findings plan health has about a task (T35): a small mark on its row. */
 		problems?: ((id: string) => number) | undefined;
 		/** Dragging the selected row by its grip (the Plan tab, plan-drag.svelte.ts), and what it draws. */
@@ -81,6 +83,7 @@
 		facts,
 		actions,
 		selected,
+		mark,
 		problems,
 		drag,
 	}: Props = $props();
@@ -297,7 +300,7 @@
 					aria-expanded={row.expandable ? row.expanded : undefined}
 					aria-selected={selectedKey === n.key}
 					aria-labelledby={reveal
-						? `${uid}-t${n.textOnly ? ` ${uid}-x` : ''}${errorCount > 0 ? ` ${uid}-e` : ''}${actions ? ` ${uid}-d` : ''}${found > 0 && errorCount === 0 ? ` ${uid}-h` : ''}`
+						? `${uid}-t${mark ? ` ${uid}-s` : ''}${n.textOnly ? ` ${uid}-x` : ''}${errorCount > 0 ? ` ${uid}-e` : ''}${actions ? ` ${uid}-d` : ''}${found > 0 && errorCount === 0 ? ` ${uid}-h` : ''}`
 						: undefined}
 					tabindex={tabKey === n.key ? 0 : -1}
 					style:--indent="calc(var(--space-2) + {n.level - 1} * var(--space-4))"
@@ -340,6 +343,10 @@
 								. {strings.outline.reason[n.textOnly]}</span
 							>
 						</span>
+					{/if}
+					{#if mark && n.id !== null}
+						<!-- Empty, and then not drawn, for a task without one. -->
+						<span class="noted" id={reveal ? `${uid}-s` : undefined}>{@render mark(n.id)}</span>
 					{/if}
 					{#if found > 0 && errorCount === 0}
 						<span
@@ -471,9 +478,13 @@
 		justify-content: center;
 		block-size: 3.75rem;
 	}
-	.mark {
+	.mark,
+	.noted {
 		flex: none;
 		display: grid;
+	}
+	.noted:empty {
+		display: none;
 	}
 	.actions {
 		flex: none;

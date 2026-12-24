@@ -14,6 +14,7 @@
 	import type { OutlineNode, OutlineView } from '../lib/state/outline';
 	import { rowFacts } from '../lib/state/outline-facts';
 	import { strings } from '../lib/strings';
+	import LazyMount from './app/LazyMount.svelte';
 	import AddTaskMenu from './gantt/AddTaskMenu.svelte';
 	import RowDropMarks from './gantt/RowDropMarks.svelte';
 	import EmptyState from './app/EmptyState.svelte';
@@ -71,7 +72,19 @@
 		if (adding === 'subtask' && beside === null) adding = null;
 	});
 	const facts = $derived(rowFacts(app.run?.lastGood?.result ?? null, app.index));
+	/** The status notes of the schedule, for the marks of the tasks above the lowest level. */
+	const journal = $derived(app.run?.lastGood?.result.journal);
 </script>
+
+{#snippet statusMark(id: string)}
+	{#if journal?.alerts[id]}
+		<LazyMount
+			when
+			load={() => import('./status/StatusPart.svelte')}
+			props={{ kind: 'mark', journal, task: id }}
+		/>
+	{/if}
+{/snippet}
 
 {#snippet taskActions(node: OutlineNode, stop: boolean, labelId: string)}
 	{#if adding}
@@ -138,6 +151,7 @@
 			actions={app.readOnly ? undefined : taskActions}
 			drag={app.readOnly || filtered ? undefined : drag}
 			{view}
+			mark={statusMark}
 			problems={(id) => app.health.byTask.get(id)?.length ?? 0}
 		/>
 		{#if beside === null}{@render form(null)}{/if}

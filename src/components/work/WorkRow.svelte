@@ -27,6 +27,8 @@
 	let { w, item, readOnly, ondetails, ...handle }: Props = $props();
 	const uid = $props.id();
 	const card = $derived(handle.card);
+	const status = () => import('../status/StatusPart.svelte');
+	const journal = $derived(w.result?.journal);
 
 	const people = $derived(item.people.map((id) => w.personOf(id)));
 	/** The day the row is about: when it starts, or when it is due. */
@@ -91,6 +93,9 @@
 	{#snippet lead()}{#if item.milestone}<span class="diamond" aria-hidden="true"
 			></span>{/if}{/snippet}
 	{#snippet meta()}
+		{#if journal?.alerts[item.task]}
+			<LazyMount when load={status} props={{ kind: 'mark', journal, task: item.task }} />
+		{/if}
 		{#if item.recorded !== null && expected !== null && item.column !== 'done'}
 			<span class="apart">{progressStrings.beside(item.recorded, expected)}</span>
 		{:else if item.column === 'doing' && item.recorded !== null}
@@ -148,6 +153,11 @@
 				</p>
 			{/if}
 		{/if}
+		<LazyMount
+			when
+			load={status}
+			props={{ kind: 'row', app: w.app, task: item.task, place: 'card' }}
+		/>
 		<div class="links">
 			{#if !readOnly && !item.milestone}
 				<button
