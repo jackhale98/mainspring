@@ -84,8 +84,10 @@ import zlib from 'node:zlib';
  * Raised from 1,022,000 to 1,045,000 (2026-12-24; phase-5.md decision 10): with the screens of the freeze it
  * measured 1,040,180 (the sheet and its flow, the way out, Record work on a frozen day, each a lazy chunk); a
  * first load has 196 more, the notice's condition and names of chunks.
+ * Raised from 1,045,000 to 1,050,000 (2026-12-24; phase-5.md decision 10): with the costs of a merge it measured
+ * 1,046,718 (the accounts and amounts of the whole merged plan, 5,283, in the merge chunk); a first load has 65 less.
  */
-export const TOTAL_CAP = 1_045_000;
+export const TOTAL_CAP = 1_050_000;
 /**
  * Raised from 360,000 and 470,000 by the user (2026-12-23): scenarios measured 363,219 and 476,463. The edits per
  * scenario and the scenario on screen are part of every edit and every view, so they are in the first load.
@@ -344,8 +346,9 @@ export const CHUNK_CAPS = [
 	{ name: 'sync-browser', pattern: /^browser-only\./, cap: 600, lazy: true },
 	// The three-way merge (T6, phase-4.md 6.4): fetched by the sync controller when a pull meets local
 	// text, or a conflict is shown (16,338 bytes on 2026-11-30; 18,256 on 2026-12-01 after the review
-	// round 5 fixes: move detection, resources at two levels, declarations kept ahead).
-	{ name: 'merge', pattern: /^merge\./, cap: 19_500, lazy: true },
+	// round 5 fixes: move detection, resources at two levels, declarations kept ahead). 23,000 on 2026-12-24
+	// with the costs of the merged plan (T49, tjp/merge/charges.ts), so the cap moved from 19,500.
+	{ name: 'merge', pattern: /^merge\./, cap: 24_000, lazy: true },
 	// The service worker's registration (T11, phase-4.md 9.1, 9.4): registering, its status, the
 	// update flow's effects and the persistence request. A first load fetches it in an idle task after
 	// the first result, so the measured first loads count it, as they count health-checks. 1,196
