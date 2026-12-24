@@ -12,6 +12,7 @@ import { printTaskRef, refFor } from '../../tjp/values/ids';
 import type { Result } from '../../tjp/values/result';
 import { sameHours } from './calendar';
 import { DAY, dayOf } from './fields';
+import { hasRate, money, type CostsOf } from './costs';
 import type { Item, Link, Person } from './model';
 import type { Off } from './leaves';
 import type { Shift, TimeOff } from './timeoff';
@@ -116,6 +117,8 @@ export interface Texts {
 	/** The rate and working time a person has beside those of the plan. */
 	readonly week: readonly Hours[];
 	readonly off: TimeOff['of'];
+	/** What a task says about costs; null when the file has none, and the plan is one without. */
+	readonly costs: CostsOf | null;
 	/** Whether `complete 0` has to be said, as the plan's date is after the task's start. */
 	readonly begun: (i: Item) => boolean;
 }
@@ -132,9 +135,7 @@ export function personText(p: Person, t: Texts): string[] {
 	return block(`resource ${p.id} ${quoted(p.name)}`, [
 		...(from.email === '' ? [] : [`email ${quoted(clean(from.email))}`]),
 		...(p.efficiency === 1 ? [] : [`efficiency ${plainDecimal(p.efficiency)}`]),
-		...(from.rate === null || from.rate <= 0 || from.rate > 1e9
-			? []
-			: [`rate ${plainDecimal(Number(((from.rate * t.perDay) / 60).toFixed(2)))}`]),
+		...(hasRate(p) ? [`rate ${money(((from.rate ?? 0) * t.perDay) / 60)}`] : []),
 		...(shift || sameWeek(p.calendar.week, t.week) ? [] : weekLines(p.calendar.week)),
 		...(shift ? [`shifts ${shift.id}`] : []),
 		...(p.limit === null ? [] : [`limits { dailymax ${hoursText(p.limit)} }`]),
@@ -160,7 +161,7 @@ const long = (minutes: number, day: number): string =>
 
 function taskBody(item: Item, t: Texts): string[] {
 	const { task, size } = item;
-	const out: string[] = [];
+	const out: string[] = [...(t.costs?.(item) ?? [])];
 	const note = noteText(task?.notes ?? '');
 	if (note !== null) out.push(`note ${note}`);
 	if (task && size.kind !== 'group') {

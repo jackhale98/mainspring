@@ -45,7 +45,7 @@ const NOTES: Record<string, unknown> = {
 		'assignment-delay': ['Overtime: Ana Alves'],
 		'link-external': ['Waits for another file'],
 		contact: ['Pour concrete'],
-		cost: ['Pour concrete'],
+		'cost-spread': ['Pour concrete'],
 		hyperlink: ['Pour concrete'],
 		'task-calendar': ['Pour concrete'],
 		'custom-field': ['Region'],

@@ -4,6 +4,13 @@ project people "People" 2026-03-02 +1y {
   workinghours sat, sun off
 }
 
+account cost "Cost" {
+  account labor "Labor"
+  account other "Other"
+}
+account revenue "Revenue"
+balance cost revenue
+
 resource ana_alves "Ana Alves" {
   email "ana@example.org"
   rate 400
@@ -18,19 +25,23 @@ resource cy_night "Cy Night" {
 resource nobody_yet "Nobody yet"
 
 task letters "Letters" {
+  chargeset labor
   effort 2d
   allocate ana_alves
 }
 task books "Books" {
+  chargeset labor
   effort 2d
   allocate bo_berg
 }
 task night_watch "Night watch" {
+  chargeset labor
   start 2026-03-02-08:00
   effort 2d
   allocate cy_night
 }
 task after_leave "After leave" {
+  chargeset labor
   effort 2d
   depends !letters
   allocate ana_alves

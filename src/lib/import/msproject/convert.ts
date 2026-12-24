@@ -8,6 +8,7 @@ import { baselinesPath } from '../../baselines/path';
 import { planId } from '../../tjp/new-plan';
 import type { WorkspacePath } from '../../workspace/paths';
 import { baselinesText } from './baselines';
+import { accountsText, costsOf } from './costs';
 import { calendarsOf, usualCalendar, type WorkCalendar } from './calendar';
 import { datesOf } from './dates';
 import { DAY, dayOf } from './fields';
@@ -218,6 +219,7 @@ export function convertProject(file: MspProject, zone: string | null): Imported 
 		perDay,
 		week: usual.week,
 		off: off.of,
+		costs: costsOf(p, items, people.all, notes),
 		begun: (i) => now !== null && !isGroup(i) && (i.task?.start ?? now) < now,
 	};
 	const parts = [
@@ -233,6 +235,7 @@ export function convertProject(file: MspProject, zone: string | null): Imported 
 			perDay,
 			week: usual.week,
 		}),
+		texts.costs ? accountsText : [],
 		holidayText(off.holidays),
 		off.shifts.flatMap((s) => shiftText(s, usual.week)),
 		people.all.flatMap((x) => personText(x, texts)),

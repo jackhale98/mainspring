@@ -42,7 +42,7 @@ const KEPT = new Set(
 	AvailableTo AvailableUnits BaseCalendarUID Baseline CalendarUID ConstraintDate ConstraintType Contact
 	CostPerUse CreationDate CrossProject CurrencyCode CurrencySymbol DayType DayWorking DaysOfWeek Deadline
 	Delay Duration DurationFormat EmailAddress Exception Exceptions ExtendedAttribute ExternalTask FieldID
-	FieldName Finish FinishDate FixedCost FromDate FromTime Group HyperlinkAddress HyperlinkSubAddress ID
+	FieldName Finish FinishDate FixedCost FixedCostAccrual FromDate FromTime Group HyperlinkAddress HyperlinkSubAddress ID
 	IsCostResource IsNull IsSubproject LagFormat LastSaved LevelingDelay LinkLag Manual ManualDuration
 	ManualFinish ManualStart MaxUnits Milestone MinutesPerDay Month MonthDay MonthItem MonthPosition Name
 	Notes Number OutlineCode OutlineLevel OutlineNumber OvertimeWork PercentComplete Period PredecessorLink
@@ -88,6 +88,8 @@ function readTask(f: Fields): MspTask {
 	const level = f.int('OutlineLevel') ?? (outline === '0' ? 0 : outline.split('.').length);
 	const uid = f.int('UID');
 	const actual = [f.date('ActualStart'), f.date('ActualFinish')] as const;
+	const fixedCost = (f.number('FixedCost') ?? 0) / 100;
+	const when = ({ 1: 'start', 2: 'end' } as const)[f.int('FixedCostAccrual') ?? 3] ?? 'spread';
 	return {
 		uid,
 		id: f.int('ID'),
@@ -117,6 +119,7 @@ function readTask(f: Fields): MspTask {
 				? null
 				: { start: actual[0], finish: actual[1], work: f.minutes('ActualWork') },
 		notes: f.text('Notes'),
+		fixedCost: fixedCost > 0 ? { amount: fixedCost, when } : null,
 		calendarUid: calendar !== null && calendar >= 0 ? calendar : null,
 		links: f.all('PredecessorLink').map(readLink),
 		baselines: f.all('Baseline').map((n) => {
@@ -125,7 +128,7 @@ function readTask(f: Fields): MspTask {
 		}),
 		extras: extras([
 			['contact', f.text('Contact').trim() !== ''],
-			['cost', (f.number('FixedCost') ?? 0) !== 0],
+			['cost', fixedCost < 0],
 			['hyperlink', (f.text('HyperlinkAddress') + f.text('HyperlinkSubAddress')).trim() !== ''],
 			['leveling-delay', (f.number('LevelingDelay') ?? 0) !== 0],
 		]),

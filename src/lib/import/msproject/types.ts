@@ -61,6 +61,13 @@ export interface MspActual {
 	readonly work: number | null;
 }
 
+/** A cost of a task beside its people's work. */
+export interface MspCost {
+	readonly amount: number;
+	/** `FixedCostAccrual` 1, 2 and 3, as `PjAccrueAt` has them; spread over the task without one. */
+	readonly when: 'start' | 'end' | 'spread';
+}
+
 export interface MspTask {
 	readonly uid: number | null;
 	readonly id: number | null;
@@ -92,6 +99,8 @@ export interface MspTask {
 	/** What was done, for a task that has begun. */
 	readonly actual: MspActual | null;
 	readonly notes: string;
+	/** `FixedCost`, which the file has in hundredths, in the plan's currency; null for none. */
+	readonly fixedCost: MspCost | null;
 	/** A calendar of its own (`CalendarUID`), or null. */
 	readonly calendarUid: number | null;
 	readonly links: readonly MspLink[];
@@ -233,6 +242,7 @@ export type NoteKind =
 	| 'assignment-delay'
 	| 'assignment-notes'
 	| 'person-never-works'
+	| 'cost-spread'
 	// Calendars
 	| 'no-working-time'
 	| 'extra-working-time'

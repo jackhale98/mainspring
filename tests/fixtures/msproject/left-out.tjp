@@ -4,20 +4,32 @@ project left_out "Left-out" 2026-03-02 +1y {
   workinghours sat, sun off
 }
 
+account cost "Cost" {
+  account labor "Labor"
+  account other "Other"
+}
+account revenue "Revenue"
+balance cost revenue
+
 resource ana_alves "Ana Alves"
 
 task pour_concrete "Pour concrete" {
+  chargeset labor
+  charge 1200 onend
   effort 1d
   allocate ana_alves
 }
 task interrupted "Interrupted" {
+  chargeset labor
   effort 2d
   allocate ana_alves
 }
 task waits_for_another_file "Waits for another file" {
+  chargeset labor
   length 1d
 }
 task overtime "Overtime" {
+  chargeset labor
   effort 10h
   depends !interrupted
   allocate ana_alves

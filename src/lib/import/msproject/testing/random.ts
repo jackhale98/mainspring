@@ -75,6 +75,9 @@ const task = (count: number) =>
 		deadline: often<string | null>(null, when),
 		priority: often(500, fc.integer({ min: 0, max: 1000 })),
 		percent: often(0, fc.integer({ min: 0, max: 100 })),
+		/** In hundredths, and when. */
+		fixed: often(0, fc.constantFrom(120000, 1, 9999, -500)),
+		accrual: often(3, fc.constantFrom(1, 2)),
 		active: often(1, fc.constant(0), 9),
 		links: fc.array(link(count), { maxLength: 3 }),
 		people: fc.array(
@@ -128,6 +131,7 @@ const person = fc.record({
 	max: often(1, fc.constantFrom(0.5, 0.2, 3, 1.5)),
 	type: often(1, fc.constantFrom(0, 2), 9),
 	calendar: often<number>(1, fc.constantFrom(2, 3, 99)),
+	rate: often<number | null>(null, fc.constantFrom(50, 0, 0.004, 87.5)),
 });
 
 /**
@@ -278,6 +282,8 @@ const plainProject: fc.Arbitrary<string> = fc
 						['ConstraintDate', t.constraint > 1 ? t.date : null],
 						['Deadline', t.deadline],
 						['PercentComplete', t.percent],
+						['FixedCost', t.fixed],
+						['FixedCostAccrual', t.accrual],
 						...t.links.map((l) => ['PredecessorLink', l] as const),
 					],
 				]),
@@ -292,6 +298,7 @@ const plainProject: fc.Arbitrary<string> = fc
 						['Name', `Person ${n + 1}`],
 						['Type', r.type],
 						['MaxUnits', r.max],
+						['StandardRate', r.rate],
 						['CalendarUID', r.calendar],
 					],
 				]),

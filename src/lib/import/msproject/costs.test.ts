@@ -1,0 +1,164 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Rates and fixed costs of the file (T52), in the plan and as the wasm engine adds them up. The engine part
+// needs the built engine (npm run build:engine); it is skipped without it unless TJP_EDIT_ENGINE=1.
+import { describe, expect, it, vi } from 'vitest';
+import { NO_ENGINE, refused, schedule } from './testing/engine';
+import { importText, notesOf, planOf } from './testing/fixtures';
+import { projectXml, type Xml } from './testing/random';
+
+vi.setConfig({ testTimeout: 120_000 });
+
+type Row = readonly [name: string, level: number, hours: number, more?: readonly Xml[number][]];
+
+/** Tasks one after the other; Ana does those with hours, unless `alone` names them. */
+function file(rows: readonly Row[], rate: number | null, alone: readonly string[] = []): string {
+	return projectXml([
+		['StartDate', '2026-03-02T08:00:00'],
+		['CurrencyCode', 'USD'],
+		[
+			'Tasks',
+			rows.map(([name, level, hours, more = []], n) => [
+				'Task',
+				[
+					['UID', name === 'All' ? 0 : n + 1],
+					['Name', name],
+					['OutlineLevel', level],
+					['Duration', `PT${hours}H0M0S`],
+					['Milestone', hours === 0 ? 1 : 0],
+					...more,
+				],
+			]),
+		],
+		[
+			'Resources',
+			[
+				[
+					'Resource',
+					[
+						['UID', 1],
+						['Name', 'Ana'],
+						['StandardRate', rate],
+					],
+				],
+			],
+		],
+		[
+			'Assignments',
+			rows.flatMap(([name, , hours], n) =>
+				hours === 0 || alone.includes(name)
+					? []
+					: [
+							[
+								'Assignment',
+								[
+									['TaskUID', n + 1],
+									['ResourceUID', 1],
+									['Units', 1],
+									['Work', `PT${hours}H0M0S`],
+								],
+							] as const,
+						],
+			),
+		],
+	]);
+}
+const fixed = (hundredths: number, accrual?: number): readonly Xml[number][] => [
+	['FixedCost', hundredths],
+	...(accrual === undefined ? [] : [['FixedCostAccrual', accrual] as const]),
+];
+
+const HOUSE = file(
+	[
+		['House', 1, 0, fixed(50000, 1)],
+		['Walls', 2, 16, fixed(120050, 2)],
+		['Crane', 2, 8, fixed(90000)],
+		['Permit', 2, 0, fixed(20000)],
+		['Garden', 1, 8],
+	],
+	50,
+	['Crane'],
+);
+
+describe('costs of a file', () => {
+	it('opens with costs on, rates per day and each fixed cost on its account', () => {
+		const i = importText(HOUSE);
+		expect(planOf(i)).toContain(`}
+
+account cost "Cost" {
+  account labor "Labor"
+  account other "Other"
+}
+account revenue "Revenue"
+balance cost revenue
+
+resource ana "Ana" {
+  rate 400
+}
+
+task house "House" {
+  chargeset labor
+  charge 500 onstart
+  task walls "Walls" {
+    charge 1200.5 onend
+    effort 2d
+    allocate ana
+  }
+  task crane "Crane" {
+    purge chargeset
+    chargeset other
+    charge 900 onend
+    length 1d
+  }
+  task permit "Permit" {
+    purge chargeset
+    chargeset other
+    charge 200 onend
+    milestone
+  }
+}
+task garden "Garden" {
+  chargeset labor
+  effort 1d
+  allocate ana
+}
+`);
+		// TaskJuggler cannot spread one; on a milestone there is nothing to spread.
+		expect(notesOf(i)).toEqual({ 'cost-spread': ['Crane'] });
+	});
+
+	it('is a plan without costs when the file has none', () => {
+		for (const text of [file([['Walls', 1, 8]], null), file([['Walls', 1, 8, fixed(0)]], 0)]) {
+			expect(planOf(importText(text))).not.toMatch(/account|charge|balance|rate/);
+			expect(notesOf(importText(text))).toEqual({});
+		}
+	});
+
+	it('says which fixed costs are left out: below zero, or on the project as a whole', () => {
+		const i = importText(
+			file(
+				[
+					['All', 0, 0, fixed(100000)],
+					['Walls', 1, 8, fixed(-5000)],
+				],
+				null,
+			),
+		);
+		expect(planOf(i)).not.toMatch(/account|charge|balance/);
+		expect(notesOf(i)).toEqual({ cost: ['Walls', 'All'] });
+	});
+
+	it.skipIf(NO_ENGINE)('costs what Project’s own formula gives', async () => {
+		const r = await schedule(importText(HOUSE));
+		expect(refused(r)).toEqual([]);
+		const costs = r.costs?.scenarios['plan'];
+		expect(r.costs?.currency).toBe('USD');
+		const of = (id: string): number | undefined => costs?.tasks[id]?.cost.total;
+		// 16 h at 50 and 1,200.50; a day of the crane; 8 h at 50.
+		expect(of('house.walls')).toBeCloseTo(2000.5, 6);
+		expect(of('house.crane')).toBeCloseTo(900, 6);
+		expect(of('house')).toBeCloseTo(500 + 2000.5 + 900 + 200, 6);
+		expect(of('garden')).toBeCloseTo(400, 6);
+		expect(costs?.accounts['other']?.total).toBeCloseTo(1100, 6);
+		expect(costs?.withoutAccount).toEqual([]);
+	});
+});

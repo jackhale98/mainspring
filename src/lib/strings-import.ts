@@ -61,7 +61,7 @@ const left = {
 		'Only the first start is kept, not later changes or an end.',
 	],
 	rates: ['Further rates', 'Only the standard rate is taken over.'],
-	cost: ['Fixed costs', 'Not in the plan.'],
+	cost: ['Fixed costs', 'Below zero, or on the project as a whole: not in the plan.'],
 	'assignment-notes': ['Notes on assignments', 'Not in the plan.'],
 	'person-notes': ['Notes on people', 'Not in the plan.'],
 	'person-group': ['Groups of people', 'Not in the plan.'],
@@ -72,6 +72,7 @@ const left = {
 } satisfies Partial<Record<NoteKind, readonly [string, string]>>;
 
 const changed = {
+	'cost-spread': ['Fixed costs spread over a task', 'Here at the end of the task.'],
 	'scheduled-from-finish': ['Scheduled from the finish date', 'Here from the start date.'],
 	'late-as-possible': ['As late as possible', 'Here as soon as possible.'],
 	'fixed-start': ['Must start on', 'Here “Start no earlier than”, because the task has a link.'],
