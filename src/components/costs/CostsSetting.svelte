@@ -5,6 +5,7 @@
 	to count where the plan has accounts and the text does not say. On: the rate, the currency, the way to the
 	Costs view and "Turn off costs". Every press is one edit and one Undo. Where the text locks it, it says so
 	and leads there. A chunk of its own, fetched with the settings.
+	Over 400 lines: the form that turns costs on and the one that has them share their fields and styles.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -177,7 +178,9 @@
 		{#if !costing}
 			<p class="note" role="status">{S.view.waiting}</p>
 		{:else if !costing.on}
+			<!-- What is said about a field goes as soon as it is typed in again. -->
 			<form
+				oninput={() => (problem = null)}
 				onsubmit={(e) => {
 					e.preventDefault();
 					void turnOn();

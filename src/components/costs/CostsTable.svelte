@@ -10,7 +10,7 @@
 	import { windowOf } from '../../lib/costs/view';
 	import { costsViewStrings as S } from '../../lib/strings-costs-view';
 	import Icon from '../Icon.svelte';
-	import type { CostsRow } from './table';
+	import type { CostsRow } from '../../lib/costs/table';
 
 	interface Props {
 		label: string;
@@ -143,7 +143,14 @@
 								{/if}
 								{#if row.tag}<span class="tag">{row.tag}</span>{/if}
 							</span>
-							{#if row.sub}<span class="sub">{row.sub}</span>{/if}
+							{#if row.sub}
+								<!-- Breaks between amounts, never inside one. -->
+								{@const parts = row.sub.split(' · ')}
+								<span class="sub">
+									{#each parts as part, k (k)}<span>{part}{k < parts.length - 1 ? ' ·' : ''}</span
+										>{/each}
+								</span>
+							{/if}
 						</span>
 					</span>
 				</th>
@@ -241,6 +248,16 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
+	/* The whole name cell presses the row, not only the words of the name. */
+	.open::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+	}
+	.twisty {
+		position: relative;
+		z-index: 1;
+	}
 	.open {
 		min-block-size: 24px;
 		padding: 0;
@@ -259,11 +276,12 @@
 		font-weight: 600;
 	}
 	.sub {
-		overflow: hidden;
+		display: flex;
+		flex-wrap: wrap;
+		column-gap: 0.25em;
 		color: var(--color-text-muted);
 		font-size: var(--text-xs);
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		line-height: 1.25;
 	}
 	.tag {
 		flex: none;
@@ -294,6 +312,25 @@
 		outline: 2px solid var(--color-focus);
 		outline-offset: -2px;
 	}
+	/* Narrow: the amounts' heads wrap and the gutters shrink, so that the second line has room. */
+	@container (max-width: 639px) {
+		thead th.num {
+			white-space: normal;
+		}
+		.name {
+			padding-inline-start: var(--space-2);
+		}
+		.num {
+			padding-inline-start: var(--space-1);
+		}
+		td:last-child,
+		thead th:last-child {
+			padding-inline-end: var(--space-3);
+		}
+		.cell {
+			padding-inline-start: calc(var(--level) * var(--space-3));
+		}
+	}
 	@media (pointer: coarse) {
 		.twisty {
 			inline-size: 2rem;
@@ -301,12 +338,6 @@
 		}
 		.open {
 			flex: 1 1 0;
-			min-block-size: var(--size-tap);
-		}
-		/* With a second line the two together are the target's height. */
-		.words:has(.sub) .open {
-			min-block-size: 1.75rem;
-			align-self: end;
 		}
 		button.twisty {
 			min-inline-size: 2rem;

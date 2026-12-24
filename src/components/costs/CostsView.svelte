@@ -11,6 +11,15 @@
 	import { budgetOf } from '../../lib/costs/budget';
 	import { isLarge, moneyFormat } from '../../lib/costs/money';
 	import {
+		accountRows,
+		columnsOf,
+		personRows,
+		taskRows,
+		tilesOf,
+		type CostsRow,
+		type TableShape,
+	} from '../../lib/costs/table';
+	import {
 		accountLines,
 		collapseKey,
 		monthNames,
@@ -20,16 +29,13 @@
 	} from '../../lib/costs/view';
 	import { shownScenario } from '../../lib/schedule/finish';
 	import type { AppState } from '../../lib/state/app.svelte';
-	import { costEdit } from '../../lib/state/costs-actions';
 	import { COSTS_BY, costsView, type CostsBy } from '../../lib/state/costs-view.svelte';
 	import { costsViewStrings as S } from '../../lib/strings-costs-view';
-	import { giveAccounts } from '../../lib/tjp/edit/costs-read';
 	import Icon from '../Icon.svelte';
 	import SegmentTabs from '../people/SegmentTabs.svelte';
 	import Select from '../ui/Select.svelte';
+	import CostsSummary from './CostsSummary.svelte';
 	import CostsTable from './CostsTable.svelte';
-	import { textRead } from './read.svelte';
-	import type { CostsRow } from './table';
 
 	interface Props {
 		app: AppState;
@@ -105,128 +111,22 @@
 	/** Whole units where the plan's amounts are large. */
 	const large = $derived(!!totals && isLarge([totals.total, totals.revenue, totals.actual]));
 	const money = $derived(moneyFormat(costs?.currency ?? '', large));
-	const withRevenue = $derived(!!totals && totals.revenue !== 0);
-
-	const columns = $derived.by((): readonly string[] => {
-		const V = S.view;
-		if (by === 'months') return [...months, V.total];
-		if (narrow) return [V.atCompletion];
-		const base = [V.actual, V.remaining, V.atCompletion];
-		if (by !== 'tasks') return base;
-		return [
-			...base,
-			...(withRevenue ? [V.revenue, V.balance] : []),
-			...(budget ? [V.budget, V.variance] : []),
-		];
+	const shape = $derived<TableShape>({
+		narrow,
+		revenue: !!totals && totals.revenue !== 0,
+		budget: !!budget,
 	});
-
-	const pair = (name: string, amount: string): string => `${name} ${amount}`;
+	const columns = $derived(columnsOf(by, shape, months));
 	const rows = $derived.by((): readonly CostsRow[] => {
-		const V = S.view;
-		if (by === 'tasks') {
-			return tasks.map((t): CostsRow => {
-				const variance = t.variance === null ? '' : money.signed(t.variance);
-				const kept = t.budget === null ? '' : money(t.budget);
-				const over = (t.variance ?? 0) > 0.005;
-				const amounts = narrow
-					? [money(t.total)]
-					: [
-							money(t.actual),
-							money(t.remaining),
-							money(t.total),
-							...(withRevenue ? [money(t.revenue), money(t.balance)] : []),
-							...(budget ? [kept, variance] : []),
-						];
-				const sub = budget
-					? t.budget === null
-						? pair(V.actual, money(t.actual))
-						: `${pair(V.budget, kept)} · ${pair(V.variance, variance)}`
-					: `${pair(V.actual, money(t.actual))} · ${
-							t.revenue !== 0
-								? pair(V.revenue, money(t.revenue))
-								: pair(V.remaining, money(t.remaining))
-						}`;
-				return {
-					id: t.id,
-					name: t.name,
-					level: t.level,
-					expandable: t.expandable,
-					expanded: t.expanded,
-					fixed: t.since === 'removed',
-					...(t.since ? { tag: t.since === 'added' ? V.added : V.removed } : {}),
-					...(narrow ? { sub } : {}),
-					...(!narrow && budget && over ? { over: amounts.length - 1 } : {}),
-					cells: amounts,
-				};
-			});
-		}
-		const three = (x: { actual: number; remaining: number; total: number }) =>
-			narrow ? [money(x.total)] : [money(x.actual), money(x.remaining), money(x.total)];
-		const both = (x: { actual: number; remaining: number }) =>
-			narrow
-				? { sub: `${pair(V.actual, money(x.actual))} · ${pair(V.remaining, money(x.remaining))}` }
-				: {};
-		if (by === 'people') {
-			return people.map((p) => ({ id: p.id, name: p.name, cells: three(p), ...both(p) }));
-		}
-		return accounts.map((a) => ({
-			id: a.id,
-			name: a.name,
-			level: a.level,
-			expandable: a.expandable,
-			expanded: a.expanded,
-			...(by === 'months'
-				? { cells: [...a.byMonth.map((n) => money(n)), money(a.total)] }
-				: { cells: three(a), ...both(a) }),
-		}));
+		if (by === 'tasks') return taskRows(tasks, money, shape);
+		if (by === 'people') return personRows(people, money, narrow);
+		return accountRows(accounts, money, by, narrow);
 	});
-
-	const tiles = $derived.by(() => {
-		if (!totals) return [];
-		const V = S.view;
-		const t: { name: string; value: string; over?: boolean }[] = [
-			{ name: V.actual, value: money(totals.actual) },
-			{ name: V.remaining, value: money(totals.remaining) },
-			{ name: V.atCompletion, value: money(totals.total) },
-			{ name: V.revenue, value: money(totals.revenue) },
-			{
-				name: V.balance,
-				value: money(totals.balance),
-				over: totals.balance < -0.005 && withRevenue,
-			},
-		];
-		if (budget) {
-			t.push(
-				{ name: V.budget, value: money(budget.total.budget) },
-				{
-					name: V.variance,
-					value: money.signed(budget.total.variance),
-					over: budget.total.variance > 0.005,
-				},
-			);
-		}
-		return t;
-	});
+	const tiles = $derived(totals ? tilesOf(totals, budget?.total ?? null, money) : []);
 
 	const without = $derived(
 		(scenario !== null ? costs?.scenarios[scenario]?.withoutAccount : null) ?? [],
 	);
-	const giving = textRead(
-		() => app,
-		() => `${app.planKey} ${without.join(' ')}`,
-		(ws, index) => (without.length > 0 ? { intent: giveAccounts(ws, index, without) } : null),
-	);
-	const names = $derived(new Map(result?.tasks.map((t) => [t.id, t.name])));
-	let listed = $state(false);
-	let busy = $state(false);
-	async function give(): Promise<void> {
-		const intent = giving.value?.intent;
-		if (!intent || busy) return;
-		busy = true;
-		await costEdit(app, intent, S.edit.given(without.length));
-		busy = false;
-	}
-
 	function openTask(id: string): void {
 		app.selection.selectTask(id, 'visual');
 		ondetails();
@@ -325,55 +225,7 @@
 				{#if scenarioName !== null}
 					<p class="note">{S.view.scenario(scenarioName)}</p>
 				{/if}
-				<dl class="totals" aria-label={S.view.totals} data-testid="costs-totals">
-					{#each tiles as tile (tile.name)}
-						<div>
-							<dt>{tile.name}</dt>
-							<dd class:over={tile.over}>{tile.value}</dd>
-						</div>
-					{/each}
-				</dl>
-				{#if without.length > 0}
-					<div class="without" data-testid="costs-without">
-						<div class="said">
-							<p>
-								<strong>{S.view.without(without.length)}.</strong>
-								{S.view.withoutNote}
-							</p>
-							{#if giving.value && !giving.value.intent}
-								<p class="note">{S.view.textOnly}</p>
-							{/if}
-						</div>
-						<div class="acts">
-							<button
-								type="button"
-								class="plain"
-								aria-expanded={listed}
-								onclick={() => (listed = !listed)}>{S.view.showTasks}</button
-							>
-							{#if giving.value?.intent}
-								<button
-									type="button"
-									class="act"
-									data-testid="costs-give"
-									disabled={app.readOnly || busy}
-									onclick={give}>{S.view.give(without.length)}</button
-								>
-							{/if}
-						</div>
-						{#if listed}
-							<ul>
-								{#each without.slice(0, 50) as id (id)}
-									<li>
-										<button type="button" class="plain" onclick={() => openTask(id)}
-											>{names.get(id) ?? id}</button
-										>
-									</li>
-								{/each}
-							</ul>
-						{/if}
-					</div>
-				{/if}
+				<CostsSummary {app} {tiles} {without} onopen={openTask} />
 			{/if}
 		</div>
 		{#if totals}
@@ -494,117 +346,8 @@
 	.empty {
 		padding-block: var(--space-4);
 	}
-	.totals {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-3) var(--space-8);
-		margin: 0;
-		padding: var(--space-4);
-	}
-	.totals div {
-		display: grid;
-		gap: 2px;
-	}
-	dt {
-		color: var(--color-text-muted);
-		font-size: var(--text-xs);
-	}
-	dd {
-		margin: 0;
-		font-size: var(--text-lg);
-		font-variant-numeric: tabular-nums;
-		font-weight: 600;
-		white-space: nowrap;
-	}
-	dd.over {
-		color: var(--color-ruby-ink);
-	}
-	@container (max-width: 639px) {
-		.totals {
-			display: grid;
-			grid-template-columns: repeat(3, minmax(0, 1fr));
-			gap: var(--space-3) var(--space-2);
-			padding: var(--space-3) var(--space-4);
-		}
-		dd {
-			font-size: var(--text-md);
-		}
-	}
-	.without {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: var(--space-2) var(--space-4);
-		margin: 0 var(--space-4) var(--space-3);
-		padding: var(--space-3);
-		border: 1px solid var(--color-border-strong);
-		border-radius: var(--radius-md);
-		background: var(--color-surface-sunken);
-		font-size: var(--text-sm);
-	}
-	.said {
-		flex: 1 1 16rem;
-	}
-	.said p {
-		margin: 0;
-	}
-	.said .note {
-		padding: 0;
-	}
-	.acts {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		margin-inline-start: auto;
-	}
-	ul {
-		flex: 1 1 100%;
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		max-block-size: 12rem;
-		margin: 0;
-		padding: 0;
-		overflow: auto;
-		list-style: none;
-	}
-	.plain,
-	.act {
-		min-block-size: var(--size-control);
-		padding: 0 var(--space-3);
-		border: 1px solid transparent;
-		border-radius: var(--radius-md);
-		font: inherit;
-		text-align: center;
-		cursor: pointer;
-	}
-	.plain {
-		background: none;
-		color: var(--color-accent);
-		text-decoration: underline;
-	}
-	ul .plain {
-		padding-inline: var(--space-1);
-		text-align: start;
-	}
-	.act {
-		background: var(--color-accent);
-		color: var(--color-accent-text);
-		font-weight: 600;
-	}
-	.act:disabled {
-		opacity: 0.5;
-		cursor: default;
-	}
 	button:focus-visible {
 		outline: 2px solid var(--color-focus);
 		outline-offset: 2px;
-	}
-	@media (pointer: coarse) {
-		.plain,
-		.act {
-			min-block-size: var(--size-tap);
-		}
 	}
 </style>
