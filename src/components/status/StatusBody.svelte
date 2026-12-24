@@ -60,8 +60,10 @@
 	const when = (n: WrittenNote): string => noteWhen(n.epoch, n.date, zone, Date.now() / 1000);
 
 	const actions = new InspectorActions({ edits: () => app.edits, view: () => null });
+	/** False when the edit was refused, so that the form keeps its words; nothing to change is done as well. */
 	async function write(intent: EditIntent, text: string): Promise<boolean> {
-		return (await actions.edit({ intent, label: { text, approx: false } })).status === 'applied';
+		const { status } = await actions.edit({ intent, label: { text, approx: false } });
+		return status === 'applied' || status === 'noop';
 	}
 
 	async function add(text: string, level: string | null): Promise<boolean> {
@@ -131,10 +133,10 @@
 			},
 			S.changed(taskName()),
 		);
-		// Nothing to change is done as well.
+		if (!done) return false;
 		editing = null;
 		void focus(moreOf(key));
-		return done;
+		return true;
 	}
 	async function remove(note: WrittenNote): Promise<void> {
 		const version = s.text?.version ?? 0;

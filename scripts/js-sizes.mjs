@@ -78,7 +78,7 @@ import zlib from 'node:zlib';
  * 1,001,620 (its flows, timers and Undo beside colleagues in a chunk of their own, 6,141); a first load has 108 more,
  * names of chunks.
  * Raised from 1,005,000 to 1,015,000 (2026-12-24; phase-5.md decision 10): with the screens of status notes it measured
- * 1,010,650 (the form and the list, the row in the details and the cards, the marks); 130 of it is in every first load.
+ * 1,010,961 (the form and the list, the row in the details and the cards, the marks); 130 of it is in every first load.
  */
 export const TOTAL_CAP = 1_015_000;
 /**

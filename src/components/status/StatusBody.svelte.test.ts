@@ -15,15 +15,18 @@ const note = (date: string, headline: string, more = '') =>
 const plan = (body: string, head = '') =>
 	`project x "X" 2026-01-05 +2y {\n  timezone "UTC"\n}\n${head}resource bob "Bob"\ntask a "A" {\n  effort 1d\n${body}}\n`;
 
+// jsdom has none.
+Element.prototype.scrollIntoView = () => {};
+
 const mounted: Array<ReturnType<typeof mount>> = [];
 afterEach(() => {
 	for (const m of mounted.splice(0)) void unmount(m);
 	document.body.innerHTML = '';
 });
 
-function show(text: string, o: { readOnly?: boolean; scheduled?: boolean } = {}) {
+function show(text: string, o: { readOnly?: boolean; scheduled?: boolean; answer?: string } = {}) {
 	const s = setup(text);
-	const dispatch = vi.fn(async (intent: unknown) => ({ status: 'applied' as const, intent }));
+	const dispatch = vi.fn(async (intent: unknown) => ({ status: o.answer ?? 'applied', intent }));
 	const showInText = vi.fn();
 	const project = {
 		start: '2026-01-05T00:00:00Z',
@@ -95,6 +98,30 @@ describe('StatusBody', () => {
 		expect(v.dispatch.mock.calls[0]?.[0]).toMatchObject({
 			note: { headline: S.level.yellow, alert: 'yellow', details: null },
 		});
+	});
+
+	it.each([
+		['refused', true],
+		['noop', false],
+		['applied', false],
+	])('after a change that is %s the words stay: %s', async (answer, stays) => {
+		const v = show(plan(note('2026-02-01', 'Stuck')), { answer });
+		v.target.querySelector<HTMLButtonElement>('[data-more]')?.click();
+		flushSync();
+		[...document.querySelectorAll<HTMLElement>('[role="menuitem"]')]
+			.find((b) => b.textContent?.trim() === S.change)
+			?.click();
+		flushSync();
+		const field = v.target.querySelector<HTMLTextAreaElement>('li textarea')!;
+		field.value = 'Moving again';
+		field.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		v.button(S.save)?.click();
+		await vi.waitFor(() => expect(v.dispatch).toHaveBeenCalled());
+		await new Promise((r) => setTimeout(r));
+		flushSync();
+		const left = v.target.querySelector<HTMLTextAreaElement>('li textarea');
+		expect(left?.value).toBe(stays ? 'Moving again' : undefined);
 	});
 
 	it('offers the levels a plan names itself', () => {

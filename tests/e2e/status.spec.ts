@@ -247,6 +247,8 @@ test.describe('status notes', () => {
 		const card = work.locator('[data-card="discover.survey"]');
 		await press(info, card.locator('.head'));
 		await press(info, card.locator('[data-status] > summary'));
+		const progress = card.getByLabel(W.progress, { exact: true }).last();
+		expect(await progress.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
 		const body = card.getByTestId('status');
 		await add(info, body, RED, 'Nobody answers the survey');
 		await expect(mark(card.locator('.head'))).toHaveAttribute('data-level', 'red', {

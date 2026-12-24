@@ -225,6 +225,11 @@
 		justify-content: space-between;
 		gap: var(--space-4);
 	}
+	/* A column can be narrow: room for "100" between the two buttons. */
+	.progress :global(.input) {
+		padding-inline: var(--space-1);
+		text-align: center;
+	}
 	.progress label {
 		font-size: var(--text-sm);
 		font-weight: 600;
