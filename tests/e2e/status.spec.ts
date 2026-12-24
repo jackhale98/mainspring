@@ -188,6 +188,8 @@ test.describe('status notes', () => {
 			{ timeout: READY_TIMEOUT_MS },
 		);
 		const written = await text(page);
+		// The sample's first edit makes a copy of it: a reload before that opens the sample again.
+		await expect(page).not.toHaveURL(/[?&]sample=/, { timeout: 10_000 });
 		await page.reload();
 		await show(page, info, 'gantt');
 		await expect(mark(row(page, 'discover.survey'))).toHaveAttribute('data-level', 'yellow', {
