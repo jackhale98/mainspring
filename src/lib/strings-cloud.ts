@@ -9,9 +9,4 @@ export const cloudStrings = {
 		auto: 'Automatically, a few seconds after each change',
 		manual: 'When you press Save (Ctrl or Cmd+S)',
 	},
-	/** The undo step of text from the service. */
-	undo: {
-		merged: (service: string) => `Merged changes from ${service}`,
-		took: (service: string) => `Took changes from ${service}`,
-	},
 } as const;

@@ -887,6 +887,7 @@ export class AppState implements AppStorageState {
 							id,
 							location,
 							workspace: ws,
+							history: this.#history!,
 							runner,
 							store: k.store,
 							// Bound to this plan: once it closed nothing of it is left to store (C1).

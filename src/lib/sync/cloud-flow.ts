@@ -34,8 +34,10 @@
 import { encodePlanFile } from '../storage/codec';
 import { isStorageFailure, StorageFailure, storageError } from '../storage/types';
 import type { StorageError, WorkspacePath, WriteResult } from '../storage/types';
-import { cloudStrings } from '../strings-cloud';
+import { othersChanged } from '../workspace/history-remote';
 import type { RunRecord, ScheduleCheck } from '../workspace/run-types';
+import type { WorkspaceSnapshot } from '../workspace/workspace';
+import { applyTexts, type ApplyResult } from './apply';
 import type { SyncCore } from './core';
 import { ErrorHold } from './hold';
 import type { Taken, Theirs } from './merge-flow';
@@ -110,13 +112,12 @@ export class CloudFlow {
 		return this.#c.stored ? 0 : this.#c.changes || (this.#unsure ? 1 : 0);
 	}
 
-	/** The undo step of remote text. */
-	label(merged: boolean): string {
-		const { kind } = this.#c.d.location;
-		const { service, undo } = cloudStrings;
-		return undo[merged ? 'merged' : 'took'](
-			kind === 'dropbox' ? service.dropbox : service.onedrive,
-		);
+	/** Applies the service's text past the history, whose steps then move to where their text is. */
+	apply(from: WorkspaceSnapshot, target: ReadonlyMap<WorkspacePath, string>): ApplyResult {
+		const { workspace, history } = this.#c.d;
+		const r = applyTexts(workspace, from, target, null);
+		if (r.kind === 'applied') othersChanged(history, from, workspace.snapshot());
+		return r;
 	}
 
 	/** The switch was turned: off, what waited by itself does not go any more. */

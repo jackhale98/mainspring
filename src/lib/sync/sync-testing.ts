@@ -32,6 +32,7 @@ import { NO_HINTS } from '../tjp/index';
 import { checkOf } from '../workspace/run-check';
 import type { RunnerState, RunRecord, ScheduleCheck } from '../workspace/run-types';
 import { result } from '../workspace/testing/fake-engine-client';
+import { createHistory, type WorkspaceHistory } from '../workspace/history';
 import { createWorkspace, type Workspace } from '../workspace/workspace';
 import { cloudParts } from './cloud';
 import { Controller, type Page } from './controller.svelte';
@@ -115,6 +116,7 @@ export const DIR = 'plans/demo';
 
 export interface Device {
 	readonly ws: Workspace;
+	readonly history: WorkspaceHistory;
 	readonly runner: FakeRunner;
 	readonly c: Controller;
 	readonly store: LocalStore;
@@ -216,6 +218,7 @@ async function open(
 		entry: opened.plan.entry,
 		files: Object.fromEntries(opened.files),
 	});
+	const history = createHistory(ws);
 	const saves = createAutosave({
 		workspace: ws,
 		save: (files, snap) => store.saveFiles(id, files, snap.version),
@@ -232,6 +235,7 @@ async function open(
 		location,
 		...(o.autoSaveMs !== undefined ? { folderAutoSaveMs: o.autoSaveMs } : {}),
 		workspace: ws,
+		history,
 		runner,
 		store,
 		provider,
@@ -251,6 +255,7 @@ async function open(
 	await c.started;
 	const d: Device = {
 		ws,
+		history,
 		runner,
 		c,
 		store,

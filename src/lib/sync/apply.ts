@@ -4,6 +4,7 @@
  * to 4; 18.8, ADR-0008 #1 amended): paths the workspace lacks are added with `Workspace.addFile`
  * with their text (not an undo step), and every other file the text changes goes in **one**
  * `Workspace.apply`, labelled ("Merged changes from GitHub"): one undo step, both stacks kept.
+ * Without a label it is no undo step: the caller then fits the history to it (history-remote.ts).
  *
  * - **Nothing to text it did not see.** The files are checked against the snapshot the text was
  *   computed from before anything is added: a file that changed since is `stale`, and nothing is
@@ -16,6 +17,7 @@
  *   its text now and the target, so the editor's selection and marks outside it stay put.
  * - A target equal to the workspace applies nothing (no empty step).
  */
+import { Transaction } from '@codemirror/state';
 import { changeSetOf } from '../tjp/document';
 import { historyLabel } from '../workspace/history-steps';
 import { newFileProblem } from '../workspace/paths';
@@ -54,7 +56,7 @@ export function applyTexts(
 	ws: Workspace,
 	from: WorkspaceSnapshot,
 	target: ReadonlyMap<WorkspacePath, string>,
-	label: string,
+	label: string | null,
 ): ApplyResult {
 	const now = ws.snapshot();
 	for (const [p, f] of from.files)
@@ -85,7 +87,11 @@ export function applyTexts(
 	if (Object.keys(changes).length > 0) {
 		const r = ws.apply(
 			{ id: `sync-${++serial}`, intent: { type: 'sync' }, base, changes },
-			{ origin: 'intent', annotations: [historyLabel.of(label)], userEvent: 'input.sync' },
+			{
+				origin: 'intent',
+				annotations: [label === null ? Transaction.addToHistory.of(false) : historyLabel.of(label)],
+				userEvent: 'input.sync',
+			},
 		);
 		if (r === 'stale') return { kind: 'stale' };
 	}

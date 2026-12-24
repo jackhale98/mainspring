@@ -557,13 +557,49 @@ describe('looking', () => {
 		expect(d.c.status.kind).toBe('changes');
 	});
 
-	it("takes other people's changes in as one undo step with the service's name", async () => {
+	it("takes other people's changes in, which are no undo step", async () => {
 		const { cloud, d, flow, status } = await rig();
 		cloud.put('more.tji', task('m', 9));
 		expect(await flow.check()).toMatchObject({ kind: 'synced', pulled: true });
 		expect(d.texts()['more.tji']).toBe(task('m', 9));
 		expect(status().kind).toBe('saved');
-		expect(flow.label(false)).toBe('Took changes from OneDrive');
+		expect(d.history.canUndo).toBe(false);
+	});
+
+	it("Undo takes back one's own edit only, sends that, and Redo brings it back", async () => {
+		const { cloud, d, flow, edit } = await rig();
+		edit(1, 5);
+		// Theirs: a line above mine, and another file.
+		const theirs = `# From a colleague\n${PLAN[MAIN]}`;
+		cloud.put(MAIN, theirs);
+		cloud.put('more.tji', task('m', 9));
+		await flow.saveItself();
+		const both = theirs.replace('1d', '5d');
+		expect(cloud.texts()[MAIN]).toBe(both);
+		expect(d.history.undoItems()).toHaveLength(1);
+		d.history.undo();
+		expect(d.texts()).toMatchObject({ [MAIN]: theirs, 'more.tji': task('m', 9) });
+		expect(d.history.canUndo).toBe(false);
+		d.c.core.recount();
+		await flow.saveItself();
+		expect(cloud.texts()[MAIN]).toBe(theirs);
+		d.history.redo();
+		expect(d.texts()[MAIN]).toBe(both);
+	});
+
+	it('an edit given up for theirs in a conflict cannot be undone any more, one beside it can', async () => {
+		const { cloud, d, edit } = await rig();
+		edit(3, 6, 'more.tji');
+		edit(1, 5);
+		const theirs = PLAN[MAIN].replace('1d', '7d');
+		cloud.put(MAIN, theirs);
+		await d.c.sync();
+		const { conflicts } = d.c.conflict!.merge;
+		await d.c.resolve(conflicts.map((c) => ({ conflict: c.id, take: 'theirs' })));
+		expect(d.texts()[MAIN]).toBe(theirs);
+		expect(d.history.undoItems()).toHaveLength(1);
+		d.history.undo();
+		expect(d.texts()).toMatchObject({ [MAIN]: theirs, 'more.tji': PLAN['more.tji'] });
 	});
 
 	it('shows a conflict, is quiet about it afterwards, and sends what was chosen', async () => {

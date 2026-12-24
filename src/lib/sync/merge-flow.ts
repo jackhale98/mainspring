@@ -6,6 +6,7 @@
  *
  * - **No local text** beyond the base (no changed file, nothing queued): the remote text is applied
  *   as one undo step ("Took changes from GitHub", "Reloaded from disk") and becomes the base.
+ *   In OneDrive and Dropbox nothing taken in or merged is an undo step (`CloudFlow.apply`).
  * - **Local text**: `mergeWorkspace(base, workspace, remote)` (merge.ts), one step per task slice.
  *   Clean: applied as one undo step ("Merged changes from …"), stored, then the base moves to the
  *   remote head and records the merge (`SyncBase.merge`: the chain of a queue, what is new in the
@@ -332,7 +333,7 @@ export class MergeFlow {
 			if (!local) {
 				const target = new Map(remote);
 				for (const p of keptOf(c.base, remote)) target.set(p, c.base.files.get(p) ?? '');
-				const label = c.cloud?.label(false) ?? (commits ? U.pulledGitHub : U.reloaded);
+				const label = commits ? U.pulledGitHub : U.reloaded;
 				await pendingMerge(c, theirs, new Map());
 				if (c.d.workspace.snapshot().version !== from.version) continue;
 				const r = c.apply(from, target, label);
@@ -360,7 +361,7 @@ export class MergeFlow {
 			const mine = commits ? oursCounts(c.base, theirs.revision, before) : null;
 			await pendingMerge(c, theirs, mine ?? new Map());
 			if (c.d.workspace.snapshot().version !== from.version) continue;
-			const label = c.cloud?.label(true) ?? (commits ? U.mergedGitHub : U.mergedDisk);
+			const label = commits ? U.mergedGitHub : U.mergedDisk;
 			const r = c.apply(from, m.files, label);
 			if (r.kind === 'stale') continue;
 			if (r.kind === 'clash') return stop(this.#clash(r.paths));
@@ -499,7 +500,7 @@ export class MergeFlow {
 				const mine = commits ? oursCounts(c.base, s.theirs.revision, before) : null;
 				await pendingMerge(c, s.theirs, mine ?? new Map());
 				if (c.d.workspace.snapshot().version !== from.version) continue;
-				const label = c.cloud?.label(true) ?? (commits ? U.mergedGitHub : U.mergedDisk);
+				const label = commits ? U.mergedGitHub : U.mergedDisk;
 				const a = c.apply(from, files, label);
 				if (a.kind === 'stale') continue;
 				if (a.kind === 'clash') return this.#clash(a.paths);

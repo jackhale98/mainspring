@@ -19,6 +19,7 @@ import {
 	type WorkspacePath,
 } from '../storage/types';
 import type { ZoneOffsets } from '../tjp/values';
+import type { WorkspaceHistory } from '../workspace/history';
 import type { ScheduleRunner } from '../workspace/run-types';
 import type { Workspace } from '../workspace/workspace';
 import type { CloudParts } from './cloud';
@@ -28,6 +29,7 @@ export interface AttachOptions {
 	readonly id: WorkspaceId;
 	readonly location: ProviderLocation;
 	readonly workspace: Workspace;
+	readonly history: WorkspaceHistory;
 	readonly runner: ScheduleRunner;
 	readonly store: LocalStore;
 	readonly flush: () => Promise<boolean>;
@@ -86,6 +88,7 @@ export async function attachSync(o: AttachOptions): Promise<Controller> {
 		location: loc,
 		...(cloud ? { cloud } : {}),
 		workspace: o.workspace,
+		history: o.history,
 		runner: o.runner,
 		store: o.store,
 		provider: await providerOf(o.location),

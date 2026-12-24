@@ -54,6 +54,16 @@ describe('applyTexts', () => {
 		h.dispose();
 	});
 
+	it('is no undo step without a label', () => {
+		const ws = seed();
+		const h = createHistory(ws);
+		const target = new Map([['people.tji', 'resource s "S"\n']]);
+		expect(applyTexts(ws, ws.snapshot(), target, null)).toMatchObject({ kind: 'applied' });
+		expect(ws.texts()['people.tji']).toBe('resource s "S"\n');
+		expect(h.canUndo).toBe(false);
+		h.dispose();
+	});
+
 	it('is stale when the text moved since, adding nothing', () => {
 		const ws = seed();
 		const from = ws.snapshot();

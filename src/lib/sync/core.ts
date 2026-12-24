@@ -59,6 +59,7 @@ import { CANCELLED, changedPaths, splitChain, textsOf, type Texts } from './queu
 import { PushFlow } from './push-flow';
 import { SaveFlow, type Prepared } from './save-flow';
 import type { CommitDraft, ConflictState, MergeReview, SaveOptions, SyncOutcome } from './types';
+import type { WorkspaceHistory } from '../workspace/history';
 import type { RunRecord } from '../workspace/run-types';
 import { MergeFlow } from './merge-flow';
 import type { CloudFlow, CloudParts } from './cloud';
@@ -69,6 +70,8 @@ export interface SyncDeps {
 	readonly id: string;
 	readonly location: ProviderLocation;
 	readonly workspace: Workspace;
+	/** The workspace's undo steps: what others change in a plan in OneDrive or Dropbox is none of them. */
+	readonly history: WorkspaceHistory;
 	readonly runner: Pick<ScheduleRunner, 'checked' | 'scheduleOther' | 'subscribe'> &
 		Partial<Pick<ScheduleRunner, 'ensureIndex'>>;
 	readonly store: Pick<LocalStore, 'setBase' | 'enqueue' | 'dequeue' | 'setConflict' | 'written'>;
@@ -323,13 +326,17 @@ export class SyncCore {
 		this.stored = c;
 	}
 
-	/** Applies text to the workspace (apply.ts), only while live (C1). */
+	/**
+	 * Applies text to the workspace (apply.ts), only while live (C1): one undo step called `label`, but
+	 * none in OneDrive and Dropbox, where Undo takes back only this person's own edits.
+	 */
 	apply(
 		from: WorkspaceSnapshot,
 		target: ReadonlyMap<WorkspacePath, string>,
 		label: string,
 	): ApplyResult {
 		this.live();
+		if (this.cloud) return this.cloud.apply(from, target);
 		return applyTexts(this.d.workspace, from, target, label);
 	}
 
