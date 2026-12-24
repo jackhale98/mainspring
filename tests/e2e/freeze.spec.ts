@@ -2,6 +2,7 @@
 // Freeze (ADR-0029; phase-5.md release 10) on the desktop, the Pixel 7 and the iPhone 14: a plan frozen with
 // a task behind ticked and undone byte for byte, a leave put into the past after it, an error of the frozen
 // plan with its way out, unfreezing, recording work on a frozen day, and the same by keyboard. With DETAIL_SHOTS=<folder> it writes the pictures.
+// Over 400 lines: every test freezes the same plan through the same steps.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import type { ScheduleResult } from '../../src/engine/protocol';

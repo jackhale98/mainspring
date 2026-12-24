@@ -4,6 +4,8 @@
 	in the engine with the tasks that would move, and the yes that writes it. The flow is
 	lib/state/freeze-flow.svelte.ts. A sheet at the foot of a phone, a dialog of its own size on a desktop.
 	A lazy chunk, opened by open-freeze.ts.
+
+	Over 400 lines: the sheet's three states share its styles, more than half of the file.
 -->
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
