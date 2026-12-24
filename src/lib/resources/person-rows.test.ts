@@ -4,7 +4,7 @@ import type { PersonDetails } from './person';
 import { PERSON_ROWS, personRows, type PersonRowInput } from './person-rows';
 
 const unset = { kind: 'unset' } as const;
-const own = (text: string) => ({ kind: 'own', text }) as unknown as PersonDetails['rate'];
+const own = (text: string) => ({ kind: 'own', text }) as unknown as PersonDetails['email'];
 const person = (over: Partial<PersonDetails> = {}): PersonDetails =>
 	({
 		id: 'ana',
@@ -56,17 +56,17 @@ describe('personRows', () => {
 
 	it('says what the plan writes', () => {
 		const d = person({
-			rate: own('450'),
 			email: own('ana@example.com'),
 			managers: { own: ['jo'], inherited: ['max'], textOnly: null },
 		});
 		expect(rows({ d, leaves: 2, login: 'ana-1' })).toMatchObject({
 			leaves: ['2 leaves', false],
-			contact: ['Rate, E-mail, GitHub', false],
+			contact: ['E-mail, GitHub', false],
 			managers: ['<max>, <jo>', false],
 		});
-		expect(rows({ d: person({ rate: own('450') }), login: null })['contact']).toEqual([
-			'Rate',
+		// The rate is not one of them: it stands with the costs (ADR-0030).
+		expect(rows({ d: person({ email: own('a@b.org') }), login: null })['contact']).toEqual([
+			'E-mail',
 			false,
 		]);
 	});

@@ -70,7 +70,6 @@ export const resourceStrings = {
 			id: 'Id',
 			group: 'Group',
 			efficiency: 'Efficiency',
-			rate: 'Rate',
 			email: 'E-mail',
 			managers: 'Managers',
 		},
@@ -78,7 +77,6 @@ export const resourceStrings = {
 		order: 'Order in the group',
 		none: 'None',
 		nextLeave: 'Next leave',
-		rateInvalid: 'Enter a number such as 450 or 62.5.',
 		managers: {
 			none: 'No managers',
 			add: 'Add a manager',
@@ -103,8 +101,6 @@ export const resourceStrings = {
 	},
 	label: {
 		efficiency: (name: string, to: string) => `Efficiency of ${name}: ${to}`,
-		rate: (name: string, to: string) => `Rate of ${name}: ${to}`,
-		rateCleared: (name: string) => `Rate of ${name} cleared`,
 		email: (name: string, to: string) => `E-mail of ${name}: ${to}`,
 		emailCleared: (name: string) => `E-mail of ${name} cleared`,
 		managerAdded: (name: string, who: string) => `${who} now manages ${name}`,

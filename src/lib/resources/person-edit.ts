@@ -6,8 +6,8 @@
  * the value is allowed and writes the minimal text patch; a refusal comes back as a toast with
  * "Show in text".
  *
- * - An empty rate or e-mail removes the statement (`removeResourceAttr`).
- * - `efficiency` and `rate` are TaskJuggler numbers (no sign, a decimal point). A stepper sends the
+ * - An empty e-mail removes the statement (`removeResourceAttr`). The rate is costs' (components/costs).
+ * - `efficiency` is a TaskJuggler number (no sign, a decimal point). A stepper sends the
  *   value it reaches, rounded to hundredths so that 0.05 steps never leave float noise in the text.
  * - `managers` is sent whole, with the ids the groups above give kept in it: that is the edit API's
  *   rule for a list value.
@@ -37,23 +37,6 @@ export function efficiencyEdit(d: Pick<PersonDetails, 'id' | 'name'>, n: number)
 	return {
 		intent: { type: 'setResourceAttr', resource: d.id, attr: 'efficiency', value: text },
 		label: label(R.label.efficiency(d.name, text)),
-	};
-}
-
-/** The rate, typed; empty removes it. Null when the text is not a number. */
-export function rateEdit(d: Pick<PersonDetails, 'id' | 'name'>, typed: string): Edit | null {
-	const t = typed.trim();
-	if (t === '') {
-		return {
-			intent: { type: 'removeResourceAttr', resource: d.id, attr: 'rate' },
-			label: label(R.label.rateCleared(d.name)),
-		};
-	}
-	const n = parseAmount(t);
-	if (n === null) return null;
-	return {
-		intent: { type: 'setResourceAttr', resource: d.id, attr: 'rate', value: t },
-		label: label(R.label.rate(d.name, t)),
 	};
 }
 

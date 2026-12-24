@@ -15,7 +15,6 @@ import {
 	numberText,
 	parseAmount,
 	readyToDelete,
-	rateEdit,
 	renameEdit,
 } from './person-edit';
 import { personDetails } from './person';
@@ -74,19 +73,6 @@ describe('efficiency, rate and e-mail (W8)', () => {
 		expect(after(e)).toBe(
 			TEXT.replace('resource b "Bob"\n', 'resource b "Bob" {\n    efficiency 0.5\n  }\n'),
 		);
-	});
-
-	it('inserts a rate, and removes it when emptied', () => {
-		const set = rateEdit(detail('b'), '450');
-		expect(set?.label.text).toBe('Rate of Bob: 450');
-		expect(after(set!)).toContain('resource b "Bob" {\n    rate 450\n  }');
-		expect(rateEdit(detail('a'), '')?.intent).toEqual({
-			type: 'removeResourceAttr',
-			resource: 'a',
-			attr: 'rate',
-		});
-		expect(rateEdit(detail('a'), 'lots')).toBeNull();
-		expect(rateEdit(detail('a'), '-5')).toBeNull();
 	});
 
 	it('writes the e-mail as a string, and clears it', () => {

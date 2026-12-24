@@ -31,8 +31,11 @@ export type MainRow = (typeof MAIN_ROWS)[number];
 export type OtherRow = (typeof OTHER_ROWS)[number];
 /** A setting of release 6, read in the details' depth chunk (extra-rows.ts). */
 export type ExtraRow = 'limits' | 'shifts' | 'placeholder' | `custom:${string}`;
-/** `status` is release 9's: its value and editor are the status chunk's (components/status). */
-export type RowKey = MainRow | OtherRow | ExtraRow | 'status';
+/**
+ * `status` is release 9's: its value and editor are the status chunk's (components/status). `cost` and
+ * `charge` (the fixed cost or payment) are release 11's, from the costs chunk (components/costs).
+ */
+export type RowKey = MainRow | OtherRow | ExtraRow | 'status' | 'cost' | 'charge';
 export const isCustom = (key: string): key is `custom:${string}` => key.startsWith('custom:');
 /** A row read here. */
 type TaskRow = MainRow | OtherRow;

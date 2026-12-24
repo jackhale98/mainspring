@@ -12,6 +12,7 @@
 -->
 <script lang="ts">
 	import { loadStatus } from '../status/status-load';
+	import { taskCostPart } from '../costs/load.svelte';
 	import type { GanttModel } from '../../lib/gantt/model';
 	import type { LinkFact } from '../../lib/inspector/links';
 	import type { TaskDetails } from '../../lib/inspector/task';
@@ -29,6 +30,7 @@
 	import { depth, keptExtras } from './depth.svelte';
 	import DatesSection from './DatesSection.svelte';
 	import DependencyList from './DependencyList.svelte';
+	import DetailSection from './DetailSection.svelte';
 	import DetailRow from './DetailRow.svelte';
 	import Field from './Field.svelte';
 	import FlagsField from './FlagsField.svelte';
@@ -127,9 +129,13 @@
 	);
 	const readExtras = keptExtras(app);
 	const extras = $derived(readExtras('task', d.id, { issue: issue !== undefined }));
+	// Costs (ADR-0030): their rows are a chunk's, fetched only for a plan with costs.
+	const costs = $derived(taskCostPart(!!app.run?.lastGood?.result.costs && d.declaration === null));
+	const costRows = $derived(costs?.costRows(app, d.id) ?? []);
 	const allRows = $derived({
 		main: rows.main,
 		other: [
+			...costRows,
 			{
 				key: 'status' as const,
 				label: D.label.status,
@@ -200,6 +206,8 @@
 			load={loadStatus}
 			props={{ kind: 'body', app, task: d.id, onshow: showInText }}
 		/>
+	{:else if key === 'cost' || key === 'charge'}
+		{#if costs}<costs.default {app} task={d.id} part={key} onshow={showInText} />{/if}
 	{:else if key === 'size'}
 		<SizeSection {d} focusNow={sizeWanted} />
 	{:else if key === 'people'}
@@ -269,7 +277,7 @@
 					{added}
 					{editor}
 					lead={statusValue}
-					multi={(k) => k === 'limits'}
+					multi={(k) => k === 'limits' || k === 'cost' || k === 'charge'}
 				/>
 			</div>
 		{:else}
@@ -310,10 +318,18 @@
 			{text}
 			{noted}
 			{statusRow}
+			{costSection}
 		/>
 	{/if}
 </div>
 
+{#snippet costSection()}
+	{#if costs && costRows[0]}
+		<DetailSection name="cost" label={costRows[0].label} value={costRows[0].value}>
+			<costs.default {app} task={d.id} part="all" onshow={showInText} />
+		</DetailSection>
+	{/if}
+{/snippet}
 {#snippet statusRow(place: 'main' | 'section')}
 	<LazyMount
 		when

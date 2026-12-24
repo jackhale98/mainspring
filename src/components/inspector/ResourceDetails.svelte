@@ -27,7 +27,6 @@
 		efficiencyEdit,
 		emailEdit,
 		parseAmount,
-		rateEdit,
 		renameEdit,
 	} from '../../lib/resources/person-edit';
 	import { isCustom, type RowFact } from '../../lib/inspector/rows';
@@ -42,6 +41,8 @@
 	import { inspectorStrings as S } from '../../lib/strings-inspector';
 	import { detailStrings as D, fieldStrings as T } from '../../lib/strings-details';
 	import { resourceStrings as R } from '../../lib/strings-resources';
+	import LazyMount from '../app/LazyMount.svelte';
+	import { loadPersonCosts } from '../costs/load.svelte';
 	import CommitInput from './CommitInput.svelte';
 	import { getInspector } from './context';
 	import { depth, keptExtras } from './depth.svelte';
@@ -122,13 +123,10 @@
 		return Number.isFinite(n) ? n : 1;
 	});
 
-	// --- Rate and e-mail
-	let rateProblem = $state(false);
-	const rate = async (typed: string): Promise<boolean> => {
-		const e = rateEdit(d, typed);
-		rateProblem = e === null;
-		return e === null ? false : ok(actions.edit(e));
-	};
+	// --- Costs (ADR-0030): the rate and what they cost, only while costs are on.
+	const costsOn = $derived(!!app.run?.lastGood?.result.costs);
+
+	// --- E-mail
 	const email = async (typed: string): Promise<boolean> => {
 		const e = emailEdit(d, typed);
 		return e === null ? false : ok(actions.edit(e));
@@ -228,24 +226,6 @@
 	{:else if key === 'leaves'}
 		<ResourceLeaves id={d.id} name={d.name} onadd={onaddleave} />
 	{:else if key === 'contact'}
-		<Field
-			label={F.rate}
-			state={d.rate}
-			hint={rateProblem ? R.details.rateInvalid : null}
-			onshow={showInText}
-		>
-			{#snippet children({ id, disabled, describedby })}
-				<CommitInput
-					{id}
-					value={text(d.rate)}
-					disabled={disabled || locked}
-					{describedby}
-					mono
-					inputmode="decimal"
-					oncommit={rate}
-				/>
-			{/snippet}
-		</Field>
 		<Field label={F.email} state={d.email} onshow={showInText}>
 			{#snippet children({ id, disabled, describedby })}
 				<CommitInput
@@ -392,6 +372,14 @@
 				/>
 			{/snippet}
 		</Field>
+		{#if costsOn}
+			<LazyMount
+				when
+				load={loadPersonCosts}
+				props={{ app, person: d.id, locked, onshow: showInText }}
+				id={d.id}
+			/>
+		{/if}
 	</div>
 	{#if ctx.short}
 		<ShortRows

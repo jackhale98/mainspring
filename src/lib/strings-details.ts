@@ -51,7 +51,7 @@ export const detailStrings = {
 	more: 'Note, responsible, flags',
 	moreIssue: 'Note, responsible, flags, issue',
 	idAndText: 'Id and text',
-	contact: 'Rate and contact',
+	contact: 'Contact',
 	bookedTotal: 'Booked',
 	bookedTasks: 'Tasks',
 	parts: (names: readonly string[]) => names.join(' › '),

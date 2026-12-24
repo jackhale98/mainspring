@@ -51,6 +51,8 @@
 		/** The plan says something about its status. */
 		noted: boolean;
 		statusRow: Snippet<['main' | 'section']>;
+		/** The "Cost" section, while costs are on. */
+		costSection: Snippet;
 	}
 	let {
 		d,
@@ -65,6 +67,7 @@
 		text,
 		noted,
 		statusRow,
+		costSection,
 	}: Props = $props();
 	// Where "Status" stands is settled when the task is opened: the first note does not move it.
 	const statusFirst = untrack(() => noted);
@@ -179,6 +182,7 @@
 	</DetailSection>
 	{#if d.declaration === null}
 		{#if !statusFirst}{@render statusRow('section')}{/if}
+		{@render costSection()}
 		<DetailSection name="successors" label={S.section.followedBy} value={successors}>
 			<div data-row>
 				<DependencyList task={d.id} {waitsFor} {followedBy} only="successor" />

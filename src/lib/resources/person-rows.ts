@@ -45,14 +45,12 @@ function managers({ d, nameOf }: PersonRowInput): Value {
 	return ids.length === 0 ? none(D.nobody) : said(ids.map(nameOf).join(', '));
 }
 
-/** Which of rate, e-mail and GitHub name the plan gives. */
+/** Which of e-mail and GitHub name the plan gives; the rate is beside costs (ADR-0030). */
 function contact({ d, login }: PersonRowInput): Value {
 	const has = (f: FieldState, label: string): string | null => (f.kind === 'unset' ? null : label);
-	const set = [
-		has(d.rate, R.details.field.rate),
-		has(d.email, R.details.field.email),
-		login ? D.login : null,
-	].filter((x) => x !== null);
+	const set = [has(d.email, R.details.field.email), login ? D.login : null].filter(
+		(x) => x !== null,
+	);
 	return set.length === 0 ? none(D.noLeaves) : said(set.join(', '));
 }
 
