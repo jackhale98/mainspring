@@ -146,3 +146,24 @@ describe('container_booking', () => {
 		});
 	});
 });
+
+describe('task_without_chargeset', () => {
+	const plan = (kids: string): string =>
+		`account dev "Dev"\ntask p "P" {\n  chargeset dev\n${kids}}\ntask q "Q" {\n  task r "R" { duration 1d }\n}\n`;
+	const move = (parent: string | null, task = 'p.c', index = 0): EditIntent => ({
+		type: 'moveTask',
+		task,
+		parent,
+		index,
+	});
+	it('refuses to move a charge away from the account above it', () => {
+		const kids = '  task c "C" { duration 1d charge 5 onstart }\n  task d "D" { duration 1d }\n';
+		for (const to of [null, 'q'])
+			expect(run(plan(kids), move(to))).toMatchObject({ reason: 'conflicting-attribute' });
+		// Its place in the group, a task without a charge, and an account of its own are free to move.
+		expect(run(plan(kids), move('p', 'p.c', 1))).toMatchObject({ status: 'edit' });
+		expect(run(plan(kids), move('q', 'p.d'))).toMatchObject({ status: 'edit' });
+		const own = '  task c "C" { duration 1d chargeset dev charge 5 onstart }\n';
+		expect(run(plan(`${own}  task d "D"\n`), move('q'))).toMatchObject({ status: 'edit' });
+	});
+});
