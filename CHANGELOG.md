@@ -20,6 +20,7 @@ All notable changes to Mainspring are recorded here. The format follows
 - A commit made offline waits in a queue and is sent when you are back online.
 - Save to GitHub saves a plan that is only in this browser into a folder of a repository that has no plan in it yet.
 - Pulling changes from GitHub merges them with your text, file by file and task by task.
+- Fixed: when two people had added the same task, dependency or value, the merge could lose a comment that one of them wrote above it.
 - A conflict view shows the changes side by side, and offers Keep mine, Take theirs, Edit, and
   Keep both where both can stay. It can also download both versions as a `.zip`.
 - A merge that makes the schedule show new errors or warnings waits for your review. A new error
@@ -39,6 +40,10 @@ All notable changes to Mainspring are recorded here. The format follows
 - Add to plan: an issue becomes a task with a size, a person and a place, linked to the issue. The issue then says
   "In plan" and leads to its task, and a commit that finishes the task can close the issue. A person's GitHub name can be
   kept in the plan, so that their issues go to them.
+- Status: say in a task's details, or on its card, whether it is on track, at risk or needs help, with a short note. The older notes
+  stay below the newest. A task that is at risk or needs help has a mark on the Gantt, the Plan tab, the board and My work, and so has its
+  group. Notes are TaskJuggler journal entries in the plan, and a plan that names levels of its own keeps them.
+- A reply to "Ask for updates" that you accept also becomes a status note on its task.
 - Baselines: "Set baseline" in the plan's settings keeps the schedule's dates under a name, as often as you like. A baseline
   does not change with the plan, and it is saved to Git with it.
 - Scenarios for what-if: "Add scenario" makes a copy of the schedule to try other sizes, dates and priorities in. A button in
