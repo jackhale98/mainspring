@@ -246,6 +246,19 @@ describe.skipIf(!REQUIRED && !fs.existsSync(ENGINE))('a reply', () => {
 		source(take(again, ticks(again), after));
 	});
 
+	it('counts recorded days as the hours worked in them, without the nights and the weekend', async () => {
+		// As the app records them: Thursday to Monday morning, in one line over the nights.
+		const s = withTasks(
+			`task walls "Walls" { effort 10d allocate ana booking ana 2026-03-05 - 2026-03-09 { sloppy 2 } }`,
+		);
+		expect(sizeOf(await review(walls(left(8)), [round()], s))).toBeUndefined();
+		const more = await review(walls(left(10)), [round()], s);
+		expect(sizeOf(more)?.to).toBe('12d');
+		expect(task(source(take(more, all(more), s)).result, 'build.walls').end).toBe(
+			'2026-03-20T17:00',
+		);
+	});
+
 	it('moves the end of a task sized by time, and adds to the note there is', async () => {
 		const r = await review(
 			reply([

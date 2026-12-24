@@ -37,7 +37,7 @@ import {
 	type ReviewSource,
 	type Words,
 } from './review-offer';
-import { bookedDays, effortFor, workingOf, type Span } from './review-size';
+import { bookedDays, effortFor, workedIn, workingOf, type Span } from './review-size';
 import { standing, type AskedPerson, type Round, type Standing } from './round';
 import type { Answer, Reply } from './types';
 
@@ -186,8 +186,10 @@ function sizeOffer(
 	const { left } = a;
 	const { at } = who;
 	const kept = recordsIn(s) ?? topScenario(s.index);
-	const recorded =
-		s.result.tasks.find((t) => t.id === f.id)?.scenarios[kept]?.recorded ?? f.s.recorded;
+	const inKept = s.result.tasks.find((t) => t.id === f.id)?.scenarios[kept];
+	const worked = inKept
+		? workedIn(s, f.id, kept, inKept.recorded)
+		: workedIn(s, f.id, s.scenario, f.s.recorded);
 	const make = (spans: readonly Span[] | null): Offer | null => {
 		const person = who.id;
 		const to = effortFor(
@@ -195,7 +197,7 @@ function sizeOffer(
 			f,
 			left,
 			at,
-			recorded,
+			worked,
 			spans && person !== null ? { person, spans } : null,
 		);
 		if (to === null) return null;

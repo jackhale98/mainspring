@@ -63,15 +63,34 @@ function partBefore(s: AskSource, f: TaskFacts, at: Minutes): number | null {
 type Records = TaskScenarioResult['recorded'];
 
 /**
+ * The hours worked in the task's records, which are kept in `scenario`: a record spans nights and days
+ * off as it is written (`TaskScenarioResult.recorded`), and what was booked in it is the work, also out
+ * of hours.
+ */
+export function workedIn(s: AskSource, task: string, scenario: string, recorded: Records): Records {
+	return recorded.map(({ resource, intervals }) => ({
+		resource,
+		intervals: s.result.bookings
+			.filter((b) => b.task === task && b.resource === resource && b.scenario === scenario)
+			.flatMap((b) => b.intervals)
+			.flatMap(([from, to]) =>
+				intervals
+					.map(([a, z]): [Minutes, Minutes] => [Math.max(a, from), Math.min(z, to)])
+					.filter(([a, z]) => a < z),
+			),
+	}));
+}
+
+/**
  * The effort for `left` more work at `at`, as text; null when it is the task's own, or none can be given.
- * `recorded` are the task's records in the scenario they are kept in; `days`: recorded in the same edit.
+ * `worked`: the hours of the task's records (`workedIn`); `days`: recorded in the same edit.
  */
 export function effortFor(
 	s: AskSource,
 	f: TaskFacts & { readonly s: TaskScenarioResult },
 	left: Amount,
 	at: Minutes,
-	recorded: Records,
+	worked: Records,
 	days: { readonly person: string; readonly spans: readonly Span[] } | null,
 ): string | null {
 	const p = s.result.project;
@@ -84,9 +103,8 @@ export function effortFor(
 	const day = unitMinutes('d', p, 'effort');
 	if (!old || more === null || !per || !day || start === null || end === null) return null;
 	let done = 0;
-	if (days || recorded.length > 0) {
-		for (const r of recorded) {
-			// Work out of hours counts too.
+	if (days || worked.length > 0) {
+		for (const r of worked) {
 			for (const [from, to] of r.intervals) done += (to - from) * efficiencyOf(s, r.resource);
 		}
 		if (days) done += workIn(s, days.person, days.spans);
