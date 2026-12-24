@@ -298,12 +298,6 @@ async function play(steps: readonly Step[], keeps: number): Promise<void> {
 	const typed = new Set(Object.values(PLAN).flatMap((t) => tokens(t)));
 	const taken = new Set<string>();
 	const notes: Array<[string, string]> = [];
-	/**
-	 * Comments that stood above an added task. The merge has a gap there, for every kind of plan: when
-	 * both sides added the task and one has such a comment, it takes ours and does not ask. With a
-	 * history nobody meets a task of his own as one that both added.
-	 */
-	const above = new Set<string>();
 	/** What is wrong, found inside a call, which would answer a throw with a failure. */
 	const wrong: string[] = [];
 	const differs = (what: string, more: string) => {
@@ -456,10 +450,6 @@ async function play(steps: readonly Step[], keeps: number): Promise<void> {
 	watch(1);
 
 	const undos: Array<Array<{ p: string; before: string; after: string }>> = [[], []];
-	const stands = (text: string) => {
-		for (const [run] of text.matchAll(/^(# .*\n)+(?=task z)/gm))
-			for (const x of tokens(run)) above.add(x);
-	};
 	const change = (w: Who, p: string, to: string) => {
 		const { d } = dev[w]!;
 		const from = d.texts()[p]!;
@@ -468,7 +458,6 @@ async function play(steps: readonly Step[], keeps: number): Promise<void> {
 		// As the wrapper does a moment after typing.
 		d.c.core.recount();
 		for (const x of tokens(to)) typed.add(x);
-		stands(to);
 		for (const x of tokens(from)) if (!to.includes(x)) taken.add(x);
 		return true;
 	};
@@ -797,7 +786,6 @@ async function play(steps: readonly Step[], keeps: number): Promise<void> {
 	}
 	expect(dev.map(({ d }) => d.c.status.kind)).toEqual(['saved', 'saved']);
 	const end = cloud.texts();
-	for (const y of cloud.versions) stands(read(y.bytes));
 	for (const { d } of dev) {
 		expect(d.texts()).toEqual(end);
 		await d.c.core.d.flush();
@@ -808,10 +796,8 @@ async function play(steps: readonly Step[], keeps: number): Promise<void> {
 		...typed,
 		...notes.filter(([f, l]) => !end[f]!.includes(l)).map(([, l]) => l.trim()),
 	];
-	for (const x of gone.filter((y) => !all.includes(y) && !taken.has(y))) {
-		if (keeps < Infinity && above.has(x)) count('differs: a comment above an added task');
-		else expect.fail(`"${x}" is lost`);
-	}
+	const missed = gone.filter((y) => !all.includes(y) && !taken.has(y));
+	expect(missed, 'lost').toEqual([]);
 }
 
 const TAKES_LONG = 600_000;

@@ -79,6 +79,21 @@ describe('saving', () => {
 		expect(status()).toMatchObject({ kind: 'failed', where: 'store' });
 	});
 
+	it('sends by itself what a browser that refused once keeps again', async () => {
+		const { cloud, d, flow, edit, status } = await rig();
+		edit(1, 5);
+		const { core } = d.c;
+		const refused = vi.spyOn(core, 'flushed').mockImplementation(() => {
+			core.storeFailure = storageError('quota', 'full');
+			return Promise.resolve(false);
+		});
+		expect((await flow.saveItself()).kind).toBe('failed');
+		refused.mockRestore();
+		expect(await flow.check()).toMatchObject({ kind: 'synced', pushed: 1 });
+		expect(cloud.texts()).toEqual(d.texts());
+		expect(status().kind).toBe('saved');
+	});
+
 	it('reads, merges and goes on when the files moved', async () => {
 		const { cloud, d, edit, status } = await rig();
 		edit(1, 5);
@@ -294,6 +309,44 @@ describe('what arrived, though its answer did not', () => {
 		expect(a.d.c.conflict!.merge.conflicts[0]).toMatchObject({ base: 'effort 1d' });
 	});
 
+	it.each([Infinity, 1, 0])(
+		'a deletion undone here is not taken from there: %s versions kept',
+		async (keeps) => {
+			const cloud = new FakeCloud(PLAN);
+			const [a, b] = [await cloud.device('a'), await cloud.device('b')];
+			opened.push(a.d, b.d);
+			const swap = (x: typeof a, from: string, to: string) => {
+				x.d.type(MAIN, from, to);
+				x.d.c.core.recount();
+			};
+			swap(a, task('x', 1), '');
+			a.p.fault = { kind: 'lost', at: 0 };
+			await a.d.c.core.cloud!.saveItself();
+			a.p.offline = true;
+			swap(a, task('t', 2), task('x', 1) + task('t', 2));
+			await b.d.c.sync();
+			swap(b, 'effort 2d', 'effort 8d');
+			await b.d.c.save();
+			cloud.keeps = keeps;
+			a.p.offline = false;
+			expect(await a.d.c.sync()).toMatchObject({ kind: 'synced', pushed: 1 });
+			expect(cloud.texts()[MAIN]).toBe(PLAN[MAIN].replace('2d', '8d'));
+			expect(a.d.texts()).toEqual(cloud.texts());
+		},
+	);
+
+	it('a file that is gone with its history does not stop the others', async () => {
+		const { cloud, p, d, edit } = await rig();
+		edit(3, 5, 'more.tji');
+		p.fault = { kind: 'lost', at: 0 };
+		await d.c.save();
+		cloud.files.delete('more.tji');
+		vi.spyOn(p, 'held').mockRejectedValue(new StorageFailure(storageError('not-found', 'gone')));
+		edit(1, 6);
+		await d.c.sync();
+		expect(cloud.texts()[MAIN]).toContain('effort 6d');
+	});
+
 	it.each(['offline', 'busy'] as const)(
 		'%s as the history is asked: the look fails, nothing is merged',
 		async (how) => {
@@ -496,6 +549,19 @@ describe('waiting', () => {
 		await vi.advanceTimersByTimeAsync(10 * 60_000);
 		await d.c.core.cloud!.check();
 		expect(p.calls.filter((c) => c.startsWith('put'))).toHaveLength(calls);
+		expect(status()).toEqual({ kind: 'needs-access', access: 'denied' });
+	});
+
+	it('no permission after it had waited: tried once, not at every look', async () => {
+		const { p, flow, edit, status } = await rig();
+		edit(1, 5);
+		p.offline = true;
+		await flow.saveItself();
+		p.offline = false;
+		p.denied = 'write';
+		p.calls.length = 0;
+		for (let i = 0; i < 4; i++) await flow.check();
+		expect(p.calls.filter((c) => c.startsWith('put'))).toHaveLength(1);
 		expect(status()).toEqual({ kind: 'needs-access', access: 'denied' });
 	});
 
@@ -708,6 +774,21 @@ describe('looking', () => {
 		expect((await d.c.save()).kind).toBe('synced');
 		expect(cloud.texts()).toEqual({ ...PLAN, 'more.tji': task('m', 8) });
 		expect(status().kind).toBe('saved');
+	});
+
+	it('a plan put back in part is still lost: never the main file without what it includes', async () => {
+		const { cloud, p, time, d, status } = await rig();
+		cloud.files.clear();
+		await d.c.sync();
+		time.now += MAIN_AGAIN_MS;
+		await d.c.sync();
+		p.fault = { kind: 'cut', at: 1 };
+		await d.c.save();
+		expect(Object.keys(cloud.texts())).toEqual(['more.tji']);
+		await d.c.sync();
+		expect(status()).toMatchObject({ kind: 'failed', where: 'provider' });
+		expect((await d.c.save()).kind).toBe('synced');
+		expect(cloud.texts()).toEqual(PLAN);
 	});
 
 	it('a Save that is held puts nothing back: the loss stays known, and nothing goes by itself', async () => {

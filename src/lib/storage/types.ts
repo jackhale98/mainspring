@@ -95,7 +95,7 @@
  *   callers. Two listings of the same files have the same revision, whatever their order.
  * - **`write`** lists first; a plan file that is not at `base`'s version, or is new or gone, is `moved`
  *   with nothing written. Then one conditional write per file: new files, then changed includes, the
- *   main file last. The first refusal ends it: `moved` (a version) or `failed` (anything else), with
+ *   main file last, also when it is new: it is never there without the files it includes. The first refusal ends it: `moved` (a version) or `failed` (anything else), with
  *   the files before it written. `written` carries that first listing with the versions just written,
  *   so a change someone else made meanwhile still shows in the next `head`.
  * - **A write's answer can be lost.** The file may then be there, or arrive a moment later. The provider
@@ -104,8 +104,9 @@
  * - **`held`** settles it: the service keeps each file's history, so the caller asks which of those texts
  *   arrived and does not guess it from what others made of them. It may take several calls (a list, and
  *   the text of old versions where the list has no hash), so it is asked only about files in `sending`.
- *   Kept versions can be few, or switched off. Where they do not reach back to `base` the provider
- *   answers from those it has, and null then means "not found"; without any it is `unsupported`.
+ *   Kept versions can be few, or switched off. A text that is among them is an answer; null is one only
+ *   where they reach back to `base`, or to the file's beginning. Else, and without any, it is
+ *   `unsupported`: the text may have been there. So it is for a deleted file whose history is gone.
  * - **`read`** lists, downloads and lists again, and starts over when a version changed in between, at
  *   most three times; then it is `failed` (`server`), never a mix of two saves.
  * - **`head`** is one listing per folder that holds plan files. `rate-limited` carries the wait the
@@ -359,7 +360,8 @@ export interface StorageProvider<L extends ProviderLocation> {
 	 * OneDrive and Dropbox: which of `texts` the file at `path` has held after the version that `base`
 	 * (a revision) names, as the service's own history says: the index of the last one it held, or null
 	 * when it held none. A file `base` does not have is looked at from its beginning. The version there
-	 * now counts too. Rejects like the other calls; `unsupported` when the history cannot say.
+	 * now counts too. Rejects like the other calls; `unsupported` when the history cannot say, also
+	 * when it holds none of them and does not reach back to `base` (contract notes).
 	 */
 	held?(
 		loc: L,

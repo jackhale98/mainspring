@@ -122,6 +122,10 @@ class Walk {
 		if (!f) throw new Error(`no file ${path}`);
 		return f;
 	}
+	/** Where a step begins that their change does not reach: a dropped step below may bring it in. */
+	passed(path: WorkspacePath, now: Now): void {
+		this.#now.set(path, now);
+	}
 	went(path: WorkspacePath, theirs: ChangeSet, now: Now): void {
 		this.theirs.set(path, theirs);
 		this.#now.set(path, now);
@@ -158,7 +162,10 @@ function undoSteps(done: readonly Rec[], w: Walk, next: () => number): Rec[] {
 				: r.select;
 		const steps = r.steps.map((s): Step => {
 			const t = w.theirs.get(s.path);
-			if (!t) return s;
+			if (!t) {
+				w.passed(s.path, { text: s.startDoc, version: s.before });
+				return s;
+			}
 			const now = w.now(s.path);
 			const inverse = inverseOf(s).map(t);
 			const startDoc = inverse.apply(now.text);
@@ -234,8 +241,15 @@ export function othersChanged(
 		theirs.set(path, smallChanges(was.text.toString(), f.text.toString()));
 	}
 	if (theirs.size === 0) return;
-	history.replace((done, undone, next) => [
-		undoSteps(done, new Walk(theirs, before, after), next),
-		redoSteps(undone, new Walk(theirs, before, after), next),
-	]);
+	history.replace((done, undone, next) => {
+		try {
+			return [
+				undoSteps(done, new Walk(theirs, before, after), next),
+				redoSteps(undone, new Walk(theirs, before, after), next),
+			];
+		} catch {
+			// The text is theirs already and the sync must go on: better no Undo than a wrong one.
+			return [[], []];
+		}
+	});
 }

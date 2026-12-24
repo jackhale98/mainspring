@@ -77,6 +77,33 @@ describe('undo with a colleague in the same plan', () => {
 		expect(text(ws)).toBe('a 1\nb 7\nc 30\n');
 	});
 
+	it.each([
+		['of another length', '100d'],
+		['of the same length', '9d'],
+	])(
+		'a step below a dropped one starts from its own text: an edit %s above it',
+		(_what, effort) => {
+			const task = (n: string) => `task ${n} "${n}" {\n  effort 1d\n}\n`;
+			const files = {
+				'plan.tjp': 'project p "P" 2026-01-05 +2m\ninclude "x.tji"\ninclude "y.tji"\n',
+				'x.tji': task('x1') + task('x2') + task('x3'),
+				'y.tji': task('y1'),
+			};
+			const ws = seedWorkspace(files);
+			const h = createHistory(ws);
+			intent(ws, { type: 'setAttr', task: 'x1', attr: 'effort', value: '5d' });
+			intent(ws, { type: 'moveToFile', kind: 'task', id: 'x2', file: 'y.tji' });
+			intent(ws, { type: 'setAttr', task: 'x3', attr: 'effort', value: effort });
+			// The colleague changes the task that was moved: the move cannot be undone, the rest can.
+			const y = text(ws, 'y.tji');
+			const at = y.indexOf('task x2');
+			theirs(ws, h, { 'y.tji': y.slice(0, at) + y.slice(at).replace('1d', '7d') });
+			expect(undoAll(h)).toBe(2);
+			expect(text(ws, 'x.tji')).toBe(task('x1') + task('x3'));
+			expect(text(ws, 'y.tji')).toContain('effort 7d');
+		},
+	);
+
 	it('ends redo at the first step they wrote over', () => {
 		const { ws, h } = one('a 1\nb 2\nc 3\n');
 		swap(ws, 'a 1', 'a 10');

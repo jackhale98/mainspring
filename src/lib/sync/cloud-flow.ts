@@ -42,6 +42,7 @@ import type { SyncCore } from './core';
 import { ErrorHold } from './hold';
 import type { Taken, Theirs } from './merge-flow';
 import { baseAfter, bytesOf, CANCELLED, changedPaths, textsOf, waitOf, type Texts } from './queue';
+import { isProjectFile } from '../workspace/paths';
 import { perhapsLate, recognise, remember, unsent, without } from './sending';
 import { savesItself } from './traits';
 import type { SaveOptions, SyncOutcome } from './types';
@@ -163,7 +164,9 @@ export class CloudFlow {
 			const texts = sent.map(encodePlanFile);
 			return await d.provider.held?.(d.location, p, base.revision, texts, abort.signal);
 		} catch (e) {
-			if (isStorageFailure(e) && e.error.kind === 'unsupported') return undefined;
+			// `not-found`: a deleted file whose history went with it.
+			if (isStorageFailure(e) && ['unsupported', 'not-found'].includes(e.error.kind))
+				return undefined;
 			throw e;
 		}
 	}
@@ -324,7 +327,9 @@ export class CloudFlow {
 		const t = await c.merges.take(
 			{
 				...rest,
-				// Not the one that was read: it would say that the plan is whole there.
+				// Not the one that was read: it would say that the plan is whole there. So `held` may find an
+				// older upload of these files, should the person type exactly that text again before the plan
+				// is back; it is then taken for sent, and a colleague's newer text wins. Accepted.
 				revision,
 				files: new Map([...rest.files, ...gone.map((p) => [p, files.get(p) ?? ''] as const)]),
 				lossy: new Set([...rest.lossy, ...gone.filter((p) => lossy.has(p))]),
@@ -397,7 +402,10 @@ export class CloudFlow {
 			if (!rest && c.count() === 0) return this.#synced(pulled);
 			const check = await c.checked(c.d.workspace.snapshot().version);
 			// The browser's store first, always (8.1 #1): refused, nothing is sent.
-			if (!(await c.flushed())) return { kind: 'failed', error: c.storeFailure! };
+			if (!(await c.flushed())) {
+				this.#due = true;
+				return { kind: 'failed', error: c.storeFailure! };
+			}
 			const files = textsOf(check.snapshot);
 			const gone = rest ? this.#gone(rest) : [];
 			const changed = [...new Set([...changedPaths(files, c.base.files), ...gone])];
@@ -478,19 +486,17 @@ export class CloudFlow {
 		} else {
 			this.#sentAt = c.now();
 			// A refusal is a clear answer for the file that goes last: it did not arrive.
-			const last = this.#last(changed, rest);
+			const last = this.#last(changed);
 			if (last) await c.setBase({ ...c.base, sending: unsent(c.base.sending, before, [last]) });
 		}
 		return r;
 	}
 
-	/** Which of these files a write sends last (storage/types.ts): the main file, if it is there already. */
-	#last(changed: readonly WorkspacePath[], rest: Theirs | null): WorkspacePath | undefined {
-		const { base, d } = this.#c;
+	/** Which of these files a write sends last (storage/types.ts): the main file. */
+	#last(changed: readonly WorkspacePath[]): WorkspacePath | undefined {
 		if (changed.length === 1) return changed[0];
-		const { entry } = d.workspace.snapshot();
-		const there = rest ? rest.files.has(entry) : base.files.has(entry) && !base.kept.has(entry);
-		return there && changed.includes(entry) ? entry : undefined;
+		const main = changed.filter(isProjectFile);
+		return main.length === 1 ? main[0] : undefined;
 	}
 
 	/** What holds this version back; null when it may go (module comment, "Held back"). */
@@ -585,6 +591,8 @@ export class CloudFlow {
 		const waits = why === 'offline' || why === 'retrying';
 		// Files that cannot be taken in are still so when the network is gone.
 		if (!(waits && this.#trouble?.from === 'files')) this.#trouble = { error, from, at: c.now() };
+		// Refused: only a new save asks again, also when this one had waited before.
+		if (from === 'write' && (why === 'failed' || error.kind === 'permission')) this.#due = false;
 		this.#show();
 		if (c.stored) return this.#conflict();
 		if (c.wait) {

@@ -253,6 +253,11 @@ export class FakeCloudProvider implements StorageProvider<CloudLocation> {
 				return i;
 			}
 		}
+		const every = versions.filter((v) => v.path === path).length === all.length;
+		if (!every && !all.some((v) => v.version <= after)) {
+			this.#count('short history');
+			throw new StorageFailure(storageError('unsupported', 'history'));
+		}
 		this.#count('not held');
 		return null;
 	}
@@ -272,7 +277,7 @@ export class FakeCloudProvider implements StorageProvider<CloudLocation> {
 				return { status: 'moved', head, commit: null };
 			}
 			const at = new Map(JSON.parse(req.base) as Array<[string, number]>);
-			const rank = (p: string) => (!at.has(p) ? 0 : p.endsWith('.tjp') ? 2 : 1);
+			const rank = (p: string) => (p.endsWith('.tjp') ? 2 : at.has(p) ? 1 : 0);
 			const order = [...req.files].sort(([a], [b]) => rank(a) - rank(b));
 			for (const [i, [path, bytes]] of order.entries()) {
 				await this.#call(`put ${path}`, signal);
