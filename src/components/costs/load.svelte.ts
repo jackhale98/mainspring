@@ -3,7 +3,6 @@
  * The way to the chunks of the screens of costs: one module, so that their names, and what the task's
  * details need to fetch theirs, stand in one place and not in each view's chunk.
  */
-export const loadSetting = () => import('./CostsSetting.svelte');
 export const loadPersonCosts = () => import('./PersonCosts.svelte');
 
 type TaskPart = typeof import('./TaskCost.svelte');

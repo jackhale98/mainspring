@@ -140,7 +140,6 @@ describe('checkBudgets', () => {
 				'RecordWork.a.js',
 				'HealthPanel.a.js',
 				'depth.a.js',
-				'load.svelte.a.js',
 				'CostsSetting.a.js',
 				'TaskCost.a.js',
 				'PersonCosts.a.js',

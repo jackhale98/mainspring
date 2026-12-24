@@ -22,8 +22,7 @@
 	import { settingsStrings as S } from '../../lib/strings-settings';
 	import { scenariosStrings as X } from '../../lib/strings-scenarios';
 	import ManageList from '../scenarios/ManageList.svelte';
-	import LazyMount from '../app/LazyMount.svelte';
-	import { loadSetting } from '../costs/load.svelte';
+	import CostsSetting from '../costs/CostsSetting.svelte';
 	import EngineDetails from '../app/EngineDetails.svelte';
 	import LetterKeys from '../app/LetterKeys.svelte';
 	import HealthSettingsForm from '../health/HealthSettingsForm.svelte';
@@ -134,16 +133,12 @@
 			{@render row('baseline', X.count(app.scenarios.baselines.length), baseline)}
 			{#snippet scenarios()}<ManageList {app} kind="scenario" />{/snippet}
 			{@render row('scenarios', X.count(app.index?.scenarios.length ?? 0), scenarios)}
-			<LazyMount
-				load={loadSetting}
-				when
-				props={{
-					app,
-					place: 'panel',
-					open: detailSections.isOpen('set-costs'),
-					onopen: (on: boolean) => detailSections.set('set-costs', on),
-					onshow: showInText,
-				}}
+			<CostsSetting
+				{app}
+				place="panel"
+				open={detailSections.isOpen('set-costs')}
+				onopen={(on: boolean) => detailSections.set('set-costs', on)}
+				onshow={showInText}
 			/>
 			{@render row('hours', value('hours', 'daily'), hours, true)}
 			{@render row('timezone', value('timezone'), timezone)}

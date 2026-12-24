@@ -87,7 +87,7 @@ import zlib from 'node:zlib';
  * Raised from 1,045,000 to 1,050,000 (2026-12-24; phase-5.md decision 10): with the costs of a merge it measured
  * 1,046,718 (the accounts and amounts of the whole merged plan, 5,283, in the merge chunk); a first load has 65 less.
  * Raised from 1,050,000 to 1,080,000 (2026-12-24; phase-5.md decision 10): with the screens of costs it measured
- * 1,078,194 (the edits and their reads, Settings, the two details and the Costs view, none in a first load).
+ * 1,076,469 (the edits and their reads, Settings, the two details and the Costs view, none in a first load).
  */
 export const TOTAL_CAP = 1_080_000;
 /**
@@ -111,9 +111,9 @@ export const TEXT_FIRST_CAP = 480_000;
  * there), and with what keeps the status notes of a deleted person, fetched by the delete. Raised to 164,000
  * (2026-12-24): 162,834 with the freeze's edits, which a lane's "Record work" fetches on a frozen plan. Raised to
  * 165,000 (2026-12-24): 164,201 with the check that a record does not stop a frozen plan (tracking/frozen-stop.ts).
- * Raised to 188,000 (2026-12-24): 186,833 with costs, as a person's details reach the costs edits.
+ * Raised to 185,000 (2026-12-24): 183,338 with costs, as a person's details reach the costs edits.
  */
-export const PEOPLE_VIEWS_CAP = 188_000;
+export const PEOPLE_VIEWS_CAP = 185_000;
 /**
  * Lazy chunks with their own cap, by file name (Rollup names a chunk after its entry module, and
  * a chunk two views share after one of its modules). `lazy: true` marks a chunk no first load may
@@ -259,7 +259,7 @@ export const CHUNK_CAPS = [
 	// A selected task's details (phase-4.md 37 to 40) and the phone's Plan tab (38 to 42): a first load
 	// shows neither (11,483 and 4,290 bytes on 2026-12-22, when both left the first load).
 	// Raised from 12,500 to 13,700 (2026-12-23): 13,137 with release 6's rows and sections and the person's chip
-	// that opens their options. Raised to 13,900 (2026-12-24): 13,868 with the "Cost" rows and section, whose
+	// that opens their options. Raised to 13,900 (2026-12-24): 13,876 with the "Cost" rows and section, whose
 	// own code is a chunk fetched for plans with costs.
 	{ name: 'task-details', pattern: /^TaskDetails\./, cap: 13_900, lazy: true },
 	// What release 6 adds to the details (depth.ts): link type, a person's options, limits, custom fields,
@@ -286,12 +286,12 @@ export const CHUNK_CAPS = [
 	{ name: 'plan-date', pattern: /^PlanDate\./, cap: 700, lazy: true },
 	// 1,028 bytes on 2026-12-24, when it got the check whether a record stops the plan.
 	{ name: 'record-frozen', pattern: /^record-frozen\./, cap: 1_150, lazy: true },
-	// Costs (ADR-0030; phase-5.md release 11), none of it in a first load: the loader of the screens, Settings'
-	// row, the two details' parts, the view, what they share of money, and the edit side (what the handlers need
-	// is fetched for plans with cost statements). 1,238, 3,294, 3,192, 1,419, 6,763, 727, 2,333, 5,265 and
-	// 5,028 bytes on 2026-12-24.
-	{ name: 'costs-load', pattern: /^load\.svelte\./, cap: 1_400, lazy: true },
-	{ name: 'costs-setting', pattern: /^CostsSetting\./, cap: 3_600, lazy: true },
+	// Costs (ADR-0030; phase-5.md release 11), none of it in a first load: Settings' row, the two details' parts,
+	// the view, what they share of money, and the edit side (what the handlers need is fetched for plans with cost
+	// statements). The row is fetched with Settings themselves, so that it does not appear late, in one chunk with
+	// the list of baselines and scenarios, which both settings use too. 9,869, 3,193, 1,421, 6,764, 727, 2,317,
+	// 5,264 and 5,024 bytes on 2026-12-24.
+	{ name: 'costs-setting', pattern: /^CostsSetting\./, cap: 10_300, lazy: true },
 	{ name: 'costs-task', pattern: /^TaskCost\./, cap: 3_400, lazy: true },
 	{ name: 'costs-person', pattern: /^PersonCosts\./, cap: 1_600, lazy: true },
 	{ name: 'costs-view', pattern: /^CostsView\./, cap: 7_300, lazy: true },

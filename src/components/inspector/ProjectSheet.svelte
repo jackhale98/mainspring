@@ -17,8 +17,7 @@
 	import ProjectOff from './ProjectOff.svelte';
 	import DetailRow from './DetailRow.svelte';
 	import ManageList from '../scenarios/ManageList.svelte';
-	import LazyMount from '../app/LazyMount.svelte';
-	import { loadSetting } from '../costs/load.svelte';
+	import CostsSetting from '../costs/CostsSetting.svelte';
 	import ShortRows from './ShortRows.svelte';
 
 	const { app, showInText } = getInspector();
@@ -76,16 +75,12 @@
 		{/snippet}
 		{@render manage('set-baseline', X.baselines, app.scenarios.baselines.length)}
 		{@render manage('set-scenarios', X.scenarios, app.index?.scenarios.length ?? 0)}
-		<LazyMount
-			load={loadSetting}
-			when={open}
-			props={{
-				app,
-				place: 'sheet',
-				open: costs,
-				onopen: (on: boolean) => (costs = on),
-				onshow: showInText,
-			}}
+		<CostsSetting
+			{app}
+			place="sheet"
+			open={costs}
+			onopen={(on: boolean) => (costs = on)}
+			onshow={showInText}
 		/>
 		<ShortRows rows={frame.rows} open={opened} {added}>
 			{#snippet editor(key: ProjectRow)}<ProjectEditor {key} {frame} />{/snippet}
