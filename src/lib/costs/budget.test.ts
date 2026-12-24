@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ScheduleResult } from '../../engine/protocol';
 import { parseBaselines, printBaseline } from '../baselines/file';
+import { movedIds } from '../baselines/path';
 import { snapshotOf } from '../baselines/snapshot';
 import { goldenResult } from '../schedule/explain-testing';
 import { shownScenario } from '../schedule/finish';
@@ -69,11 +70,50 @@ describe('the budget of a baseline', () => {
 	});
 
 	it('counts tasks added since and those taken out, a group once', () => {
-		const was = saved(plan({ g: 300, 'g.a': 100, 'g.b': 200, 'c.x': 5, m: 0 }));
-		const b = budgetOf(was, plan({ 'c.x': 5, n: 40 }), scenario);
+		const was = saved(plan({ g: 300, 'g.a': 100, 'g.b': 200, c: 5, 'c.x': 5, m: 0 }));
+		const b = budgetOf(was, plan({ c: 5, 'c.x': 5, n: 40 }), scenario);
 		expect(b?.tasks.get('n')).toEqual({ budget: null, variance: 40 });
 		expect(b?.removed).toEqual([{ id: 'g', name: 'g', budget: 300 }]);
 		expect(b?.total).toEqual({ budget: 305, atCompletion: 45, variance: -260 });
+	});
+
+	it.each([
+		['to the top level', 'a.x', 'x'],
+		['into a group newer than the baseline', 'a.x', 'n.x'],
+		['into an older group', 'b', 'a.b'],
+		['with all that is in it', 'a', 'g.a'],
+	])('stays the whole when a task moves %s', (_where, from, to) => {
+		const move = (id: string): string =>
+			id === from || id.startsWith(`${from}.`) ? to + id.slice(from.length) : id;
+		/** What each task costs by itself, and so with all that is in it. */
+		const own = { a: 1000, 'a.x': 400, 'a.y': 800, b: 50, g: 0, 'g.h': 0 };
+		const totals = (at: Record<string, number>): Record<string, number> =>
+			Object.fromEntries(
+				Object.keys(at).map((id) => [
+					id,
+					Object.entries(at).reduce((n, [k, c]) => (`${k}.`.startsWith(`${id}.`) ? n + c : n), 0),
+				]),
+			);
+		const was = saved(plan(totals(own)));
+		const file = printBaseline(was).join('\n');
+		const moved = movedIds(file, move).reduceRight(
+			(t, c) => t.slice(0, c.from) + c.insert + t.slice(c.to),
+			file,
+		);
+		const then = parseBaselines(moved)[0] ?? was;
+		const now = Object.fromEntries(Object.entries(own).map(([id, c]) => [move(id), c]));
+		const b = budgetOf(then, plan(totals(to === 'n.x' ? { ...now, n: 0 } : now)), scenario);
+		expect(b?.total).toEqual({ budget: 2250, atCompletion: 2250, variance: 0 });
+		expect([...(b?.tasks.values() ?? [])].every((l) => l.variance === 0)).toBe(true);
+		expect(b?.removed).toEqual([]);
+	});
+
+	it('keeps what was taken out in the budget of the group it was in', () => {
+		const was = saved(plan({ g: 310, 'g.a': 100, 'g.b': 200 }));
+		const b = budgetOf(was, plan({ g: 110, 'g.a': 100 }), scenario);
+		expect(b?.tasks.get('g')).toEqual({ budget: 310, variance: -200 });
+		expect(b?.removed).toEqual([{ id: 'g.b', name: 'g.b', budget: 200 }]);
+		expect(b?.total.variance).toBe(-200);
 	});
 
 	it('is none without costs then or now, or in a scenario without any', () => {

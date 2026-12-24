@@ -15,7 +15,8 @@ import { WORDS } from './words';
 /** More is a mistake of the file. */
 const MOST = 1e9;
 
-export const money = (amount: number): string => plainDecimal(Number(amount.toFixed(2)));
+export const money = (amount: number, digits = 2): string =>
+	plainDecimal(Number(amount.toFixed(digits)));
 
 const some = (amount: number | null): boolean =>
 	amount !== null && amount <= MOST && Number(amount.toFixed(2)) > 0;
@@ -41,11 +42,17 @@ export function costsOf(
 	notes: Notes,
 ): CostsOf | null {
 	for (const t of p.tasks)
-		if (t.whole && t.fixedCost) notes.add('cost', clean(t.name) || WORDS.plan);
+		if (t.whole && (t.fixedCost || t.extras.includes('cost')))
+			notes.add('cost', clean(t.name) || WORDS.plan);
+	for (const { from, name } of people)
+		if (from.rate !== null && (from.rate < 0 || from.rate > MOST) && !from.extras.includes('rates'))
+			notes.add('rates', name);
 	const charges = new Map<Item, string>();
 	for (const item of items) {
 		const cost = item.task?.fixedCost;
 		if (!cost) continue;
+		// Less than half a cent is nothing.
+		if (cost.amount < 0.005) continue;
 		if (!some(cost.amount)) {
 			notes.add('cost', item.name);
 			continue;

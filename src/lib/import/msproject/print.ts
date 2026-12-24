@@ -135,7 +135,7 @@ export function personText(p: Person, t: Texts): string[] {
 	return block(`resource ${p.id} ${quoted(p.name)}`, [
 		...(from.email === '' ? [] : [`email ${quoted(clean(from.email))}`]),
 		...(p.efficiency === 1 ? [] : [`efficiency ${plainDecimal(p.efficiency)}`]),
-		...(hasRate(p) ? [`rate ${money(((from.rate ?? 0) * t.perDay) / 60)}`] : []),
+		...(hasRate(p) ? [`rate ${money(((from.rate ?? 0) * t.perDay) / 60, 4)}`] : []),
 		...(shift || sameWeek(p.calendar.week, t.week) ? [] : weekLines(p.calendar.week)),
 		...(shift ? [`shifts ${shift.id}`] : []),
 		...(p.limit === null ? [] : [`limits { dailymax ${hoursText(p.limit)} }`]),

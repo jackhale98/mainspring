@@ -5,6 +5,7 @@
  * added later. Their costs are kept when the plan has any (ADR-0030 #8).
  */
 import { FILE_HEAD, printBaseline, type BaselineTask } from '../../baselines/file';
+import { ownCosts } from '../../baselines/snapshot';
 import type { Outline } from './outline';
 import type { Wall } from './types';
 import { WORDS } from './words';
@@ -39,7 +40,10 @@ export function baselinesText(
 	const lines = [...FILE_HEAD(entry)];
 	for (const [n, list] of [...all].sort((a, b) => a[0] - b[0])) {
 		// Set before the file had any costs, it is no budget of 0.
-		const tasks = list.some((t) => t.cost) ? list : list.map(({ cost: _none, ...t }) => t);
+		const own = list.some((t) => t.cost) && ownCosts(new Map(list.map((t) => [t.id, t.cost ?? 0])));
+		const tasks = list.map(({ cost: _all, ...t }) =>
+			own ? { ...t, cost: own.get(t.id) ?? 0 } : t,
+		);
 		lines.push(...printBaseline({ id: `b${n}`, name: WORDS.baseline(n), at: epoch(saved), tasks }));
 	}
 	return `${lines.join('\n')}\n`;

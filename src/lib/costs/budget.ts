@@ -9,14 +9,17 @@ import type { Baseline, BaselineTask } from '../baselines/file';
 import type { TaskId } from '../tjp/index';
 
 export interface BudgetLine {
-	/** Null for a task added since the baseline. */
+	/** Of the task and all that is or was in it; null when nothing of it is in the baseline. */
 	readonly budget: number | null;
 	readonly variance: number;
 }
 export interface Budget {
 	/** By task id, every task of the schedule. */
 	readonly tasks: ReadonlyMap<TaskId, BudgetLine>;
-	/** Those with a budget that are not in the plan any more, in the baseline's order: of a group and its subtasks the group. */
+	/**
+	 * What had a budget and is not in the plan any more, in the baseline's order: of a group that is gone the
+	 * group, with what went with it. The groups it was in have it in their budgets too.
+	 */
 	readonly removed: readonly {
 		readonly id: TaskId;
 		readonly name: string;
@@ -30,20 +33,15 @@ export interface Budget {
 	};
 }
 
-/** Whole cents, as a baseline keeps them, and never `-0`. */
+/** Whole cents, and never `-0`. */
 const cents = (n: number): number => Number(n.toFixed(2)) || 0;
 
-const parentOf = (id: TaskId): TaskId => id.slice(0, Math.max(0, id.lastIndexOf('.')));
-/** The tasks no other of `ids` holds: their amounts add up to the whole. */
-const topOf = <T extends { readonly id: TaskId }>(list: readonly T[]): readonly T[] => {
-	const ids = new Set(list.map((t) => t.id));
-	const inside = (id: TaskId): boolean => {
-		for (let up = parentOf(id); up !== ''; up = parentOf(up)) if (ids.has(up)) return true;
-		return false;
-	};
-	return list.filter((t) => !inside(t.id));
+/** A task and the groups it is in, from the inside out. */
+const chain = (id: TaskId): readonly TaskId[] => {
+	const out = [id];
+	for (let i = id.lastIndexOf('.'); i > 0; i = id.lastIndexOf('.', i - 1)) out.push(id.slice(0, i));
+	return out;
 };
-const sum = (list: readonly number[]): number => cents(list.reduce((a, b) => a + b, 0));
 
 /** Null when the plan's costs are off, or were when the baseline was set. */
 export function budgetOf(
@@ -52,27 +50,39 @@ export function budgetOf(
 	scenario: string,
 ): Budget | null {
 	const costs = r.costs?.scenarios[scenario]?.tasks;
-	const kept = baseline.tasks.filter(
+	const lines = baseline.tasks.filter(
 		(t): t is BaselineTask & { readonly cost: number } => t.cost !== undefined,
 	);
-	if (!costs || kept.length === 0) return null;
-	const now = (id: TaskId): number => cents(costs[id]?.cost.total ?? 0);
-	const was = new Map(kept.map((t) => [t.id, t.cost]));
-	const ids = new Set(r.tasks.map((t) => t.id));
-	const budget = sum(topOf(kept).map((t) => t.cost));
-	const atCompletion = sum(topOf(r.tasks).map((t) => costs[t.id]?.cost.total ?? 0));
+	if (!costs || lines.length === 0) return null;
+	const now = (id: TaskId): number => costs[id]?.cost.total ?? 0;
+	const here = new Set(r.tasks.map((t) => t.id));
+	const gone = new Set(lines.flatMap((t) => (here.has(t.id) ? [] : [t.id])));
+	/** Each line counts for its task and the groups it is in now: the ids follow a task that moves. */
+	const budgets = new Map<TaskId, number>();
+	const removed = new Map<TaskId, number>();
+	let whole = 0;
+	for (const { id, cost } of lines) {
+		whole += cost;
+		const ids = chain(id);
+		for (const up of ids) budgets.set(up, (budgets.get(up) ?? 0) + cost);
+		const top = ids.filter((up) => gone.has(up)).at(-1);
+		if (top !== undefined) removed.set(top, (removed.get(top) ?? 0) + cost);
+	}
+	const budget = cents(whole);
+	const top = r.tasks.filter((t) => !t.id.includes('.'));
+	const atCompletion = cents(top.reduce((n, t) => n + now(t.id), 0));
 	return {
 		tasks: new Map(
-			r.tasks.map((t) => {
-				const b = was.get(t.id) ?? null;
-				return [t.id, { budget: b, variance: cents(now(t.id) - (b ?? 0)) }];
+			r.tasks.map(({ id }) => {
+				const b = budgets.get(id);
+				const line = b === undefined ? null : cents(b);
+				return [id, { budget: line, variance: cents(cents(now(id)) - (line ?? 0)) }];
 			}),
 		),
-		removed: topOf(kept.filter((t) => !ids.has(t.id) && t.cost !== 0)).map((t) => ({
-			id: t.id,
-			name: t.name,
-			budget: t.cost,
-		})),
+		removed: lines.flatMap(({ id, name }) => {
+			const b = cents(removed.get(id) ?? 0);
+			return b === 0 ? [] : [{ id, name, budget: b }];
+		}),
 		total: { budget, atCompletion, variance: cents(atCompletion - budget) },
 	};
 }

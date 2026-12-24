@@ -24,7 +24,8 @@ Status: **Accepted**, 2026-12-24. The user asked for costs sooner than the build
 6. **A Costs view** shows Actual, Remaining, At completion, Revenue and Balance, by task, person, account and month.
 7. **Actual is the cost up to the status date.** Until the plan is frozen it is the cost as planned so far.
 8. **Budget is the baseline's cost.** A baseline set while costs are on keeps each task's cost at completion as one more value on its
-   line (ADR-0026 #3 allows this). Older baselines have no budget.
+   line (ADR-0026 #3 allows this). Older baselines have no budget. A group's line has only its own charges and the app adds up those of
+   the tasks in it, so the budget stays the same when a task moves to another group (2026-12-24, from the review).
 9. **Tasks without an account are listed** in the Costs view, with one press to add them. New top-level tasks get theirs by themselves.
 
 ## Consequences

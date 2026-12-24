@@ -177,6 +177,25 @@ task garden "Garden" {
 		);
 		expect(planOf(i)).not.toMatch(/account|charge|balance/);
 		expect(notesOf(i)).toEqual({ cost: ['Walls', 'All'] });
+		const odd = (rate: number, project: number, walls: number) =>
+			notesOf(
+				importText(
+					file(
+						[
+							['All', 0, 0, fixed(project)],
+							['Walls', 1, 8, fixed(walls, 2)],
+						],
+						rate,
+					),
+				),
+			);
+		expect(odd(-5, -100, 0)).toEqual({ rates: ['Ana'], cost: ['All'] });
+		expect(odd(2e9, 0, 2e11)).toEqual({ rates: ['Ana'], cost: ['Walls'] });
+		expect(odd(0, 0, 0.4)).toEqual({});
+	});
+
+	it('takes a rate to the hundredth of a cent, as days are added up', () => {
+		expect(planOf(importText(file([['Walls', 1, 8]], 33.333)))).toContain('rate 266.664');
 	});
 
 	it.skipIf(NO_ENGINE)('costs what Project’s own formula gives', async () => {
