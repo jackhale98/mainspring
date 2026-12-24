@@ -316,10 +316,16 @@ Done when:
 - **One behaviour for both services.** Two locations and two providers behind the interface that exists. What differs from GitHub and a folder is a small table of traits in place of the `github` boolean in `sync/core.ts`.
 - **The base of the merge** is the text this device last read from or wrote to the service: `SyncBase.files`, with each file's version in `SyncBase.revision`, in this browser's IndexedDB. It is never at the service. So a save by an editor without the app is simply "theirs", and the base stays right.
 - **`sending`.** Files are written one by one, with no transaction, and an answer can be lost. Before the first upload the app stores each
-  text it sends, and keeps those that went out until a write is answered, at most five for a file. At the next read, what arrived of such a
-  text becomes the base, also when someone has built on it. This closes a gap the folder path has: a save that landed unnoticed, then more
-  typing, looks like a conflict with oneself. One attempt is not enough: an upload that was given up can arrive after the next one began.
-  So a provider says with each failure which files went out (`WriteResult.sent`).
+  text it sends, and keeps those that went out until a write is answered, at most five for a file. This closes a gap the folder path has: a
+  save that landed unnoticed, then more typing, looks like a conflict with oneself. One attempt is not enough: an upload that was given up
+  can arrive after the next one began. So a provider says with each failure which files went out (`WriteResult.sent`).
+- **What arrived is asked, not guessed** (after T35's second review, 2026-12-24). At the next read `StorageProvider.held` asks the
+  service's version history which of those texts the file has held since the base; the last of them is the new base, whole. Guessing it
+  from the text went wrong for moved tasks and for changes a colleague had partly taken back. OneDrive lists each version's size and a
+  [download address](https://learn.microsoft.com/en-us/graph/api/resources/driveitemversion?view=graph-rest-1.0), so only versions of the
+  same length are read; Dropbox lists a [content hash](https://docs.dropboxapi.com/dropbox-api/docs/technical-reference/content-hash),
+  so none are. A place without a history (it can be switched off for a work account) falls back to: a sent text is the base when merging
+  it into theirs changes nothing. T33 tries both.
 - **Reading.** List, download, list again; if a version changed in between, read again, up to three times. So half of someone's save is rarely taken in; if it is, the next check brings the rest.
 - **Writing.** List; if anything differs from the base, merge first. Then one conditional write per file: new files, changed includes, the main file last. The first refusal stops it, and the app reads, merges and goes on (up to four rounds, as for a folder). The new revision is that first list with the versions just written, so another person's change in between still shows at the next check.
 - **When it checks:** on opening, on coming back to the page, when online again, before each save, and every 30 seconds while the page is visible and in use (every 2 minutes after 5 minutes without input), a little spread so that devices do not move in step. Never when hidden.
@@ -397,6 +403,7 @@ report to copy, without names, addresses or tokens. It is `scripts/cloud-check/`
 | Question | If not |
 | --- | --- |
 | Does the simple upload refuse an old eTag, on a personal and a work account? | Upload session, and its hosts in the CSP |
+| Does the history show a text that a save replaced, and may a page read it? Neither service says so for pages | The fallback above for that service; a lost answer can then look like a conflict with oneself |
 | Which hosts serve downloads and uploads? The examples show `*.1drv.com`; for work accounts we expect `*.sharepoint.com` | The CSP lists what was seen |
 | Does Dropbox accept the token and arguments as headers from a page, in Chrome and Safari? Its preflight says yes | 8b stops; the user decides |
 | Does `Files.ReadWrite` open a shared folder? Microsoft's pages disagree for personal accounts | `Files.ReadWrite.All` is asked for |

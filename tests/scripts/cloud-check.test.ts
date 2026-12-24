@@ -2,7 +2,13 @@
 // The OneDrive and Dropbox trial (scripts/cloud-check/checks.js) against small fakes: a service that does as
 // documented passes every check, one that takes an old version is caught, and the report names nobody.
 import { describe, expect, it } from 'vitest';
-import { checkDropbox, checkMicrosoft, hostOf, Report } from '../../scripts/cloud-check/checks.js';
+import {
+	checkDropbox,
+	checkMicrosoft,
+	contentHash,
+	hostOf,
+	Report,
+} from '../../scripts/cloud-check/checks.js';
 
 const TOKEN = 'secret-token';
 type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
@@ -14,10 +20,13 @@ const bytesOf = async (init?: RequestInit): Promise<Uint8Array<ArrayBuffer>> =>
 interface File {
 	bytes: Uint8Array<ArrayBuffer>;
 	v: number;
+	/** The versions before this one, newest first. */
+	was?: File | undefined;
 }
+const history = (f: File | undefined): File[] => (f ? [f, ...history(f.was)] : []);
 
-/** `lax`: it takes any version, as a service that ignores the header would. */
-function onedrive(lax = false): Fetch {
+/** `lax`: it takes any version, as a service that ignores the header would. `keeps`: it has a history. */
+function onedrive(lax = false, keeps = true): Fetch {
 	const files = new Map<string, File>();
 	const sessions: { name: string; tag: string | null }[] = [];
 	const item = (name: string, f: File): Record<string, unknown> => ({
@@ -34,7 +43,8 @@ function onedrive(lax = false): Fetch {
 		return json(412, { error: { code: 'resourceModified', message: 'Ana Alves changed it' } });
 	};
 	const store = async (name: string, init?: RequestInit): Promise<Response> => {
-		const f = { bytes: await bytesOf(init), v: (files.get(name)?.v ?? 0) + 1 };
+		const was = keeps ? files.get(name) : undefined;
+		const f = { bytes: await bytesOf(init), v: (files.get(name)?.v ?? 0) + 1, was };
 		const status = files.has(name) ? 200 : 201;
 		files.set(name, f);
 		return json(status, item(name, f));
@@ -45,7 +55,9 @@ function onedrive(lax = false): Fetch {
 		if (u.hostname === 'contoso-my.sharepoint.com') {
 			expect(h.get('authorization')).toBeNull();
 			const name = u.searchParams.get('file') ?? '';
-			if (init?.method !== 'PUT') return new Response(files.get(name)?.bytes);
+			const v = u.searchParams.get('v');
+			const f = history(files.get(name)).find((x) => v === null || x.v === Number(v));
+			if (init?.method !== 'PUT') return new Response(f?.bytes);
 			const s = sessions[Number(u.searchParams.get('session'))];
 			if (!s) return json(404, {});
 			return conflict(s.name, s.tag) ?? store(s.name, init);
@@ -55,6 +67,17 @@ function onedrive(lax = false): Fetch {
 		if (u.pathname.endsWith('/root/children')) return json(201, { id: 'folder' });
 		if (u.pathname.includes('/shares/'))
 			return json(403, { error: { code: 'accessDenied', message: 'Ben' } });
+		if (u.pathname.endsWith('/versions')) {
+			const name = /id-([^/]+)/.exec(u.pathname)?.[1] ?? '';
+			const at = `https://contoso-my.sharepoint.com/dl?file=${name}&v=`;
+			return json(200, {
+				value: history(files.get(name)).map((f) => ({
+					id: `${f.v}.0`,
+					size: f.bytes.length,
+					'@microsoft.graph.downloadUrl': at + f.v,
+				})),
+			});
+		}
 		if (u.pathname.endsWith('/children'))
 			return json(200, { value: [...files].map(([n, f]) => item(n, f)) });
 		const [, name = '', what] = /folder:\/([^:]+):\/(\w+)$/.exec(u.pathname) ?? [];
@@ -95,9 +118,19 @@ function dropbox(lax = false): Fetch {
 				const mode = arg?.['mode'] as 'add' | { update: string };
 				if (!lax && (mode === 'add' ? f : mode.update !== `r${f?.v}`)) return clash();
 				const v = ++changes;
-				files.set(name, { bytes: await bytesOf(init), v });
+				files.set(name, { bytes: await bytesOf(init), v, was: f });
 				return json(200, { rev: `r${v}` });
 			}
+			case 'files/list_revisions':
+				return json(200, {
+					is_deleted: false,
+					entries: await Promise.all(
+						history(f).map(async (x) => ({
+							rev: `r${x.v}`,
+							content_hash: await contentHash(new TextDecoder().decode(x.bytes)),
+						})),
+					),
+				});
 			case 'files/download':
 				return new Response(f?.bytes, { headers: { 'dropbox-api-result': '{}' } });
 			case 'files/delete_v2':
@@ -157,6 +190,13 @@ describe('the OneDrive and Dropbox trial', () => {
 		]);
 	});
 
+	it('says when a service keeps no history', async () => {
+		const ms = new Report();
+		await checkMicrosoft({ fetch: onedrive(false, false), token: TOKEN, report: ms });
+		expect(failed(ms)).toEqual(['the history has the text a save replaced']);
+		expect(ms.text()).toContain('3 saves, 1 versions');
+	});
+
 	it('goes on after a request without an answer', async () => {
 		const real = dropbox();
 		const report = new Report();
@@ -165,6 +205,13 @@ describe('the OneDrive and Dropbox trial', () => {
 		await checkDropbox({ fetch: cut, token: TOKEN, report });
 		expect(report.text()).toContain('NO download, the token as a header: no answer (TypeError)');
 		expect(report.text()).toContain('ok the cursor shows the change');
+	});
+
+	it('makes the fingerprint as Dropbox does', async () => {
+		// sha256(sha256('')), by hand: the published rule for one block.
+		expect(await contentHash('')).toBe(
+			'5df6e0e2761359d30a8275058e299fcc0381534545f55cf43e41983f5d4c9456',
+		);
 	});
 
 	it('cuts the part of a host that can be a name', () => {

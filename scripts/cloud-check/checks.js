@@ -35,6 +35,13 @@ function codeOf(json) {
 		.slice(0, 60);
 }
 
+/** Dropbox's fingerprint of a file of up to 4 MB: the SHA-256 of its SHA-256. @param {string} text */
+export async function contentHash(text) {
+	const block = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+	const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', block));
+	return [...hash].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 /** Collects the lines; a check that throws is a line too, and the next one goes on. */
 export class Report {
 	/** @param {(l: Line) => void} [shown] */
@@ -226,6 +233,28 @@ export async function checkMicrosoft({ fetch, token, link, report }) {
 			`${got.length} bytes`,
 		];
 	});
+	// Whether a save arrived whose answer was lost: the file's own history says it.
+	await report.check('the history has the text a save replaced', async () => {
+		await put('kept.tji', A);
+		await put('kept.tji', B);
+		await put('kept.tji', C);
+		const id = (await list()).files.get('kept.tji')?.id;
+		const r = await graph(`/me/drive/items/${id}/versions`);
+		/** @type {any[]} */
+		const all = r.json?.value ?? [];
+		const size = new TextEncoder().encode(B).length;
+		const was = all.slice(1).find((v) => v.size === size);
+		const said = `3 saves, ${all.length} versions, sizes ${all.map((v) => v.size).join(' ')}`;
+		const url = was?.['@microsoft.graph.downloadUrl'];
+		if (url) {
+			report.add('host of an old version', null, hostOf(url));
+			const old = await call(fetch, url);
+			return [old.text === B, `${said}, its address ${old.said}`];
+		}
+		if (!was) return [false, `${r.said}, ${said}`];
+		const old = await graph(`/me/drive/items/${id}/versions/${was.id}/content`);
+		return [old.text === B, `${said}, no address, its content ${old.said}`];
+	});
 	if (link) {
 		await report.check('a shared folder with this permission', async () => {
 			const id = `u!${btoa(link).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')}`;
@@ -324,6 +353,25 @@ export async function checkDropbox({ fetch, token, report }) {
 	await report.check('the cursor shows the change', async () => {
 		const r = await api('files/list_folder/continue', { cursor });
 		return [r.json?.entries?.length === 1, `${r.said}, ${r.json?.entries?.length ?? 0} changes`];
+	});
+	// Whether a save arrived whose answer was lost: the file's own history says it, by a fingerprint.
+	await report.check('the history has the text a save replaced', async () => {
+		const up = await put('kept.tji', A, 'add');
+		const next = await put('kept.tji', B, update(up.json?.rev ?? ''));
+		await put('kept.tji', C, update(next.json?.rev ?? ''));
+		const r = await api('files/list_revisions', {
+			path: `${at}/kept.tji`,
+			mode: 'path',
+			limit: 100,
+		});
+		/** @type {any[]} */
+		const all = r.json?.entries ?? [];
+		const want = await contentHash(B);
+		const was = all.find((v) => v.rev === next.json?.rev);
+		return [
+			was?.content_hash === want,
+			`${r.said}, 3 saves, ${all.length} versions, ${all[0]?.rev === next.json?.rev ? 'NOT ' : ''}newest first`,
+		];
 	});
 	await report.check('upload over a file that was deleted is refused', async () => {
 		const made2 = await put('gone.tji', A, 'add');
