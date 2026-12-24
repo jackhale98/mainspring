@@ -9,6 +9,7 @@ import { detailStrings as D } from '../../src/lib/strings-details';
 import { statusStrings as S } from '../../src/lib/strings-status';
 import { workStrings as W } from '../../src/lib/strings-work';
 import { openSettings } from './lib/details-rig';
+import { isTouch } from './lib/gantt-rig';
 import { READY_TIMEOUT_MS, openPlan, phone, press, show, text } from './lib/new-file-rig';
 
 const { red: RED, yellow: AMBER, green: GREEN } = S.level;
@@ -264,7 +265,7 @@ test.describe('status notes', () => {
 	});
 
 	test('everything works by keyboard', async ({ page }, info) => {
-		test.skip(phone(info), 'a keyboard is the desktop’s');
+		test.skip(isTouch(info), 'a keyboard');
 		await gantt(page, info);
 		const at = await details(page, info, 'discover.survey');
 		const summary = at.locator('[data-status] > summary');
