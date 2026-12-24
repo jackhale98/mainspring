@@ -166,4 +166,14 @@ describe('task_without_chargeset', () => {
 		const own = '  task c "C" { duration 1d chargeset dev charge 5 onstart }\n';
 		expect(run(plan(`${own}  task d "D"\n`), move('q'))).toMatchObject({ status: 'edit' });
 	});
+	it('refuses a second account of one kind, which costs-move.ts would keep apart', () => {
+		const top = (body: string) => `${plan('  task d "D"\n')}task t "T" {\n  ${body}\n}\n`;
+		expect(run(top('chargeset dev'), move('p', 't'))).toMatchObject({
+			reason: 'conflicting-attribute',
+		});
+		expect(run(top('purge chargeset chargeset dev'), move('p', 't'))).toMatchObject({
+			status: 'edit',
+		});
+		expect(run(top('duration 1d'), move('p', 't'))).toMatchObject({ status: 'edit' });
+	});
 });

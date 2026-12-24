@@ -21,7 +21,7 @@
  *   `conflicting-attribute` (a leaf parent with sizing, a lost allocation), `id-collision`,
  *   `needs-schedule` (a sibling there has an id only the engine knows), `unfixable-reference`,
  *   `text-only` (a called macro defined only later, task-order.ts), noop `already-set` at the
- *   same place.
+ *   same place. Its accounts go along (costs-hook.ts).
  *
  * Every intent ends with the re-index check of task-verify.ts (engine hints carried through the
  * edit, task-hints.ts), which also names late flags and resources. All three are structural, so none
@@ -32,6 +32,7 @@ import type { TjpFile } from '../document';
 import type { SourceRange, TaskSymbol } from '../index';
 import { printString, slugId } from '../values';
 import type { IntentHandler } from './apply';
+import { COSTS } from './costs-hook';
 import {
 	fileText,
 	isBlankChar,
@@ -133,7 +134,8 @@ function planAdd(ctx: EditContext, intent: IntentOf<'addTask'>): IntentPlan {
 	const full = pid === null ? id : `${pid}.${id}`;
 	const added = addedLines(ctx, intent, full, bare, point);
 	if (isRefused(added)) return added;
-	const block = insertBlock(dest, blockText(dest, header, added.lines), {
+	const account = pid === null ? (COSTS.added?.(ctx, point[0]) ?? []) : [];
+	const block = insertBlock(dest, blockText(dest, header, [...account, ...added.lines]), {
 		from: 0,
 		to: header.length,
 	});
@@ -304,7 +306,7 @@ function planMove(ctx: EditContext, intent: IntentOf<'moveTask'>): IntentPlan {
 	const cut = removeStatements(src, [
 		{ stmt: block, leading: sym.decl.leadingComments, block: true },
 	]);
-	const ops: EditOp[] = [...cut, ...ins];
+	let ops: EditOp[] = [...cut, ...ins];
 	for (const w of rw.outer) {
 		const f = ctx.ws.files.get(w.at.file);
 		if (!f) return refused('unknown-target', [w.at]);
@@ -315,6 +317,9 @@ function planMove(ctx: EditContext, intent: IntentOf<'moveTask'>): IntentPlan {
 	children.splice(intent.index, 0, next);
 	const bad = overlap(ops) ?? checkOps(ctx, ops);
 	if (bad) return bad;
+	const kept = COSTS.moved?.(ctx, ops, sym.id, map) ?? ops;
+	if (isRefused(kept)) return kept;
+	ops = kept;
 	const edited = afterEdit(ctx, ops, map);
 	const at = [sym.decl.block];
 	return (

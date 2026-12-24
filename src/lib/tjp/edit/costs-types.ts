@@ -26,6 +26,10 @@
  * 4. A task: `taskCosts`. Show "Payment" for `milestone`, "Fixed cost" for the others and for a milestone with
  *    a fixed cost; `lock` and `accountLock` say why a row is text only. `accountChoices` is the Account list.
  *    A milestone with a payment is charged to a revenue account; offer only those for it.
+ *    **A new account is also the account of every task inside that sets none**, for its work and its charge.
+ *    Say so when the task has subtasks, and name the amounts in `follow`. Between cost and revenue it is
+ *    more than another row: a fixed cost inside becomes income, or income a cost. So for a task with
+ *    subtasks offer only the side it is on, or ask first.
  * 5. `withoutAccount` of the result: `giveAccounts` is the one press that adds them, as one `batch`.
  *
  * Amounts are TaskJuggler's numbers, as text: digits with at most one point, `1200` or `90.25`, no sign and no
@@ -50,6 +54,8 @@ export type CostLock =
 	| 'several'
 	/** One written for a scenario. */
 	| 'scenario'
+	/** An include gives the accounts a prefix (`accountprefix`). */
+	| 'prefix'
 	/** A charge per hour or per week. */
 	| 'unit';
 
@@ -126,6 +132,11 @@ export interface TaskCosts {
 	/** The task's own charge: a payment when it is a milestone on a revenue account, else a fixed cost. */
 	readonly charge: TaskCharge | null;
 	readonly chargeIs: 'cost' | 'payment';
+	/**
+	 * The tasks in it that have a charge and take their account from here or from above, in plan order: a new
+	 * account counts their amounts too.
+	 */
+	readonly follow: readonly TaskId[];
 	readonly lock: CostLock | null;
 }
 

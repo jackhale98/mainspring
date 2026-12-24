@@ -37,8 +37,6 @@ import { quoted } from './custom-text';
 import {
 	fileText,
 	insertStatement,
-	isBlankChar,
-	lineEnd,
 	removeStatement,
 	replaceSpan,
 	statementNode,
@@ -68,6 +66,7 @@ import {
 	type Change,
 } from './status-write';
 import { taskOf } from './task-attrs-checks';
+import { unwrap } from './unwrap';
 import {
 	isRefused,
 	noop,
@@ -224,29 +223,6 @@ export function planSetStatusNote(ctx: EditContext, intent: IntentOf<'setStatusN
 	return done.length > 0 ? reading(done.map(trimmed), [at]) : noop('already-set');
 }
 
-/** Takes the braces away with the only entry in them, or null when something else is in them. */
-function unwrap(file: TjpFile, block: SourceRange, entry: SyntaxNode): EditOp[] | null {
-	const text = fileText(file);
-	const node = statementNode(file, block);
-	const body = node && bodyOf(node);
-	const open = body?.firstChild;
-	if (!body || !open || body.lastChild?.name !== 'CloseBrace') return null;
-	// A comment behind the opening brace was behind the header before the braces were written.
-	let last: SyntaxNode = open;
-	let c = open.nextSibling;
-	const line = lineEnd(text, open.to);
-	for (; c && /Comment$/.test(c.name) && c.to <= line; c = c.nextSibling) last = c;
-	if (c?.from !== entry.from || c.to !== entry.to) return null;
-	if (c.nextSibling?.name !== 'CloseBrace') return null;
-	let from = open.from;
-	while (isBlankChar(text[from - 1])) from--;
-	if (last === open) return [replaceSpan(file, { from, to: body.to }, '')];
-	return [
-		replaceSpan(file, { from, to: open.to }, ''),
-		replaceSpan(file, { from: Math.min(line, entry.from), to: body.to }, ''),
-	];
-}
-
 export function planRemoveStatusNote(
 	ctx: EditContext,
 	intent: IntentOf<'removeStatusNote'>,
@@ -257,7 +233,7 @@ export function planRemoveStatusNote(
 	const { task, file, node } = entry;
 	const { block } = task.decl;
 	const inDecl = block.file === at.file && block.from <= at.from && at.to <= block.to;
-	const whole = inDecl ? unwrap(file, block, node) : null;
+	const whole = inDecl ? unwrap(file, block, [node]) : null;
 	const ops = whole && reading(whole, [at]);
 	// A macro call behind the task could join its header.
 	if (ops && !ops.some((op) => checkOp(ctx, op))) return ops;
