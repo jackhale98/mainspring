@@ -57,13 +57,19 @@ module MainspringBridge
         'of' => noted(entry.property),
         'date' => minutes(entry.date),
         'headline' => entry.headline,
-        'alert' => level_ids.fetch(entry.alertLevel),
+        'alert' => level_id(level_ids, entry.alertLevel),
         'author' => entry.author && entry.author.fullId,
         'summary' => entry.summary && entry.summary.richText.inputText,
         'details' => entry.details && entry.details.richText.inputText,
         'flags' => entry.flags,
         'source' => entry_source(entry.sourceFileInfo)
       }
+    end
+
+    # A header that has a note first and fewer `alertlevels` after it leaves an
+    # index past the last one, which TaskJuggler's reports fail on.
+    def level_id(level_ids, index)
+      level_ids[index] || level_ids.last
     end
 
     def noted(property)
@@ -87,7 +93,7 @@ module MainspringBridge
 
         Progress.tick
         level = journal.alertLevel(project['end'], t, query)
-        out[t.fullId] = level_ids.fetch(level) if level > 0
+        out[t.fullId] = level_id(level_ids, level) if level > 0
       end
       out
     end
