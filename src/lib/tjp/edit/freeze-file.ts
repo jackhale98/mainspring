@@ -48,9 +48,14 @@ export function stamp(epoch: number, zone: ZoneEnv): string | null {
 	return `${d.year}-${two(d.month)}-${two(d.day)}-${at}-${by}`;
 }
 
-/** A length as native writes it: `8.0h`, `3.75h`. */
+/**
+ * A length as native writes it: `8.0h`, `3.75h`. TaskJuggler cuts `hours * 3600` off to whole seconds, so it
+ * reads some of its own lengths a second short (`4.333333333333333h`, 4:20) and then stops at them, as they
+ * do not fit the timing resolution. For those, and only those, the next number up is written.
+ */
 export function hours(seconds: number): string {
-	const h = seconds / 3600;
+	let h = seconds / 3600;
+	if (Math.trunc(h * 3600) !== seconds) h += Number.EPSILON * 2 ** Math.floor(Math.log2(h));
 	return `${h}${Number.isInteger(h) ? '.0' : ''}h`;
 }
 

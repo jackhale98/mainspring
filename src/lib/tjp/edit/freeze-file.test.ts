@@ -31,12 +31,26 @@ describe('the bookings file', () => {
 		expect(stamp(at, env('America/St_Johns'))).toBe('2026-07-01-04:30--0230');
 	});
 
-	it('reads a length back to the second', () => {
-		for (let s = 300; s <= 86400; s += 300) {
+	it('writes the next number up where TaskJuggler would read a second less', () => {
+		// 4:20 is 4.333333333333333 to native, which its own reader takes for 15599 seconds.
+		expect(Math.trunc((15600 / 3600) * 3600)).toBe(15599);
+		expect(hours(15600)).toBe('4.333333333333334h');
+	});
+
+	it('writes every whole minute up to a day so that TaskJuggler and the app read it', () => {
+		for (let s = 60; s <= 86400; s += 60) {
+			expect(Math.trunc(parseFloat(hours(s)) * 3600)).toBe(s);
 			const line = `supplement resource a {\n  booking t 2026-01-05-09:00-+0000 + ${hours(s)} { overtime 2 }\n}\n`;
 			const it0 = readBookings(line)?.work[0]?.items[0];
 			expect((it0?.end ?? 0) - (it0?.start ?? 0)).toBe(s);
 		}
+	});
+
+	it('reads a length native wrote too short as what it stands for', () => {
+		const text =
+			'supplement resource a {\n  booking t 2026-01-05-12:50-+0000 + 4.333333333333333h { overtime 2 }\n}\n';
+		const [got] = readBookings(text)?.work[0]?.items ?? [];
+		expect((got?.end ?? 0) - (got?.start ?? 0)).toBe(15600);
 	});
 
 	it.each([
