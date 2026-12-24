@@ -1,0 +1,7 @@
+project l "L" 2026-01-05 +3m { timezone "UTC" now 2026-01-19-00:00-+0000 trackingscenario plan }
+resource ann "Ann" { leaves annual 2026-01-07 - 2026-01-09 }
+resource bob "Bob"
+task a "A" { effort 2d allocate ann }
+task len "Length, person away at first" { depends !a length 5d allocate ann }
+task next "Next" { depends !len effort 3d allocate bob }
+include "len-bookings.tji"

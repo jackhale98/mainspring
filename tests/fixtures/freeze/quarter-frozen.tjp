@@ -1,0 +1,18 @@
+project quarter "Quarter hours" 2026-01-05 +2m {
+  timezone "America/New_York"
+  timingresolution 15min
+  now 2026-01-07-19:00--0500
+  trackingscenario plan
+  workinghours mon - fri 8:30 - 12:15, 12:45 - 16:45
+}
+resource ann "Ann"
+task a "A" {
+  effort 13.25h
+  allocate ann
+}
+task b "B" {
+  depends !a
+  effort 5d
+  allocate ann
+}
+include "quarter-bookings.tji"

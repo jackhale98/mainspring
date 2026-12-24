@@ -1,0 +1,6 @@
+project l "L" 2026-01-05 +3m { timezone "UTC" now 2026-01-05 trackingscenario plan }
+resource ann "Ann" { efficiency 0.8 }
+resource bob "Bob" { efficiency 1.2 }
+resource cy "Cy"
+task a "Finished by two people" { effort 3d allocate ann, bob }
+task b "Next" { depends !a effort 5d allocate cy }

@@ -1,0 +1,9 @@
+project w "Way out" 2026-01-05 +3m { timezone "UTC" now 2026-01-19-00:00-+0000 trackingscenario plan }
+resource ann "Ann"
+resource bob "Bob"
+resource cy "Cy"
+task a "A" { effort 9d allocate ann }
+task b "B" { depends !a effort 2d allocate bob }
+task c "C" { depends !b effort 5d allocate cy }
+task other "Other" { effort 20d allocate bob priority 100 }
+include "way-cleared-bookings.tji"

@@ -1,0 +1,8 @@
+task walls "Walls" {
+  effort 4d
+  allocate ann
+}
+task roof "Roof" {
+  effort 8d
+  allocate bob
+}

@@ -1,0 +1,28 @@
+project lunch "Lunch break, half days, part-day tasks" 2026-01-05 +3m {
+  timezone "UTC"
+  now 2026-01-05
+  trackingscenario plan
+  workinghours mon - thu 8:00 - 12:00, 13:00 - 17:00
+  workinghours fri 8:00 - 12:00
+  workinghours sat, sun off
+}
+resource ann "Ann" {
+  leaves annual 2026-01-14-13:00 +4h
+}
+resource bob "Bob" {
+  limits { dailymax 6h }
+}
+task talks "Talks" {
+  effort 3d
+  allocate ann
+  limits { dailymax 2h }
+  priority 800
+}
+task write "Write" {
+  effort 6d
+  allocate ann
+}
+task test "Test" {
+  effort 5d
+  allocate bob
+}

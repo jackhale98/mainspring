@@ -1,0 +1,20 @@
+project scenario "The tracked scenario is not the first" 2026-01-05 +3m {
+  timezone "UTC"
+  now 2026-01-05
+  scenario plan "Plan" {
+    scenario actual "Actual"
+  }
+  trackingscenario actual
+}
+resource ann "Ann"
+resource bob "Bob"
+task a "A" {
+  effort 5d
+  actual:effort 7d
+  allocate ann
+}
+task b "B" {
+  depends !a
+  effort 5d
+  allocate bob
+}

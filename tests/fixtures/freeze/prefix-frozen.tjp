@@ -1,0 +1,17 @@
+project prefix "Tasks and people in an include" 2026-01-05 +3m {
+  timezone "UTC"
+  now 2026-01-14-00:00-+0000
+  trackingscenario plan
+}
+include "prefix-people.tji"
+task build "Build" {
+}
+include "prefix-tasks.tji" {
+  taskprefix build
+}
+task after "After" {
+  depends build.walls
+  effort 3d
+  allocate ann
+}
+include "prefix-bookings.tji"

@@ -1,0 +1,23 @@
+project fivemin "Five minutes" 2026-01-05 +2m {
+  timezone "UTC"
+  timingresolution 5min
+  now 2026-01-07-00:00-+0000
+  trackingscenario plan
+  workinghours mon - fri 9:00 - 12:05, 12:50 - 17:20
+}
+resource ann "Ann"
+task a "A" {
+  effort 100min
+  allocate ann
+}
+task b "B" {
+  depends !a
+  effort 200min
+  allocate ann
+}
+task c "C" {
+  depends !b
+  effort 5d
+  allocate ann
+}
+include "fivemin-bookings.tji"

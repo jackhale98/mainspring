@@ -1,0 +1,28 @@
+project day "Whole days, a leave, two people" 2026-01-05 +3m {
+  timezone "UTC"
+  now 2026-01-21-00:00-+0000
+  trackingscenario plan
+}
+resource team "Team" {
+  resource ann "Ann" {
+    leaves sick 2026-01-07
+  }
+  resource bob "Bob"
+}
+resource carl "Never booked"
+task p "Project" {
+  task a "Design" {
+    effort 10d
+    allocate ann
+  }
+  task b "Build" {
+    depends !a
+    effort 20d
+    allocate ann, bob
+  }
+  task m "Ready" {
+    milestone
+    depends !b
+  }
+}
+include "day-bookings.tji"

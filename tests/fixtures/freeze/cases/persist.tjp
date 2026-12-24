@@ -1,0 +1,5 @@
+project l "L" 2026-01-05 +3m { timezone "UTC" now 2026-01-05 trackingscenario plan }
+resource ann "Ann"
+resource bob "Bob"
+task first "Ann is busy" { priority 900 effort 2d allocate ann }
+task pick "One of two, kept" { effort 10d allocate ann { alternative bob persistent } }

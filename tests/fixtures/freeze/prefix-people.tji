@@ -1,0 +1,2 @@
+resource ann "Ann"
+resource bob "Bob"

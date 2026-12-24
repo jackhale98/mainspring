@@ -1,0 +1,5 @@
+project l "L" 2026-01-05 +3m { timezone "UTC" now 2026-01-17-00:00-+0000 trackingscenario plan }
+resource ann "Ann"
+task a "Backwards, done" { end 2026-01-16-17:00 effort 5d allocate ann }
+task b "Backwards, later" { end 2026-02-20-17:00 effort 5d allocate ann }
+include "alap-bookings.tji"

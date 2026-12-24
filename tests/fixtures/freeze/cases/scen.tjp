@@ -1,0 +1,5 @@
+project l "L" 2026-01-05 +3m { timezone "UTC" now 2026-01-05 scenario plan "Plan" { scenario alt "Alt" } trackingscenario plan }
+resource ann "Ann"
+resource bob "Bob"
+task a "Less effort in alt" { effort 5d alt:effort 2d allocate ann }
+task b "Starts later in alt" { start 2026-01-05 alt:start 2026-01-12 effort 3d allocate bob }

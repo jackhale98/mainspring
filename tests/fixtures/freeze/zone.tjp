@@ -1,0 +1,12 @@
+project zone "Berlin, over the change to summer time" 2026-03-23 +2m {
+  timezone "Europe/Berlin"
+  now 2026-03-23
+  trackingscenario plan
+  workinghours mon - sun 9:00 - 17:00
+  workinghours sat, sun 0:00 - 8:00
+}
+resource ann "Ann"
+task a "Over the weekend of the change" {
+  effort 12d
+  allocate ann
+}
