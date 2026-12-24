@@ -6,7 +6,7 @@
  * same logical target in the text now or the call is refused `target-changed`; it never names
  * another one.
  *
- * - **Ranges** (`LeaveRef`, the `booking` of `removeBooking`): a change that overlaps the open interval (from, to), or an insertion
+ * - **Ranges** (`LeaveRef`, the `booking` of `removeBooking`, the `at` of a status note): a change that overlaps the open interval (from, to), or an insertion
  *   strictly inside it, touches the item; changes that only meet its ends do not. An untouched item
  *   maps to `(mapPos(from, 1), mapPos(to, -1))`, the same characters, and the ref is rewritten in the
  *   text now. The ref's own `basedOn` is the version mapped from.
@@ -192,8 +192,8 @@ export function rebaser(
 export type Subjects = readonly [tasks: readonly string[], resources: readonly string[]];
 
 /**
- * Every id an intent acts on, except a `parent` (the position check's) and a leave item or a booking
- * (the range check's). Exhaustive: an intent type that is not named here does not compile.
+ * Every id an intent acts on, except a `parent` (the position check's) and a leave item, a booking
+ * or a status note (the range check's). Exhaustive: an intent type that is not named here does not compile.
  */
 export function subjectsOf(i: EditIntent): Subjects {
 	switch (i.type) {
@@ -276,8 +276,8 @@ export function subjectsOf(i: EditIntent): Subjects {
 
 /** The range an intent names its target by, with the version it was read in; null for one by id. */
 export function rangeTarget(i: EditIntent): { item: SourceRange; basedOn: number } | null {
-	if (i.type === 'updateLeave' || i.type === 'removeLeave') return i.leave;
-	return i.type === 'removeBooking' ? { item: i.booking, basedOn: i.basedOn } : null;
+	if ('basedOn' in i) return { item: 'at' in i ? i.at : i.booking, basedOn: i.basedOn };
+	return i.type === 'updateLeave' || i.type === 'removeLeave' ? i.leave : null;
 }
 
 /** The intent with its targets in the text now, or null when one changed (`target-changed`). */
@@ -293,9 +293,10 @@ export function rebase(i: EditIntent, r: Rebaser): EditIntent | null {
 	) {
 		return null;
 	}
-	if (i.type === 'removeBooking') {
-		const booking = r.mapRange(i.booking, i.basedOn);
-		return booking && { ...i, booking, basedOn: r.index.version };
+	if ('basedOn' in i) {
+		const item = r.mapRange('at' in i ? i.at : i.booking, i.basedOn);
+		const basedOn = r.index.version;
+		return item && ('at' in i ? { ...i, at: item, basedOn } : { ...i, booking: item, basedOn });
 	}
 	if ('index' in i) {
 		const moved = i.type === 'moveTask' ? i.task : i.type === 'moveResource' ? i.resource : null;

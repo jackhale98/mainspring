@@ -206,6 +206,7 @@ export const syncStrings = {
 			responsible: 'person responsible',
 			flags: 'flags',
 			note: 'note',
+			journalentry: 'status',
 			links: 'links',
 		},
 		other: 'settings',

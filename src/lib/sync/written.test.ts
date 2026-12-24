@@ -30,6 +30,7 @@ describe('taskClauses', () => {
 	});
 
 	it('names the other settings in one clause, links among them, but not an allocation', () => {
+		expect(task('', 'journalentry 2026-01-06 "Waiting"')).toEqual(["change the status of 'Build'"]);
 		expect(task('', 'priority 700\nnote "Soon"\ndepends !a')).toEqual([
 			"change the links, note and priority of 'Build'",
 		]);

@@ -6,11 +6,12 @@
 import { describe, expect, it } from 'vitest';
 import { applyIntent } from '../tjp/edit/apply';
 import '../tjp/edit/bookings';
+import '../tjp/edit/status-notes';
 import { setupWorkspace } from '../tjp/edit/testing';
 import type { EditIntent, IntentOf, SourceRange } from '../tjp/edit/types';
 import type { SymbolIndex } from '../tjp/index';
 import { changesIds, ID_CHANGES, prepare } from './edits-plan';
-import { KEEP, Kept, rebase, rebaser, subjectsOf } from './edits-rebase';
+import { KEEP, Kept, rangeTarget, rebase, rebaser, subjectsOf } from './edits-rebase';
 import type { Job } from './edits-types';
 import { world, type World } from './rebase-testing';
 
@@ -176,6 +177,59 @@ describe('a booking named by its range', () => {
 		});
 		w.apply({ type: 'deleteTask', task: 'a' });
 		expect(rebase(second, w.base(v0))).toBeNull();
+	});
+});
+
+describe('a status note named by its range', () => {
+	const PLAN = [
+		'project p "P" 2026-01-05 +2m',
+		'task a "A" {',
+		'  journalentry 2026-01-06 "one"',
+		'  journalentry 2026-01-07 "two"',
+		'}',
+		'',
+	].join('\n');
+	const target = (w: World, text: string) => ({
+		task: 'a',
+		at: at(w, `journalentry ${text}`),
+		basedOn: w.version(),
+	});
+	const note = { date: '2026-01-07', headline: 'x', alert: null, author: null, details: null };
+
+	it('is followed past a note removed beside it, then changed there', () => {
+		const w = world(PLAN);
+		const v0 = w.version();
+		const [first, second] = [target(w, '2026-01-06 "one"'), target(w, '2026-01-07 "two"')];
+		w.apply({ type: 'removeStatusNote', ...first });
+		const change = { type: 'setStatusNote', ...second, note } as const;
+		const now = rebase(change, w.base(v0));
+		expect(now).toEqual({ ...change, ...target(w, '2026-01-07 "two"') });
+		expect(rebase({ type: 'removeStatusNote', ...first }, w.base(v0))).toBeNull();
+		if (now) w.apply(now);
+		expect(w.text()).toBe(
+			PLAN.replace('  journalentry 2026-01-06 "one"\n', '').replace('two', 'x'),
+		);
+	});
+
+	it('is refused when its words changed since, or its task is gone', () => {
+		const w = world(PLAN);
+		const v0 = w.version();
+		const second = { type: 'removeStatusNote', ...target(w, '2026-01-07 "two"') } as const;
+		w.apply({ type: 'setStatusNote', ...target(w, '2026-01-07 "two"'), note });
+		expect(rebase(second, w.base(v0))).toBeNull();
+		w.apply({ type: 'deleteTask', task: 'a' });
+		expect(rebase(second, w.base(v0))).toBeNull();
+	});
+
+	it('is what the queue orders by', () => {
+		const w = world(PLAN);
+		const t = target(w, '2026-01-06 "one"');
+		const ref = { item: t.at, basedOn: t.basedOn };
+		expect(rangeTarget({ type: 'removeStatusNote', ...t })).toEqual(ref);
+		expect(rangeTarget({ type: 'setStatusNote', ...t, note })).toEqual(ref);
+		expect(rangeTarget({ type: 'addStatusNote', task: 'a', note })).toBeNull();
+		// `at` is a time here, not a range.
+		expect(rangeTarget({ type: 'setBaseline', name: 'b', at: 0, tasks: [] })).toBeNull();
 	});
 });
 
