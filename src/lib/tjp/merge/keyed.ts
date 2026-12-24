@@ -23,6 +23,8 @@
  *   different ids are `added-twice` with `both`;
  * - anything else is one conflict over the run's whole elements (emit.ts `wholeConflict`), so
  *   either choice takes one side's statements whole.
+ * A run of status notes alone merges as a set, in date order (notes.ts).
+ *
  * In a block both sides changed statements of, the block's plan (check.ts) shapes the merge as
  * planned.ts says; a run it cannot shape fails the plan (statement.ts: the block is one conflict).
  *
@@ -48,6 +50,7 @@ import { independent } from './check';
 import { asUsual, emitPost, gapsOf, twinEnds } from './ends';
 import { emitPlanned, held, planned } from './planned';
 import { moved } from './moves';
+import { emitNotes } from './notes';
 import { alignable, element } from './statement';
 import { diff3Regions, type IxRange } from './lines';
 import type { Rng } from './out';
@@ -114,7 +117,9 @@ export function* keyedMerge(cx: Cx, given: Tri<Seq>, parent: Parent): Step {
 			}
 		} else {
 			let t = twinEnds(cx, run, pos, gapsOf(given, seqs, ix), plan);
-			if (!plan || !emitPlanned(cx, t.run, t.pos, parent, plan, t.gaps)) {
+			if (!t.run[1].some((e) => plan && held(plan, e)) && emitNotes(cx, t.run)) {
+				// Status notes: a set in date order (notes.ts).
+			} else if (!plan || !emitPlanned(cx, t.run, t.pos, parent, plan, t.gaps)) {
 				// A run the plan does not shape merges as usual (check.ts proved the block's changes
 				// independent), unless a statement the plan holds or leaves out is in it.
 				if (plan) t = asUsual(cx, given, t, plan, parent);
