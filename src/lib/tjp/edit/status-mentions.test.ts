@@ -2,6 +2,7 @@
 // The words of a status note, and accounts, do not stand in the way of moving, renaming or deleting a
 // task or a person (index/mentions.ts); the author of a note does.
 import { describe, expect, it } from 'vitest';
+import './costs'; // A plan with an account: its edits are loaded, as the app does.
 import { applyIntent } from './apply';
 import { setup } from './testing';
 import type { EditIntent } from './types';
