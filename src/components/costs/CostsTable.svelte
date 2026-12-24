@@ -92,7 +92,7 @@
 	}
 </script>
 
-<table aria-label={label} aria-rowcount={rows.length + 1} style:--row="{rowHeight}px">
+<table class:tree aria-label={label} aria-rowcount={rows.length + 1} style:--row="{rowHeight}px">
 	<thead>
 		<tr aria-rowindex="1">
 			<th scope="col" class="name">{head}</th>
@@ -144,7 +144,8 @@
 								{#if row.tag}<span class="tag">{row.tag}</span>{/if}
 							</span>
 							{#if row.sub}
-								<!-- Breaks between amounts, never inside one; a dot that would start a line is cut off. -->
+								<!-- On a phone it runs on below the amount, which stands on the name's line.
+								     Breaks between amounts, never inside one; a dot that would start a line is cut off. -->
 								<span class="sub">
 									<span class="parts">
 										{#each row.sub.split(' · ') as part, k (k)}<span>{part}</span>{/each}
@@ -155,7 +156,7 @@
 					</span>
 				</th>
 				{#each row.cells as cell, j (j)}
-					<td class="num" class:over={row.over === j}>{cell}</td>
+					<td class="num" class:first={!!row.sub} class:over={row.over === j}>{cell}</td>
 				{/each}
 			</tr>
 		{/each}
@@ -341,11 +342,33 @@
 		.cell {
 			padding-inline-start: calc(var(--level) * var(--space-3));
 		}
+		.first {
+			padding-block-start: 0.375rem;
+			line-height: 24px;
+			vertical-align: top;
+		}
+		.sub {
+			inline-size: calc(
+				100cqi - var(--space-2) - var(--level) * var(--space-3) - var(--before, 0px) -
+					var(--space-3)
+			);
+		}
+		/* The whole row presses it, not only its name. */
+		.open::after {
+			inset-inline-end: auto;
+			inline-size: 100cqi;
+		}
+	}
+	.tree {
+		--before: calc(24px + var(--space-1));
 	}
 	@media (pointer: coarse) {
 		.twisty {
 			inline-size: 2rem;
 			block-size: var(--size-tap);
+		}
+		.tree {
+			--before: calc(2rem + var(--space-1));
 		}
 		.open {
 			flex: 1 1 0;
