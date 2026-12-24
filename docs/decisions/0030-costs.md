@@ -28,6 +28,10 @@ Status: **Accepted**, 2026-12-24. The user asked for costs sooner than the build
    the tasks in it, so the budget stays the same when a task moves to another group (2026-12-24, from the review).
 9. **Tasks without an account are listed** in the Costs view, with one press to add them. New top-level tasks get theirs by themselves.
 
+10. **An amount keeps its account** (2026-12-24, after the review of the edits). When a task moves, or a merge brings two people's changes
+    together, every fixed cost and payment stays below the top-level account it had. Where the two sides put it on different accounts, it
+    is one conflict, and every choice gives a plan that schedules. A move past an account that a macro or a scenario writes is refused.
+
 ## Consequences
 
 - Rates are in the plan's text. Everyone who can read the plan can read them. The app says so once, when costs are turned on.
