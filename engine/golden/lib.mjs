@@ -36,12 +36,13 @@ export function nowProblem(now) {
 export const PLAN_KINDS = ['upstream', 'poc', 'synthetic', 'bridge', 'workload', 'health'];
 
 /**
- * GoldenFile.schemaVersion: the ScheduleResult schema the goldens hold. 4 since the bridge
- * schema v4 fields (docs/phases/phase-5.md, section 5.3; 3 was phase-3's v3, 2 phase-2's v2).
+ * GoldenFile.schemaVersion: the ScheduleResult schema the goldens hold. 5 since `journal` and
+ * `costs` (docs/phases/phase-5.md, "Engine result, schema v5"; 4 was its section 5.3, 3 phase-3's
+ * v3, 2 phase-2's v2).
  * engine/bridge/native/record.rb writes the same number; record-native.mjs refuses output with any
  * other.
  */
-export const GOLDEN_SCHEMA_VERSION = 4;
+export const GOLDEN_SCHEMA_VERSION = 5;
 
 /**
  * Problems with the manifest's GoldenPlan entries that can be found without

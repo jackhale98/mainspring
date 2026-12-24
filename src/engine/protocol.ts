@@ -113,7 +113,9 @@ export interface ScheduleResult {
 /** v5. The plan's status notes (ADR-0029). */
 export interface JournalResult {
 	/** `alertlevels`, least severe first. */
-	levels: Array<{ id: string; name: string; /** '#RRGGBB' */ color: string }>;
+	// T42: TaskJuggler takes '#RGB' and '#RRGGBB' and checks only that the text contains one of them, so
+	// a plan's own color can be any text: check it before it goes into a style.
+	levels: Array<{ id: string; name: string; /** As written. */ color: string }>;
 	/** In reading order. */
 	entries: JournalEntryResult[];
 	/**

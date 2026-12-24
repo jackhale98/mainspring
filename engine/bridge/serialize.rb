@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # serialize.rb - turn a parsed and scheduled TaskJuggler project into a
-# ScheduleResult v4 (docs/phases/phase-0.md, section 3.1, plus the fields of
+# ScheduleResult v5 (docs/phases/phase-0.md, section 3.1, plus the fields of
 # docs/phases/phase-2.md, section 6.1, docs/phases/phase-3.md, section 6.1, and
-# docs/phases/phase-5.md, section 5.3), without `revision` and `timings`,
-# which the caller adds.
+# docs/phases/phase-5.md, section 5.3 and "Engine result, schema v5"), without
+# `revision` and `timings`, which the caller adds.
+#
+# In files of their own: `journal` (serialize_journal.rb) and `costs`
+# (serialize_costs.rb).
 #
 # Shared by the browser bridge (tj_bridge.rb on ruby.wasm) and the native
 # golden recorder (native/record.rb). It must load on plain native Ruby with
@@ -155,12 +158,18 @@
 # - ProjectInfo.trackingScenario: the project attribute 'trackingScenarioIdx'
 #   (Project.rb:102, TjpSyntaxRules.rb:3364-3371).
 #
+# Schema v5 adds two keys only, each absent when the plan has none, so that
+# other plans pay nothing (#result); every v4 field is unchanged. The two files
+# named above say where TaskJuggler keeps their values.
+#
 # Progress: one beat per task, one more per task and scenario in the second
 # pass, and one per resource (progress.rb), so that the client's watchdog sees
 # a long serialization advance. Natively nothing is connected and the call
 # returns at once; it changes no output.
 require 'json'
 require_relative 'progress'
+require_relative 'serialize_costs'
+require_relative 'serialize_journal'
 
 module MainspringBridge
   # Raised when the serializer meets data it cannot represent exactly, such as
@@ -168,6 +177,8 @@ module MainspringBridge
   class SerializeError < StandardError; end
 
   class Serializer
+    include SerializeJournal
+
     ANSI_RE = /\e\[[0-9;]*[A-Za-z]/.freeze
     LEVELS = %i[fatal error warning info debug].freeze
     # Allocation#setSelectionMode's list (Allocation.rb:56-60), by index.
@@ -243,6 +254,11 @@ module MainspringBridge
       add_progress(tasks, out['tasks'])
       out['resources'] = resources.map { |r| resource(r) }
       out['bookings'] = bookings(project, resources)
+      # v5: absent for a plan without status notes, or without `balance`.
+      notes = journal(project, tasks)
+      out['journal'] = notes if notes
+      costs = Costs.result(project, tasks, preorder(project.accounts), @active)
+      out['costs'] = costs if costs
       out
     end
 
