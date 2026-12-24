@@ -22,6 +22,10 @@
 // another).
 //
 // The examples below stay (the rename shift, the id chain, the target's own move).
+import '../tjp/edit/calendar';
+import '../tjp/edit/calendar-leaves';
+import '../tjp/edit/file-move';
+import '../tjp/edit/leave-clear';
 import fc from 'fast-check';
 import type { ChangeSet } from '@codemirror/state';
 import { afterEach, describe, expect, it } from 'vitest';

@@ -25,9 +25,10 @@
  * - A statement-level macro call in the scope's bodies whose expansion may hold `workinghours`
  *   is `macro-in-body`; a statement written with a macro is `text-only`.
  */
+import { lateEditNames } from '../../strings-edit-names';
 import type { AttrSite, SourceRange } from '../index';
 import { printWorkingHours, workingHoursFrom, type Weekday, type WorkingHours } from '../values';
-import type { IntentHandler } from './apply';
+import { addHandlers, type IntentHandler } from './apply';
 import { insertStatement, replaceValue } from './layout';
 import { checkBodyMacros } from './lists';
 import { projectMacros, projectOf } from './project';
@@ -162,3 +163,5 @@ export const WORKING_HOURS_HANDLERS: {
 } = {
 	setWorkingHours: { plan: planSetWorkingHours },
 };
+
+addHandlers(WORKING_HOURS_HANDLERS, lateEditNames);

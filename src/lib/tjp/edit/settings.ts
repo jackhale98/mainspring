@@ -8,6 +8,8 @@
 import type { WorkspaceSnapshot } from '../../workspace/workspace';
 import type { SymbolIndex } from '../index';
 import { applyIntent } from './apply';
+import './calendar';
+import './calendar-leaves';
 import type {
 	AttrValue,
 	EditOptions,

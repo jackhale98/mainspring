@@ -7,6 +7,12 @@ import type { LateIntent } from './strings';
 
 export const lateEditNames = {
 	batch: 'several changes',
+	setWorkingHours: 'set working hours',
+	addLeave: 'add leave',
+	updateLeave: 'change leave',
+	removeLeave: 'remove leave',
+	clearLeave: 'clear leave',
+	moveToFile: 'move to file',
 	addBooking: 'record work',
 	removeBooking: 'remove recorded work',
 	addScenario: 'add scenario',

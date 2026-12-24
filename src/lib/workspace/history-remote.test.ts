@@ -3,6 +3,7 @@
 // first, two people write in lines that are never the same text twice, so it is known what every line must
 // say once one of them has undone everything: what the other wrote last, or what it said at first. The
 // second does it with the edit API's own edits on a plan in three files.
+import '../tjp/edit/file-move';
 import { Transaction } from '@codemirror/state';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';

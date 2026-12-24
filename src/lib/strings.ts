@@ -169,6 +169,12 @@ type AttrIntent =
 /** Edits offered by views that load later: their names come with their handlers (strings-edit-names.ts). */
 export type LateIntent =
 	| 'batch'
+	| 'setWorkingHours'
+	| 'addLeave'
+	| 'updateLeave'
+	| 'removeLeave'
+	| 'clearLeave'
+	| 'moveToFile'
 	| 'addBooking'
 	| 'removeBooking'
 	| 'addScenario'
@@ -291,15 +297,9 @@ export const historyStrings = {
 		moveResource: 'move resource',
 		renameResource: 'rename resource',
 		setProjectHeader: 'edit project',
-		setWorkingHours: 'set working hours',
-		addLeave: 'add leave',
-		updateLeave: 'change leave',
-		removeLeave: 'remove leave',
-		clearLeave: 'clear leave',
 		gapToTask: 'convert gap to task',
 		declareFlag: 'declare flag',
 		addInclude: 'include file',
-		moveToFile: 'move to file',
 		format: 'format',
 	} satisfies Record<Exclude<IntentType, AttrIntent | LateIntent>, string>,
 } as const;

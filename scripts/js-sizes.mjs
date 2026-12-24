@@ -97,9 +97,11 @@ export const TEXT_FIRST_CAP = 480_000;
  * first load had before, and the table of people that shares its rows with the lanes. Raised to 111,000
  * (2026-12-23): 110,269 with the cell details in the panel or under their row. Raised to 116,000 (2026-12-23):
  * 114,840 with the phone's Team list, the weeks beside a name and the new person's details. Raised to 146,000
- * (2026-12-23): 142,449 with release 6, as a person's details reach the depth chunk and its edits.
+ * (2026-12-23): 142,449 with release 6, as a person's details reach the depth chunk and its edits. Raised to 158,000
+ * (2026-12-24): 156,632 with the edits of leaves, working hours and "Move to file…", which left the first load (4,500 less
+ * there), and with what keeps the status notes of a deleted person, fetched by the delete.
  */
-export const PEOPLE_VIEWS_CAP = 146_000;
+export const PEOPLE_VIEWS_CAP = 158_000;
 /**
  * Lazy chunks with their own cap, by file name (Rollup names a chunk after its entry module, and
  * a chunk two views share after one of its modules). `lazy: true` marks a chunk no first load may
@@ -239,8 +241,9 @@ export const CHUNK_CAPS = [
 	// press of the + and by no first load (3,008 bytes on 2026-11-30).
 	{ name: 'new-file', pattern: /^NewFileDialog\./, cap: 3_400, lazy: true },
 	// "Move to file…" in a task's and a person's details (phase-4.md 38): the sheet, its check and its
-	// copy; fetched by the first press of the button and by no first load (3,275 bytes on 2026-12-22).
-	{ name: 'move-file', pattern: /^MoveFileSheet\./, cap: 3_700, lazy: true },
+	// copy; fetched by the first press of the button and by no first load (3,275 bytes on 2026-12-22; 5,499 on
+	// 2026-12-24 with the edit itself, which left the first load).
+	{ name: 'move-file', pattern: /^MoveFileSheet\./, cap: 6_000, lazy: true },
 	// A selected task's details (phase-4.md 37 to 40) and the phone's Plan tab (38 to 42): a first load
 	// shows neither (11,483 and 4,290 bytes on 2026-12-22, when both left the first load).
 	// Raised from 12,500 to 13,700 (2026-12-23): 13,137 with release 6's rows and sections and the person's chip
@@ -381,7 +384,8 @@ const refs = (text, re) => [...text.matchAll(re)].map((m) => m[1]);
  *
  * Plan health is shared: the heatmap's "Why here?" (`WhyHere`) and the Health button's count
  * (`compute`, which the first load fetches in an idle task) are reached from the People views and
- * from code a Gantt-first load runs, so what they reach is not a People chunk (phase-3.md 25).
+ * from code a Gantt-first load runs, so what they reach is not a People chunk (phase-3.md 25). The same goes
+ * for the status marks: the Gantt fetches them, and the delete of a person shares how a note's words are read.
  */
 export function viewChunkSet(sources, html) {
 	const firstLoad = new Set();
@@ -404,7 +408,7 @@ export function viewChunkSet(sources, html) {
 	walk(shell, ANY_REF, reach, firstLoad);
 	const shared = new Set();
 	walk(
-		Object.keys(sources).filter((f) => /^(compute|health-checks|WhyHere)\./.test(f)),
+		Object.keys(sources).filter((f) => /^(compute|health-checks|WhyHere|status-marks)\./.test(f)),
 		ANY_REF,
 		shared,
 	);

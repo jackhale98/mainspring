@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Helpers for the merge tests: a context from a plan's files, one-file merges, and resolving.
+import '../edit/calendar';
+import '../edit/calendar-leaves';
+import '../edit/file-move';
+import '../edit/leave-clear';
 import { createWorkspace } from '../../workspace/workspace';
 import { mergeFile, mergeWorkspace, resolve } from '../../sync/merge';
 import {

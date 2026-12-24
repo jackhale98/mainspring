@@ -39,15 +39,11 @@ import { formatFile as formatChanges, type FormatOptions } from '../format';
 import type { SymbolIndex } from '../index';
 import { syntaxIssues } from '../tree';
 import { ALLOCATION_HANDLERS } from './allocation';
-import { WORKING_HOURS_HANDLERS } from './calendar';
-import { LEAVE_HANDLERS } from './calendar-leaves';
 import { CUSTOM_ATTR_HANDLERS } from './custom-attr';
 import { topScenario } from './dep-graph';
 import { DEPENDENCY_HANDLERS } from './deps';
-import { FILE_MOVE_HANDLERS } from './file-move';
 import { GAP_TASK_HANDLERS } from './gap-task';
 import { INCLUDE_HANDLERS } from './include-add';
-import { LEAVE_CLEAR_HANDLERS } from './leave-clear';
 import { PROJECT_HANDLERS } from './project';
 import { RESOURCE_ATTR_HANDLERS } from './resource-attrs';
 import { RESOURCE_TREE_HANDLERS } from './resource-tree';
@@ -100,8 +96,9 @@ export type IntentHandlers = {
 } & { readonly batch?: WholeHandler<'batch'> };
 
 /**
- * One handler per intent type; T11a to T11d add theirs. `format` goes through `formatFile`. Recording
- * work is only offered by a view that loads later, so its handlers come with it (`addHandlers`).
+ * One handler per intent type; T11a to T11d add theirs. `format` goes through `formatFile`. What
+ * is only offered by a view that loads later, such as leaves or recording work, is not here: its handlers
+ * come with the view (`addHandlers`).
  */
 export const HANDLERS: { -readonly [K in keyof IntentHandlers]: IntentHandlers[K] } = {
 	...DEPENDENCY_HANDLERS,
@@ -109,14 +106,10 @@ export const HANDLERS: { -readonly [K in keyof IntentHandlers]: IntentHandlers[K
 	...RESOURCE_TREE_HANDLERS,
 	...RESOURCE_ATTR_HANDLERS,
 	...PROJECT_HANDLERS,
-	...WORKING_HOURS_HANDLERS,
-	...LEAVE_HANDLERS,
-	...LEAVE_CLEAR_HANDLERS,
 	...TASK_ATTR_HANDLERS,
 	...TASK_TREE_HANDLERS,
 	...GAP_TASK_HANDLERS,
 	...INCLUDE_HANDLERS,
-	...FILE_MOVE_HANDLERS,
 	...CUSTOM_ATTR_HANDLERS,
 };
 

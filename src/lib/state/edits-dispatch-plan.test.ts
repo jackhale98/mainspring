@@ -3,6 +3,7 @@
 // on the fresh text on every plan of a call and is never coalesced (nor is a leave ref), its answers
 // map to outcomes as the contract says, its call carries the stamp and round-trips `basedOn`, and a
 // target the text now no longer holds is refused `target-changed` while the published index lags.
+import '../tjp/edit/calendar-leaves';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ganttActionStrings, refusalStrings, toastStrings } from '../strings';
 import '../tjp/edit/batch';

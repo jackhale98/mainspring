@@ -137,6 +137,13 @@ export function deleteScope(
 	return { members: gone.size - 1, references };
 }
 
+/**
+ * Loads what keeps a deleted person's status notes, with their name in the words (status-authors.ts).
+ * Without it the delete is still right: a person who wrote notes is then refused.
+ */
+export const readyToDelete = (): Promise<unknown> =>
+	import('../tjp/edit/status-authors').catch(() => null);
+
 export const deleteEdit = (id: string, name: string, index: SymbolIndex | null = null): Edit => {
 	const { members, references } = deleteScope(index, id);
 	return {

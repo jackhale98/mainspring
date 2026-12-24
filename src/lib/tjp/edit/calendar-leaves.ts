@@ -27,6 +27,7 @@
  *   statement-level macro calls in the resource's bodies that may write `leaves` or `vacation`
  *   are refused as elsewhere (`text-only`, `macro-in-body`).
  */
+import { lateEditNames } from '../../strings-edit-names';
 import type { LeaveSite, SourceRange } from '../index';
 import {
 	checkValue,
@@ -40,7 +41,7 @@ import {
 	type Leave,
 	type TypedValue,
 } from '../values';
-import type { IntentHandler } from './apply';
+import { addHandlers, type IntentHandler } from './apply';
 import {
 	appendListItem,
 	insertStatement,
@@ -240,3 +241,5 @@ export const LEAVE_HANDLERS: {
 	updateLeave: { plan: planUpdateLeave, sameInEveryVisit: true },
 	removeLeave: { plan: planRemoveLeave },
 };
+
+addHandlers(LEAVE_HANDLERS, lateEditNames);

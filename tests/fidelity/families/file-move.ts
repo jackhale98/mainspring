@@ -6,6 +6,7 @@
 // - in its own file, the change is the gap around the block, or the `supplement` it was in; with a new
 //   file also one `include` line, in the block's place or after the top-level statement it was in;
 // - in the other file, one insertion: in a block of the parent there, or between top-level statements.
+import '../../../src/lib/tjp/edit/file-move';
 import type { EditIntent } from '../../../src/lib/tjp/edit/types';
 import { removeZone, type Facts, type Rg, type TaskF } from '../gen/facts';
 import type { Rng } from '../gen/rng';

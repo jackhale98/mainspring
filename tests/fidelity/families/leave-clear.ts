@@ -4,6 +4,7 @@
 // an item spanning the range is split into two items of the same type and name; bounds are written as
 // `<start> - <end>`, the end exclusive. The model here reads items in UTC (generated plans, and corpus
 // plans without a time zone), so it is drawn only there.
+import '../../../src/lib/tjp/edit/leave-clear';
 import type { EditIntent } from '../../../src/lib/tjp/edit/types';
 import { normLeave, stmtZone, type Facts, type ItemF, type Sem, type StmtF } from '../gen/facts';
 import type { Rng } from '../gen/rng';

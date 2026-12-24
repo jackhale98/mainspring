@@ -28,12 +28,13 @@
  * `unfixable-reference` by file-move-order.ts and the re-index check (task-verify.ts); `text-only`
  * for a declaration a macro writes. A file read in several include visits is `shared-declaration`.
  */
+import { lateEditNames } from '../../strings-edit-names';
 import { visitsOf, type IncludeVisit } from '../../workspace/includes';
 import type { WorkspaceSnapshot } from '../../workspace/workspace';
 import type { TjpFile } from '../document';
 import type { ResourceSymbol, SourceRange, TaskSymbol } from '../index';
 import { bodyOf, statementsIn } from '../tree';
-import type { IntentHandler } from './apply';
+import { addHandlers, type IntentHandler } from './apply';
 import { checkReadingOrder, type PropertyKind } from './file-move-order';
 import { checkHiddenIncludes, includeStatement } from './include-add';
 import {
@@ -365,3 +366,5 @@ export function planMoveToFile(ctx: EditContext, intent: IntentOf<'moveToFile'>)
 export const FILE_MOVE_HANDLERS: { readonly moveToFile: IntentHandler<'moveToFile'> } = {
 	moveToFile: { plan: planMoveToFile, sameInEveryVisit: false },
 };
+
+addHandlers(FILE_MOVE_HANDLERS, lateEditNames);

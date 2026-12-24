@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The bookings file follows the ids of a frozen plan (ADR-0029, "Done when" 8 of release 10).
+import './file-move';
 import { describe, expect, it } from 'vitest';
 import './freeze';
 import { planOf, type Plan } from './freeze-testing';

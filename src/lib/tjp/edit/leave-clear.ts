@@ -29,6 +29,7 @@
  *
  * It removes and inserts list items, so like `removeLeave` it is refused in shared files.
  */
+import { lateEditNames } from '../../strings-edit-names';
 import type { LeaveSite, SourceRange } from '../index';
 import {
 	dateFromEpoch,
@@ -45,7 +46,7 @@ import {
 	type Leave,
 	type LeaveType,
 } from '../values';
-import type { IntentHandler } from './apply';
+import { addHandlers, type IntentHandler } from './apply';
 import { checkLeave } from './calendar-leaves';
 import { checkBodyMacros } from './lists';
 import { fileOf, macroWritten, resourceOf, topOf } from './props';
@@ -313,3 +314,5 @@ export function planClearLeave(ctx: EditContext, intent: IntentOf<'clearLeave'>)
 export const LEAVE_CLEAR_HANDLERS: { readonly clearLeave: IntentHandler<'clearLeave'> } = {
 	clearLeave: { plan: planClearLeave },
 };
+
+addHandlers(LEAVE_CLEAR_HANDLERS, lateEditNames);

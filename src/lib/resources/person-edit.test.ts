@@ -14,6 +14,7 @@ import {
 	managersEdit,
 	numberText,
 	parseAmount,
+	readyToDelete,
 	rateEdit,
 	renameEdit,
 } from './person-edit';
@@ -152,6 +153,15 @@ describe('rename, delete and add (W7)', () => {
 	it('refuses to delete the only person an effort task is allocated to', () => {
 		const r = applyIntent(s.snap, s.index, deleteEdit('a', 'Ann').intent);
 		expect(r).toMatchObject({ status: 'refused', reason: 'conflicting-attribute' });
+	});
+
+	it('keeps the status notes of a deleted person, with their name in the words', async () => {
+		await readyToDelete();
+		const text = (zed: string, who: string, words: string) =>
+			`project p "P" 2026-06-01 +1m\n${zed}task t "T" {\n  journalentry 2026-06-02 "${words}" {${who} alert red }\n}\n`;
+		const p = setup(text('resource zed "Zed"\n', ' author zed', 'Stuck'));
+		const r = applyIntent(p.snap, p.index, deleteEdit('zed', 'Zed').intent);
+		expect(textsAfter(p.snap, r)['plan.tjp']).toBe(text('', '', 'Zed: Stuck'));
 	});
 
 	it('adds a person whose id follows the name typed first, in a group', () => {

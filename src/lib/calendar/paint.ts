@@ -60,6 +60,8 @@ import { refusalMessage, type Planned } from '../gantt/intents';
 import { dateText, displayDate } from '../schedule/date-text';
 import { shownScenario } from '../schedule/finish';
 import { leavePaintStrings as S } from '../strings-calendar';
+import '../tjp/edit/calendar-leaves';
+import '../tjp/edit/leave-clear';
 import type { EditIntent, LeaveSpec, LeaveType } from '../tjp/edit/types';
 import type { ResourceId, SourceRange, SymbolIndex } from '../tjp/index';
 import {

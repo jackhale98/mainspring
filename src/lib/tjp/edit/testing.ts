@@ -8,6 +8,11 @@ import { createWorkspace, type Workspace } from '../../workspace/workspace';
 import type { TjpFile } from '../document';
 import { buildIndex, type SymbolIndex } from '../index';
 import { statementAt } from '../tree';
+// The edits whose handlers load with a view (apply.ts), so that a test has them.
+import './calendar';
+import './calendar-leaves';
+import './file-move';
+import './leave-clear';
 import { fileText } from './lines';
 import type { EditContext, EditOp, EditOptions, EditResult, Noop, Refused, Span } from './types';
 

@@ -386,11 +386,15 @@ not taken.
 
 Pictures, phone and desktop: `screenshots/phase-5/status-*`.
 
+Sizes: first loads 363,947 (with the marks: the measured plan has status notes) and 474,765 bytes, within their limits (365,000 and
+480,000). The edits of leaves and working hours and "Move to file…" left the first load for it, about 4,500 bytes; they load with the
+views that offer them. The form and the list are 5,025 (guard 5,600), the People views 153,160 (guard 158,000), the whole app 1,014,415
+(guard 1,015,000).
+
 **Two independent reviews.** The edits' led to the rule that no edit moves a task above the person its note names. The screens' found four
-faults, all fixed with a test each: a changed note
-could be saved over another note of the same hour that had just arrived; the words of a changed note were lost when an older one was
-removed meanwhile; a second press on Add wrote a second note; and a group showed its own older level instead of its subtask's while the
-plan was being scheduled. Words that are not sent now also stay when another task is selected or the sheet is closed.
+faults, all fixed with a test each: a changed note could be saved over another note of the same hour that had just arrived; the words
+of a changed note were lost when an older one was removed meanwhile; a second press on Add wrote a second note; and a group showed its
+own older level instead of its subtask's while the plan was being scheduled. Words that are not sent now also stay when another task is selected or the sheet is closed.
 
 Left: after "Open" of a subtask, as after any dependency, the keyboard's place is at the start of the page; on a phone's Gantt the
 mark touches a name of two lines.

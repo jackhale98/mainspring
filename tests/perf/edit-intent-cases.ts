@@ -14,6 +14,8 @@
  * the fedora-res golden: a rebalance drop and a leave stroke (`peopleCases`). Over 400 lines on
  * purpose (CLAUDE.md): every case shares the plan builders and the status helper here.
  */
+import '../../src/lib/tjp/edit/file-move';
+import '../../src/lib/tjp/edit/calendar';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ChangeSet, Text } from '@codemirror/state';

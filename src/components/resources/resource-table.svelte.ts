@@ -21,7 +21,7 @@
 import { stepTarget, rootsOf, type Step } from '../../lib/gantt/reorder';
 import { runIntent, runPlan } from '../../lib/calendar/run';
 import { addResourceFlow } from '../../lib/resources/add';
-import { deleteEdit, renameEdit } from '../../lib/resources/person-edit';
+import { deleteEdit, readyToDelete, renameEdit } from '../../lib/resources/person-edit';
 import { addResourcePlan, stepResourcePlan } from '../../lib/resources/plans';
 import { planRegroup } from '../../lib/resources/regroup';
 import { dropRows, openRows, tableRows, treeOf, type TableRow } from '../../lib/resources/rows';
@@ -144,6 +144,7 @@ export class ResourceTable {
 		const edits = this.#app.edits;
 		if (!node || node.id === null || !edits) return false;
 		const next = this.#neighbour(key);
+		await readyToDelete();
 		const e = deleteEdit(node.id, node.name ?? node.id, this.#app.index);
 		const o = await runIntent(edits, e.intent, e.label, this.#confirm);
 		if (o.status !== 'applied') return false;

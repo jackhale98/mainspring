@@ -3,6 +3,8 @@
 // equals the intent's is rewritten, else a new one goes at the end of the scope's group (later statements
 // override earlier ones). A leave is added to the scope's last `leaves` list, else a new `leaves`
 // statement is inserted; updating or removing works on one item of a list.
+import '../../../src/lib/tjp/edit/calendar';
+import '../../../src/lib/tjp/edit/calendar-leaves';
 import type { EditIntent, LeaveSpec, LeaveType } from '../../../src/lib/tjp/edit/types';
 import {
 	insertZone,

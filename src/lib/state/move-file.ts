@@ -9,6 +9,7 @@
  */
 import { moveFileStrings as M } from '../strings-movefile';
 import { newFileStrings as N } from '../strings-newfile';
+import '../tjp/edit/file-move';
 import { checkMove } from '../tjp/edit/file-move-check';
 import type { PropertyKind } from '../tjp/index';
 import type { WorkspacePath } from '../tjp/edit/types';

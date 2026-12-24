@@ -25,6 +25,7 @@
 import type { ToastLabel } from '../gantt/intents';
 import { hoursStrings as H } from '../strings-resources';
 import { ownSites, sameFileBefore, type ReadBefore } from './sites';
+import '../tjp/edit/calendar';
 import type { Scope } from '../tjp/edit/types';
 import type { AttrSite, ResourceId, SourceRange, SymbolIndex, TextOnlyReason } from '../tjp/index';
 import {

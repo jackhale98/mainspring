@@ -23,6 +23,7 @@
 	import { weekOf } from '../../lib/resources/hours';
 	import {
 		deleteEdit,
+		readyToDelete,
 		efficiencyEdit,
 		emailEdit,
 		parseAmount,
@@ -174,6 +175,7 @@
 	);
 
 	async function remove(): Promise<void> {
+		await readyToDelete();
 		const e = deleteEdit(d.id, d.name, app.index);
 		if (await ok(actions.edit(e))) app.selection.clear();
 	}
