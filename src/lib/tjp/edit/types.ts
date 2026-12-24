@@ -109,7 +109,11 @@ export interface StatusNote {
 	readonly date: string;
 	/** One line. */
 	readonly headline: string;
-	/** A level's id (`green`, `yellow`, `red`, or one of the plan's own); null writes none. */
+	/**
+	 * A level's id (`green`, `yellow`, `red`, or one of the plan's own). Null writes none, and TaskJuggler
+	 * then counts the note as the lowest level: it is the task's newest, so a plain remark on a red task
+	 * clears the red. A view starts from the level the task has (the engine's `journal.alerts`).
+	 */
 	readonly alert: string | null;
 	/** Left out, and named at the start of the headline, when declared after the task (ADR-0029). */
 	readonly author: ResourceId | null;
