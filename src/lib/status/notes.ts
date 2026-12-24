@@ -94,7 +94,10 @@ export function currentStatus(o: {
 	return own;
 }
 
-/** When a note was written, in the plan's zone, with its year when that is not this one's. */
+/**
+ * When a note was written, in the plan's zone, with its year when that is not this one's. A date written
+ * without a time, or at midnight, shows as a day.
+ */
 export function noteWhen(
 	epoch: number | null,
 	written: string,
@@ -112,11 +115,11 @@ export function noteWhen(
 	};
 	const year = format({ year: 'numeric' });
 	const other = year.format(epoch * 1000) !== year.format(now * 1000);
+	const timed = /^\d+-\d+-\d+-(?!0?0:00)/.test(written);
 	return format({
 		day: 'numeric',
 		month: 'short',
-		hour: '2-digit',
-		minute: '2-digit',
+		...(timed ? { hour: '2-digit', minute: '2-digit' } : {}),
 		...(other ? { year: 'numeric' } : {}),
 	}).format(epoch * 1000);
 }

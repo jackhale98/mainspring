@@ -19,6 +19,7 @@
 	import type { SourceRange } from '../../lib/tjp/index';
 	import { readWorkPerson } from '../../lib/work/prefs';
 	import Icon from '../Icon.svelte';
+	import Menu from '../ui/Menu.svelte';
 	import LevelShape from './LevelShape.svelte';
 	import NoteForm from './NoteForm.svelte';
 	import { statusRead } from './read.svelte';
@@ -49,7 +50,7 @@
 		if (!now || now.from === null) return null;
 		const level = s.level(now.level);
 		const name = app.index?.tasks.get(now.from)?.name ?? now.from;
-		return { id: now.from, level, text: S.from(level?.name ?? now.level, name) };
+		return { id: now.from, level, text: S.open(name) };
 	});
 
 	const person = (id: string): string => app.index?.resources.get(id)?.name ?? id;
@@ -86,8 +87,11 @@
 		);
 	}
 
-	/** The note whose two actions show, and the one in the form. */
-	let menu = $state<string | null>(null);
+	const ACTIONS = [
+		{ id: 'change', label: S.change },
+		{ id: 'remove', label: S.remove },
+	];
+	/** The note in the form. */
 	let editing = $state<{ key: string; note: WrittenNote; version: number } | null>(null);
 	let root: HTMLDivElement;
 	/** Where the focus goes when its control has gone. */
@@ -98,7 +102,6 @@
 	const moreOf = (key: string): string => `[data-more="${CSS.escape(key)}"]`;
 
 	function change(note: WrittenNote, key: string): void {
-		menu = null;
 		editing = { key, note, version: s.text?.version ?? 0 };
 	}
 	function cancel(): void {
@@ -134,7 +137,6 @@
 		return done;
 	}
 	async function remove(note: WrittenNote): Promise<void> {
-		menu = null;
 		const version = s.text?.version ?? 0;
 		await write(
 			{ type: 'removeStatusNote', task, at: note.at, basedOn: version },
@@ -154,7 +156,10 @@
 	{/if}
 	{#if !app.readOnly}
 		{#if s.project}
-			<NoteForm levels={s.levels} start={s.current?.level ?? null} action={S.add} onsend={add} />
+			<!-- One form at a time: what was typed here stays while a note is changed. -->
+			<div hidden={editing !== null}>
+				<NoteForm levels={s.levels} start={s.current?.level ?? null} action={S.add} onsend={add} />
+			</div>
 		{:else}
 			<p class="hint">{S.notScheduled}</p>
 		{/if}
@@ -185,27 +190,32 @@
 								<p class="headline">{note.headline}</p>
 								{#if note.details}<p class="details">{note.details}</p>{/if}
 								<p class="meta">
-									{[
-										note.headline === name ? null : name,
-										note.author === null ? null : person(note.author),
-										when(note),
-									]
+									{[note.author === null ? null : person(note.author), when(note)]
 										.filter(Boolean)
 										.join(' · ')}
 								</p>
 							</div>
 							{#if !note.locked && !app.readOnly}
-								<button
-									type="button"
-									class="more"
-									data-more={key}
-									aria-label={S.more(note.headline)}
-									title={S.more(note.headline)}
-									aria-expanded={menu === key}
-									onclick={() => (menu = menu === key ? null : key)}
+								<Menu
+									items={ACTIONS}
+									label={S.more(note.headline)}
+									align="end"
+									onselect={(id) => (id === 'change' ? change(note, key) : void remove(note))}
 								>
-									<Icon name="more" size={18} />
-								</button>
+									{#snippet trigger({ attrs, toggle })}
+										<button
+											type="button"
+											class="more"
+											data-more={key}
+											aria-label={S.more(note.headline)}
+											title={S.more(note.headline)}
+											onclick={toggle}
+											{...attrs}
+										>
+											<Icon name="more" size={18} />
+										</button>
+									{/snippet}
+								</Menu>
 							{/if}
 						</div>
 						{#if note.locked}
@@ -218,15 +228,6 @@
 									>{S.showInText}</button
 								>
 							</p>
-						{:else if menu === key}
-							<div class="under choice">
-								<button type="button" class="link" onclick={() => change(note, key)}
-									>{S.change}</button
-								>
-								<button type="button" class="link danger" onclick={() => void remove(note)}
-									>{S.remove}</button
-								>
-							</div>
 						{/if}
 					{/if}
 				</li>
@@ -293,10 +294,6 @@
 	.under {
 		padding-inline-start: 1.5rem;
 	}
-	.choice {
-		display: flex;
-		gap: var(--space-6);
-	}
 	button {
 		font: inherit;
 		cursor: pointer;
@@ -316,7 +313,7 @@
 		color: var(--color-text-muted);
 	}
 	.more:hover,
-	.more[aria-expanded='true'] {
+	.more:global([aria-expanded='true']) {
 		background: var(--color-row-hover);
 		color: var(--color-text);
 	}
@@ -331,9 +328,6 @@
 	.hint .link {
 		min-block-size: var(--size-control);
 		font-size: var(--text-sm);
-	}
-	.danger {
-		color: var(--color-ruby-ink);
 	}
 	.all {
 		justify-self: start;

@@ -23,11 +23,7 @@
 	let open = $state(false);
 </script>
 
-<details
-	class="row {place}"
-	ontoggle={(e) => (open = e.currentTarget.open)}
-	data-status={place}
->
+<details class="row {place}" ontoggle={(e) => (open = e.currentTarget.open)} data-status={place}>
 	<summary>
 		<svelte:element this={place === 'card' ? 'span' : 'h3'} class="name">{S.title}</svelte:element>
 		<span class="value"><StatusSummary {app} {task} /></span>
@@ -60,6 +56,8 @@
 	.value {
 		flex: 1 1 0;
 		min-inline-size: 0;
+		/* Its one long line never widens the card or the panel around it. */
+		contain: inline-size;
 		overflow: hidden;
 		font-size: var(--text-sm);
 		text-align: end;

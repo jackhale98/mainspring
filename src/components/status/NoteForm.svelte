@@ -55,6 +55,8 @@
 		if (!focus) return;
 		el.focus();
 		el.setSelectionRange(el.value.length, el.value.length);
+		// Its button too.
+		el.parentElement?.scrollIntoView({ block: 'nearest' });
 	}
 </script>
 

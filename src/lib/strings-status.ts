@@ -15,6 +15,7 @@ export const statusStrings = {
 	showAll: (count: number) => `Show all (${count})`,
 	/** A group's level that comes from a subtask. */
 	from: (level: string, task: string) => `${level}: ${task}`,
+	open: (task: string) => `Open ${task}`,
 	locked: 'Only the text can change this note.',
 	formatted: 'Its details have formatting. Change them in the text.',
 	showInText: 'Show in text',

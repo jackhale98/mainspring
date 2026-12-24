@@ -38,8 +38,15 @@
 		place-items: center;
 		vertical-align: -0.125em;
 	}
-	/* On the Gantt: at the end of the name's room, where the marks of the rows line up. */
-	:global([data-col='name']) > .status-mark {
-		margin-inline: var(--space-1) 2px;
+	/* On a phone's Gantt the name column is narrow: a smaller mark that reaches into the space around it,
+	   so that the name gives up no more than 9 px. */
+	@media (max-width: 599px) {
+		:global([data-col='name']) > .status-mark {
+			margin-inline: -2px -5px;
+		}
+		:global([data-col='name']) > .status-mark :global(svg) {
+			inline-size: 0.75rem;
+			block-size: 0.75rem;
+		}
 	}
 </style>
