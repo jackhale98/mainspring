@@ -62,7 +62,7 @@ export default defineConfig({
 							},
 							{
 								name: 'core-shared',
-								test: /[\\/]src[\\/](lib[\\/](report|gantt[\\/](analysis|describe|grid|handles|ticks|intents-facts)|schedule[\\/](working-time|float|graph|critical|finish|date-text|duration-text)|inspector[\\/](task|actions|field)|tjp[\\/]edit[\\/]dep-(orphans|loops|graph))\.ts|tjp[\\/]values[\\/]|engine[\\/]timezone\.ts)/,
+								test: /[\\/]src[\\/](lib[\\/](report|gantt[\\/](analysis|describe|grid|handles|ticks|intents-facts)|schedule[\\/](working-time|float|graph|critical|finish|date-text|duration-text)|inspector[\\/](task|actions|field)|tjp[\\/]edit[\\/](dep-(orphans|loops|graph)|task-verify|custom-text|props))\.ts|tjp[\\/]values[\\/]|engine[\\/]timezone\.ts)/,
 							},
 							// The status marks (ADR-0029) are one small chunk: the Gantt's first load names it, and every
 							// further name there would cost the first load bytes. Only status code may be listed.
