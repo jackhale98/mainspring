@@ -103,6 +103,9 @@ describe('checkBudgets', () => {
 			['status-marks', 'status-marks.abc.js'],
 			['status', 'StatusPart.abc.js'],
 			['status-notes', 'status-notes.abc.js'],
+			['freeze-part', 'FreezePart.abc.js'],
+			['freeze-sheet', 'FreezeSheet.abc.js'],
+			['way-out', 'WayOutNotice.abc.js'],
 		] as const) {
 			const c = cap(name);
 			expect(c?.view).toBeUndefined();
@@ -176,6 +179,15 @@ describe('checkBudgets', () => {
 				'status-marks.a.js',
 				'StatusPart.a.js',
 				'status-notes.a.js',
+				'FreezePart.a.js',
+				'FreezeSheet.a.js',
+				'freeze-flow.svelte.a.js',
+				'freeze-host.a.js',
+				'freeze-plan.a.js',
+				'freeze.a.js',
+				'WayOutNotice.a.js',
+				'PlanDate.a.js',
+				'record-frozen.a.js',
 			]),
 		).toEqual([]);
 	});
