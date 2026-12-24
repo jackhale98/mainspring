@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Copy of the freeze (ADR-0029), which loads with its handlers (tjp/edit/freeze.ts).
+// Copy of the freeze (ADR-0029): the refusals, which load with its handlers (tjp/edit/freeze.ts), and the screens.
 import { refusalStrings } from './strings';
 import type { FreezeRefusal } from './tjp/edit/types';
 
@@ -17,3 +17,89 @@ export const freezeRefusals = {
 } satisfies Record<FreezeRefusal, string>;
 
 Object.assign(refusalStrings, freezeRefusals);
+
+/** What the freeze screens say (components/freeze, and the status date's place). */
+export const freezeStrings = {
+	freeze: 'Freeze…',
+	/** The status date where nothing is frozen. */
+	asOf: (day: string) => `As of ${day}`,
+	again: 'Freeze again…',
+	unfreeze: 'Unfreeze',
+	frozen: (day: string) => `Frozen before ${day}`,
+	/** The status date is written in a macro, so the day cannot be told. */
+	frozenAt: 'Frozen',
+	/** The names of tasks, the first three of a long list. */
+	names: (names: readonly string[]) =>
+		names.length > 4
+			? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more`
+			: names.join(', '),
+	sheet: {
+		title: 'Freeze',
+		date: 'Freeze date',
+		hint: 'Work before this day is kept as planned.',
+		later: 'Choose today or an earlier day.',
+		behind: (n: number) => `Tasks behind (${n})`,
+		update: (name: string) => `Change work left of ${name}`,
+		left: 'Work left',
+		leftOf: (name: string) => `Work left of ${name}`,
+		progress: (complete: number, expected: number) => `${complete}% done, ${expected}% by this day`,
+		successor: (names: string) => `Later work is recorded: ${names}`,
+		noEffort: 'Not sized by effort',
+		textOnly: 'Effort is written in a macro',
+		badLeft: 'Write it like 3d or 4h.',
+		persistent: (name: string) => `${name}: another person may finish it.`,
+		reopens: (name: string) => `${name}: may show as not quite finished.`,
+		preview: 'Preview',
+		waiting: 'Waiting for the schedule…',
+		errorsFirst: 'Fix the errors in the plan first.',
+		trying: 'Trying the freeze…',
+		cancel: 'Cancel',
+		back: 'Back',
+		confirm: 'Freeze',
+		/** `other`: besides the ones whose "Work left" was changed, which are not listed. */
+		moved: (n: number, other: boolean) =>
+			`${n} ${other ? 'other ' : ''}${n === 1 ? 'task' : 'tasks'} would move`,
+		noneMoved: (other: boolean) => (other ? 'No other task would move.' : 'No task would move.'),
+		start: 'Start',
+		finish: 'Finish',
+		to: (from: string, to: string) => `${from} → ${to}`,
+		toSaid: (from: string, to: string) => `from ${from} to ${to}`,
+		unscheduled: 'not scheduled',
+		more: (n: number) => `and ${n} more`,
+		over: (n: number) =>
+			n === 1
+				? '1 task is booked a little over its effort.'
+				: `${n} tasks are booked a little over their effort.`,
+		stops: (names: string) =>
+			names
+				? `Not frozen: with this freeze the plan would stop at ${names}.`
+				: 'Not frozen: with this freeze the plan would not schedule.',
+		noRun: 'The freeze could not be tried. Nothing was written.',
+		changed: 'The plan changed meanwhile. Check the dates again.',
+		nothing: 'The plan is frozen like this already.',
+		failed: 'The freeze could not be written.',
+	},
+	/** The names of the edits, for Undo. */
+	edit: {
+		freeze: (day: string) => `Frozen before ${day}`,
+		unfreeze: 'Unfrozen',
+		clear: 'Cleared recorded work',
+	},
+	way: {
+		title: 'The frozen plan does not schedule.',
+		find: 'Find a way out',
+		looking: 'Looking for a way out…',
+		cancel: 'Cancel',
+		clear: (names: string) => `Clearing the recorded work of ${names} is enough.`,
+		clearButton: 'Clear recorded work',
+		all: (names: string) =>
+			names
+				? `Only unfreezing helps. The recorded work of ${names} goes.`
+				: 'Only unfreezing helps.',
+		none: 'The plan does not schedule without the freeze either.',
+		failed: 'The search did not finish.',
+		retry: 'Try again',
+		errors: (n: number) => (n === 1 ? '1 error' : `${n} errors`),
+	},
+	loadFailed: 'This could not be loaded.',
+} as const;
