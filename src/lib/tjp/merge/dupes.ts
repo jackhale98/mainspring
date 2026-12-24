@@ -75,7 +75,7 @@ function* factsOf(tree: Tree, text: string): Generator<void, Facts, void> {
 }
 
 /** The statement's lines when it has them to itself, else the statement. */
-function linesOf(text: string, st: { from: number; to: number }): Rng {
+export function linesOf(text: string, st: { from: number; to: number }): Rng {
 	const ls = text.lastIndexOf('\n', st.from - 1) + 1;
 	const nl = text.indexOf('\n', st.to);
 	const le = nl < 0 ? text.length : nl + 1;

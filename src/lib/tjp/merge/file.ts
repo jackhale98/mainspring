@@ -28,6 +28,7 @@ import {
 	type Region,
 } from './lines';
 import { Out, idKey, type Pending, type Rng } from './out';
+import { nearRanges } from './near';
 import { linedSteps, mergeSpan, type Lined } from './refine';
 import { bothAdded, dedupeSteps } from './dupes';
 import { emit, SIDES, wholeConflict, type Cx, type SideIx, type Span, type Tri } from './emit';
@@ -140,6 +141,24 @@ function givenTree(ctx: MergeContext, file: WorkspacePath, ours: string): Tree |
 	if (!f) return null;
 	if (typeof f.text === 'string') return f.text === ours ? f.tree : null;
 	return f.text.length === ours.length && f.text.toString() === ours ? f.tree : null;
+}
+
+/** The tree of any version's text of a file: the workspace's, a recent merge's, or a new one. */
+export function* treeSteps(
+	ctx: MergeContext,
+	file: WorkspacePath,
+	text: string,
+	near?: string,
+): Generator<void, Tree, void> {
+	const given = givenTree(ctx, file, text);
+	if (given) return given;
+	const top = ctx.includes.tops.get(file) ?? 'global';
+	const parser = tjpParser(top);
+	return yield* rememberedSteps(top, text, function* () {
+		if (near === undefined) return yield* parseSteps(parser, text);
+		const from = yield* treeSteps(ctx, file, near);
+		return yield* reparseSteps(parser, text, from, nearRanges(near, text));
+	});
 }
 
 /**
