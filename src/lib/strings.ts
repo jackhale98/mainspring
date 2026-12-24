@@ -675,6 +675,7 @@ export const strings = {
 			workload: 'Workload',
 			resources: 'People',
 			calendar: 'Calendar',
+			costs: 'Costs',
 		},
 		/** The segmented control of the phone's People tab (a tablist). */
 		segments: 'People views',

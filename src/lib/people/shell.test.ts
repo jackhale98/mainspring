@@ -5,7 +5,14 @@ import { contentOfSegment, contentOfView } from './shell';
 
 describe('what a view or a segment shows', () => {
 	it('maps the switcher: Gantt and Work are not People views, the others show their own content', () => {
-		expect(VIEWS.map(contentOfView)).toEqual([null, null, 'workload', 'resources', 'calendar']);
+		expect(VIEWS.map(contentOfView)).toEqual([
+			null,
+			null,
+			'workload',
+			'resources',
+			'calendar',
+			null,
+		]);
 	});
 
 	it('maps the phone segments: Load is the heatmap, Lanes the lanes, Team the resource list', () => {

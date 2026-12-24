@@ -263,9 +263,15 @@
 	const showChart = $derived(phone ? app.phoneTab === 'gantt' : mode !== 'text');
 	/** The Gantt itself: the chart panel, unless a desktop or tablet view other than Gantt is chosen. */
 	const showGantt = $derived(showChart && (phone || people.view === 'gantt'));
+	/** Costs is on screen (ADR-0030): the bar's view, or a phone's screen without a tab. */
+	const showCosts = $derived(
+		phone ? app.phoneTab === 'costs' : showChart && people.view === 'costs',
+	);
 	/** A People view is on screen: the phone's People tab, or a view of the bar. */
 	const showPeople = $derived(
-		phone ? app.phoneTab === 'people' : showChart && !showGantt && people.view !== 'work',
+		phone
+			? app.phoneTab === 'people'
+			: showChart && !showGantt && people.view !== 'work' && !showCosts,
 	);
 	/** Work is on screen: the phone's Work tab, or a view of the bar. */
 	const showWork = $derived(phone ? app.phoneTab === 'work' : showChart && people.view === 'work');
@@ -288,7 +294,7 @@
 	const showDetails = $derived(
 		showGantt ||
 			askedDetails ||
-			(!phone && showWork) ||
+			(!phone && (showWork || showCosts)) ||
 			(showPeople && (phone ? people.segment === 'team' : people.view === 'resources')),
 	);
 	// Something selected in a view opens a desktop's panel again (ADR-0025 #3); the cursor in the text
@@ -313,7 +319,7 @@
 	let ganttSeen = $state(false);
 	$effect(() => {
 		// The side panel beside the board reads what the Gantt draws, so it is made then too, hidden.
-		if (showGantt || (showWork && !phone)) ganttSeen = true;
+		if (showGantt || ((showWork || showCosts) && !phone)) ganttSeen = true;
 		// So do the details of a task beside the lanes.
 		if (showDetails && !phone && app.selectedTask !== null) ganttSeen = true;
 	});
@@ -430,6 +436,7 @@
 	});
 	/** The letter after `G` is taken before the list that has the focus sees it (keys.ts). */
 	function onkeydowncapture(event: AppKeyEvent & KeyboardEvent): void {
+		void app.loadCosts();
 		const command = lettersOn() ? keys.second(event) : null;
 		if (command === null) return;
 		event.preventDefault();
@@ -543,7 +550,7 @@
 	 */
 	function showView(view: View): void {
 		if (phone) {
-			if (view === 'gantt') app.phoneTab = 'gantt';
+			if (view === 'gantt' || view === 'costs') app.phoneTab = view;
 			else {
 				app.phoneTab = 'people';
 				people.setSegment(
@@ -576,6 +583,7 @@
 <svelte:window
 	{onkeydown}
 	{onkeydowncapture}
+	onpointerdowncapture={app.loadCosts}
 	onhashchange={() => (app.updatesAsk = takeReply() ?? app.updatesAsk)}
 />
 
@@ -702,13 +710,13 @@
 			{/if}
 			<!-- The chart panel: the Gantt, or on a desktop and a tablet the bar's other views; on a phone the
 			     Gantt alone, and People is its own tab (below). -->
-			{#if ganttSeen || (!phone && showChart)}
+			{#if ganttSeen || showCosts || (!phone && showChart)}
 				<div
 					id="panel-gantt"
 					class="panel gantt"
-					role={phone ? 'tabpanel' : undefined}
-					aria-labelledby={phone ? 'tab-gantt' : undefined}
-					hidden={!showChart}
+					role={phone && !showCosts ? 'tabpanel' : undefined}
+					aria-labelledby={phone && !showCosts ? 'tab-gantt' : undefined}
+					hidden={!showChart && !showCosts}
 				>
 					<div id="views-body" class="views-body">
 						{#if ganttSeen}
@@ -740,6 +748,14 @@
 										: openDetails}
 								/>
 							</div>
+						{/if}
+						{#if showCosts}
+							<LazyMount
+								when
+								load={() => import('./costs/CostsView.svelte')}
+								props={{ app, phone, ondetails: openDetails }}
+								onfail={treeFailed}
+							/>
 						{/if}
 					</div>
 				</div>

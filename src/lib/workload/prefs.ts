@@ -15,7 +15,15 @@
 import type { PeopleSegment, View } from '../state/selection.svelte';
 import { readPref, writePref, type PrefStorage } from '../state/storage';
 
-export const VIEWS: readonly View[] = ['gantt', 'work', 'workload', 'resources', 'calendar'];
+/** `costs` last: the bar has it only while the plan's costs are on. */
+export const VIEWS: readonly View[] = [
+	'gantt',
+	'work',
+	'workload',
+	'resources',
+	'calendar',
+	'costs',
+];
 export const SEGMENTS: readonly PeopleSegment[] = ['load', 'lanes', 'calendar', 'team'];
 
 /** Gantt first: the Gantt is the plan's main view, and the only one a Gantt-first load fetches. */

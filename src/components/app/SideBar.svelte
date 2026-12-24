@@ -42,7 +42,10 @@
 		workload: 'grid',
 		resources: 'users',
 		calendar: 'calendar',
+		costs: 'costs',
 	};
+	/** Costs is in the bar only while the plan has them (ADR-0030). */
+	const views = $derived(app.run?.lastGood?.result.costs ? VIEWS : VIEWS.slice(0, -1));
 	const THEME: Record<ThemePref, IconName> = { system: 'system', light: 'sun', dark: 'moon' };
 	const P = strings.theme.pref;
 	const themeName = $derived(strings.theme.button(P[theme.pref], P[nextPref(theme.pref)]));
@@ -53,11 +56,11 @@
 
 	let list: HTMLElement | undefined = $state();
 	async function onkeydown(e: KeyboardEvent): Promise<void> {
-		const at = view === null ? -1 : VIEWS.indexOf(view);
-		const last = VIEWS.length - 1;
+		const at = view === null ? -1 : views.indexOf(view);
+		const last = views.length - 1;
 		const to =
 			e.key === 'ArrowDown' || e.key === 'ArrowRight'
-				? (at + 1) % VIEWS.length
+				? (at + 1) % views.length
 				: e.key === 'ArrowUp' || e.key === 'ArrowLeft'
 					? at <= 0
 						? last
@@ -67,7 +70,7 @@
 						: e.key === 'End'
 							? last
 							: -1;
-		const next = VIEWS[to];
+		const next = views[to];
 		if (next === undefined) return;
 		e.preventDefault();
 		onview(next);
@@ -90,7 +93,7 @@
 		bind:this={list}
 		{onkeydown}
 	>
-		{#each VIEWS as id, i (id)}
+		{#each views as id, i (id)}
 			<button
 				type="button"
 				role="radio"
@@ -98,7 +101,7 @@
 				data-choice={id}
 				aria-checked={view === id}
 				tabindex={view === id || (view === null && i === 0) ? 0 : -1}
-				title="{S.view[id]}{appKeys.hint(id)}"
+				title="{S.view[id]}{id === 'costs' ? '' : appKeys.hint(id)}"
 				onclick={() => onview(id)}
 			>
 				<Icon name={ICON[id]} size={19} /><span class="label">{S.view[id]}</span>

@@ -7,6 +7,7 @@ export const SECTIONS = [
 	// A task's.
 	'why',
 	'successors',
+	'cost',
 	'scheduling',
 	'more',
 	'limits',
@@ -25,6 +26,7 @@ export const SECTIONS = [
 	'set-now',
 	'set-baseline',
 	'set-scenarios',
+	'set-costs',
 	'set-hours',
 	'set-timezone',
 	'set-format',

@@ -16,7 +16,9 @@ import type { View } from './selection.svelte';
 import { readPref, writePref, type PrefStorage } from './storage';
 import type { KeyLike } from './shortcuts';
 
-export type AppCommand = View | 'health' | 'settings' | 'add' | 'filter' | 'details' | 'help';
+/** Costs has no letters: it is in the bar only while the plan has costs. */
+export type AppCommand =
+	Exclude<View, 'costs'> | 'health' | 'settings' | 'add' | 'filter' | 'details' | 'help';
 
 /** What a person reads: the keys in the order they are pressed. */
 export const APP_KEYS: Readonly<Record<AppCommand, readonly string[]>> = {

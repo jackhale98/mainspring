@@ -17,9 +17,11 @@
 	import ProjectOff from './ProjectOff.svelte';
 	import DetailRow from './DetailRow.svelte';
 	import ManageList from '../scenarios/ManageList.svelte';
+	import LazyMount from '../app/LazyMount.svelte';
+	import { loadSetting } from '../costs/load.svelte';
 	import ShortRows from './ShortRows.svelte';
 
-	const { app } = getInspector();
+	const { app, showInText } = getInspector();
 	const frame = new ProjectFrame(app);
 	const open = $derived(app.inspector.projectOpen);
 
@@ -27,6 +29,7 @@
 	const opened = new SvelteSet<ProjectRow>();
 	const added = new SvelteSet<ProjectRow>();
 	const managed = new SvelteSet<'set-baseline' | 'set-scenarios'>();
+	let costs = $state(false);
 	$effect(() => {
 		if (open) {
 			frame.load();
@@ -34,12 +37,16 @@
 			if (row === 'set-baseline' || row === 'set-scenarios') {
 				managed.add(row);
 				app.inspector.settingsRow = null;
+			} else if (row === 'set-costs') {
+				costs = true;
+				app.inspector.settingsRow = null;
 			}
 			return;
 		}
 		opened.clear();
 		added.clear();
 		managed.clear();
+		costs = false;
 	});
 </script>
 
@@ -69,6 +76,17 @@
 		{/snippet}
 		{@render manage('set-baseline', X.baselines, app.scenarios.baselines.length)}
 		{@render manage('set-scenarios', X.scenarios, app.index?.scenarios.length ?? 0)}
+		<LazyMount
+			load={loadSetting}
+			when={open}
+			props={{
+				app,
+				place: 'sheet',
+				open: costs,
+				onopen: (on: boolean) => (costs = on),
+				onshow: showInText,
+			}}
+		/>
 		<ShortRows rows={frame.rows} open={opened} {added}>
 			{#snippet editor(key: ProjectRow)}<ProjectEditor {key} {frame} />{/snippet}
 		</ShortRows>

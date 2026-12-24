@@ -80,6 +80,7 @@ import type {
 	WorkspacePath,
 } from '../../engine/protocol';
 import { editorAnswers, strings } from '../strings';
+import { hasCostText } from '../tjp/edit/costs-hook';
 import type { FormatOutcome, HoverContent } from '../tjp/cm';
 import { NEW_PLAN_ID, SAMPLES, type Sample, type SampleWorkspace } from '../workspace/samples';
 import type { SampleId } from '../workspace/samples';
@@ -143,7 +144,8 @@ import type { GitHubOpen } from './plan-files-github';
 import type { PastVersion } from './plan-versions';
 import type { FolderLocation, GitHubLocation, Location } from '../storage/types';
 
-export type PhoneTab = 'plan' | 'gantt' | 'work' | 'people' | 'text';
+/** `costs` has no tab: the plan's menu and Settings open it. */
+export type PhoneTab = 'plan' | 'gantt' | 'work' | 'people' | 'text' | 'costs';
 export type Phase = 'loading' | 'ready' | 'failed';
 
 /** A request to put the cursor on a range of a file; `nonce` makes repeats distinct. */
@@ -167,7 +169,7 @@ export interface Shell {
 	/** Brings the editor on screen, then reveals the range in it. */
 	showInText(at: SourceRange): void;
 	/** Shows a chart view: the Gantt, the heatmap or the calendar (a phone: the tab or segment). */
-	showView?(view: 'gantt' | 'workload' | 'resources' | 'calendar'): void;
+	showView?(view: 'gantt' | 'workload' | 'resources' | 'calendar' | 'costs'): void;
 	/**
 	 * A person was picked in the outline: a desktop on the Gantt, which cannot show one, goes to the
 	 * Resources view; a view that follows the selected person (Workload, Calendar, Resources) stays.
@@ -1034,6 +1036,7 @@ export class AppState implements AppStorageState {
 			storage: browserStorage(),
 			zones: this.#zones,
 			target: () => this.scenarios.target(),
+			load: this.loadCosts,
 			onEmptied: () => (this.emptiedAt = Date.now()),
 		});
 		this.#unsubscribe = [
@@ -1556,6 +1559,18 @@ export class AppState implements AppStorageState {
 		else if (this.shell) this.shell.showInText(r);
 		else this.revealRange(r.file, r.from, r.to, !coarsePointer());
 	}
+
+	#costs: Promise<unknown> | null = null;
+	/**
+	 * The handlers of costs (ADR-0030), for a plan whose text says something of costs: before its first edit,
+	 * and at the first touch or key, so that they are there when a task is moved. Null for any other plan.
+	 */
+	readonly loadCosts = (): Promise<unknown> | null => {
+		if (this.#costs) return this.#costs;
+		const s = this.#runner?.state;
+		if (!s?.lastGood?.result.costs && !(s?.index && hasCostText(s.index))) return null;
+		return (this.#costs = import('../tjp/edit/costs').catch(() => (this.#costs = null)));
+	};
 
 	toggleNode(key: string): void {
 		const next = new Set(this.collapsed);

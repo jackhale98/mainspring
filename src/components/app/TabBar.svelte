@@ -32,6 +32,9 @@
 		{ id: 'text', label: strings.panels.text, icon: 'code' },
 	];
 
+	/** The tab stop: the chosen tab, or the Gantt's where what shows has no tab (Costs). */
+	const stop = $derived(app.phoneTab === 'costs' ? 'gantt' : app.phoneTab);
+
 	async function onkeydown(event: KeyboardEvent): Promise<void> {
 		const at = TABS.findIndex((t) => t.id === app.phoneTab);
 		let next = at;
@@ -58,7 +61,7 @@
 			id="tab-{tab.id}"
 			aria-selected={app.phoneTab === tab.id}
 			aria-controls="panel-{tab.id}"
-			tabindex={app.phoneTab === tab.id ? 0 : -1}
+			tabindex={stop === tab.id ? 0 : -1}
 			onclick={() => choose(tab.id)}
 		>
 			<Icon name={tab.icon} size={20} />
