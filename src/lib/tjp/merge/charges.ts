@@ -16,13 +16,14 @@ interface Said {
 	readonly bySlot: ReadonlyMap<string, readonly SyntaxNode[]>;
 }
 
-const of = ({ text, bySlot }: Said, key: string): string[] =>
-	[...bySlot].flatMap(([slot, nodes]) =>
-		slot.replace(/^.*:/, '') === key ? nodes.map((n) => text.slice(n.from, n.to).trim()) : [],
-	);
-const account = (side: Said): string =>
-	[...of(side, 'purge').filter((t) => /\schargeset$/.test(t)), ...of(side, 'chargeset')].join('\n');
-const amounts = (side: Said): string => of(side, 'charge').join('\n');
+const of = ({ text, bySlot }: Said, what: RegExp): string =>
+	[...bySlot.values()]
+		.flat()
+		.map((n) => text.slice(n.from, n.to).trim())
+		.filter((t) => what.test(t))
+		.join('\n');
+const account = (side: Said): string => of(side, /^(\w+:)?(purge\s+)?chargeset\b/);
+const amounts = (side: Said): string => of(side, /^(\w+:)?charge\b/);
 
 /** Whether an amount one side changed would count for an account that the other side chose. */
 export function chargeMeetsAccount([base, ours, theirs]: Tri<Said>): boolean {
