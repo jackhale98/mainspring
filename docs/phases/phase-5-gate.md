@@ -434,3 +434,26 @@ it waits for still stops the plan, and only the message after it says so.
 Sizes: first loads 364,179 and 475,008 bytes, within their limits. Everything of the freeze loads when it is opened: the sheet, its
 steps and the edits, each under 5,600. The People views are 164,201 (guard raised to 165,000: "Record work" of a lane loads the
 freeze's edits and its check on a frozen plan) and the whole app 1,041,843 (guard 1,045,000).
+
+## Release 11: Costs (ADR-0030)
+
+| Done when | Evidence |
+| --- | --- |
+| 1. No cost field anywhere without costs, except "Costs" in Settings | `costs.spec.ts`, "turns on with one Undo, and off again keeping the amounts"; `person-rows.test.ts` |
+| 2. Turning on is one step and one Undo; native accepts the plan | `costs.engine.test.ts`: on, an amount, a payment and an account change no schedule of the golden plans; `costs.spec.ts` |
+| 3. Figures equal native reports to the cent, in each scenario | `costs.native.test.ts` against native's reports: `syn-31` with every kind of charge, credits, account groups and two scenarios |
+| 4. A rate, a fixed cost, an account and a payment in the details | `costs.spec.ts` on desktop, Pixel 7 and iPhone 14 |
+| 5. Actual to Balance, and Budget and Variance against a baseline | `costs.spec.ts`; `table.test.ts`, `budget.test.ts` |
+| 6. Tasks with work and no account are listed | `costs.spec.ts`, "a budget from a baseline, and a task without an account"; `costs.engine.test.ts`: one press gives them one |
+| 7. A Microsoft Project file with rates and fixed costs | `import/msproject/costs.test.ts`, with the engine |
+
+Pictures, phone and desktop: `screenshots/phase-5/costs-*`.
+
+**Two people on the costs of one plan.** An amount keeps the account it had, or the choice is asked. The final merge code gave 750 random
+merges and 300 plans with moves that the engine accepts, and the review of the edits compared 676 pairs with native
+TaskJuggler: none refused. A plan without costs merges as fast as before; one with costs takes 21 to 26 ms more on 1,000
+tasks, and 35 to 75 ms more with conflicts, in steps that are mostly under 12.5 ms.
+
+**Loading.** The cost edits are fetched at the first touch or key in a plan that has costs, and every edit waits for them. So a plan
+with costs opens as light as any other: first loads 364,056 and 474,769 bytes, within their limits. The People views are
+183,337 (guard raised to 185,000: a person's rate and costs) and the whole app 1,076,485 (guard 1,080,000).

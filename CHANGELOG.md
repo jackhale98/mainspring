@@ -48,6 +48,12 @@ All notable changes to Mainspring are recorded here. The format follows
   get the work it has left. The kept work is TaskJuggler's own bookings, in a file beside the plan. Unfreeze takes it out again,
   and when a change makes a frozen plan impossible, the message offers a way out.
 - A reply to "Ask for updates" that you accept also becomes a status note on its task.
+- Costs: turn them on in the plan's settings with a rate per day and a currency. A person can have a rate of their own, a task a fixed
+  cost at its start, at its end or spread over it, and a milestone a payment. The Costs view shows the actual, remaining and
+  final cost by task, account, person and month, and revenue and balance when there is income. Rates are in the plan's text, so
+  everyone who can read the plan can read them.
+- A baseline set while costs are on is a budget: Costs shows how far each task is over or under it.
+- Import from Microsoft Project brings rates and fixed costs along.
 - Baselines: "Set baseline" in the plan's settings keeps the schedule's dates under a name, as often as you like. A baseline
   does not change with the plan, and it is saved to Git with it.
 - Scenarios for what-if: "Add scenario" makes a copy of the schedule to try other sizes, dates and priorities in. A button in
