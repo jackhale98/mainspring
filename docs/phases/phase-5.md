@@ -530,6 +530,9 @@ Done when:
 6. The hard errors of a frozen plan have a way out from their message, and it leaves a plan that schedules.
 7. Record work and accepted updates on a frozen day replace what was frozen for that person on that day.
 8. Moving, renaming and deleting a frozen task keeps the bookings file right.
+9. A person who wrote status notes can be deleted: their name goes in front of the headline, as for an author declared later. A task is
+   not moved above the person a note of it names, as "Move to file…" already checks. (Added 2026-12-24 from the review of T43; the same
+   places in the edit API change for T46.)
 
 `plan.tjp`:
 
