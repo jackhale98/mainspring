@@ -2,7 +2,7 @@
 // The P4 rename comparison (p4-compare.ts): a new task id is applied field by field, so a task that
 // shares its id with the default scenario `plan` leaves the scenario keys alone (nightly 2026-11-18).
 import { describe, expect, it } from 'vitest';
-import type { ScheduleResult, TaskResult } from '../../src/engine/protocol';
+import type { JournalEntryResult, ScheduleResult, TaskResult } from '../../src/engine/protocol';
 import { allocateItem } from '../../src/lib/schedule/testing';
 import { normalized, withTaskId } from './p4-compare';
 
@@ -84,6 +84,55 @@ describe('withTaskId', () => {
 		const r = withTaskId(before, 'plan', 'x');
 		expect(r.tasks.map((t) => t.id)).toEqual(['x', 'planning']);
 		expect(r.tasks[1]?.scenarios['plan']?.depends[0]?.task).toBe('x');
+	});
+
+	it('renames it in the status notes and the costs, and nothing else there (schema v5)', () => {
+		const note = (kind: 'task' | 'resource', id: string, line: number): JournalEntryResult => ({
+			of: { kind, id },
+			date: 0,
+			headline: 'plan',
+			alert: 'red',
+			author: null,
+			summary: null,
+			details: null,
+			flags: [],
+			source: { file: 'plan.tjp', line },
+		});
+		const zero = { total: 0, toDate: 0 };
+		const make = (id: string, line: number, total = 5): ScheduleResult => ({
+			...result([task(id, id)]),
+			journal: {
+				levels: [{ id: 'red', name: 'Red', color: '#C00' }],
+				// A person may have the task's id: resource ids are apart.
+				entries: [note('task', id, line), note('resource', 'plan', line + 1)],
+				alerts: { [id]: 'red' },
+			},
+			costs: {
+				currency: 'EUR',
+				costAccount: 'plan',
+				revenueAccount: 'r',
+				accounts: [],
+				months: [0],
+				scenarios: {
+					plan: {
+						tasks: { [id]: { cost: { total, toDate: 0 }, revenue: zero } },
+						people: { plan: zero },
+						accounts: { plan: { ...zero, byMonth: [0] } },
+						withoutAccount: [id, 'other'],
+					},
+				},
+			},
+		});
+		const renamed = normalized(withTaskId(make('plan', 3), 'plan', 'x'), true);
+		// A note that only moved to another line is the same; an amount that changed is not.
+		expect(renamed).toBe(normalized(make('x', 9), true));
+		expect(renamed).not.toBe(normalized(make('x', 9, 6), true));
+	});
+
+	it('adds neither key to a result without them', () => {
+		const r = withTaskId(result([task('plan', 'Plan')]), 'plan', 'x');
+		expect(Object.keys(r)).not.toContain('journal');
+		expect(Object.keys(r)).not.toContain('costs');
 	});
 
 	it('still sees a real change', () => {

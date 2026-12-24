@@ -9,12 +9,15 @@ import type { ScheduleResult } from '../../src/engine/protocol';
 
 /**
  * The result with task `from` read under the id `to`, field by field: a task's id and parent, the
- * `depends` and `precedes` entries that name it, and its bookings. Not a text replacement over the
- * JSON: the default scenario's id is `plan`, so renaming a task `plan` renamed the scenario keys too
+ * `depends` and `precedes` entries that name it, its bookings, and its status notes and amounts (schema
+ * v5). Not a text replacement over the JSON: the default scenario's id is `plan`, so renaming a task `plan` renamed the scenario keys too
  * (nightly 2026-11-18, regressions.json).
  */
 export function withTaskId(r: ScheduleResult, from: string, to: string): ScheduleResult {
 	const id = (x: string): string => (x === from ? to : x);
+	const keys = <T>(o: Record<string, T>): Record<string, T> =>
+		Object.fromEntries(Object.entries(o).map(([k, v]) => [id(k), v]));
+	const { journal, costs } = r;
 	return {
 		...r,
 		tasks: r.tasks.map((t) => ({
@@ -33,6 +36,26 @@ export function withTaskId(r: ScheduleResult, from: string, to: string): Schedul
 			),
 		})),
 		bookings: r.bookings.map((b) => ({ ...b, task: id(b.task) })),
+		...(journal && {
+			journal: {
+				...journal,
+				entries: journal.entries.map((e) =>
+					e.of.kind === 'task' ? { ...e, of: { ...e.of, id: id(e.of.id) } } : e,
+				),
+				alerts: keys(journal.alerts),
+			},
+		}),
+		...(costs && {
+			costs: {
+				...costs,
+				scenarios: Object.fromEntries(
+					Object.entries(costs.scenarios).map(([k, s]) => [
+						k,
+						{ ...s, tasks: keys(s.tasks), withoutAccount: s.withoutAccount.map(id) },
+					]),
+				),
+			},
+		}),
 	};
 }
 
@@ -46,10 +69,14 @@ export function normalized(r: ScheduleResult, names: boolean): string {
 			source: { line: number | null; column: number | null } | null;
 		}>;
 		messages: Array<{ line?: number | null; column?: number | null; text?: string }>;
+		journal?: { entries: Array<{ source: { line: number | null } | null }> };
 	};
 	for (const x of [...copy.tasks, ...copy.resources]) {
 		if (x.source) x.source = { ...x.source, line: null, column: null };
 		if (names) x.name = '';
+	}
+	for (const e of copy.journal?.entries ?? []) {
+		if (e.source) e.source = { ...e.source, line: null };
 	}
 	for (const m of copy.messages) {
 		delete m.line;
