@@ -78,7 +78,7 @@ function movedEarlier(
 		.flatMap((s) => s.attrs)
 		.filter((a) => inBlock(a.statement));
 	const at = attrs.filter((a) => a.keyword === 'booking').map((a) => a.statement);
-	const opaque = index.textOnly(block.file).filter((t) => t.reason === 'opaque' && inBlock(t.at));
+	const opaque = index.naming(block.file).filter((t) => t.reason === 'opaque' && inBlock(t.at));
 	const named = (kind: 'task' | 'resource', id: string): void => {
 		const re = mentionPattern(kind, id);
 		for (const t of opaque) {

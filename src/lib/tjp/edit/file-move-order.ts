@@ -131,7 +131,7 @@ function macrosOf(ctx: EditContext, text: string): ReadonlySet<string> {
  */
 function prefixedMentions(ctx: EditContext, id: string): SourceRange[] {
 	const tails = id.split('.').map((_, i, parts) => parts.slice(i).join('.'));
-	const words = new RegExp(`(?<![\\w.!])(?:${tails.join('|')})(?![\\w])`);
+	const words = new RegExp(`(?<![\\w.!]|^author\\s+)(?:${tails.join('|')})(?![\\w])`);
 	const out: SourceRange[] = [];
 	for (const path of ctx.ws.includes.order) {
 		const under = visitsOf(ctx.ws.includes, path).some(
@@ -140,7 +140,7 @@ function prefixedMentions(ctx: EditContext, id: string): SourceRange[] {
 		const file = under ? ctx.ws.files.get(path) : undefined;
 		if (!file) continue;
 		const text = fileText(file);
-		for (const t of ctx.index.textOnly(path)) {
+		for (const t of ctx.index.naming(path)) {
 			if (t.reason === 'opaque' && words.test(text.slice(t.at.from, t.at.to))) out.push(t.at);
 		}
 	}
@@ -212,7 +212,9 @@ function usesTooEarly(
 	const uses = (part: string): boolean => [...wordsOf(part)].some((w) => names.has(w));
 	for (const t of index.textOnly(block.file)) {
 		if (t.reason !== 'opaque' || !insideAny(t.at, [block])) continue;
-		if (uses(text.slice(t.at.from, t.at.to))) at.push(t.at);
+		const part = text.slice(t.at.from, t.at.to);
+		// The words of a status note use nothing; its `author` and `flags` have ranges of their own.
+		if (!/^(jour|sum|det)/.test(part) && uses(part)) at.push(t.at);
 	}
 	const src = text.slice(block.from, block.to);
 	for (const m of src.matchAll(/\bprojectid\s+([A-Za-z_]\w*)/g)) {

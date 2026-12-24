@@ -92,7 +92,7 @@ export function checkMovedText(
 		if ((index.macros.get(c.name) ?? []).some((d) => d.text.includes('!'))) bad.push(c.at);
 	}
 	const text = fileText(file);
-	for (const t of index.textOnly(file.path)) {
+	for (const t of index.naming(file.path)) {
 		if (t.reason !== 'opaque' || t.at.from < from || t.at.to > to) continue;
 		if (text.slice(t.at.from, t.at.to).includes('!')) bad.push(t.at);
 	}

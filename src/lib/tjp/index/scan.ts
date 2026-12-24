@@ -13,6 +13,7 @@ import { textOnlyRanges } from '../text-only';
 import { statementHead, statementsIn, type SourceRange } from '../tree';
 import { parseString } from '../values';
 import type { BodyItem, DeclFact, FileFacts, ProjectFact, SupplementFact } from './facts';
+import { NAMELESS } from './mentions';
 import { blockingIn, rangeIndex, type RangeIndex } from './ranges';
 import { attrFact, extendFact, macroFact, scenarioFact } from './scan-items';
 import type { DeclSite, PropertyKind } from './types';
@@ -57,7 +58,13 @@ export function scanFile(file: TjpFile): FileFacts {
 		ranges,
 		headerLines: ctx.headerLines,
 		headerLiterals: ctx.headerLiterals,
-		opaque: outermost(base.filter((t) => t.reason === 'opaque' || t.reason === 'macro-body')),
+		opaque: outermost(
+			base.filter(
+				(t) =>
+					(t.reason === 'opaque' || t.reason === 'macro-body') &&
+					!NAMELESS.test(text.slice(t.at.from, t.at.to)),
+			),
+		),
 	};
 }
 

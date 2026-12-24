@@ -150,7 +150,7 @@ export interface FileFacts {
 	readonly headerLines: ReadonlyMap<string, number>;
 	/** The literal local ids declared per `${kind}:${line}`. */
 	readonly headerLiterals: ReadonlyMap<string, readonly string[]>;
-	/** Outermost macro bodies and opaque statements, for `mentions`. */
+	/** Outermost macro bodies and opaque statements that can name a task or a person, for `mentions`. */
 	readonly opaque: readonly TextOnly[];
 }
 

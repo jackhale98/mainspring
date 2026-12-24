@@ -124,6 +124,10 @@ export class IndexImpl implements SymbolIndex {
 		return true;
 	}
 
+	naming(file: WorkspacePath): readonly TextOnly[] {
+		return this.#facts.get(file)?.opaque ?? [];
+	}
+
 	mentions(kind: PropertyKind, id: string): readonly TextOnly[] {
 		return findMentions(this.#ws, this.#facts.values(), kind, id);
 	}

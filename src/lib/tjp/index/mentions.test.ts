@@ -10,6 +10,9 @@ describe('mentionPattern', () => {
 	it('matches the full id, or ! or . with the local id, at word ends', () => {
 		expect(hits('task', 'a.b', 'x a.b !b c.b ab.b bb b2 a.bc')).toEqual(['a.b', '!b', '.b', '.b']);
 		expect(hits('resource', 'r', 'r rr !r x.r r1 (r)')).toEqual(['r', '!r', '.r', 'r']);
+		// The author of a status note is a person, also when a task has the same id.
+		expect(hits('task', 'bob', 'author bob')).toEqual([]);
+		expect(hits('resource', 'bob', 'author bob')).toEqual(['bob']);
 	});
 });
 
@@ -30,5 +33,43 @@ describe('mentions', () => {
 		// `taskprefix a.b` names a child of `a`, so it mentions `a` too (conservative).
 		expect(show('task', 'a')).toEqual([['opaque', 'a']]);
 		expect(show('task', 'x')).toEqual([]);
+	});
+
+	it('a status note names its author and nothing else; accounts and money name neither', () => {
+		const text = `project p "P" 2026-01-05 +2m
+account bob "Bob" { account a "A" { credits 2026-01-06 "bob a" 5 } }
+account rev "Rev"
+balance bob rev
+flags a, bob
+resource bob "Bob" { journalentry 2026-01-06 "bob a !a" { summary "bob" } }
+resource ann "Ann"
+task a "A" {
+  chargeset bob 50%, rev 50%
+  charge 5 onstart
+  plan:chargeset bob
+  journalentry 2026-01-06 "Ask bob about a, !a and x.a" {
+    author ann
+    alert red # bob
+    flags a, bob
+    summary "bob a !a"
+    details -8<-
+      author bob
+      alert a
+    ->8-
+  }
+  journalentry 2026-01-07 "by him" { author bob }
+}
+supplement task a { journalentry 2026-01-08 "a" }
+taskreport a "a" { taskroot a }
+`;
+		const idx = buildIndex(inline({ 'plan.tjp': text }).snapshot(), undefined, { cache: null });
+		const at = (kind: 'task' | 'resource', id: string) =>
+			idx.mentions(kind, id).map((m) => text.slice(text.lastIndexOf('\n', m.at.from) + 1, m.at.to));
+		expect(at('resource', 'bob')).toEqual(['  journalentry 2026-01-07 "by him" { author bob']);
+		expect(at('resource', 'ann')).toEqual(['    author ann']);
+		expect(at('task', 'bob')).toEqual([]);
+		expect(new Set(at('task', 'a'))).toEqual(
+			new Set(['taskreport a', 'taskreport a "a', 'taskreport a "a" { taskroot a']),
+		);
 	});
 });

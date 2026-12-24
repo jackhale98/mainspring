@@ -363,6 +363,8 @@ export interface SymbolIndex {
 	symbolAt(file: WorkspacePath, pos: number): SymbolHit | null;
 	/** Mentions in macro bodies and opaque statements (5.4 References). */
 	mentions(kind: PropertyKind, id: string): readonly TextOnly[];
+	/** The ranges of a file `mentions` looks in: the outermost ones that can name a task or a person. */
+	naming(file: WorkspacePath): readonly TextOnly[];
 	/** The file's text-only ranges with engine hints applied, sorted by start. */
 	textOnly(file: WorkspacePath): readonly TextOnly[];
 	/** As `findTextOnly` (text-only.ts) over `textOnly(file)`. */
