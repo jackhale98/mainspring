@@ -37,9 +37,6 @@ const inside = (c: Change, r: Rg): boolean => c.file === r.file && r.from <= c.f
 const blocksOf = (f: Facts, ids: readonly string[]): Rg[] =>
 	ids.flatMap((id) => [task(f, id).block, ...(task(f, id).suppBlocks ?? [])]);
 
-const hasTop = (f: Facts, key: string): boolean =>
-	Object.values(f.topElems).some((es) => es.some((e) => e.key === key));
-
 /** Accounts, their `balance` when costs are on, and an account for some of the top-level tasks. */
 function given(f: Facts, rng: Rng, on: boolean): Change[] | null {
 	const p = f.project;
@@ -85,11 +82,8 @@ function intentOf(type: IntentType, f: Facts, rng: Rng): EditIntent | null {
 function draw(type: IntentType, f: Facts, rng: Rng): Drawn | null {
 	const intent = intentOf(type, f, rng);
 	if (!intent) return null;
-	if (!f.frameDates) {
-		// A golden plan: as it is. One with accounts of its own names them otherwise.
-		const plain = type === 'setUpCosts' || type === 'setDefaultRate';
-		return plain || hasTop(f, 'balance') ? { intent } : null;
-	}
+	// A golden plan is used as it is: most have no costs, and refuse.
+	if (!f.frameDates) return { intent };
 	if (rng.chance(0.06)) {
 		if (intent.type === 'setUpCosts' || intent.type === 'setDefaultRate')
 			return { intent: { ...intent, rate: '1,200' }, mustRefuse: ['invalid-value'] };

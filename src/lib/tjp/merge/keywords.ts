@@ -20,6 +20,7 @@
  *   (a conflict when both sides add one), as the third review allowed.
  * - **Not additive although repeatable:** `workinghours` replaces the hours of the days it lists,
  *   and `purge X` clears X (check.ts keys them by weekday and by X).
+ *   `charge` and `chargeset` add, but one of each is what a person means (charges.ts).
  * - **Everything else** is single-valued, unknown keywords included (a second `priority`,
  *   `start`, `complete`, `rate`, `timezone`, `limits` … overwrites). The sizing criteria
  *   `effort`, `duration`, `length` and `milestone` are one value: a task has one.
