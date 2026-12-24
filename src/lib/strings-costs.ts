@@ -25,6 +25,8 @@ export const costRefusals = {
 		'An amount in this task would be left without an account, and TaskJuggler would refuse the plan. Choose another account, or remove the amount first.',
 	'account-in-use':
 		'Tasks are charged to that account, so it cannot have accounts in it. Add the new one beside it.',
+	'cost-hidden':
+		'A macro, or a setting for one scenario, has a say in the account of this task, and that could change with the group. Move it in the text.',
 } satisfies Record<CostRefusal, string>;
 
 Object.assign(refusalStrings, costRefusals);

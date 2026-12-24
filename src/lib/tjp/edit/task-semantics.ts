@@ -11,10 +11,6 @@
  * - `conflicting-attribute` when a task in the moved or added subtree has `effort` and loses every
  *   allocation it had (an inherited `allocate` from its old ancestors), or a new task with
  *   `effort` gets none (`effort_no_allocations`), at the `effort` statement;
- * - `conflicting-attribute` when a moved task with a `charge` loses the `chargeset` it had from above
- *   (`task_without_chargeset`, after which nothing is scheduled), at the `charge`; or when one with a
- *   `chargeset` and no `purge chargeset` gets another from above (`chargeset_master`), at its own. With costs
- *   on, costs-move.ts writes what is missing first;
  * - `conflicting-attribute` when a leaf becomes underspecified (`task_underspecified`, dep-graph.ts
  *   `isUnderspecified`: allocated or booked, no size, and neither a start nor an end, or only one
  *   of them while a dependency waits on the open one): a new or moved leaf, an old parent left
@@ -32,7 +28,7 @@
 import type { SourceRange, SymbolIndex, TaskId, TaskSymbol } from '../index';
 import { anchorsOf, dependentsOf, isUnanchored, isUnderspecified, namedBy } from './dep-anchors';
 import { graphLoops, stateReader } from './dep-graph';
-import { SIZING, bookingsOf, inheritedSites, isContainer } from './task-attrs-checks';
+import { SIZING, bookingsOf, isContainer } from './task-attrs-checks';
 import type { Edited } from './task-verify';
 import { refused, type EditContext, type Refused } from './types';
 
@@ -60,15 +56,6 @@ export interface EditedTasks {
 	readonly at: readonly SourceRange[];
 }
 
-/** The `chargeset` the task has from above, as written; '' for none. */
-const accountAbove = (ctx: EditContext, sym: TaskSymbol): string =>
-	inheritedSites(ctx, sym, 'chargeset')
-		.map((s) => textAt(ctx, s.statement))
-		.join();
-
-const textAt = (ctx: EditContext, r: SourceRange): string =>
-	ctx.ws.files.get(r.file)?.text.sliceString(r.from, r.to) ?? '';
-
 /** The checks of the module comment after the edit. */
 export function checkEdited(ctx: EditContext, edited: Edited, t: EditedTasks): Refused | null {
 	const moved = t.moved ?? [];
@@ -88,17 +75,6 @@ export function checkEdited(ctx: EditContext, edited: Edited, t: EditedTasks): R
 		const sym = ctx.index.tasks.get(id);
 		const effort = effortOf(sym);
 		const mapped = t.map(id);
-		const now = mapped === null ? undefined : edited.index.tasks.get(mapped);
-		if (sym && now) {
-			const above = accountAbove(after, now);
-			const had = accountAbove(ctx, sym);
-			const has = (re: RegExp): boolean =>
-				now.attrs.some((a) => re.test(textAt(after, a.statement)));
-			const own = has(/^(\w+:)?chargeset/);
-			const bad = above ? above !== had && own && !has(/^purge\s+chargeset/) : had && !own;
-			const site = sym.attrs.find((a) => a.keyword === (above ? 'chargeset' : 'charge'));
-			if (bad && site) return refused('conflicting-attribute', [site.statement]);
-		}
 		if (!effort || mapped === null || !edited.index.tasks.has(mapped)) continue;
 		const had = old(id).state.allocs.length > 0;
 		if (had && next(mapped).state.allocs.length === 0) {

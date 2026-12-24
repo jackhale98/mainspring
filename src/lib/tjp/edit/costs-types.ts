@@ -6,9 +6,12 @@
  *
  * - costs.ts: importing it adds the handlers of the seven intents, their names, the texts of their
  *   refusals (strings-costs.ts), and what `addTask`, `moveTask` and `moveToFile` do for costs
- *   (`COSTS`, costs-hook.ts). **The app imports it as soon as a result has `costs`**, not only when a costs
- *   view opens: until then a new or moved task at the top level gets no account (it is in `withoutAccount`),
- *   and a move that needs one is refused, as before.
+ *   (`COSTS`, costs-hook.ts). **The app imports it as soon as the text has a cost statement**: when
+ *   `hasCostText(index)` (costs-hook.ts, without weight) becomes true for the plan, on opening it and after an
+ *   edit, and not only when a costs view opens or a result has `costs`. A plan with costs turned off still has
+ *   its accounts, and a move in it needs them. Until costs.ts is there, a move to another group and a new
+ *   top-level task are refused in such a plan (`costs-loading`: try again). A result with `costs` is a
+ *   second reason to load it: a plan can have `balance` and not one task with an account yet.
  * - costs-read.ts: the functions of `CostsApi` below. They work without the handlers.
  *
  * **The way through the views:**

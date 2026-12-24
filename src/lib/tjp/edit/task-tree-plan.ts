@@ -32,7 +32,7 @@ import type { TjpFile } from '../document';
 import type { SourceRange, TaskSymbol } from '../index';
 import { printString, slugId } from '../values';
 import type { IntentHandler } from './apply';
-import { COSTS } from './costs-hook';
+import { COSTS, hasCostText } from './costs-hook';
 import {
 	fileText,
 	isBlankChar,
@@ -134,6 +134,7 @@ function planAdd(ctx: EditContext, intent: IntentOf<'addTask'>): IntentPlan {
 	const full = pid === null ? id : `${pid}.${id}`;
 	const added = addedLines(ctx, intent, full, bare, point);
 	if (isRefused(added)) return added;
+	if (pid === null && !COSTS.added && hasCostText(ctx.index)) return refused('costs-loading');
 	const account = pid === null ? (COSTS.added?.(ctx, point[0]) ?? []) : [];
 	const block = insertBlock(dest, blockText(dest, header, [...account, ...added.lines]), {
 		from: 0,
@@ -317,6 +318,8 @@ function planMove(ctx: EditContext, intent: IntentOf<'moveTask'>): IntentPlan {
 	children.splice(intent.index, 0, next);
 	const bad = overlap(ops) ?? checkOps(ctx, ops);
 	if (bad) return bad;
+	if (map(sym.id) !== sym.id && !COSTS.moved && hasCostText(ctx.index))
+		return refused('costs-loading');
 	const kept = COSTS.moved?.(ctx, ops, sym.id, map) ?? ops;
 	if (isRefused(kept)) return kept;
 	ops = kept;

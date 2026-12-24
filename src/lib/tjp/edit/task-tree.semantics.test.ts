@@ -5,7 +5,7 @@
 // fails when it or its parent has a successor), the accepted ones schedule.
 import { describe, expect, it } from 'vitest';
 import { applyIntent } from './apply';
-import { setup, textsAfter } from './testing';
+import { setup } from './testing';
 import type { EditIntent, EditResult } from './types';
 
 const H =
@@ -144,44 +144,5 @@ describe('container_booking', () => {
 		expect(run(booked, { type: 'moveTask', task: 'm', parent: 'p', index: 0 })).toMatchObject({
 			reason: 'conflicting-attribute',
 		});
-	});
-});
-
-describe('task_without_chargeset', () => {
-	const plan = (kids: string): string =>
-		`account dev "Dev"\ntask p "P" {\n  chargeset dev\n${kids}}\ntask q "Q" {\n  task r "R" { duration 1d }\n}\n`;
-	const move = (parent: string | null, task = 'p.c', index = 0): EditIntent => ({
-		type: 'moveTask',
-		task,
-		parent,
-		index,
-	});
-	it('refuses to move a charge away from the account above it', () => {
-		const kids = '  task c "C" { duration 1d charge 5 onstart }\n  task d "D" { duration 1d }\n';
-		for (const to of [null, 'q'])
-			expect(run(plan(kids), move(to))).toMatchObject({ reason: 'conflicting-attribute' });
-		// Its place in the group, a task without a charge, and an account of its own are free to move.
-		expect(run(plan(kids), move('p', 'p.c', 1))).toMatchObject({ status: 'edit' });
-		expect(run(plan(kids), move('q', 'p.d'))).toMatchObject({ status: 'edit' });
-		const own = '  task c "C" { duration 1d chargeset dev charge 5 onstart }\n';
-		expect(run(plan(`${own}  task d "D"\n`), move('q'))).toMatchObject({ status: 'edit' });
-	});
-	it('refuses a second account of one kind, which costs-move.ts would keep apart', () => {
-		const top = (body: string) => `${plan('  task d "D"\n')}task t "T" {\n  ${body}\n}\n`;
-		expect(run(top('chargeset dev'), move('p', 't'))).toMatchObject({
-			reason: 'conflicting-attribute',
-		});
-		expect(run(top('purge chargeset chargeset dev'), move('p', 't'))).toMatchObject({
-			status: 'edit',
-		});
-		expect(run(top('duration 1d'), move('p', 't'))).toMatchObject({ status: 'edit' });
-	});
-	it('gives a new task no account and no charge: the engine lists it as one without', () => {
-		const plan =
-			'account dev "D"\naccount rev "R"\nbalance dev rev\ntask p "P" { chargeset dev }\n';
-		const s = setup(H + plan);
-		const add: EditIntent = { type: 'addTask', parent: null, index: 2, name: 'New' };
-		const text = textsAfter(s.snap, applyIntent(s.snap, s.index, add))['plan.tjp'];
-		expect(text).toBe(`${H}${plan}task new "New"\n`);
 	});
 });

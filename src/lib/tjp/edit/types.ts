@@ -455,11 +455,15 @@ export type CostRefusal =
 	/** A charge there would be left without an account, which TaskJuggler refuses. */
 	| 'charge-no-account'
 	/** Tasks are charged to that account, so it cannot get accounts below it. */
-	| 'account-in-use';
+	| 'account-in-use'
+	/** A move would change an account that a macro, or a statement for another scenario, has a say in. */
+	| 'cost-hidden';
 
 export type RefusalReason =
 	| FreezeRefusal
 	| CostRefusal
+	/** A plan with costs, and costs.ts is not loaded yet (costs-hook.ts). */
+	| 'costs-loading'
 	| 'unknown-target'
 	| 'text-only'
 	| 'macro-in-body'
