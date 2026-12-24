@@ -14,6 +14,7 @@ import { bootNodeEngine } from '../../engine/golden/run-wasm.mjs';
 import type { ScheduleResult } from '../../src/engine/protocol';
 import { REPO } from '../golden/corpus';
 import { CONFIG, plannedCases, type PlannedCase } from './config';
+import { costsFamily } from './families/costs';
 import { runCase, type Case, type Outcome } from './harness';
 import { normalized, withTaskId } from './p4-compare';
 import { percentile, writePart, type P4Part } from './stats';
@@ -153,6 +154,11 @@ function checkP4(c: Case, o: Outcome): string[] {
 	if (scoped || managed) {
 		const top = before.project?.scenarios[0]?.id ?? 'plan';
 		if (inTop(before, top) !== inTop(after, top)) bad.push(`the schedule of ${top} changed`);
+	}
+	if (costsFamily.types.includes(intent.type)) {
+		// Costs are added up beside the schedule and move nothing.
+		const plain = ({ costs: _, ...r }: ScheduleResult): string => normalized(r, false);
+		if (plain(before) !== plain(after)) bad.push('the schedule changed with the costs');
 	}
 	if (
 		intent.type === 'renameTask' ||

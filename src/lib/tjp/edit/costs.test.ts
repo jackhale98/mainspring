@@ -351,3 +351,34 @@ describe('addAccount', () => {
 		expect(run(ON, add('cost', '${x}'))).toMatchObject({ reason: 'unsafe-text' });
 	});
 });
+
+describe('a plan of several files', () => {
+	const files = (include: string, task: string) => ({
+		'plan.tjp': `${ON.replace(/task build[^]*/, '')}${include}\n`,
+		'part.tji': task,
+	});
+	const go = (all: Record<string, string>, intent: EditIntent) => {
+		const s = setup(all);
+		const r = applyIntent(s.snap, s.index, intent);
+		return r.status === 'edit'
+			? textsAfter(s.snap, r)['part.tji']
+			: [r.status, 'reason' in r && r.reason];
+	};
+	const part = 'task a "A" {\n  chargeset labor\n  length 1d\n}\n';
+	it('writes where the task is', () => {
+		expect(go(files('include "part.tji"', part), fixed('a', '5'))).toBe(
+			part.replace('labor\n', 'labor\n  charge 5 onstart\n'),
+		);
+	});
+	it('says of a file read twice that only the text can change it', () => {
+		const twice = 'task u "U" {\n  include "part.tji"\n}\ntask v "V" {\n  include "part.tji"\n}';
+		expect(go(files(twice, part), fixed('u.a', '5'))).toEqual(['refused', expect.anything()]);
+	});
+	it('changes an amount in a supplement there', () => {
+		const more = 'supplement task a {\n  charge 5 onend\n}\n';
+		const all = files('include "part.tji"', part + more);
+		expect(go(all, fixed('a', '6', 'onend'))).toBe(part + more.replace('5', '6'));
+		// The block is the person's own and stays.
+		expect(go(all, fixed('a', null))).toBe(part + more.replace(/  charge.*\n/, ''));
+	});
+});

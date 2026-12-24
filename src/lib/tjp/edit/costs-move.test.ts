@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyIntent } from './apply';
 import './costs';
+import { taskCosts } from './costs-read';
 import { setup, textsAfter } from './testing';
 import type { EditIntent, TaskId } from './types';
 
@@ -128,5 +129,23 @@ describe('moveTask', () => {
 			`${HEAD}macro m [ purge chargeset chargeset other ]\n`,
 		);
 		expect(run(macro, move('a.x', null, 0))).toMatchObject({ status: 'refused' });
+	});
+});
+
+describe('moveToFile while costs are on', () => {
+	it('leaves the task in its group, with the account of the group', () => {
+		const files = { 'plan.tjp': `${PLAN}include "more.tji"\n`, 'more.tji': '' };
+		const s = setup(files);
+		const go = (id: TaskId, file: string) =>
+			applyIntent(s.snap, s.index, { type: 'moveToFile', kind: 'task', id, file });
+		const out = textsAfter(s.snap, go('a.x', 'more.tji'));
+		expect(out['more.tji']).toContain('charge 5 onstart');
+		const { snap, index } = setup(out);
+		expect(taskCosts(snap, index, 'a.x')).toMatchObject({
+			account: { ids: ['labor'] },
+			charge: { amount: '5' },
+		});
+		const whole = setup(textsAfter(s.snap, go('a', 'more.tji')));
+		expect(taskCosts(whole.snap, whole.index, 'a.x')?.account).toMatchObject({ ids: ['labor'] });
 	});
 });

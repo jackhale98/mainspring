@@ -9,6 +9,7 @@ import { attrFamily } from './attr';
 import { baselineFamily } from './baseline';
 import { bookingFamily } from './booking';
 import { calendarFamily } from './calendar';
+import { costsFamily } from './costs';
 import { customFamily } from './custom';
 import { depsFamily } from './deps';
 import { fileMoveFamily } from './file-move';
@@ -53,6 +54,7 @@ export const FAMILIES: readonly Family[] = [
 	shiftsFamily,
 	linkEndsFamily,
 	peopleFamily,
+	costsFamily,
 ];
 
 /** The 7.1 intents whose edit code has not merged: listed as skipped, not enforced. */

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Run size and seeds of the fidelity suite. FIDELITY_RUNS (generated cases, default 200),
+// Run size and seeds of the fidelity suite. FIDELITY_RUNS (generated cases, default nine of each intent type),
 // FIDELITY_CORPUS_RUNS (corpus cases, default 50, or a tenth of the runs above that), FIDELITY_SEED and
 // FIDELITY_SHARD ("i/n": this shard runs every n-th case of the same sequence, for the nightly job).
 import fc from 'fast-check';
 import type { IntentType } from '../../src/lib/tjp/edit/types';
+import { ENFORCED } from './families';
 import { NIGHTLY_EXTRA, TEXT_ONLY_TYPES, typeOfCase } from './cases';
 
 const num = (name: string, dflt: number): number => {
@@ -11,8 +12,8 @@ const num = (name: string, dflt: number): number => {
 	return v === undefined || v === '' ? dflt : Number(v);
 };
 
-/** Nine cases of each intent type: the coverage check wants five edits of each. */
-const DEFAULT_RUNS = 414;
+/** The coverage check wants five edits of each type. */
+const DEFAULT_RUNS = 9 * ENFORCED.length;
 const runs = num('FIDELITY_RUNS', DEFAULT_RUNS);
 const shard = (process.env['FIDELITY_SHARD'] ?? '0/1').split('/').map(Number) as [number, number];
 

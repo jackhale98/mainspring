@@ -15,7 +15,7 @@ export interface Plan {
 export const amount = fc.constantFrom('0', '1200', '90.25', '7.5', '1000000');
 
 export const costStep = fc.record({
-	kind: fc.constantFrom('fixed', 'pay', 'account', 'move', 'add', 'rate', 'new'),
+	kind: fc.constantFrom('fixed', 'pay', 'account', 'move', 'move', 'add', 'rate', 'new'),
 	task: fc.nat(),
 	other: fc.nat(),
 	index: fc.nat(6),

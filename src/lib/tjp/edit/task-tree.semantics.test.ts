@@ -5,7 +5,7 @@
 // fails when it or its parent has a successor), the accepted ones schedule.
 import { describe, expect, it } from 'vitest';
 import { applyIntent } from './apply';
-import { setup } from './testing';
+import { setup, textsAfter } from './testing';
 import type { EditIntent, EditResult } from './types';
 
 const H =
@@ -175,5 +175,13 @@ describe('task_without_chargeset', () => {
 			status: 'edit',
 		});
 		expect(run(top('duration 1d'), move('p', 't'))).toMatchObject({ status: 'edit' });
+	});
+	it('gives a new task no account and no charge: the engine lists it as one without', () => {
+		const plan =
+			'account dev "D"\naccount rev "R"\nbalance dev rev\ntask p "P" { chargeset dev }\n';
+		const s = setup(H + plan);
+		const add: EditIntent = { type: 'addTask', parent: null, index: 2, name: 'New' };
+		const text = textsAfter(s.snap, applyIntent(s.snap, s.index, add))['plan.tjp'];
+		expect(text).toBe(`${H}${plan}task new "New"\n`);
 	});
 });

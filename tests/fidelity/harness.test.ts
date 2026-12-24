@@ -69,7 +69,8 @@ describe('the families', () => {
 		expect(FAMILIES.flatMap((f) => f.types)).toEqual(ENFORCED);
 	});
 	it('cover every intent the edit API has a handler for, and no pending one', () => {
-		const handled = Object.keys(HANDLERS);
+		// `batch` is other intents in one (costs.ts brings its handler in); batch.test.ts covers it.
+		const handled = Object.keys(HANDLERS).filter((t) => t !== 'batch');
 		const known = new Set<string>([...ENFORCED, ...PENDING.map((p) => p.type)]);
 		// An intent with a handler must be enforced here, or the suite does not test it.
 		expect(handled.filter((t) => !ENFORCED.includes(t as never) && !known.has(t))).toEqual([]);
@@ -121,6 +122,13 @@ describe('the families', () => {
 			'deleteBaseline',
 			'setAllocation',
 			'setLimit',
+			'setUpCosts',
+			'turnOffCosts',
+			'setDefaultRate',
+			'setFixedCost',
+			'setPayment',
+			'setTaskAccount',
+			'addAccount',
 			'addShift',
 			'assignShift',
 			'removeShift',

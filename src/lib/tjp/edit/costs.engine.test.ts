@@ -137,8 +137,15 @@ describe.skipIf(!HAS_ENGINE)('costs on the engine', () => {
 					let r = await run(p);
 					if (!r.ok) return count('not a plan');
 					for (const s of steps) {
-						const intent = intentOf(p, s);
-						const next = intent && edit(p, intent);
+						// Most places are refused to a task (its links, its people): several are tried.
+						const [intent, next] = [0, 1, 2, 3, 4, 5, 6, 7].reduce<Tried>(
+							(was, n) => {
+								if (n > 0 && (s.kind !== 'move' || typeof was[1] === 'object')) return was;
+								const i = intentOf(p, { ...s, task: s.task + n, other: s.other + n });
+								return [i, i && edit(p, i)];
+							},
+							[null, null],
+						);
 						if (!intent || !next || typeof next === 'string') continue;
 						const now = await run(next);
 						// What a move does to the dates is the affair of the task tree's own tests.
@@ -155,7 +162,7 @@ describe.skipIf(!HAS_ENGINE)('costs on the engine', () => {
 								id === intent.task || id.startsWith(`${intent.task}.`)
 									? to + id.slice(intent.task.length)
 									: id;
-							count(same(r, now, map) ? 'moved, amounts kept' : 'moved, other dates');
+							count(same(r, now, map, perDay(p)) ? 'moved, amounts kept' : 'moved, other dates');
 						} else if (intent.type !== 'addTask') expect(schedules(now)).toEqual(schedules(r));
 						[p, r] = [next, now];
 					}
@@ -173,8 +180,29 @@ describe.skipIf(!HAS_ENGINE)('costs on the engine', () => {
 	});
 });
 
-/** Checks the amounts of a moved plan; false when dates changed, so that work costs something else. */
-function same(a: ScheduleResult, b: ScheduleResult, map: (id: string) => string): boolean {
+type Tried = readonly [EditIntent | null, Plan | string | null];
+
+/** The tasks that cost something for each day: a group among them costs more when it lasts longer. */
+const perDay = (p: Plan): ReadonlySet<string> =>
+	new Set(
+		[...p.index.tasks.keys()].filter(
+			(id) => taskCosts(p.snap, p.index, id)?.charge?.when === 'perday',
+		),
+	);
+
+/** Checks the amounts of a moved plan; false when dates changed, so that something else is due. */
+function same(
+	a: ScheduleResult,
+	b: ScheduleResult,
+	map: (id: string) => string,
+	timed: ReadonlySet<string>,
+): boolean {
+	const spans = (r: ScheduleResult, ids: ReadonlySet<string>) =>
+		r.tasks
+			.filter((t) => ids.has(t.id))
+			.map((t) => Object.values(t.scenarios).map((s) => [s.start, s.end]));
+	if (JSON.stringify(spans(a, timed)) !== JSON.stringify(spans(b, new Set([...timed].map(map)))))
+		return false;
 	const leaves = (r: ScheduleResult) => {
 		const groups = new Set(r.tasks.map((t) => t.parent));
 		return r.tasks.filter((t) => !groups.has(t.id));
