@@ -31,7 +31,8 @@
  *   not capped (TaskJuggler checks it where it stands; checked natively), so it is not refused.
  * - A new `timezone` goes before the first ranked statement of the body (7.2 order), so before
  *   the `now` and `workinghours` statements: TaskJuggler reads later dates in the zone and resets
- *   the project working hours at a `timezone` statement (Project#[]=).
+ *   the project working hours at a `timezone` statement (Project#[]=). A new `now` goes after the
+ *   `timingresolution` too: midnight in Asia/Kolkata is not on the full hour TaskJuggler asks for before it.
  * - `removeProjectAttr` removes every site (for `weekstartsmonday` both keywords), noop
  *   `not-present` without one, and is re-checked as above. Removing `now` while a `${now}` or
  *   `${today}` call is written outside a comment is `unfixable-reference` at the calls: they
@@ -186,7 +187,19 @@ export function planSetProjectAttr(
 	if (!last) {
 		const text = printValue(v);
 		if (!text.ok) return refused('invalid-value', [p.decl.header]);
-		const ops = insertAttr(ctx, p.decl.block, 'project', attr, `${attr} ${text.value}`, []);
+		const { block } = p.decl;
+		const line = `${attr} ${text.value}`;
+		const file = fileOf(ctx, block);
+		if (isRefused(file)) return file;
+		const slot = p.attrs
+			.filter(
+				(a) => ['timezone', 'timingresolution'].includes(a.keyword) && within(a.statement, block),
+			)
+			.pop();
+		const ops =
+			attr === 'now' && slot?.keyword === 'timingresolution'
+				? insertStatement(file, block, line, { after: slot.statement })
+				: insertAttr(ctx, block, 'project', attr, line, []);
 		return rechecked(ctx, attr, ops);
 	}
 	const written = macroWritten([last]);
