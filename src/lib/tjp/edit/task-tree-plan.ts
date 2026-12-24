@@ -46,7 +46,15 @@ import { withAttrs } from './task-add-attrs';
 import { addedLines } from './task-add-custom';
 import { checkMovedText } from './task-order';
 import { destination, insertBlock, siblingsAt, type Destination } from './task-place';
-import { baselineIds, checkAncestry, deleteFixes, idMap, moveRewrites } from './task-refs';
+import { checkUses } from './file-move-order';
+import {
+	baselineIds,
+	bookedFor,
+	checkAncestry,
+	deleteFixes,
+	idMap,
+	moveRewrites,
+} from './task-refs';
 import { movedText } from './task-text';
 import { checkEdited, checkNewParent } from './task-semantics';
 import { afterEdit, verifyTree } from './task-verify';
@@ -174,6 +182,11 @@ function planDelete(ctx: EditContext, intent: IntentOf<'deleteTask'>): IntentPla
 	};
 	add(sym.decl);
 	for (const id of ids) for (const s of taskOf(ctx, id)?.supplements ?? []) add(s);
+	const booked = bookedFor(ctx, ids).map((b) => b.statement);
+	for (const stmt of booked) {
+		ranges.push(stmt);
+		removals.push({ file: stmt.file, stmt });
+	}
 	const fixes = deleteFixes(ctx.index, ids, ranges);
 	if (isRefused(fixes)) return fixes;
 	const ops: EditOp[] = [];
@@ -189,7 +202,7 @@ function planDelete(ctx: EditContext, intent: IntentOf<'deleteTask'>): IntentPla
 	for (const [path, list] of byFile) {
 		const file = ctx.ws.files.get(path);
 		if (!file) return refused('unknown-target');
-		ops.push(...removeStatements(file, list));
+		ops.push(...removeStatements(file, list).map((op) => ({ ...op, opaque: booked })));
 	}
 	const gone = new Set(ids);
 	const map = (x: TaskId): TaskId | null => (gone.has(x) ? null : x);
@@ -267,17 +280,19 @@ function planMove(ctx: EditContext, intent: IntentOf<'moveTask'>): IntentPlan {
 	if (ancestry) return ancestry;
 	const leaf = pid === sym.parent ? null : checkNewParent(ctx, parent);
 	if (leaf) return leaf;
-	const rw = moveRewrites(ctx.index, sym.id, next, ids, moved);
+	const booked = next === sym.id ? [] : bookedFor(ctx, ids);
+	const rw = moveRewrites(ctx.index, sym.id, next, ids, moved, booked);
 	if (isRefused(rw)) return rw;
 	const probe = insertBlock(dest, '', { from: 0, to: 0 });
 	if (isRefused(probe)) return probe;
 	const point = probe.find((o) => o.select) ?? probe[0];
+	const pos = point?.from ?? 0;
 	const order = checkMovedText(
 		ctx.index,
 		src,
 		start,
 		sym.decl.block.to,
-		{ file: dest.file.path, pos: point?.from ?? 0 },
+		{ file: dest.file.path, pos },
 		next !== sym.id,
 	);
 	if (order) return order;
@@ -296,6 +311,10 @@ function planMove(ctx: EditContext, intent: IntentOf<'moveTask'>): IntentPlan {
 		ops.push(replaceSpan(f, w.at, w.insert));
 	}
 	const map = idMap(sym.id, next);
+	for (const { id, task, statement } of booked) {
+		const f = ctx.ws.files.get(id.file) as TjpFile;
+		ops.push({ ...replaceSpan(f, id, map(task as string)), opaque: [statement] });
+	}
 	const children = siblings.map((s) => map(s.id));
 	children.splice(intent.index, 0, next);
 	const bad = overlap(ops) ?? checkOps(ctx, ops);
@@ -310,7 +329,8 @@ function planMove(ctx: EditContext, intent: IntentOf<'moveTask'>): IntentPlan {
 			'unfixable-reference',
 			at,
 		) ??
-		checkEdited(ctx, edited, { moved: ids, touched: sym.parent ? [sym.parent] : [], map, at }) ?? [
+		checkEdited(ctx, edited, { moved: ids, touched: sym.parent ? [sym.parent] : [], map, at }) ??
+		checkUses(ctx, 'task', sym, ids, { file: dest.file.path, from: pos }) ?? [
 			...ops,
 			...(next === sym.id ? [] : baselineIds(ctx, map)),
 		]

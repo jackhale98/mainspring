@@ -199,6 +199,14 @@ function effortLeft(ctx: EditContext, gone: ReadonlySet<string>): Refused | null
 	return at.length > 0 ? refused('conflicting-attribute', at) : null;
 }
 
+/** The status notes a deleted person wrote: filled by status-authors.ts, which loads late. */
+export const NOTES: {
+	release?: (
+		ctx: EditContext,
+		gone: ReadonlySet<string>,
+	) => { readonly at: readonly SourceRange[]; readonly ops: readonly EditOp[] };
+} = {};
+
 export function planDeleteResource(
 	ctx: EditContext,
 	intent: IntentOf<'deleteResource'>,
@@ -223,7 +231,8 @@ export function planDeleteResource(
 		}
 	}
 	const blocks = removals.map((r) => r.at);
-	const unfixable = checkReferences(index, 'resource', ids, blocks);
+	const notes = NOTES.release?.(ctx, gone);
+	const unfixable = checkReferences(index, 'resource', ids, [...blocks, ...(notes?.at ?? [])]);
 	if (unfixable) return unfixable;
 	const left = effortLeft(ctx, gone);
 	if (left) return left;
@@ -262,7 +271,7 @@ export function planDeleteResource(
 		if (isRefused(r)) return r;
 		ops.push(...r);
 	}
-	return ops;
+	return [...ops, ...(notes?.ops ?? [])];
 }
 
 /** The `responsible` or `managers` statement holding a reference token. */

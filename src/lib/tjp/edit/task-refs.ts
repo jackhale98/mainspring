@@ -11,6 +11,8 @@
  * - `supplement task <path>`: the path is read below its base (the enclosing task, else the
  *   task prefix); it is rewritten below the same base (mapped when the supplement moves too).
  *   When the new id is not below that base, the reference cannot be fixed.
+ * - `booking <id>` in a person's body, which is how a freeze writes work (`bookedFor`): the full id, mapped
+ *   in place, and gone with a deleted task.
  * - Unfixable (`unfixable-reference`): `taskprefix` uses, mentions in macro bodies and opaque
  *   statements (`SymbolIndex.mentions`, conservative), a reference whose token is text-only, an
  *   unresolved reference that the move could change (relative in the moved block, or written
@@ -26,7 +28,13 @@
  * `unfixableReferences`, with the removed blocks ignored).
  */
 import { baselinesPath, movedIds } from '../../baselines/path';
-import type { DependencySite, ReferenceSite, SourceRange, SymbolIndex } from '../index';
+import type {
+	BookingSite,
+	DependencySite,
+	ReferenceSite,
+	SourceRange,
+	SymbolIndex,
+} from '../index';
 import { parseTaskRef } from '../values';
 import { checkReferences, dependenciesNaming, rewrittenRef } from './refs';
 import { refused, type EditContext, type EditOp, type Refused, type Span } from './types';
@@ -62,6 +70,19 @@ export function baselineIds(ctx: EditContext, map: (id: string) => string): read
 		element: { from: x.from, to: x.to },
 	}));
 }
+
+/** Work written in a person's body, as a freeze does (ADR-0029), that names one of `ids` in full. */
+export const bookedFor = (
+	ctx: EditContext,
+	ids: readonly string[],
+): readonly (BookingSite & { readonly id: SourceRange })[] =>
+	ctx.index.bookings.flatMap((b) => {
+		const { file, from, to } = b.statement;
+		const text = ctx.ws.files.get(file)?.text.sliceString(from, to) ?? '';
+		const [head = '', id = ''] = /^(?:\w+:)?booking\s+([\w.]+)/.exec(text) ?? [];
+		if (b.owner === 'task' || b.textOnly || id !== b.task || !ids.includes(id)) return [];
+		return [{ ...b, id: { file, from: from + head.length - id.length, to: from + head.length } }];
+	});
 
 /** The new written path of a supplement reference, or null when none names the new target. */
 function supplementPath(
@@ -108,6 +129,7 @@ export function moveRewrites(
 	next: string,
 	subtree: readonly string[],
 	block: SourceRange,
+	booked: readonly { readonly id: SourceRange }[] = [],
 ): MoveRewrites | Refused {
 	const inner: Rewrite[] = [];
 	const outer: Rewrite[] = [];
@@ -116,7 +138,9 @@ export function moveRewrites(
 	const map = idMap(old, next);
 	const bad: SourceRange[] = [];
 	const seen = new Set<string>();
-	for (const id of subtree) for (const m of index.mentions('task', id)) bad.push(m.at);
+	for (const id of subtree)
+		for (const m of index.mentions('task', id))
+			if (!booked.some((b) => within(m.at, b.id))) bad.push(m.at);
 	for (const r of index.references) {
 		if (r.kind !== 'task' || seen.has(key(r.at))) continue;
 		seen.add(key(r.at));
