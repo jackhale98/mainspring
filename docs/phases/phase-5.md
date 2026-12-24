@@ -8,7 +8,7 @@ read in `engine/tj` at `3b36c79`; file and line are given where a rule rests on 
 unless this document says otherwise (section 14).
 
 OneDrive and Dropbox come after release 7, as release 8 (ADR-0028, and decision 1 with ADR-0019 #1, amended).
-Status notes, freeze and costs are releases 9 to 11 (ADR-0029 and ADR-0030, proposed; asked for by the user, 2026-12-24).
+Status notes, freeze and costs are releases 9 to 11 (ADR-0029 and ADR-0030; user, 2026-12-24).
 
 ## 1. Goal
 
@@ -601,6 +601,14 @@ task build "Build" {
 
 ### Releases 9 to 11: how they are built
 
+#### Decisions (user, 2026-12-24)
+
+1. The golden files are recorded once more, for schema v5, for all three together.
+2. A freeze may write `trackingscenario` into the plan; nothing else does.
+3. A freeze records past work as planned. Tasks that are behind are listed with "Work left", not ticked.
+4. Rates are in the plan's text. The app says once, when costs are turned on, that everyone who can read the plan can read them.
+5. Costs is in the left bar on a desktop, only while costs are on, and in the plan's menu on a phone.
+
 #### What each part of the app gets
 
 | Part | Status notes | Freeze | Costs |
@@ -817,7 +825,7 @@ Order, at most two tracks here beside release 8: T41, T42; then T43 to T45 (**re
 ### 3.1 In
 
 Releases 1 to 11, and ADR-0022 (board and My work), ADR-0023 (tracking, scenarios, schema v4) and ADR-0024 (ask for updates) and ADR-0025 (the desktop layout) and ADR-0027 (import from Microsoft Project). ADR-0021 is accepted
-with the details of 5.2. Release 8 (ADR-0028) is accepted. ADR-0029 (status notes and freeze) and ADR-0030 (costs) are proposed. The next free ADR number is 0031.
+with the details of 5.2. Release 8 (ADR-0028) is accepted. So are ADR-0029 (status notes and freeze) and ADR-0030 (costs). The next free ADR number is 0031.
 
 ### 3.2 Already there, so not built again
 

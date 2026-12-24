@@ -1,6 +1,6 @@
 # ADR-0029: Status notes and freeze
 
-Status: **Proposed**, 2026-12-24. The user asked for status notes, freeze and costs now. Amends ADR-0023 #7 (the app never writes
+Status: **Accepted**, 2026-12-24. The user asked for status notes, freeze and costs now, and agreed to the design ("I agree with all five, start building"). Amends ADR-0023 #7 (the app never writes
 `trackingscenario`) and ADR-0024 (a reply's note is not kept as a status). Costs are ADR-0030.
 
 ## Context

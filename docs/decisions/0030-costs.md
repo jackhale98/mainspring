@@ -1,6 +1,6 @@
 # ADR-0030: Costs
 
-Status: **Proposed**, 2026-12-24. The user asked for costs sooner than the build plan has them (v1.x).
+Status: **Accepted**, 2026-12-24. The user asked for costs sooner than the build plan has them (v1.x), and agreed to the design.
 
 ## Context
 
