@@ -293,19 +293,26 @@ export class MergeFlow {
 		return { files, conflicts };
 	}
 
-	/** Takes the provider's text in (module comment). */
-	async take(theirs: Theirs): Promise<Taken> {
+	/**
+	 * Remote text that was being applied when the tab died or the store refused: taken in again before
+	 * `theirs` (merge-review.ts `pendingMerge`), so the workspace's copy of it is not ours. What this
+	 * device sent was found in it before it was stored. Null when nothing stops.
+	 */
+	async pending(theirs: Theirs): Promise<Taken | null> {
+		const pending = this.#c.base.merge?.pending;
+		if (!pending || pending.revision === theirs.revision) return null;
+		const done = await this.take(pending.theirs, true);
+		return done.kind === 'clean' ? null : done;
+	}
+
+	/** Takes the provider's text in (module comment). `known`: what this device sent is found in it. */
+	async take(theirs: Theirs, known = false): Promise<Taken> {
 		const c = this.#c;
 		const { commits } = c.traits;
-		// Remote text that was being applied when the tab died or the store refused: taken in again
-		// first (merge-review.ts `pendingMerge`), so the workspace's copy of it is not ours.
-		const pending = c.base.merge?.pending;
-		if (pending && pending.revision !== theirs.revision) {
-			const done = await this.take(pending.theirs);
-			if (done.kind !== 'clean') return done;
-		}
+		const first = await this.pending(theirs);
+		if (first) return first;
 		// What this device sent itself is not theirs (sending.ts).
-		await c.cloud?.recognise(theirs);
+		if (!known) await c.cloud?.recognise(theirs);
 		for (let attempt = 0; attempt < 3; attempt++) {
 			// Each try stores the text it merges first (8.1 #1), also after a `stale`.
 			if (!(await c.flushed())) return stop({ kind: 'failed', error: c.storeFailure! });

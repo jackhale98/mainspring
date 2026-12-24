@@ -18,15 +18,20 @@
  *   as its cause is gone: a look's with the next look that works, a write's with a write or when nothing
  *   is left to send, the files' when they are others or can be taken in. With nothing to send, waiting is
  *   quiet.
- * - **The timer's look is the retry**, with `sync` on return and when online again. Only a wait that the
- *   service asked for has a time of its own, and until then nothing calls the service.
+ * - **The timer's look is the retry**, with `sync` on return and when online again: an upload that fails
+ *   is tried again at each look that works, for as long as it fails, and not while the page is hidden.
+ *   This is meant: the looks are few, and one that works says that the service can be reached. Only a
+ *   wait that the service asked for has a time of its own, and until then nothing calls the service.
  * - **The plan's main file is gone, or empty**: looked for once more after `MAIN_AGAIN_MS`, because some
  *   editors delete, rename or empty it when they save. Nothing is taken in or sent meanwhile. Then it is a
- *   failure, and `save()` puts the plan's files back.
+ *   failure, and `save()` puts the plan's files back, once nothing holds that save back. The base keeps
+ *   its text of them and its revision until they are written: whatever happens before that, the loss
+ *   stays known, only the person's Save writes, and a plan that comes back is merged as any other.
  *
  * Over 400 lines: looking, saving and waiting share one state (the trouble, the wait the service asked
  * for, a missing answer, what the person agreed to), and each changes it for the others.
  */
+import { encodePlanFile } from '../storage/codec';
 import { isStorageFailure, StorageFailure, storageError } from '../storage/types';
 import type { StorageError, WorkspacePath, WriteResult } from '../storage/types';
 import { cloudStrings } from '../strings-cloud';
@@ -35,7 +40,7 @@ import type { SyncCore } from './core';
 import { ErrorHold } from './hold';
 import type { Taken, Theirs } from './merge-flow';
 import { baseAfter, bytesOf, CANCELLED, changedPaths, textsOf, waitOf, type Texts } from './queue';
-import { recognise, remember, unsent, without } from './sending';
+import { perhapsLate, recognise, remember, unsent, without } from './sending';
 import { savesItself } from './traits';
 import type { SaveOptions, SyncOutcome } from './types';
 
@@ -125,18 +130,41 @@ export class CloudFlow {
 		if (this.#trouble && waitOf(this.#trouble.error) === 'needs-access') this.#trouble = null;
 	}
 
-	/** What was read holds what this device sent: that is the base now (sending.ts). */
+	/** What this device sent and arrived is the base from here on (sending.ts), before `theirs` is merged. */
 	async recognise(theirs: Theirs): Promise<void> {
 		const c = this.#c;
-		if (!c.base.sending) return;
-		const from = c.d.workspace.snapshot();
-		const next = await recognise(c.base, textsOf(from), theirs, async (p, base, ours, their) => {
-			const one = (t: string): Texts => new Map([[p, t]]);
-			const m = await c.merges.merge(from, one(base), one(ours), one(their), [p]);
-			return { text: m.files.get(p) ?? null, conflicts: m.conflicts };
+		const { base } = c;
+		const next = await recognise(base, theirs.files, {
+			held: (p, sent) => this.#held(p, sent),
+			merge: async (p, was, ours, their) => {
+				const one = (t: string): Texts => new Map([[p, t]]);
+				const from = c.d.workspace.snapshot();
+				const m = await c.merges.merge(from, one(was), one(ours), one(their), [p]);
+				return { text: m.files.get(p) ?? null, conflicts: m.conflicts };
+			},
 		});
 		c.live();
-		if (next) await c.setBase(next);
+		if (!next) return;
+		if (perhapsLate(base, next, theirs.files)) {
+			const head = await c.d.provider.head(c.d.location, c.abort.signal);
+			c.live();
+			// It arrived after the reading: the next look reads it.
+			if (head !== theirs.revision)
+				throw new StorageFailure(storageError('server', 'sync: the files moved under the look'));
+		}
+		await c.setBase(next);
+	}
+
+	/** Which of `sent` the file has held since the base; undefined when the history cannot say. */
+	async #held(p: WorkspacePath, sent: readonly string[]): Promise<number | null | undefined> {
+		const { d, base, abort } = this.#c;
+		try {
+			const texts = sent.map(encodePlanFile);
+			return await d.provider.held?.(d.location, p, base.revision, texts, abort.signal);
+		} catch (e) {
+			if (isStorageFailure(e) && e.error.kind === 'unsupported') return undefined;
+			throw e;
+		}
 	}
 
 	// Looking ------------------------------------------------------------------------------------
@@ -197,12 +225,12 @@ export class CloudFlow {
 	}
 
 	/** Runs a look; what the service refuses is its outcome. */
-	async #asking(f: () => Promise<Taken>): Promise<Taken> {
+	async #asking<T>(f: () => Promise<T>): Promise<T | (Taken & { kind: 'stop' })> {
 		try {
 			return await f();
 		} catch (e) {
 			if (!isStorageFailure(e)) throw e;
-			return stop(this.#failed(e.error, 'look'));
+			return { kind: 'stop', outcome: this.#failed(e.error, 'look') };
 		}
 	}
 
@@ -275,25 +303,35 @@ export class CloudFlow {
 		return { kind: 'failed', error };
 	}
 
-	/** "Save again": a file the service lost is an added one from here on, an empty main file a changed one. */
-	async #putBack(): Promise<Taken> {
+	/** The files that are to be put back in `rest`, what is left of a lost plan. */
+	#gone(rest: Theirs): WorkspacePath[] {
+		const { base, d } = this.#c;
+		const { entry } = d.workspace.snapshot();
+		return [...base.files.keys()].filter((p) =>
+			p === entry ? !rest.files.get(p) : !rest.files.has(p),
+		);
+	}
+
+	/** Takes in what is left of a lost plan, as if the lost files were there as the base has them. */
+	async #takeRest(rest: Theirs): Promise<Taken> {
 		const c = this.#c;
-		const theirs = await c.merges.readFolder();
-		c.live();
-		if (this.#lost(theirs)) {
-			const files = new Map(c.base.files);
-			const kept = new Set(c.base.kept);
-			for (const p of c.base.files.keys()) {
-				if (theirs.files.has(p)) continue;
-				files.delete(p);
-				kept.delete(p);
-			}
-			const { entry } = c.d.workspace.snapshot();
-			if (theirs.files.has(entry)) files.set(entry, '');
-			await c.setBase({ ...c.base, files, kept });
-		}
-		this.#trouble = null;
-		return { kind: 'clean', pulled: false };
+		const first = await c.merges.pending(rest);
+		if (first) return first;
+		await this.recognise(rest);
+		const { files, lossy, revision } = c.base;
+		const gone = this.#gone(rest);
+		const t = await c.merges.take(
+			{
+				...rest,
+				// Not the one that was read: it would say that the plan is whole there.
+				revision,
+				files: new Map([...rest.files, ...gone.map((p) => [p, files.get(p) ?? ''] as const)]),
+				lossy: new Set([...rest.lossy, ...gone.filter((p) => lossy.has(p))]),
+			},
+			true,
+		);
+		this.#show();
+		return t;
 	}
 
 	// Saving -------------------------------------------------------------------------------------
@@ -306,8 +344,11 @@ export class CloudFlow {
 			if (c.stored) return this.#conflict();
 			const t = this.#trouble;
 			if (t?.from === 'files' && t.version === null && !t.secret && !this.#closed()) {
-				const back = await this.#asking(() => this.#putBack());
-				if (back.kind !== 'clean') return back.outcome;
+				const theirs = await this.#asking(() => c.merges.readFolder());
+				c.live();
+				if ('outcome' in theirs) return theirs.outcome;
+				if (this.#lost(theirs)) return this.#send(o, false, false, theirs);
+				this.#trouble = null;
 			}
 			if (c.count() > 0) return this.#send(o, false);
 			const look = await this.#look();
@@ -336,7 +377,13 @@ export class CloudFlow {
 		return { kind: 'synced', revision: this.#c.base.revision, pulled, pushed };
 	}
 
-	async #send(o: SaveOptions, itself: boolean, pulled = false): Promise<SyncOutcome> {
+	/** `rest`: what is left of a lost plan; the lost files are put back in it. */
+	async #send(
+		o: SaveOptions,
+		itself: boolean,
+		pulled = false,
+		rest: Theirs | null = null,
+	): Promise<SyncOutcome> {
 		const c = this.#c;
 		const t = this.#trouble;
 		if (itself && t?.from === 'files') {
@@ -344,13 +391,15 @@ export class CloudFlow {
 			this.#due = true;
 			return { kind: 'failed', error: t.error };
 		}
+		let taken = false;
 		for (let round = 0; round < ROUNDS; round++) {
-			if (c.count() === 0) return this.#synced(pulled);
+			if (!rest && c.count() === 0) return this.#synced(pulled);
 			const check = await c.checked(c.d.workspace.snapshot().version);
 			// The browser's store first, always (8.1 #1): refused, nothing is sent.
 			if (!(await c.flushed())) return { kind: 'failed', error: c.storeFailure! };
 			const files = textsOf(check.snapshot);
-			const changed = changedPaths(files, c.base.files);
+			const gone = rest ? this.#gone(rest) : [];
+			const changed = [...new Set([...changedPaths(files, c.base.files), ...gone])];
 			if (changed.length === 0) return this.#synced(pulled);
 			const held = await this.#gate(check, changed, o, itself);
 			if (held) return held;
@@ -364,19 +413,28 @@ export class CloudFlow {
 					storageError(access === 'denied' ? 'permission' : 'auth', access),
 					'write',
 				);
+			if (rest && !taken) {
+				taken = true;
+				const from = rest;
+				const took = await this.#asking(() => this.#takeRest(from));
+				if (took.kind !== 'clean') return took.outcome;
+				pulled ||= took.pulled;
+				continue;
+			}
 			c.setWorking('saving');
 			const before = c.base.sending;
-			const r = await this.#write(check, files, changed);
+			const r = await this.#write(check, files, changed, rest);
 			if (r.status === 'written') return this.#synced(pulled, 1);
 			if (r.status === 'failed') return this.#failed(r.error, 'write');
-			const taken = await this.#asking(() => this.#read());
-			if (taken.kind === 'clean' || taken.outcome.kind === 'conflict') {
+			rest = null;
+			const took = await this.#asking(() => this.#read());
+			if (took.kind === 'clean' || took.outcome.kind === 'conflict') {
 				// `moved` is a clear answer: a file that is as it was did not go out this time.
 				const open = changed.filter((p) => c.base.sending?.has(p));
 				if (open.length > 0)
 					await c.setBase({ ...c.base, sending: unsent(c.base.sending, before, open) });
 			}
-			if (taken.kind !== 'clean') return taken.outcome;
+			if (took.kind !== 'clean') return took.outcome;
 			pulled = true;
 		}
 		return this.#failed(storageError('server', 'sync: the files keep moving'), 'write');
@@ -387,6 +445,7 @@ export class CloudFlow {
 		check: ScheduleCheck,
 		files: Texts,
 		changed: readonly WorkspacePath[],
+		rest: Theirs | null,
 	): Promise<WriteResult> {
 		const c = this.#c;
 		const before = c.base.sending;
@@ -395,7 +454,7 @@ export class CloudFlow {
 		this.#unsure = true;
 		const r = await c.d.provider.write(
 			c.d.location,
-			{ base: c.base.revision, files: bytesOf(files, changed), message: null },
+			{ base: (rest ?? c.base).revision, files: bytesOf(files, changed), message: null },
 			c.abort.signal,
 		);
 		c.live();
@@ -415,8 +474,22 @@ export class CloudFlow {
 				await c.setBase({ ...c.base, sending: unsent(c.base.sending, before, kept) });
 			if (kept.length < changed.length) this.#sentAt = c.now();
 			else if (sure) this.#unsure = false;
-		} else this.#sentAt = c.now();
+		} else {
+			this.#sentAt = c.now();
+			// A refusal is a clear answer for the file that goes last: it did not arrive.
+			const last = this.#last(changed, rest);
+			if (last) await c.setBase({ ...c.base, sending: unsent(c.base.sending, before, [last]) });
+		}
 		return r;
+	}
+
+	/** Which of these files a write sends last (storage/types.ts): the main file, if it is there already. */
+	#last(changed: readonly WorkspacePath[], rest: Theirs | null): WorkspacePath | undefined {
+		const { base, d } = this.#c;
+		if (changed.length === 1) return changed[0];
+		const { entry } = d.workspace.snapshot();
+		const there = rest ? rest.files.has(entry) : base.files.has(entry) && !base.kept.has(entry);
+		return there && changed.includes(entry) ? entry : undefined;
 	}
 
 	/** What holds this version back; null when it may go (module comment, "Held back"). */
@@ -465,7 +538,11 @@ export class CloudFlow {
 		const c = this.#c;
 		const check = await c.checked(version);
 		const held = c.count() > 0 ? await this.#hold.of(check) : null;
-		if (!held) return { kind: 'merged', commit: c.changes > 0 };
+		if (!held) {
+			// A lost plan is still lost, whatever was chosen in its other files.
+			this.#show();
+			return { kind: 'merged', commit: c.changes > 0 };
+		}
 		this.#block(Math.max(held.errors.length, 1), check.version, held.engine);
 		return { kind: 'blocked', errors: held.errors };
 	}

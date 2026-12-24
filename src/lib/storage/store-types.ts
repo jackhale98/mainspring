@@ -154,9 +154,9 @@ export interface SyncBase extends DecodedFiles {
 	/**
 	 * OneDrive and Dropbox only (ADR-0028 #4): the whole text of each upload whose answer is not known,
 	 * oldest first, at most `MAX_SENDING` for a file. Set before the first byte goes out; what an attempt
-	 * did not send after all (`WriteResult` `failed.sent`) is taken out again. A file that is read back
-	 * with such a text, or with one that someone built on, is ours: that text becomes its base
-	 * (sync/sending.ts). It is the text and not a hash because only a text can be found again in another.
+	 * did not send after all (`WriteResult` `failed.sent`) is taken out again. When the plan is read
+	 * again, the text that the file held since (`StorageProvider.held`) becomes its base
+	 * (sync/sending.ts). It is the text and not a hash because the merge needs the base's text.
 	 * Every attempt is kept, not the last alone, because an upload that was given up can still arrive
 	 * after the next one began. For the same reason a `written` drops the texts of the files it wrote,
 	 * and other files keep theirs, until they are read with another version, or no upload can arrive.

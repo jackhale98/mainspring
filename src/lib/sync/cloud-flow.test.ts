@@ -41,6 +41,15 @@ async function rig(o: DeviceOptions & { files?: Record<string, string>; auto?: b
 	return { cloud, time, p, d, flow, seen, edit, status };
 }
 
+/** An effort from 900 on is an error. */
+const bad: Judge = (f) => ({
+	messages: Object.values(f)
+		.join('')
+		.split('\n')
+		.filter((l) => /effort 9\d\dd/.test(l))
+		.map(() => engineMessage('error', 'too_much')),
+});
+
 describe('saving', () => {
 	it('writes the changed files on the base, the texts stored before the first byte', async () => {
 		const { cloud, p, d, edit, status } = await rig();
@@ -250,16 +259,113 @@ describe('what arrived, though its answer did not', () => {
 		expect(cloud.texts()[MAIN]).toContain('effort 6d');
 	});
 
-	// A known limit: the text at the service is the writer's base again, as if his save never arrived.
-	it('goes again when someone put the text from before it back meanwhile', async () => {
+	it('someone put the text from before it back: that is his change, and it is taken', async () => {
 		const { cloud, a, b, type, efforts } = await two();
 		await b.d.c.sync();
 		type(b, 5, 1);
 		await b.d.c.save();
 		expect(cloud.texts()[MAIN]).toBe(PLAN[MAIN]);
 		a.p.offline = false;
+		expect(await a.d.c.sync()).toMatchObject({ kind: 'synced', pulled: true });
+		expect(efforts()).toEqual(['effort 1d', 'effort 2d']);
+		expect(a.d.texts()).toEqual(cloud.texts());
+	});
+
+	it('without a history it cannot be told from a save that never arrived, and goes again', async () => {
+		const { cloud, a, b, type, efforts } = await two();
+		await b.d.c.sync();
+		type(b, 5, 1);
+		await b.d.c.save();
+		cloud.keeps = 0;
+		a.p.offline = false;
 		expect(await a.d.c.sync()).toMatchObject({ kind: 'synced', pushed: 1 });
 		expect(efforts()).toEqual(['effort 5d', 'effort 2d']);
+	});
+
+	it('a history that ends before it finds nothing: a question, not a loss', async () => {
+		const { cloud, a, b, type } = await two();
+		type(a, 5, 6);
+		await b.d.c.sync();
+		type(b, 5, 9);
+		await b.d.c.save();
+		cloud.keeps = 1;
+		a.p.offline = false;
+		expect((await a.d.c.sync()).kind).toBe('conflict');
+		expect(a.d.c.conflict!.merge.conflicts[0]).toMatchObject({ base: 'effort 1d' });
+	});
+
+	it.each(['offline', 'busy'] as const)(
+		'%s as the history is asked: the look fails, nothing is merged',
+		async (how) => {
+			const { a, b, type, time, efforts } = await two();
+			type(a, 5, 6);
+			await b.d.c.sync();
+			type(b, 2, 7);
+			await b.d.c.save();
+			a.p.offline = false;
+			const was = [a.d.texts(), a.d.c.core.base];
+			a.p.before = (call) => {
+				if (!call.startsWith('held')) return;
+				if (how === 'busy') a.p.busy = 20_000;
+				else a.p.offline = true;
+			};
+			expect(await a.d.c.sync()).toMatchObject({ kind: 'queued', writes: 1 });
+			expect([a.d.texts(), a.d.c.core.base]).toEqual(was);
+			a.p.before = null;
+			a.p.offline = false;
+			time.now += 20_000;
+			await a.d.c.sync();
+			expect(efforts()).toEqual(['effort 6d', 'effort 7d']);
+		},
+	);
+
+	it('is not asked for without need: no lost answer, no question', async () => {
+		const { a, b, type } = await two();
+		await b.d.c.sync();
+		type(b, 2, 7);
+		await b.d.c.save();
+		a.p.offline = false;
+		await a.d.c.sync();
+		type(b, 7, 8);
+		await b.d.c.save();
+		await a.d.c.sync();
+		// Once, by the device whose answer was lost, and never by the other.
+		expect(a.p.calls.filter((c) => c.startsWith('held'))).toHaveLength(1);
+		expect(b.p.calls.filter((c) => c.startsWith('held'))).toEqual([]);
+	});
+
+	it.each(['one file', 'the main file and another'])(
+		'nor when a colleague saved first, which is a clear answer for the main file: %s',
+		async (what) => {
+			const { cloud, p, d, edit } = await rig();
+			edit(1, 5);
+			if (what !== 'one file') edit(3, 6, 'more.tji');
+			cloud.put(MAIN, PLAN[MAIN].replace('2d', '9d'), 'colleague');
+			expect((await d.c.save()).kind).toBe('synced');
+			expect(p.calls.filter((c) => c === `held ${MAIN}`)).toEqual([]);
+			if (what === 'one file') expect(p.calls.join()).not.toContain('held');
+			expect(d.c.core.base.sending ?? null).toBeNull();
+		},
+	);
+
+	it('arrives between the reading and the question: the plan is read again', async () => {
+		const { cloud, p, d, edit, time, flow } = await rig();
+		edit(1, 5);
+		p.fault = { kind: 'late', at: 0 };
+		await flow.saveItself();
+		edit(5, 6);
+		cloud.put('more.tji', task('m', 9), 'colleague');
+		p.before = (call) => {
+			if (call.startsWith('held')) cloud.arrive();
+		};
+		await d.c.sync();
+		expect(d.c.conflict).toBeNull();
+		expect(d.texts()[MAIN]).toContain('effort 6d');
+		p.before = null;
+		time.now += 30_000;
+		await d.c.sync();
+		expect(cloud.texts()[MAIN]).toContain('effort 6d');
+		expect(d.texts()).toEqual(cloud.texts());
 	});
 });
 
@@ -568,6 +674,111 @@ describe('looking', () => {
 		expect(status().kind).toBe('saved');
 	});
 
+	it('a Save that is held puts nothing back: the loss stays known, and nothing goes by itself', async () => {
+		const { cloud, time, d, flow, edit, status } = await rig({ judge: bad });
+		cloud.files.delete(MAIN);
+		await flow.check();
+		time.now += MAIN_AGAIN_MS;
+		await flow.check();
+		edit(1, 901);
+		const { base } = d.c.core;
+		expect((await d.c.save()).kind).toBe('confirm');
+		expect(d.c.core.base).toBe(base);
+		edit(901, 5);
+		await d.runner.checked(d.ws.snapshot().version);
+		await flow.saveItself();
+		await d.c.sync();
+		expect(status()).toMatchObject({ kind: 'failed', error: { kind: 'not-found' } });
+		expect(cloud.uploads).toEqual([]);
+		expect((await d.c.save()).kind).toBe('synced');
+		expect(cloud.texts()).toEqual(d.texts());
+	});
+
+	it('a plan that comes back after such a Save is merged as any other', async () => {
+		const { cloud, time, d, flow, edit } = await rig({ judge: bad });
+		cloud.files.delete(MAIN);
+		await flow.check();
+		time.now += MAIN_AGAIN_MS;
+		await flow.check();
+		edit(1, 901);
+		await d.c.save();
+		cloud.put(MAIN, PLAN[MAIN].replace('2d', '9d'), 'colleague');
+		await flow.check();
+		expect(d.c.conflict).toBeNull();
+		expect(d.texts()[MAIN]!.match(/effort \d+d/g)).toEqual(['effort 901d', 'effort 9d']);
+	});
+
+	it.each(['missing', 'empty'])(
+		'it is put back also when an upload of it had arrived before: %s',
+		async (how) => {
+			const { cloud, p, time, d, flow, edit } = await rig();
+			edit(1, 5);
+			p.fault = { kind: 'lost', at: 0 };
+			await flow.saveItself();
+			if (how === 'missing') cloud.files.delete(MAIN);
+			else cloud.put(MAIN, '');
+			await flow.check();
+			time.now += MAIN_AGAIN_MS;
+			await flow.check();
+			expect((await d.c.save()).kind).toBe('synced');
+			expect(cloud.texts()[MAIN]).toContain('effort 5d');
+			expect(cloud.texts()).toEqual(d.texts());
+		},
+	);
+
+	it('an upload that puts it back can arrive late, and is known then', async () => {
+		const { cloud, p, time, d, flow, edit } = await rig();
+		cloud.files.delete(MAIN);
+		await flow.check();
+		time.now += MAIN_AGAIN_MS;
+		await flow.check();
+		edit(1, 5);
+		for (const kind of ['late', 'cut'] as const) {
+			p.fault = { kind, at: 0 };
+			expect((await d.c.save()).kind).toBe('failed');
+			edit(kind === 'late' ? 5 : 6, kind === 'late' ? 6 : 7);
+		}
+		expect(cloud.arrive()).toBe(1);
+		await d.c.sync();
+		expect(d.c.conflict).toBeNull();
+		expect(cloud.texts()[MAIN]).toContain('effort 7d');
+	});
+
+	it('is still lost after a conflict in another file, and is merged as it was when it comes back', async () => {
+		const { cloud, time, d, flow, edit, status } = await rig();
+		cloud.files.delete(MAIN);
+		await flow.check();
+		time.now += MAIN_AGAIN_MS;
+		await flow.check();
+		edit(1, 5);
+		edit(3, 6, 'more.tji');
+		cloud.put('more.tji', task('m', 9), 'colleague');
+		expect((await d.c.save()).kind).toBe('conflict');
+		await d.c.resolve(d.c.conflict!.merge.conflicts.map((x) => ({ conflict: x.id, take: 'ours' })));
+		expect(status()).toMatchObject({ kind: 'failed', error: { kind: 'not-found' } });
+		expect(await d.c.sync()).toMatchObject({ kind: 'failed' });
+		const again = await d.reload();
+		opened.push(again);
+		cloud.put(MAIN, PLAN[MAIN].replace('2d', '7d'), 'colleague');
+		await again.c.sync();
+		expect(again.c.conflict).toBeNull();
+		expect(cloud.texts()[MAIN]!.match(/effort \d+d/g)).toEqual(['effort 5d', 'effort 7d']);
+		expect(cloud.texts()['more.tji']).toBe(task('m', 6));
+	});
+
+	it('the one answer to the question is enough to put it back', async () => {
+		const { cloud, time, d, flow, edit, status } = await rig({ judge: bad });
+		cloud.files.delete(MAIN);
+		await flow.check();
+		time.now += MAIN_AGAIN_MS;
+		await flow.check();
+		edit(1, 901);
+		await d.c.save();
+		expect((await d.c.save({ anyway: true })).kind).toBe('synced');
+		expect(cloud.texts()).toEqual(d.texts());
+		expect(status().kind).toBe('saved');
+	});
+
 	it('the whole folder gone is a failure', async () => {
 		const { cloud, d, status } = await rig();
 		cloud.gone = true;
@@ -577,14 +788,6 @@ describe('looking', () => {
 });
 
 describe('what it holds back', () => {
-	const bad: Judge = (f) => ({
-		messages: Object.values(f)
-			.join('')
-			.split('\n')
-			.filter((l) => /effort 9\d\dd/.test(l))
-			.map(() => engineMessage('error', 'too_much')),
-	});
-
 	it('new errors are not sent by itself; Save asks, and anyway sends that version', async () => {
 		const { cloud, p, d, flow, edit, status } = await rig({ judge: bad });
 		edit(1, 901);

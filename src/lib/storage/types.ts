@@ -98,9 +98,14 @@
  *   main file last. The first refusal ends it: `moved` (a version) or `failed` (anything else), with
  *   the files before it written. `written` carries that first listing with the versions just written,
  *   so a change someone else made meanwhile still shows in the next `head`.
- * - **A write's answer can be lost.** The file may then be there, or arrive a moment later. The caller
- *   knows its own text again by `SyncBase.sending`; the provider reports `failed` (`offline`), with the
- *   files that went out in `sent`.
+ * - **A write's answer can be lost.** The file may then be there, or arrive a moment later. The provider
+ *   reports `failed` (`offline`), with the files that went out in `sent`; the caller keeps their texts
+ *   in `SyncBase.sending`.
+ * - **`held`** settles it: the service keeps each file's history, so the caller asks which of those texts
+ *   arrived and does not guess it from what others made of them. It may take several calls (a list, and
+ *   the text of old versions where the list has no hash), so it is asked only about files in `sending`.
+ *   Kept versions can be few, or switched off. Where they do not reach back to `base` the provider
+ *   answers from those it has, and null then means "not found"; without any it is `unsupported`.
  * - **`read`** lists, downloads and lists again, and starts over when a version changed in between, at
  *   most three times; then it is `failed` (`server`), never a mix of two saves.
  * - **`head`** is one listing per folder that holds plan files. `rate-limited` carries the wait the
@@ -350,6 +355,19 @@ export interface StorageProvider<L extends ProviderLocation> {
 	 * part done, as a failed one may.
 	 */
 	write(loc: L, req: WriteRequest, signal?: AbortSignal): Promise<WriteResult>;
+	/**
+	 * OneDrive and Dropbox: which of `texts` the file at `path` has held after the version that `base`
+	 * (a revision) names, as the service's own history says: the index of the last one it held, or null
+	 * when it held none. A file `base` does not have is looked at from its beginning. The version there
+	 * now counts too. Rejects like the other calls; `unsupported` when the history cannot say.
+	 */
+	held?(
+		loc: L,
+		path: WorkspacePath,
+		base: string,
+		texts: readonly Uint8Array[],
+		signal?: AbortSignal,
+	): Promise<number | null>;
 }
 
 /** What `head` and `read` reject with: an `Error` that carries its `StorageError`. */

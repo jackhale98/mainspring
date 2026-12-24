@@ -3,7 +3,8 @@
  * Test-only: a service that keeps files with versions, as OneDrive and Dropbox do, and its provider,
  * by the contract of storage/types.ts (notes T33): `write` lists first, then writes one file after the
  * other, each only on the version that was read, new files first and the main file last; `read` lists,
- * downloads and lists again. Each device has a provider of its own, with its own faults: offline (known
+ * downloads and lists again; `held` asks the history, which keeps every version, the newest few, or none
+ * (`FakeCloud.keeps`). Each device has a provider of its own, with its own faults: offline (known
  * to the browser, or a dead network that it does not see), signed out, no permission, a wait the service
  * asks for, slow answers, and a write that is cut off, whose answer is lost, whose upload arrives after
  * it was given up (`FakeCloud.arrive`), or that arrives although the page was closed. Not imported by
@@ -68,12 +69,14 @@ export const CLOUD: CloudLocation = {
 
 export class FakeCloud {
 	readonly files = new Map<WorkspacePath, CloudFile>();
-	/** Every version there ever was, for the tests' questions. */
+	/** Every version there ever was, for `held` and the tests' questions. */
 	readonly versions: Array<CloudFile & { readonly path: WorkspacePath }> = [];
 	readonly uploads: Upload[] = [];
 	/** Uploads that were given up and are still on their way. */
 	late: Pending[] = [];
 	gone = false;
+	/** How many versions of a file the history keeps, the newest; 0: it is switched off. */
+	keeps = Infinity;
 	#version = 0;
 
 	constructor(files: Readonly<Record<string, string>>) {
@@ -133,7 +136,7 @@ export class FakeCloudProvider implements StorageProvider<CloudLocation> {
 	readonly kind = 'onedrive' as const;
 	readonly by: string;
 	readonly #cloud: FakeCloud;
-	/** `head`, `list`, `get plan.tjp`, `put plan.tjp`: every call that reached for the service. */
+	/** `head`, `list`, `get plan.tjp`, `put plan.tjp`, `held plan.tjp`, `version plan.tjp`: every call that reached for the service. */
 	readonly calls: string[] = [];
 	offline = false;
 	/** No call gets through, and `online()` still says true. */
@@ -147,6 +150,8 @@ export class FakeCloudProvider implements StorageProvider<CloudLocation> {
 	fault: WriteFault | null = null;
 	/** Faults that did happen, for a test that counts them. */
 	happened: Record<string, number> = {};
+	/** Writes that ended without saying what arrived: also a `moved`, which names no file of several. */
+	missing = 0;
 	/** Runs before each call to the service. */
 	before: ((call: string) => void | Promise<void>) | null = null;
 	/** The time a call takes. */
@@ -224,6 +229,34 @@ export class FakeCloudProvider implements StorageProvider<CloudLocation> {
 		throw new StorageFailure(storageError('server', 'the files keep changing'));
 	}
 
+	/** The newest version first, as both services list them; the text of each older one is a call. */
+	async held(
+		_loc: CloudLocation,
+		path: WorkspacePath,
+		base: string,
+		texts: readonly Uint8Array[],
+		signal?: AbortSignal,
+	): Promise<number | null> {
+		await this.#call(`held ${path}`, signal);
+		const { keeps, versions, files } = this.#cloud;
+		if (keeps === 0) {
+			this.#count('no history');
+			throw new StorageFailure(storageError('unsupported', 'history'));
+		}
+		const after = new Map(JSON.parse(base) as Array<[string, number]>).get(path) ?? 0;
+		const all = versions.filter((v) => v.path === path).slice(-keeps);
+		for (const v of all.filter((x) => x.version > after).reverse()) {
+			if (v.version !== files.get(path)?.version) await this.#call(`version ${path}`, signal);
+			const i = texts.findLastIndex((t) => text(t) === text(v.bytes));
+			if (i >= 0) {
+				this.#count('held');
+				return i;
+			}
+		}
+		this.#count('not held');
+		return null;
+	}
+
 	async write(_loc: CloudLocation, req: WriteRequest, signal?: AbortSignal): Promise<WriteResult> {
 		const fault = this.fault;
 		this.fault = null;
@@ -234,7 +267,10 @@ export class FakeCloudProvider implements StorageProvider<CloudLocation> {
 			if (this.#cloud.gone) throw new StorageFailure(storageError('not-found', 'folder'));
 			if (this.refuse) throw new StorageFailure(storageError(this.refuse, 'put'));
 			const head = this.#cloud.revision();
-			if (head !== req.base) return { status: 'moved', head, commit: null };
+			if (head !== req.base) {
+				if (req.files.size > 1) this.missing++;
+				return { status: 'moved', head, commit: null };
+			}
 			const at = new Map(JSON.parse(req.base) as Array<[string, number]>);
 			const rank = (p: string) => (!at.has(p) ? 0 : p.endsWith('.tjp') ? 2 : 1);
 			const order = [...req.files].sort(([a], [b]) => rank(a) - rank(b));
@@ -255,7 +291,10 @@ export class FakeCloudProvider implements StorageProvider<CloudLocation> {
 					if (took) this.#count('landed after the page closed');
 					signal.throwIfAborted();
 				}
-				if (!took) return { status: 'moved', head: this.#cloud.revision(), commit: null };
+				if (!took) {
+					if (req.files.size > 1) this.missing++;
+					return { status: 'moved', head: this.#cloud.revision(), commit: null };
+				}
 				if (here === 'lost') {
 					this.#count(here);
 					throw new StorageFailure(storageError('offline', here));
@@ -266,6 +305,7 @@ export class FakeCloudProvider implements StorageProvider<CloudLocation> {
 			}
 			return { status: 'written', revision: JSON.stringify([...at].sort()) };
 		} catch (e) {
+			if (sent.length > 0 || !(e instanceof StorageFailure)) this.missing++;
 			if (e instanceof StorageFailure) return { status: 'failed', error: e.error, sent };
 			throw e;
 		}

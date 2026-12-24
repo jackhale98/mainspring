@@ -8,31 +8,31 @@
  * - **`unsent`** takes out again what that write did not send.
  * - **`without`** is what stays after a write that was answered: the files it did not hold. Such a file
  *   is back at its base text here, but an upload of it that was given up can still arrive.
- * - **`recognise`** compares what was read with it, file by file, the newest text first:
- *   - A file with a sent text is ours, and so is one in which nothing of a sent text is missing (merging
- *     that text into theirs changes nothing). The sent text becomes the base.
- *   - Someone may have changed one of the places we changed. The rest of our changes arrived all the
- *     same: the base gets what arrived of the text of which most did. Whether that place did cannot be
- *     known: he typed over what we sent, or over the text before it. Of these the base gets, place by
- *     place, the one with which the person is asked, so nothing is dropped unseen.
- *   - A sent text with a change that is not in theirs at all did not arrive.
+ * - **`recognise`** finds, for each of these files, the text that arrived. That text is what this device
+ *   and the others both went on from, so it becomes the base, whole, and the merge does the rest.
+ *   - What was read is a sent text: that one.
+ *   - Else the service's history says which (`StorageProvider.held`), also when the file is as it was:
+ *     someone may have put it back, and that is his change. None: the base stays.
+ *   - The history cannot say: a sent text counts only when nothing of it is missing in what was read
+ *     (merging it in changes nothing). Else the base stays, so that a doubt is a question.
  *   A file whose text moved on needs its sent texts no more: each upload was made on the version before,
- *   and the service refuses it now.
+ *   and the service refuses it now. One that is as it was keeps them, and so does one that is missing or
+ *   empty: an upload that puts it back can still arrive.
  */
-import { MAX_SENDING, type DecodedFiles, type SyncBase } from '../storage/store-types';
+import { MAX_SENDING, type SyncBase } from '../storage/store-types';
 import type { WorkspacePath } from '../storage/types';
-import type { FileMerge, MergeConflict } from '../tjp/merge/types';
+import type { FileMerge } from '../tjp/merge/types';
 import type { Texts } from './queue';
 
 export type Sending = NonNullable<SyncBase['sending']>;
 
-/** The merge of one file (merge-flow.ts `merge`). */
-export type MergeOne = (
-	path: WorkspacePath,
-	base: string,
-	ours: string,
-	theirs: string,
-) => Promise<FileMerge>;
+/** How `recognise` finds out what arrived. */
+export interface Asks {
+	/** `StorageProvider.held` since the base's revision; undefined when the history cannot say. */
+	held(path: WorkspacePath, sent: readonly string[]): Promise<number | null | undefined>;
+	/** The merge of one file (merge-flow.ts `merge`). */
+	merge(path: WorkspacePath, base: string, ours: string, theirs: string): Promise<FileMerge>;
+}
 
 /** `old` with the texts of `paths` in `files` added, the newest last (module comment). */
 export function remember(
@@ -72,108 +72,63 @@ export function without(
 	return unsent(sending, null, paths);
 }
 
+/** The text of a file at the service as `base` knows it; undefined when it was not there. */
+const known = (base: SyncBase, p: WorkspacePath): string | undefined =>
+	base.kept.has(p) ? undefined : base.files.get(p);
+
 /** The base once `theirs` was read (module comment); null when nothing in it changes. */
 export async function recognise(
 	base: SyncBase,
-	ours: Texts,
-	theirs: DecodedFiles,
-	merge: MergeOne,
+	theirs: Texts,
+	asks: Asks,
 ): Promise<SyncBase | null> {
 	if (!base.sending?.size) return null;
 	const sending = new Map(base.sending);
 	const files = new Map(base.files);
 	const kept = new Set(base.kept);
 	for (const [p, sent] of base.sending) {
-		const text = theirs.files.get(p);
-		if (text === undefined) {
-			// Not there. An upload that adds it can still arrive; one that changes it cannot.
-			if (files.has(p) && !kept.has(p)) sending.delete(p);
-			continue;
-		}
-		// As it was: an upload can still arrive.
-		if (text === files.get(p) && !kept.has(p)) continue;
-		const was = files.get(p) ?? '';
-		const next = await arrived(p, was, sent, ours.get(p) ?? was, text, merge);
-		if (next !== was) {
+		const text = theirs.get(p);
+		const next = await arrived(p, base.files.get(p) ?? '', sent, text, asks);
+		if (next !== undefined) {
 			files.set(p, next);
 			kept.delete(p);
 		}
-		sending.delete(p);
+		if (text && (next !== undefined || text !== known(base, p))) sending.delete(p);
 	}
-	if (sending.size === base.sending.size) return null;
+	const same = [...base.sending.keys()].every(
+		(p) => sending.has(p) && files.get(p) === base.files.get(p) && kept.has(p) === base.kept.has(p),
+	);
+	if (same) return null;
 	return { ...base, files, kept, sending: sending.size > 0 ? sending : null };
 }
 
-/** The base text of one file, by what of `sent` is in `theirs` (module comment). */
+/** Which of `sent` arrived (module comment); undefined when none did, or it cannot be said. */
 async function arrived(
 	p: WorkspacePath,
 	was: string,
 	sent: readonly string[],
-	ours: string,
-	theirs: string,
-	merge: MergeOne,
-): Promise<string> {
-	if (sent.includes(theirs)) return theirs;
-	const newest = [...sent].reverse();
-	let base = await most(p, was, newest, theirs, merge);
-	const asks = async (b: string) => (await merge(p, b, ours, theirs)).conflicts.length;
-	let now = await asks(base);
-	for (const text of newest) {
-		// Where theirs is neither the base nor what we sent: from the last place to the first, so that
-		// the places before it stay where they are.
-		const { conflicts } = await merge(p, text, base, theirs);
-		for (const c of byPlace(conflicts, 'atOurs')) {
-			const other = put(base, [c], 'atOurs', 'base');
-			const n = other === null ? 0 : await asks(other);
-			if (n > now) [base, now] = [other!, n];
-		}
+	theirs: string | undefined,
+	asks: Asks,
+): Promise<string | undefined> {
+	if (theirs !== undefined && sent.includes(theirs)) return theirs;
+	const i = await asks.held(p, sent);
+	if (i !== undefined) return i === null ? undefined : sent[i];
+	if (theirs === undefined) return undefined;
+	for (const text of [...sent].reverse()) {
+		const m = await asks.merge(p, was, text, theirs);
+		if (m.conflicts.length === 0 && m.text === theirs) return text;
 	}
-	return base;
+	return undefined;
 }
 
-/** `was` with what arrived of the sent text of which most did: only one of them can have arrived. */
-async function most(
-	p: WorkspacePath,
-	was: string,
-	newest: readonly string[],
-	theirs: string,
-	merge: MergeOne,
-): Promise<string> {
-	/** Whether every change in `text` is in `all` too. */
-	const holds = async (all: string, text: string) => {
-		const m = await merge(p, was, text, all);
-		return m.conflicts.length === 0 && m.text === all;
-	};
-	let best = { base: was, left: Infinity };
-	for (const text of newest) {
-		const { text: merged, conflicts } = await merge(p, was, text, theirs);
-		if (put(merged ?? '', conflicts, 'at', 'theirs') !== theirs) continue;
-		const base = put(text, conflicts, 'atOurs', 'base');
-		if (base === null || (await holds(best.base, base))) continue;
-		if (conflicts.length < best.left || (await holds(base, best.base)))
-			best = { base, left: conflicts.length };
-	}
-	return best.base;
-}
-
-/** The conflicts from the last place to the first. */
-const byPlace = (conflicts: readonly MergeConflict[], at: 'at' | 'atOurs'): MergeConflict[] =>
-	[...conflicts].sort((x, y) => (y[at]?.from ?? 0) - (x[at]?.from ?? 0));
-
-/** `text` with one side of each conflict at its place; null when one has no single place there. */
-function put(
-	text: string,
-	conflicts: readonly MergeConflict[],
-	at: 'at' | 'atOurs',
-	side: 'base' | 'theirs',
-): string | null {
-	let out = text;
-	let end = Infinity;
-	for (const c of byPlace(conflicts, at)) {
-		const r = c[at];
-		if (!r || r.to > end) return null;
-		out = out.slice(0, r.from) + (c[side] ?? '') + out.slice(r.to);
-		end = r.from;
-	}
-	return out;
+/**
+ * Whether `next`, made by `recognise`, says that a text arrived in a file that was read as it had been,
+ * or missing, or empty. Someone made it so again, or the text arrived only after the reading.
+ */
+export function perhapsLate(base: SyncBase, next: SyncBase, theirs: Texts): boolean {
+	return [...next.files].some(
+		([p, text]) =>
+			(text !== base.files.get(p) || next.kept.has(p) !== base.kept.has(p)) &&
+			(!theirs.get(p) || theirs.get(p) === known(base, p)),
+	);
 }
