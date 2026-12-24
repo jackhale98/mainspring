@@ -481,6 +481,63 @@
     ]
   },
   {
+    "id": "syn-29-status-notes",
+    "kind": "synthetic",
+    "root": "engine/golden/plans/synthetic/29-status-notes",
+    "entry": "plan.tjp",
+    "now": null,
+    "features": [
+      "journalentry",
+      "alertlevels",
+      "author",
+      "richtext",
+      "flags",
+      "timezone",
+      "project-notes",
+      "resource-notes"
+    ]
+  },
+  {
+    "id": "syn-30-frozen-changed",
+    "kind": "synthetic",
+    "root": "engine/golden/plans/synthetic/30-frozen-changed",
+    "entry": "plan.tjp",
+    "now": null,
+    "features": [
+      "freeze",
+      "tracking",
+      "trackingscenario",
+      "bookings",
+      "overtime",
+      "include",
+      "supplement",
+      "leaves",
+      "timezone"
+    ]
+  },
+  {
+    "id": "syn-31-costs-accounts",
+    "kind": "synthetic",
+    "root": "engine/golden/plans/synthetic/31-costs-accounts",
+    "entry": "plan.tjp",
+    "now": null,
+    "features": [
+      "costs",
+      "rate",
+      "balance",
+      "accounts",
+      "chargeset",
+      "purge",
+      "charge",
+      "credits",
+      "aggregate",
+      "currency",
+      "efficiency",
+      "scenarios",
+      "timezone"
+    ]
+  },
+  {
     "id": "bridge-header-only",
     "kind": "bridge",
     "root": "engine/golden/plans/bridge/header-only",

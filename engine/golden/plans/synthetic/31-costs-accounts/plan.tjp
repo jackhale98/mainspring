@@ -1,0 +1,136 @@
+# Feature: costs and revenues: rate, balance, accounts and account groups, chargeset inherited, purged, split and for two top accounts, every kind of charge, credits, efficiency, an account with aggregate resources, two scenarios with their own rate, effort, charge and credits
+# Binding: now is 2026-02-11-12:00: prep, hall and rent are in the past, wiring and guard are half way, the rest is ahead. rent ends on 2026-02-01-00:00 in the plan's zone, exactly where February begins, so its onend charge belongs to February. lamps gets another chargeset after purge; without the purge TaskJuggler refuses a second one under cost. guard splits its charge between two accounts under cost, 30 and 70 percent. show is charged to a cost and a revenue account at once, so its cost counts in both. eva has efficiency 0.8: she is booked longer than the effort, and her cost is her booked time. office (aggregate resources) takes the time of zoe from her own chargeset; her tasks have no account under cost or income (tidy has none, lent has one elsewhere), so they are in no task amount and in withoutAccount. "slow" has more effort for hall, a higher rate for max, a higher charge on site and a credit of its own. Its wiring starts on 2026-02-05, but the hourly charge it inherits runs on the dates of "plan", from 2026-01-30: TaskJuggler reads a charge's dates in the scenario it was written for.
+# SPDX-License-Identifier: GPL-2.0-or-later
+project costs31 "Costs by account" 2026-01-04 - 2026-05-01 {
+  timezone "Europe/Berlin"
+  now 2026-02-11-12:00
+  currency "CHF"
+  scenario plan "Plan" {
+    scenario slow "Slow"
+  }
+}
+
+rate 400
+
+account cost "Costs" {
+  account staff "Staff" {
+    account crew "Crew"
+    account outside "Outside help"
+  }
+  account goods "Goods" {
+    credits 2026-01-20 "Pallets" 120.5,
+            2026-02-28-23:00 "Late invoice" 75
+    slow:credits 2026-03-01 "Storage" 310
+  }
+  account office "Office" {
+    aggregate resources
+  }
+}
+account income "Income" {
+  account sales "Sales"
+  account grants "Grants" {
+    credits 2026-02-01 "City" 2500
+  }
+}
+account other "Elsewhere"
+
+balance cost income
+
+resource crewmen "Crew" {
+  resource max "Max" {
+    rate 480
+    slow:rate 520.75
+  }
+  resource eva "Eva" {
+    efficiency 0.8
+  }
+}
+resource zoe "Zoe" {
+  rate 350
+  chargeset office
+}
+resource ralf "Ralf" {
+  rate 0
+}
+
+task site "Site" {
+  chargeset crew
+  charge 1200 onstart
+  slow:charge 1500 onstart
+  task prep "Preparation" {
+    start 2026-01-05
+    effort 6d
+    allocate max
+    charge 90.25 onstart
+  }
+  task hall "Hall" {
+    depends !prep
+    effort 24d
+    slow:effort 31d
+    allocate max, eva
+  }
+  task wiring "Wiring" {
+    depends !prep
+    effort 18d
+    allocate eva
+    charge 3.5 perhour
+  }
+  task lamps "Lamps" {
+    depends !wiring
+    effort 3d
+    allocate max
+    purge chargeset
+    chargeset goods
+    charge 640 onend
+  }
+}
+
+task rent "Crane" {
+  start 2026-01-19
+  end 2026-02-01
+  chargeset goods
+  charge 110 perday
+  charge 500 onend
+}
+
+task guard "Guard" {
+  start 2026-01-26
+  length 30d
+  chargeset outside 30%, goods 70%
+  charge 875 perweek
+}
+
+task sold "Sold" {
+  chargeset sales
+  task down "Down payment" {
+    milestone
+    start 2026-01-30
+    charge 9000 onstart
+  }
+  task rest "Final payment" {
+    milestone
+    depends !!site
+    charge 21000.4 onend
+  }
+}
+
+task show "Show" {
+  depends !site
+  effort 4d
+  allocate ralf, max
+  chargeset crew
+  chargeset sales 50%, grants 50%
+}
+
+task tidy "Tidy up" {
+  start 2026-02-09
+  effort 5d
+  allocate zoe
+}
+
+task lent "Lent out" {
+  start 2026-03-09
+  effort 2d
+  allocate zoe
+  chargeset other
+}

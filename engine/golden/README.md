@@ -4,17 +4,18 @@ Plans whose native TaskJuggler outputs the browser engine must reproduce exactly
 (`docs/phases/phase-0.md`, section 6). `manifest.json` lists them; `expected/<id>.json`
 holds each plan's recorded output.
 
-The manifest holds 77 plans: the five upstream examples (read in place from
-`engine/tj/examples/`), the PoC sample, the 28 synthetic plans below, the 9 bridge fixtures
+The manifest holds 80 plans: the five upstream examples (read in place from
+`engine/tj/examples/`), the PoC sample, the 31 synthetic plans below, the 9 bridge fixtures
 (see "Bridge fixtures" further down), the three Gantt plans (see "Gantt fixtures" below),
 `fedora-res` (Fedora 20 plus a generated resource pool, `generators/fedora-res.mjs`; phase-3
 18.1), the 12 workload fixtures in `tests/fixtures/workload/` (kind `workload`) and the 18 health
 pass and fail plans in `tests/fixtures/health/` (kind `health`, one pair per check H1 to H9).
 
-Every golden holds result schema 4 (`GoldenFile.schemaVersion`, `GOLDEN_SCHEMA_VERSION` in
+Every golden holds result schema 5 (`GoldenFile.schemaVersion`, `GOLDEN_SCHEMA_VERSION` in
 `lib.mjs`): the phase-0 fields, the bridge v2 fields of `docs/phases/phase-2.md` 6.1 (ADR-0007),
-the v3 fields of `docs/phases/phase-3.md` 6.1 (ADR-0014) and the v4 fields of
-`docs/phases/phase-5.md` 5.3 (ADR-0023; see "Fields worth knowing").
+the v3 fields of `docs/phases/phase-3.md` 6.1 (ADR-0014), the v4 fields of
+`docs/phases/phase-5.md` 5.3 (ADR-0023), and the two v5 keys `journal` and `costs` (ADR-0029, ADR-0030;
+see "Fields worth knowing"), which only plans with status notes or a `balance` have.
 A golden of another schema fails the parity test with one line that says to re-record it.
 
 Cross-check limits: tj3's task report (`cross-check.tji`) checks task dates, dependencies (the
@@ -39,6 +40,9 @@ the expected progress and the gauge, but:
 - No report shows a task's `booking` lines, its limits or a person's, how an allocation picks
   (`select`, `persistent`, `mandatory`) or the tracking scenario. Parity and the fixtures cover them
   (`syn-03`, `syn-04`, `syn-06`, `syn-15` and `syn-25` to `syn-27`).
+- The recorder's cross-check does not look at `journal` and `costs`. Costs are compared with
+  TaskJuggler's own reports by a test, from values recorded once (see "Costs against native reports").
+  A note's fields and the alerts are covered by parity and the fixtures (`syn-29`).
 
 The weekly load report (`cross-check-load.tji`, schema 3) checks every resource's bookings
 times efficiency, free time, time off and four leave types against `bookings`, `workingTime` and
@@ -127,8 +131,11 @@ ruby -I /ABS/WORKTREE/poc/stubs -I /ABS/WORKTREE/engine/tj/lib /ABS/WORKTREE/eng
 | syn-26-bookings-tracking | `plans/synthetic/26-bookings-tracking/plan.tjp` | bookings with a `trackingscenario`, a scenario below it that inherits them and one outside it; two people; tasks without bookings | ok (exit 0); `silent` starts 01-05 in `plan` and 01-14 (`now`) in `actual` and `forecast` |
 | syn-27-limits-allocation-options | `plans/synthetic/27-limits-allocation-options/plan.tjp` | limits with `period`, `start` and `end`, and for some people only; `maximum` and `minimum`; limits from the project, a group and a parent task; limits in one scenario; persistent and mandatory with alternatives; `select random` with one candidate; weekstartssunday; 30-minute slots | ok (exit 0); the limits of ana, dee and eli start on Sunday 01-04, before the frame |
 | syn-28-custom-attributes-links | `plans/synthetic/28-custom-attributes-links/plan.tjp` | `extend task` and `extend resource` with text, number, date, richtext and reference, with values; a placeholder flag on a resource and one inherited from its group; an allocation with `alternative`, `select order`, `persistent` and `mandatory`; a start-to-start (`depends { onstart }`) and a finish-to-finish (`precedes { onend }`) link with gaps, and a finish-to-start that says `onend`; a group's resource limit beside an own one | ok (exit 0), no warnings |
+| syn-29-status-notes | `plans/synthetic/29-status-notes/plan.tjp` | status notes (`journalentry`) on the project, tasks, groups and people, with author, summary, details and flags; four `alertlevels` of the plan's own; two notes with one date; a note without `alert` and one without a headline; Europe/Berlin | ok (exit 0); `core` shows `watch` over the older `late` of its subtask `ui`; `field` shows `stop` from the newer note of `depot`; `site` shows the worse of its two |
+| syn-30-frozen-changed | `plans/synthetic/30-frozen-changed/plan.tjp` | a plan frozen by native `tj3 --freeze` (`plan-bookings.tji`, as it wrote it), then changed: a leave on a day that is booked, a smaller effort, a new task | ok (exit 0) with warning: `plan.tjp:20` "The total effort (10.0d or 80.0h) of the provided bookings for task p.design exceeds the specified effort of 8.0d or 64.0h."; no task that has begun moves, `extra` starts on 01-21 |
+| syn-31-costs-accounts | `plans/synthetic/31-costs-accounts/plan.tjp` | `rate`, `balance`, `currency`; account groups, `credits`, an account with `aggregate resources`; chargesets inherited, purged, split and under two top accounts; every kind of `charge`; a task that ends exactly at a month's start; a person with efficiency 0.8; two scenarios; Europe/Berlin | ok (exit 0); `tidy` and `lent` have no cost or revenue account; the crane's 500 on end falls in February |
 
-Expected task counts (lines starting with `task`, including included files): 5, 5, 6, 8, 5, 5, 9, 9, 5, 5, 6, 4, 6, 6, 15, 4, 9, 4, 2 (plan 19 fails to parse at the include), 1,225 for plan 20, 14 for plan 21, 1 for plan 22 (never parsed: the header fails), 3 for plan 23, and 23, 6, 5, 7 and 16 for plans 24 to 28.
+Expected task counts (lines starting with `task`, including included files): 5, 5, 6, 8, 5, 5, 9, 9, 5, 5, 6, 4, 6, 6, 15, 4, 9, 4, 2 (plan 19 fails to parse at the include), 1,225 for plan 20, 14 for plan 21, 1 for plan 22 (never parsed: the header fails), 3 for plan 23, and 23, 6, 5, 7, 16, 11, 6 and 13 for plans 24 to 31.
 
 ## Regenerating plan 20
 
@@ -311,6 +318,13 @@ recorder sets `LANG=C.UTF-8`, passes `-EUTF-8` to Ruby, and the bridge sets
   `resources` and `bookings` are empty.
 - `milestone` is scenario-specific in TaskJuggler; `TaskResult.milestone` is its value in
   the first active scenario.
+- Schema 5 (`docs/phases/phase-5.md`, "Engine result, schema v5"; sources and formulas cited in
+  `engine/bridge/serialize_journal.rb` and `serialize_costs.rb`, meanings in `src/engine/protocol.ts`):
+  - `journal`: the plan's `alertlevels`, its `journalentry` items in reading order, and the level of each
+    task above the first one at the project's end. Absent without entries, and after a parse error.
+  - `costs`: amounts per task, person and account, in total, up to `now` and (accounts) by month. Absent
+    without a `balance`, and after a parse error. In a scenario that inherits a `charge`, the charge is
+    on the dates of the scenario it was written for: TaskJuggler reads them there, and so do its reports.
 - Schema 4 (`docs/phases/phase-5.md` 5.3, ADR-0023; sources cited in `engine/bridge/serialize.rb`,
   meanings in `src/engine/protocol.ts`):
   - Per task and scenario, `expectedComplete` and `gauge`, TaskJuggler's own calculation at `now`,

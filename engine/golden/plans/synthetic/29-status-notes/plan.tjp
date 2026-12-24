@@ -1,0 +1,128 @@
+# Feature: status notes (journalentry) on the project, on tasks, groups and people, with author, alert, summary, details and flags; alertlevels of the plan's own, four of them, least severe first
+# Binding: the levels of the groups come from TaskJuggler's rule. core has a note of its own (watch, 2026-01-30) newer than the "late" one of its subtask ui (2026-01-20), so ui's is covered and core shows watch. In field the note of depot (stop, 2026-02-03) is newer than field's own (fine, 2026-01-26), so field shows stop. site has two notes on 2026-02-02, fine and late: the worse one counts. survey's newest note says fine, so its older stop is over. plan_it's note has no alert: the first level. pack's note has an empty headline, which TaskJuggler does not count. The notes are not in date order in the text: api's newest comes first.
+# SPDX-License-Identifier: GPL-2.0-or-later
+project notes29 "Status notes" 2026-01-04 - 2026-03-27 {
+  timezone "Europe/Berlin"
+  now 2026-02-04-10:00
+  alertlevels fine "Fine" "#2E7D32",
+              watch "Keep an eye on it" "#BEA800",
+              late "Late" "#EF6C00",
+              stop "Stopped" "#C00000"
+  journalentry 2026-01-05 "Kick-off held" {
+    summary "Everyone was there."
+  }
+}
+
+flags external, internal
+
+resource team "Team" {
+  journalentry 2026-01-12 "Moves to the second floor" {
+    alert watch
+  }
+  resource ada "Ada" {
+    journalentry 2026-01-19-09:00 "Back from leave" {
+      author ada
+    }
+  }
+  resource bea "Bea"
+}
+resource cem "Cem"
+
+task plan_it "Plan it" {
+  start 2026-01-05
+  effort 5d
+  allocate ada
+  journalentry 2026-01-08-16:00 "Half way" {
+    author ada
+  }
+}
+
+task core "Core" {
+  depends !plan_it
+  journalentry 2026-01-30-12:00 "Late, but the plan holds" {
+    author bea
+    alert watch
+    summary "The interface took *longer*."
+    details -8<-
+      What is left:
+
+      * the search
+      * the ''export''
+    ->8-
+    flags internal
+  }
+  task api "API" {
+    effort 12d
+    allocate bea
+    journalentry 2026-01-29 "Search is slower than planned" {
+      alert watch
+    }
+    journalentry 2026-01-16-17:00 "Started" {
+      author bea
+      alert fine
+    }
+  }
+  task ui "Interface" {
+    effort 8d
+    allocate ada
+    journalentry 2026-01-20 "Waits for the design" {
+      author ada
+      alert late
+      flags external, internal
+    }
+  }
+}
+
+task field "Field work" {
+  journalentry 2026-01-26 "On schedule" {
+    alert fine
+  }
+  task site "Site" {
+    start 2026-01-19
+    effort 6d
+    allocate cem
+    journalentry 2026-02-02 "Permit arrived" {
+      author cem
+      alert fine
+    }
+    journalentry 2026-02-02 "Road is closed" {
+      author cem
+      alert late
+    }
+  }
+  task depot "Depot" {
+    depends !site
+    effort 4d
+    allocate cem
+    journalentry 2026-02-03-08:00 "No power" {
+      author cem
+      alert stop
+      summary "The supplier has no date."
+    }
+  }
+  task survey "Survey" {
+    start 2026-01-05
+    duration 2w
+    journalentry 2026-01-14 "Instrument broken" {
+      alert stop
+    }
+    journalentry 2026-01-17 "Done with a spare one" {
+      alert fine
+    }
+  }
+}
+
+task ship "Ship" {
+  depends !core, !field
+  task pack "Pack" {
+    effort 2d
+    allocate cem
+    journalentry 2026-02-04 "" {
+      alert stop
+    }
+  }
+  task out "Out" {
+    milestone
+    depends !pack
+  }
+}

@@ -1,0 +1,44 @@
+# Feature: a plan frozen up to its status date (now, trackingscenario and the bookings file native TaskJuggler writes with --freeze), changed after the freeze: a leave in the past, a smaller effort, a new task
+# Binding: plan-bookings.tji is what native wrote for this plan before the changes, byte for byte. carl's leave on 2026-01-16 and design's effort (8d now, 10d booked) came later: carl keeps his booked day, and design keeps its ten and its dates, with a warning. extra is new and dora had nothing to do: it starts on the status date, 2026-01-21, not in the past. build and review go on from what is booked.
+# SPDX-License-Identifier: GPL-2.0-or-later
+project frozen30 "Frozen plan, changed later" 2026-01-04 - 2026-04-24 {
+  timezone "Europe/Berlin"
+  now 2026-01-21-00:00-+0100
+  trackingscenario plan
+}
+resource team "Team" {
+  resource ann "Ann" {
+    leaves sick 2026-01-07
+  }
+  resource bob "Bob"
+}
+resource carl "Carl" {
+  leaves sick 2026-01-16
+}
+resource dora "Dora"
+task p "Project" {
+  task design "Design" {
+    start 2026-01-05
+    effort 8d
+    allocate ann
+  }
+  task build "Build" {
+    depends !design
+    effort 20d
+    allocate ann, bob
+  }
+  task review "Review" {
+    start 2026-01-15
+    effort 6d
+    allocate carl
+  }
+  task extra "Extra" {
+    effort 3d
+    allocate dora
+  }
+  task ready "Ready" {
+    milestone
+    depends !build, !review, !extra
+  }
+}
+include "plan-bookings.tji"
