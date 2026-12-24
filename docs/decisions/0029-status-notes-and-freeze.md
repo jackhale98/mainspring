@@ -29,6 +29,8 @@ Status: **Accepted**, 2026-12-24. The user asked for status notes, freeze and co
 
 6. **Freeze keeps past work.** It writes the work up to a date into `<plan>-bookings.tji`, in the name and form `tj3 --freeze` uses, and
    sets the status date, `trackingscenario` and the `include`. One edit, one Undo.
+   One difference: TaskJuggler reads some lengths it writes (4:20 is `4.333333333333333h`) a second short and then stops. The app
+   writes the next number up for those.
 7. **`trackingscenario` is written by a freeze only,** because only then does the past have its bookings.
 8. **The work comes from the schedule on screen,** made with the old status date. It must be up to date and free of errors. Work recorded by
    hand stays where it is and is not written twice.
@@ -41,6 +43,8 @@ Status: **Accepted**, 2026-12-24. The user asked for status notes, freeze and co
 11. **There is always a way out.** When a frozen task can no longer fit before the work that followed it, the message offers Undo and
     "Clear recorded work" for all the later work that has begun; clearing one of two is not enough. The same goes for a frozen task that
     gets a subtask, becomes a milestone or is planned backwards. "Unfreeze" removes the file's contents, the `include` and `trackingscenario`.
+    A `trackingscenario` that names a scenario below the top one stays: only a person writes that, and without it the next freeze would
+    go to another scenario. A clearing is tried before it is offered; when it is not enough, "Unfreeze" is offered in its place.
 
 ## Consequences
 

@@ -5,7 +5,9 @@
 // first call only.
 import { describe, expect, it } from 'vitest';
 import { applyIntent } from '../tjp/edit/apply';
+import '../tjp/edit/batch';
 import '../tjp/edit/bookings';
+import '../tjp/edit/freeze';
 import '../tjp/edit/status-notes';
 import { setupWorkspace } from '../tjp/edit/testing';
 import type { EditIntent, IntentOf, SourceRange } from '../tjp/edit/types';
@@ -640,6 +642,65 @@ describe('prepare checks a gesture’s first call only', () => {
 			status: 'done',
 			outcome: { status: 'refused', reason: 'target-changed', at: [] },
 			at: { ...r, version: v0 },
+		});
+	});
+});
+
+describe('a freeze: any change of the text since', () => {
+	const FREEZE = (basedOn: number): IntentOf<'freeze'> => ({
+		type: 'freeze',
+		until: '2026-01-07',
+		scenario: 'plan',
+		work: [],
+		starts: [],
+		basedOn,
+	});
+	const both = (w: World, basedOn: number): (EditIntent | null)[] => {
+		const base = w.base(w.version());
+		const i = FREEZE(basedOn);
+		return [rebase(i, base), rebase({ type: 'batch', intents: [effort('a'), i] }, base)];
+	};
+
+	it('refuses it, alone and in a batch, also when the change is far from every id', () => {
+		const w = world(TASKS);
+		const v0 = w.version();
+		w.type(w.text().length, w.text().length, '# z\n');
+		expect(both(w, v0)).toEqual([null, null]);
+	});
+
+	it('takes the version of now when nothing changed, or only its file was added', () => {
+		const w = world(TASKS);
+		const v0 = w.version();
+		w.ws.addFile('plan-bookings.tji', '');
+		expect(w.version()).toBeGreaterThan(v0);
+		const now = FREEZE(w.fresh().version);
+		expect(both(w, v0)).toEqual([now, { type: 'batch', intents: [effort('a'), now] }]);
+	});
+
+	it('names no range', () => {
+		expect(rangeTarget(FREEZE(1))).toBeNull();
+	});
+
+	it('is refused by prepare, though the call names a later version', () => {
+		const w = world(TASKS);
+		const v0 = w.version();
+		w.type(0, 0, '# a\n');
+		const fresh = w.fresh();
+		const deps = {
+			workspace: w.ws,
+			runner: { ensureIndex: () => fresh, subscribe: () => () => undefined },
+		};
+		const p = prepare(deps, w.kept, {
+			seq: 1,
+			basedOn: w.version(),
+			preview: undefined,
+			kind: 'intent',
+			intent: FREEZE(v0),
+			o: { label: { text: 'F', approx: false } },
+		});
+		expect(p).toMatchObject({
+			status: 'done',
+			outcome: { status: 'refused', reason: 'target-changed' },
 		});
 	});
 });

@@ -35,6 +35,7 @@ describe('laterThan', () => {
 	it('leaves out what waits for the start alone, when only the end moves', () => {
 		expect(later('g.b', true)).toEqual([]);
 		expect(later('g.c', true)).toEqual(['e']);
+		expect(later('d', true)).toEqual(['e']);
 	});
 });
 
@@ -58,6 +59,13 @@ describe('wayOut', () => {
 	it('takes the later of two tasks when the earlier is named first', () => {
 		const m = message('task_succ_after', 'Task g.b must end before start of task e.');
 		expect(wayOut(snap, index, m)?.tasks).toEqual(['e']);
+	});
+	it('takes a finished task that is to start later', () => {
+		const m = message(
+			'start_after_end',
+			'The start time (…) of task g.b is after the end time (…).',
+		);
+		expect(wayOut(snap, index, m)?.tasks).toEqual(['g.b', 'e']);
 	});
 	it('goes by the line when no task is named', () => {
 		const line = PLAN.split('\n').findIndex((l) => l.includes('task b ')) + 1;

@@ -18,6 +18,8 @@
  *   before; one the shown index lacks passes (it came from an outcome). A declaration only a
  *   macro makes, or one whose text gives several ids (`sharedWith`), fails it:
  *   its block cannot tell the ids apart.
+ * - **A freeze** says what a schedule of one text booked, so any change of a file since its own `basedOn`
+ *   refuses it; the bookings file added for it (`addFile`) is none. In a `batch` too.
  * - **Positions** (`parent`, `index` of `addTask`, `moveTask`, `addResource`, `moveResource`): the
  *   parent passes the id check, and its children as the edit API counts them (resolved ids, the
  *   moved item left out) are the same in the shown and the fresh index, each passing the id check
@@ -29,7 +31,7 @@
  *   position while nothing was ever published (the stamp fell back to the snapshot's version).
  */
 import { MapMode, type ChangeSet } from '@codemirror/state';
-import type { EditIntent, IntentOf, SourceRange } from '../tjp/edit/types';
+import type { BatchIntent, EditIntent, IntentOf, SourceRange } from '../tjp/edit/types';
 import type { SymbolIndex } from '../tjp/index';
 import type { Workspace, WorkspaceSnapshot } from '../workspace/workspace';
 import type { PlanBase } from './edits-types';
@@ -85,6 +87,8 @@ export interface Rebaser extends PlanBase {
 	same(kind: Kind, id: string): boolean;
 	/** The position check of `parent`'s children, without `moved`. */
 	place(kind: Kind, parent: string | null, moved: string | null): boolean;
+	/** Whether no file's text changed after version `v`. */
+	unchanged(v: number): boolean;
 }
 
 const table = (index: SymbolIndex, kind: Kind) => (kind === 'task' ? index.tasks : index.resources);
@@ -170,6 +174,7 @@ export function rebaser(
 			});
 			return touched ? null : { file: r.file, from: c.mapPos(r.from, 1), to: c.mapPos(r.to, -1) };
 		},
+		unchanged: (v) => changes(v)?.size === 0,
 		isSame: (kind, id) => table(fresh, kind).has(id) && same(kind, id),
 		same,
 		place(kind, parent, moved) {
@@ -280,12 +285,20 @@ export function subjectsOf(i: EditIntent): Subjects {
 
 /** The range an intent names its target by, with the version it was read in; null for one by id. */
 export function rangeTarget(i: EditIntent): { item: SourceRange; basedOn: number } | null {
-	if ('basedOn' in i) return { item: 'at' in i ? i.at : i.booking, basedOn: i.basedOn };
+	if ('basedOn' in i && i.type !== 'freeze')
+		return { item: 'at' in i ? i.at : i.booking, basedOn: i.basedOn };
 	return i.type === 'updateLeave' || i.type === 'removeLeave' ? i.leave : null;
 }
 
 /** The intent with its targets in the text now, or null when one changed (`target-changed`). */
 export function rebase(i: EditIntent, r: Rebaser): EditIntent | null {
+	if (i.type === 'freeze')
+		return r.unchanged(i.basedOn) ? { ...i, basedOn: r.index.version } : null;
+	if (i.type === 'batch') {
+		const intents = i.intents.map((x) => (x.type === 'freeze' ? rebase(x, r) : x));
+		if (intents.includes(null)) return null;
+		i = { ...i, intents: intents as BatchIntent[] };
+	}
 	if (i.type === 'updateLeave' || i.type === 'removeLeave') {
 		const item = r.mapRange(i.leave.item, i.leave.basedOn);
 		return item && { ...i, leave: { item, basedOn: r.index.version } };

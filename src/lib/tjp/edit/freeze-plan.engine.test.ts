@@ -157,11 +157,47 @@ task l "L" { length 5d allocate bob complete 0 }
 		const late = 'task a "A" { effort 9d allocate ann booking ann 2026-01-15-09:00 +8h }\n';
 		const head = HEAD.replace('now 2026-01-05', 'now 2026-01-16');
 		expect(await reason(late, DAY, head)).toMatchObject({ reason: 'freeze-early' });
+		// Not for the status date's sake: the work itself is later than the day.
+		const after = 'task a "A" { effort 1d allocate ann booking ann 2026-01-15-09:00 +8h }\n';
+		expect(await reason(after)).toMatchObject({ reason: 'freeze-early', affects: ['a'] });
 		const plain = 'task a "A" { effort 9d allocate ann }\n';
 		expect(await reason(plain, DAY, head)).toMatchObject({ reason: 'freeze-early' });
+		// Midnight of the day the status date is in is before it.
+		const noon = HEAD.replace('now 2026-01-05', 'now 2026-01-09-11:00');
+		expect(await reason(plain, '2026-01-09', noon)).toMatchObject({ reason: 'freeze-early' });
+		expect(await reason(plain, '2026-01-10', noon)).toMatchObject({ status: 'ready' });
 		const set = 'task a "A" { start 2026-01-05 effort 9d effortdone 1d allocate ann }\n';
 		expect(await reason(set)).toMatchObject({ reason: 'freeze-effort-set', affects: ['a'] });
 		expect(await reason(plain)).toMatchObject({ status: 'ready' });
+	});
+
+	it('refuses a scenario two levels down, whose dates the frozen work would move', async () => {
+		const three = 'scenario plan "P" { scenario b "B" { scenario c "C" } }';
+		const plan = async (scenarios: string) => {
+			const head = HEAD.replace('now', `${scenarios} now`);
+			const p = planOf({ [ENTRY]: `${head}${PEOPLE}task a "A" { effort 9d allocate ann }\n` });
+			return planFreeze(p.ask(await run(p.workspace.texts(), ENTRY), DAY));
+		};
+		expect(await plan(three)).toMatchObject({ reason: 'freeze-scenarios', affects: ['b', 'c'] });
+		expect(await plan('scenario plan "P" { scenario b "B" }')).toMatchObject({ status: 'ready' });
+	});
+
+	it('is refused once the text has changed since the schedule it was made from', async () => {
+		const edits: EditIntent[] = [
+			{ type: 'deleteTask', task: 'c' },
+			{ type: 'renameTask', task: 'c', name: 'C', id: 'cc' },
+			{ type: 'deleteResource', resource: 'ann' },
+			{ type: 'setAttr', task: 'a', attr: 'effort', value: '1d' },
+		];
+		for (const edit of edits) {
+			const { p, plan } = await frozen(
+				'task a "A" { effort 5d allocate ann, bob }\ntask c "C" { effort 5d allocate bob }\n',
+			);
+			must(p.apply(edit));
+			// Adding the empty file is no change of the text.
+			p.workspace.addFile(plan.path, '');
+			expect(p.apply(plan.intent), edit.type).toMatchObject({ reason: 'target-changed' });
+		}
 	});
 
 	it('recording work on a frozen day replaces what was frozen for that person that day', async () => {

@@ -15,6 +15,8 @@
  *   before it. A freeze moves it down when something was added after it.
  *
  * `unfreeze` empties the file and takes the `include` and the `trackingscenario` out; the status date stays.
+ * A `trackingscenario` below the top scenario stays too: no freeze writes one, and the next would go to
+ * another scenario without it.
  */
 import type { IncludeEdge } from '../../workspace/includes';
 import type { TjpFile } from '../document';
@@ -159,6 +161,11 @@ function headerOps(ctx: EditContext, until: number, scenario: string): EditOp[] 
 }
 
 export function planFreezeEdit(ctx: EditContext, intent: IntentOf<'freeze'>): IntentPlan {
+	if (intent.basedOn !== ctx.index.version) return refused('target-changed');
+	const { tasks, resources } = ctx.index;
+	const items = [...intent.work.flatMap((w) => w.items), ...intent.starts];
+	if (items.some((x) => !tasks.has(x.task)) || intent.work.some((w) => !resources.has(w.resource)))
+		return refused('unknown-target');
 	const until = untilOf(ctx, intent.until);
 	if (isRefused(until)) return until;
 	const tag = intent.scenario === topScenario(ctx.index) ? '' : intent.scenario;
@@ -196,7 +203,7 @@ export function planUnfreeze(ctx: EditContext): IntentPlan {
 	if (isRefused(p)) return p;
 	const hidden = projectMacros(ctx, p, ['trackingscenario']);
 	if (hidden) return hidden;
-	const sites = trackingSites(ctx);
+	const sites = bookingScenario(ctx.ws, ctx.index) === null ? trackingSites(ctx) : [];
 	const track = removeSites(ctx, sites);
 	if (isRefused(track)) return track;
 	const opaque = sites.map((s) => s.statement);

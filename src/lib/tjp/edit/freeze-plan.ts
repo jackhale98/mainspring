@@ -25,7 +25,6 @@ import { trackingSites } from './freeze';
 import { bookingsPath, readBookings } from './freeze-file';
 import { behindTasks, withWorkLeft } from './freeze-left';
 import { add, orderPeople, type DoneTask } from './freeze-order';
-import { wayOut } from './freeze-out';
 import {
 	keyOf,
 	ready,
@@ -38,6 +37,7 @@ import {
 } from './freeze-read';
 import { freezeOutcome, frozenTexts } from './freeze-trial';
 import type { FreezeApi, FreezeAsk, FreezePlan, FreezeState, FreezeWarning } from './freeze-types';
+import { findWayOut } from './freeze-way';
 import { fileText } from './lines';
 import {
 	isRefused,
@@ -48,7 +48,7 @@ import {
 	type TaskId,
 } from './types';
 
-export { freezeOutcome, frozenTexts, wayOut, withWorkLeft };
+export { findWayOut, freezeOutcome, frozenTexts, withWorkLeft };
 
 export function freezeState(ws: WorkspaceSnapshot, index: SymbolIndex): FreezeState {
 	const path = bookingsPath(ws.entry);
@@ -199,7 +199,14 @@ export function planFreeze(ask: FreezeAsk): FreezePlan | Refused {
 	}));
 	const { work, short } = orderPeople(people, doneTasks(ask, read), read.efficiency, read.slot);
 	warnings.push(...short.map((task) => ({ kind: 'reopens' as const, task })));
-	const intent = { type: 'freeze' as const, until: ask.day.trim(), scenario, work, starts };
+	const intent = {
+		type: 'freeze' as const,
+		until: ask.day.trim(),
+		scenario,
+		work,
+		starts,
+		basedOn: ask.index.version,
+	};
 	const texts = frozenTexts(ask.ws, ask.index, intent);
 	if (isRefused(texts)) return texts;
 	const inWork = work.flatMap((w) => w.items);
@@ -233,6 +240,6 @@ export const recordedAt = (
 	withWorkLeft,
 	frozenTexts,
 	freezeOutcome,
-	wayOut,
+	findWayOut,
 	recordedAt,
 }) satisfies FreezeApi;

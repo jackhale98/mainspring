@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyIntent } from './apply';
 import './freeze';
-import { planOf, type Plan } from './freeze-testing';
+import { must, NOW, planOf, type Plan } from './freeze-testing';
 import type { EditIntent, EditResult, IntentOf } from './types';
 
 const utc = (s: string): number => Date.parse(`${s}Z`) / 1000;
@@ -25,6 +25,7 @@ const freeze = (over: Partial<IntentOf<'freeze'>> = {}): IntentOf<'freeze'> => (
 		{ resource: 'bob', items: [] },
 	],
 	starts: [],
+	basedOn: NOW,
 	...over,
 });
 const FROZEN = `supplement resource ann {
@@ -94,6 +95,12 @@ describe('freeze', () => {
 			'project p "P" 2026-01-05 +2m {\n  now 2026-01-05\n  timezone "America/New_York"\n}',
 			'project p "P" 2026-01-05 +2m {\n  now 2026-01-08-05:00\n  timezone "America/New_York"\n  trackingscenario plan\n}',
 		],
+		[
+			// Midnight there is not on a full hour, which TaskJuggler refuses before it has read the resolution.
+			'a time zone off the full hour',
+			'project p "P" 2026-01-05 +2m {\n  timezone "Asia/Kolkata"\n  timingresolution 30min\n}',
+			'project p "P" 2026-01-05 +2m {\n  timezone "Asia/Kolkata"\n  timingresolution 30min\n  now 2026-01-08\n  trackingscenario plan\n}',
+		],
 	])('writes the header with %s', (_, before, after) => {
 		const now = apply(plan(before), freeze());
 		expect(now['plan.tjp']).toBe(
@@ -115,6 +122,7 @@ describe('freeze', () => {
 		const p = plan(HEAD);
 		apply(p, freeze());
 		const more = freeze({
+			basedOn: p.workspace.snapshot().version,
 			until: '2026-01-10',
 			work: [
 				{
@@ -204,6 +212,51 @@ supplement task a {
 		expect(reason(macro.apply(freeze()))).toBe('macro-in-body');
 	});
 
+	it('refuses work of a text that has changed since', () => {
+		const p = plan(HEAD);
+		const { version } = p.workspace.snapshot();
+		const i = freeze({ basedOn: version });
+		must(p.apply({ type: 'setAttr', task: 'a', attr: 'effort', value: '1d' }));
+		expect(reason(p.apply(i))).toBe('target-changed');
+		expect(reason(p.apply({ type: 'batch', intents: [i] }))).toBe('target-changed');
+		const { index } = p;
+		// The planner says so too, for a caller without the dispatcher's check.
+		expect(reason(applyIntent(p.workspace.snapshot(), index(), i))).toBe('target-changed');
+		const batch = { type: 'batch' as const, intents: [i] };
+		expect(reason(applyIntent(p.workspace.snapshot(), index(), batch))).toBe('target-changed');
+	});
+
+	it('is one step of a batch, after another', () => {
+		const p = plan(HEAD);
+		const longer = { type: 'setAttr', task: 'a', attr: 'effort', value: '6d' } as const;
+		const now = apply(p, { type: 'batch', intents: [longer, freeze()] });
+		expect(now['plan.tjp']).toContain('effort 6d');
+		expect(now['plan-bookings.tji']).toBe(FROZEN);
+	});
+
+	it('refuses names that are not in the plan, and a scenario that is not the tracked one', () => {
+		const p = plan(HEAD);
+		const at = item('zz', '2026-01-05T09:00', 8);
+		const who = (resource: string, items = [] as (typeof at)[]) =>
+			reason(p.apply(freeze({ work: [{ resource, items }] })));
+		expect(who('ann', [at])).toBe('unknown-target');
+		expect(who('zoe')).toBe('unknown-target');
+		expect(reason(p.apply(freeze({ starts: [at] })))).toBe('unknown-target');
+		expect(reason(p.apply(freeze({ scenario: 'actual' })))).toBe('stale');
+	});
+
+	it('unfreeze keeps a tracked scenario below the top one, which only the user writes', () => {
+		const head =
+			'project p "P" 2026-01-05 +2m { scenario plan "Plan" { scenario actual "Actual" } trackingscenario actual now 2026-01-08 }';
+		const p = plan(head);
+		apply(p, freeze({ scenario: 'actual' }));
+		expect(apply(p, { type: 'unfreeze' })).toEqual({
+			'plan.tjp': `${head}\n${BODY}`,
+			'plan-bookings.tji': '',
+		});
+		expect(p.apply({ type: 'unfreeze' })).toEqual({ status: 'noop', reason: 'not-present' });
+	});
+
 	it('unfreeze empties the file and takes its two lines out; the date stays', () => {
 		const head = 'project p "P" 2026-01-05 +2m {\n  now 2026-01-08\n}';
 		const p = plan(head);
@@ -230,8 +283,8 @@ describe('clearBookings', () => {
 		start,
 		end,
 	});
-	const frozen = (body = BODY, starts: IntentOf<'freeze'>['starts'] = []): Plan => {
-		const p = plan(HEAD, {}, body);
+	const frozen = (body = BODY, starts: IntentOf<'freeze'>['starts'] = [], header = HEAD): Plan => {
+		const p = plan(header, {}, body);
 		apply(p, freeze({ starts }));
 		return p;
 	};
@@ -282,6 +335,31 @@ describe('clearBookings', () => {
 		const rest = apply(p, clear({ resource: 'bob' }));
 		expect(rest['plan-bookings.tji']).toContain('supplement task a {');
 		expect(rest['plan.tjp']).toContain('allocate ann\n  # ours\n}');
+	});
+
+	it('keeps the start of a task that loses one of its days', () => {
+		const p = frozen(BODY, [{ task: 'a', start: utc('2026-01-05T00:00') }]);
+		const now = apply(p, clear({ task: 'a' }, '2026-01-05', '2026-01-06'));
+		expect(now['plan-bookings.tji']).toContain('supplement task a {');
+		const none = apply(p, clear({ task: 'a' }, '2026-01-06', '2026-01-07'));
+		expect(none['plan-bookings.tji']).not.toContain('supplement task a {');
+	});
+
+	it('cuts 10:05 to 13:00 out so that TaskJuggler can read what is left', () => {
+		const p = frozen(BODY, [], HEAD.replace('now', 'timingresolution 5min now'));
+		const now = apply(p, clear({ task: 'a' }, '2026-01-05-10:05', '2026-01-05-12:40'));
+		expect(now['plan-bookings.tji']).toContain('2026-01-05-12:40-+0000 + 4.333333333333334h');
+	});
+
+	it('refuses a statement with two block comments, of which TaskJuggler can make one', () => {
+		const body = BODY.replace(
+			'allocate ann }',
+			'allocate ann\n  booking bob /* x */ 2026-01-05,\n    2026-01-06 { sloppy 2 } /* y */\n}',
+		);
+		const p = frozen(body);
+		expect(reason(p.apply(clear({ resource: 'bob' }, '2026-01-05', '2026-01-06')))).toBe(
+			'unsupported-form',
+		);
 	});
 
 	it('refuses work a macro writes, and names that are not there', () => {

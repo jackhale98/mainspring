@@ -2,8 +2,9 @@
 // The freeze against the wasm engine and against native texts (ADR-0029, phase-5.md release 10).
 // Needs the built engine (npm run build:engine); skipped without it unless TJP_EDIT_ENGINE=1.
 import { describe, expect, it, vi } from 'vitest';
-import { freezeOutcome, frozenTexts, planFreeze, wayOut } from './freeze-plan';
-import { HAS_ENGINE, must, planOf, read, run } from './freeze-testing';
+import { freezeOutcome, frozenTexts, planFreeze } from './freeze-plan';
+import { wayOut } from './freeze-out';
+import { HAS_ENGINE, must, NOW, planOf, read, run } from './freeze-testing';
 import type { FreezePlan } from './freeze-types';
 
 vi.setConfig({ testTimeout: 120_000 });
@@ -51,7 +52,10 @@ describe.skipIf(!HAS_ENGINE)('freeze on the engine', () => {
 			if (plan.addFile) expect(p.workspace.addFile(plan.path, '')).toBe('added');
 			must(p.apply(plan.intent));
 			expect(p.workspace.texts()).toEqual(texts);
-			expect(p.apply(plan.intent)).toMatchObject({ status: 'noop', reason: 'already-set' });
+			expect(p.apply({ ...plan.intent, basedOn: NOW })).toMatchObject({
+				status: 'noop',
+				reason: 'already-set',
+			});
 			before = after;
 		}
 	});
@@ -78,6 +82,47 @@ describe.skipIf(!HAS_ENGINE)('freeze on the engine', () => {
 		expect(texts[plan.path]).toBe(read('cases/float-swapped-bookings.tji'));
 		expect(outcome).toMatchObject({ ...still, warnings: 1 });
 		expect(plan.warnings).toEqual([]);
+	});
+
+	it('float: counts what is recorded by hand before the file when it adds up', async () => {
+		const text = read('cases/float.tjp').replace(
+			'effort 3d allocate ann, bob',
+			'effort 2d allocate ann, bob booking bob 2026-01-05-09:00 +1h { overtime 2 }',
+		);
+		const { outcome } = await frozen(
+			text.replace('now 2026-01-05', 'now 2026-01-06'),
+			'2026-01-16',
+		);
+		expect(outcome).toMatchObject(still);
+	});
+
+	const LUNCH = `project p "P" 2026-01-05 +3m {
+  timezone "UTC"
+  timingresolution 10min
+  workinghours mon - fri 9:00 - 12:00, 12:50 - 17:10
+}
+resource ann "Ann"
+task a "A" { effort 9d allocate ann }
+`;
+	it('writes lengths TaskJuggler can read; one native wrote too short stops the plan until it goes', async () => {
+		const { p, plan, texts, outcome } = await frozen(LUNCH, '2026-01-14');
+		expect(outcome).toMatchObject(still);
+		expect(texts[plan.path]).toContain('+ 4.333333333333334h');
+		const native = (texts[plan.path] ?? '').replaceAll('333334h', '333333h');
+		const q = planOf({ ...p.workspace.texts(), [plan.path]: native });
+		const stopped = await run(q.workspace.texts(), 'plan.tjp');
+		expect(stopped.messages.map((m) => m.id)).toContain('iv_duration_not_aligned');
+		expect(planFreeze(q.ask(stopped, '2026-01-14'))).toMatchObject({ reason: 'needs-schedule' });
+		must(q.apply({ type: 'unfreeze' }));
+		const free = await run(q.workspace.texts(), 'plan.tjp');
+		expect(planFreeze(q.ask(free, '2026-01-14'))).toMatchObject({ status: 'ready' });
+	});
+
+	it('takes a time zone off the full hour, with no status date yet', async () => {
+		const text = LUNCH.replace('"UTC"', '"Asia/Kolkata"').replace('10min', '30min');
+		const { texts, outcome } = await frozen(text.replace(/  workinghours.*\n/, ''), '2026-01-14');
+		expect(texts['plan.tjp']).toContain('timingresolution 30min\n  now 2026-01-14\n');
+		expect(outcome).toMatchObject(still);
 	});
 
 	it('len: a start for a length whose person came later, without which native stops', async () => {
@@ -150,6 +195,25 @@ task next "Next" { depends !x effort 3d allocate bob }
 			expect((await run(p.workspace.texts(), 'plan.tjp')).ok).toBe(true);
 		},
 	);
+
+	it('a length nobody worked on that ends just at the date is held too', async () => {
+		const { outcome, texts } = await frozen(HELD('length 1d'), '2026-01-07-17:00');
+		expect(texts['plan-bookings.tji']).toContain(LINES('2026-01-07-17:00'));
+		expect(outcome).toMatchObject(still);
+	});
+
+	it('writes no start for a task that has one, so that it stays the user’s to change', async () => {
+		const text = HELD('length 9d')
+			.replace('effort 2d', 'priority 900 effort 1d')
+			.replace('depends !a length', 'start 2026-01-05 length');
+		const { plan, outcome } = await frozen(text, '2026-01-12');
+		const first = Math.min(
+			...plan.intent.work.flatMap((w) => w.items.flatMap((i) => (i.task === 'x' ? [i.start] : []))),
+		);
+		expect(first).toBe(Date.UTC(2026, 0, 6, 9) / 1000);
+		expect(plan.intent.starts).toEqual([]);
+		expect(outcome).toMatchObject(still);
+	});
 
 	it('a duration that ends just at the date is held by its end', async () => {
 		const text = HELD('duration 5d')

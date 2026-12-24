@@ -300,7 +300,8 @@ export type EditIntent =
 	 * (`Workspace.addFile`). `work` is in the order it is written, everybody of the plan in it, and a person
 	 * twice where the hours of a task only add up in another order. `starts`: a task sized by length
 	 * or duration whose people began later than the task, with its start (epoch seconds); with its `end` too
-	 * where it is over and would run again from the date. Made by `planFreeze`.
+	 * where it is over and would run again from the date. Made by `planFreeze` from the text of version
+	 * `basedOn`: with any change of the text since, it is `target-changed`.
 	 */
 	| {
 			type: 'freeze';
@@ -310,8 +311,9 @@ export type EditIntent =
 			scenario: string;
 			work: readonly FrozenWork[];
 			starts: readonly FrozenStart[];
+			basedOn: number;
 	  }
-	/** Empties the bookings file and removes its `include` and `trackingscenario`; `now` stays. */
+	/** Empties the bookings file and removes its `include` and a `trackingscenario` of the top scenario; `now` stays. */
 	| { type: 'unfreeze' }
 	/**
 	 * Removes recorded work, frozen or by hand; an interval over an edge is trimmed, one around both is split.
@@ -384,7 +386,7 @@ export type IntentOf<K extends IntentType> = Extract<EditIntent, { type: K }>;
 
 /** Why a plan cannot be frozen; the tasks are in `Refused.affects`. The texts come with the handlers. */
 export type FreezeRefusal =
-	/** Before the status date, or before the end of work recorded by hand. */
+	/** Its midnight is before the status date, or before the end of work recorded by hand. */
 	| 'freeze-early'
 	/** A task planned backwards has work before the date. */
 	| 'freeze-alap'

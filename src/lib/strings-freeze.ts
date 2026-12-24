@@ -5,7 +5,7 @@ import type { FreezeRefusal } from './tjp/edit/types';
 
 export const freezeRefusals = {
 	'freeze-early':
-		'Work is recorded up to a later day already. Choose a day on or after the status date and after all recorded work.',
+		'That day begins before the status date, or before the end of recorded work. Choose a later day.',
 	'freeze-alap':
 		'A task with work before that day is planned backwards from its end, and TaskJuggler keeps no recorded work on such a task. Set its scheduling to “As soon as possible” first.',
 	'freeze-effort-set':

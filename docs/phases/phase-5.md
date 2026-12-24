@@ -523,7 +523,8 @@ Done when:
 
 1. "Freeze" beside the status date asks for a date, today unless changed and never later. It keeps all work before that day.
 2. After a freeze, a leave in the past, a smaller effort and a new urgent task change nothing before the date, and new work starts on or after it.
-3. The bookings written equal those of native `tj3 --freeze` for the same plan and date, apart from work recorded by hand.
+3. The bookings written equal those of native `tj3 --freeze` for the same plan and date, apart from work recorded by hand
+   and lengths TaskJuggler could not read back (ADR-0029 #6).
 4. Tasks that are behind are listed with "Work left". Ticked ones change in the same edit.
 5. The freeze is tried first. If it brings a new error, nothing is written; otherwise the sheet names the tasks that would move before
    the person confirms. One Undo gives the text back byte for byte.
@@ -754,7 +755,8 @@ export interface FixedCost {
  * (`Workspace.addFile`). `work` is in the order it is written, everybody of the plan in it, and a person
  * twice where the hours of a task only add up in another order. `starts`: a task sized by length
  * or duration whose people began later than the task, with its start (epoch seconds); with its `end` too
- * where it is over and would run again from the date. Made by `planFreeze`.
+ * where it is over and would run again from the date. Made by `planFreeze` from the text of version
+ * `basedOn`: with any change of the text since, it is `target-changed`.
  */
 | {
 		type: 'freeze';
@@ -764,8 +766,9 @@ export interface FixedCost {
 		scenario: string;
 		work: readonly FrozenWork[];
 		starts: readonly FrozenStart[];
+		basedOn: number;
   }
-/** Empties the bookings file and removes its `include` and `trackingscenario`; `now` stays. */
+/** Empties the bookings file and removes its `include` and a `trackingscenario` of the top scenario; `now` stays. */
 | { type: 'unfreeze' }
 /**
  * Removes recorded work, frozen or by hand; an interval over an edge is trimmed, one around both is split.

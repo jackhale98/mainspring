@@ -7,7 +7,7 @@
  * after it, in one edit.
  *
  * It reads the text and the message alone, as a plan that does not schedule has no result. Null when the
- * message is not about recorded work, or none is there to clear.
+ * message is not about recorded work, or none is there to clear. Whether it helps is for freeze-way.ts.
  */
 import type { EngineMessage } from '../../../engine/protocol';
 import type { WorkspaceSnapshot } from '../../workspace/workspace';
@@ -15,8 +15,7 @@ import type { SymbolIndex } from '../index';
 import { bookingScenario } from './bookings-checks';
 import { depOnEnd, topScenario } from './dep-graph';
 import { bookingsPath } from './freeze-file';
-import type { WayOut } from './freeze-types';
-import type { TaskId } from './types';
+import type { IntentOf, TaskId } from './types';
 
 const under = (index: SymbolIndex, id: TaskId): TaskId[] => [
 	id,
@@ -64,6 +63,8 @@ const ABOUT: Readonly<Record<string, 'first' | 'last' | 'alone'>> = {
 	task_succ_after: 'last',
 	impossible_start_dep: 'first',
 	impossible_end_dep: 'first',
+	// A finished one that is to start later: its recorded work ends before that.
+	start_after_end: 'first',
 	task_start_in_parent: 'first',
 	task_end_in_parent: 'first',
 	container_booking: 'first',
@@ -95,17 +96,39 @@ function taskAt(ws: WorkspaceSnapshot, index: SymbolIndex, m: EngineMessage): Ta
 	return hit?.kind === 'task' ? hit.id : null;
 }
 
+const trackedIn = (ws: WorkspaceSnapshot, index: SymbolIndex): string =>
+	bookingScenario(ws, index) ?? topScenario(index);
+
+/** The edit that clears all recorded work of `tasks`. */
+export function clearing(
+	ws: WorkspaceSnapshot,
+	index: SymbolIndex,
+	tasks: readonly TaskId[],
+): IntentOf<'batch'> {
+	const scenario = trackedIn(ws, index);
+	return {
+		type: 'batch',
+		intents: tasks.map((task) => ({
+			type: 'clearBookings',
+			of: { task, resource: null },
+			scenario,
+			start: null,
+			end: null,
+		})),
+	};
+}
+
 export function wayOut(
 	ws: WorkspaceSnapshot,
 	index: SymbolIndex,
 	message: EngineMessage,
-): WayOut | null {
+): { readonly intent: IntentOf<'batch'>; readonly tasks: readonly TaskId[] } | null {
 	const about = ABOUT[message.id];
 	if (!about) return null;
 	const named = tasksNamed(index.tasks, message);
 	const seed = (about === 'last' ? named.at(-1) : named[0]) ?? taskAt(ws, index, message);
 	if (!seed) return null;
-	const scenario = bookingScenario(ws, index) ?? topScenario(index);
+	const scenario = trackedIn(ws, index);
 	const recorded = new Set(
 		index.bookings
 			.filter((b) => (b.scenario ?? topScenario(index)) === scenario)
@@ -121,17 +144,5 @@ export function wayOut(
 	]);
 	const tasks = [...index.tasks.keys()].filter((t) => wanted.has(t) && recorded.has(t));
 	if (tasks.length === 0) return null;
-	return {
-		tasks,
-		intent: {
-			type: 'batch',
-			intents: tasks.map((task) => ({
-				type: 'clearBookings',
-				of: { task, resource: null },
-				scenario,
-				start: null,
-				end: null,
-			})),
-		},
-	};
+	return { tasks, intent: clearing(ws, index, tasks) };
 }

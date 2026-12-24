@@ -11,6 +11,8 @@
  * batch, with its place in the text as it was before the batch. Nothing is half written. Text that
  * several tasks share is asked about once, with everything the steps would change.
  *
+ * A freeze in it means the text as it was before the batch: `restamp`.
+ *
  * Loads with the view that needs it: importing this module registers the handler, as bookings.ts does.
  */
 import type { ChangeSet } from '@codemirror/state';
@@ -21,6 +23,7 @@ import { afterChanges } from './task-verify';
 import {
 	noop,
 	type EditContext,
+	type EditIntent,
 	type EditResult,
 	type IntentOf,
 	type Refused,
@@ -43,6 +46,12 @@ function before(
 	return { file: r.file, from: back.mapPos(r.from, -1), to: back.mapPos(r.to, 1) };
 }
 
+/** A freeze made from version `from`, for version `to`. Not a range (`at`): the steps before may move it. */
+export function restamp<T extends EditIntent>(i: T, from: number, to: number): T {
+	if (i.type === 'batch') return { ...i, intents: i.intents.map((x) => restamp(x, from, to)) };
+	return i.type === 'freeze' && i.basedOn === from ? { ...i, basedOn: to } : i;
+}
+
 export function applyBatch(ctx: EditContext, intent: IntentOf<'batch'>): EditResult {
 	let ws: WorkspaceSnapshot = ctx.ws;
 	let index: SymbolIndex = ctx.index;
@@ -51,7 +60,8 @@ export function applyBatch(ctx: EditContext, intent: IntentOf<'batch'>): EditRes
 	const back = (r: SourceRange): SourceRange => before(r, done, ctx.ws);
 	/** The first refusal for shared text, with what every step shares. */
 	let shared: Refused | null = null;
-	for (const [i, step] of intent.intents.entries()) {
+	for (const [i, given] of intent.intents.entries()) {
+		const step = restamp(given, ctx.index.version, index.version);
 		let r = applyIntent(ws, index, step, { ...ctx.opts });
 		if (r.status === 'refused' && r.reason === 'shared-declaration' && r.affects) {
 			const affects: ReadonlySet<string> = new Set([...(shared?.affects ?? []), ...r.affects]);

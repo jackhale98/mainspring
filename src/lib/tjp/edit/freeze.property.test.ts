@@ -6,7 +6,8 @@
 import fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
 import type { ScheduleResult } from '../../../engine/protocol';
-import { freezeOutcome, frozenTexts, planFreeze, wayOut } from './freeze-plan';
+import { freezeOutcome, frozenTexts, planFreeze } from './freeze-plan';
+import { wayOut } from './freeze-out';
 import { HAS_ENGINE, planOf, run, type Plan } from './freeze-testing';
 import type { EditIntent } from './types';
 

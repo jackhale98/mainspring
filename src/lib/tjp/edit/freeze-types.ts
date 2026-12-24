@@ -18,11 +18,19 @@
  *    schedules them (they need the same `options` as the plan). A no-op says there is nothing to do.
  * 5. `freezeOutcome` compares the two results: with `errors`, nothing may be written and the message names
  *    the tasks; else the sheet shows `moved` and asks.
- * 6. On a yes, and only if the workspace still has the version the plan was made from (otherwise start again at
- *    2): `Workspace.addFile(plan.path, '')` when the file is not there, then dispatch the same intent.
+ * 6. On a yes: `Workspace.addFile(plan.path, '')` when the file is not there, then `dispatch` the same intent.
+ *    It carries the version it was made from (`basedOn`): when any text has changed since, the answer is
+ *    `target-changed`; start again at 2.
  *
- * **The way out** of an error of a frozen plan: `wayOut` gives the edit that clears the recorded work that
- * is in the way, or null when the message is not about it.
+ * **The way out** of an error of a frozen plan (`freezeState` says `frozen`): `findWayOut` with the first
+ * error and the way to schedule files with the plan's `options`. It tries before it answers, at most five
+ * schedules, so ask it once for a text, behind the message:
+ *
+ * - `all: false`: "Clear recorded work" of `tasks`; the plan then schedules.
+ * - `all: true`: clearing some is not enough, "Unfreeze" is; `tasks` lose their frozen work.
+ * - null: the plan stops without its freeze too. Offer Undo alone.
+ *
+ * Dispatch `intent` as it is; when the text has changed since the question, ask again.
  */
 import type { EngineMessage, ScheduleResult } from '../../../engine/protocol';
 import type { WorkspaceSnapshot } from '../../workspace/workspace';
@@ -114,10 +122,15 @@ export interface FreezeOutcome {
 	readonly warnings: number;
 }
 
-/** What clears the recorded work in the way of an error. */
+/** The files of a plan, to schedule. */
+export type FrozenFiles = Readonly<Record<WorkspacePath, string>>;
+
+/** What clears the recorded work in the way of an error; the plan schedules after it. */
 export interface WayOut {
-	/** `clearBookings` for each task, in one edit. */
-	readonly intent: IntentOf<'batch'>;
+	/** `clearBookings` for each task, in one edit, or `unfreeze`. */
+	readonly intent: IntentOf<'batch'> | IntentOf<'unfreeze'>;
+	/** All of the freeze goes. */
+	readonly all: boolean;
 	/** The tasks whose recorded work goes, in plan order. */
 	readonly tasks: readonly TaskId[];
 }
@@ -131,8 +144,8 @@ export interface FreezeApi {
 		zones?: ZoneOffsets,
 	): string;
 	/**
-	 * Refusals: `freeze-early` (before the status date, or before the end of work recorded by hand),
-	 * `freeze-alap`, `freeze-effort-set`, `freeze-scenarios`, `freeze-unreadable` (the bookings file holds
+	 * Refusals: `freeze-early` (midnight of the day is before the status date, or before the end of work
+	 * recorded by hand), `freeze-alap`, `freeze-effort-set`, `freeze-scenarios`, `freeze-unreadable` (the bookings file holds
 	 * something else, or is read in another way), `needs-schedule` (the result is not `ok`), and those of the
 	 * statements written (`text-only`, `macro-in-body`, `syntax-error`).
 	 */
@@ -151,7 +164,7 @@ export interface FreezeApi {
 		ws: WorkspaceSnapshot,
 		index: SymbolIndex,
 		intent: EditIntent,
-	): Readonly<Record<WorkspacePath, string>> | Refused | Noop;
+	): FrozenFiles | Refused | Noop;
 	/** `changed`: tasks that were to move, the ticked rows. */
 	freezeOutcome(
 		before: ScheduleResult,
@@ -159,8 +172,12 @@ export interface FreezeApi {
 		scenario: string,
 		changed?: ReadonlySet<TaskId>,
 	): FreezeOutcome;
-	/** From the text and the message alone: a plan that does not schedule has no result to ask. */
-	wayOut(ws: WorkspaceSnapshot, index: SymbolIndex, message: EngineMessage): WayOut | null;
+	findWayOut(
+		ws: WorkspaceSnapshot,
+		index: SymbolIndex,
+		message: EngineMessage,
+		schedule: (files: FrozenFiles) => Promise<ScheduleResult>,
+	): Promise<WayOut | null>;
 	/** Where the recorded work of a person or a task is written, by hand and frozen. */
 	recordedAt(
 		index: SymbolIndex,
