@@ -120,14 +120,17 @@
 <style>
 	button.day {
 		position: relative;
+		min-block-size: var(--status-date-size, 0);
 		padding: 0;
 		border: 0;
-		border-block-end: 1px dashed currentColor;
 		background: none;
 		color: inherit;
 		font: inherit;
 		text-align: inherit;
 		cursor: pointer;
+	}
+	button.day > span:first-child {
+		border-block-end: 1px dashed currentColor;
 	}
 	/* The line it stands in stays as low as text; the finger gets its 44 px all the same. */
 	button.day::after {

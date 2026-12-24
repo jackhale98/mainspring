@@ -17,7 +17,7 @@ import type { WayHost } from './freeze-way-flow.svelte';
 
 export type FreezeApp = Pick<
 	AppState,
-	'run' | 'workspace' | 'edits' | 'ensureIndex' | 'checkNow' | 'scheduleOther'
+	'run' | 'workspace' | 'edits' | 'ensureIndex' | 'checkNow' | 'scheduleOther' | 'readOnly'
 >;
 
 /** A day is the plan's zone's, not this device's. */
@@ -79,14 +79,19 @@ function schedule(app: FreezeApp): FreezeHost['schedule'] {
 		]);
 }
 
-/** Whether any text differs from the one of this workspace version (a file that was added is none). */
-function changedSince(app: FreezeApp, version: number): boolean {
-	try {
-		return (app.workspace?.changesSince(version).size ?? 1) > 0;
-	} catch {
-		// Older than what the workspace keeps.
-		return true;
+/**
+ * Whether the open plan's text is another than `was`; an empty file that was added is no change. By the text,
+ * not by its version: every plan counts its versions from 0, and another may have been opened meanwhile.
+ */
+function changedSince(app: FreezeApp, was: WorkspaceSnapshot): boolean {
+	const now = app.workspace?.snapshot();
+	if (!now || now.entry !== was.entry) return true;
+	for (const path of was.files.keys()) if (!now.files.has(path)) return true;
+	for (const [path, { text }] of now.files) {
+		const old = was.files.get(path)?.text;
+		if (old ? old !== text && !old.eq(text) : text.length > 0) return true;
 	}
+	return false;
 }
 
 export function freezeHost(app: FreezeApp): FreezeHost {
@@ -101,10 +106,10 @@ export function freezeHost(app: FreezeApp): FreezeHost {
 			return index ? { ws, index, result: check.record.result } : 'waiting';
 		},
 		schedule: schedule(app),
-		changedSince: (version) => changedSince(app, version),
+		changedSince: (was) => changedSince(app, was),
 		ensureFile(path) {
 			const ws = app.workspace;
-			if (!ws) return false;
+			if (!ws || app.readOnly) return false;
 			return ws.snapshot().files.has(path) || ws.addFile(path, '') === 'added';
 		},
 		dispatch: (intent, label) => write(app, intent, label),
@@ -124,7 +129,7 @@ export function wayHost(app: FreezeApp): WayHost {
 			return message && index ? { ws, index, message } : null;
 		},
 		schedule: schedule(app),
-		changedSince: (version) => changedSince(app, version),
+		changedSince: (was) => changedSince(app, was),
 		dispatch: (intent, label) => write(app, intent, label),
 	};
 }

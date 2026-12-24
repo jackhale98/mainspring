@@ -4,6 +4,7 @@
  * (components/tracking/RecordWork.svelte), which loads this only for a plan with recorded work of a freeze:
  * what was frozen for the person on the days gives way to what they did (frozen-days.ts). It is one edit.
  */
+import type { ScheduleResult } from '../../engine/protocol';
 import { refusalStrings } from '../strings';
 import { trackingStrings } from '../strings-tracking';
 import '../tjp/edit/batch';
@@ -14,9 +15,11 @@ import type { EditIntent, IntentOf, TaskId } from '../tjp/edit/types';
 import type { BookingSite, SymbolIndex } from '../tjp/index';
 import type { ZoneEnv } from '../tjp/values/civil';
 import { daysFromCivil } from '../tjp/values/civil';
+import { dateEpoch, epochAt, parseDate } from '../tjp/values/date';
 import { midnightOf, type GanttCalendar } from '../gantt/ticks';
 import type { WorkspaceSnapshot } from '../workspace/workspace';
-import { begunAfter, recordSteps, replaced, workOf } from './frozen-days';
+import { recordSteps, replaced, workOf } from './frozen-days';
+import { common, stopOf } from './frozen-stop';
 
 /** Epoch seconds, midnight to midnight. */
 type Days = readonly [start: number, end: number];
@@ -43,46 +46,82 @@ export const byHand = (sites: readonly BookingSite[], entry: string): readonly B
 	sites.filter((b) => b.statement.file !== bookingsPath(entry));
 
 export interface Over {
-	/** The other tasks that lose frozen work, said before the press. */
+	/** The tasks that lose frozen work, said before the press. */
 	readonly replaces: string | null;
-	/** Why it cannot be done: the plan would stop, as work after such a task has begun. */
+	/** Why it cannot be done: the plan would stop. */
 	readonly refused: string | null;
 }
 
 export interface Ask {
-	readonly task: TaskId;
-	readonly resource: string;
-	/** As `addBooking` takes it (null: the top one). */
-	readonly scenario: string | null;
+	readonly booking: IntentOf<'addBooking'>;
+	/** The days of the form (`daysOf`): what was frozen on them for the person goes. */
+	readonly days: Days;
+	/** The schedule on screen, and its times. */
+	readonly result: ScheduleResult;
+	readonly cal: GanttCalendar;
 }
 
-const workFor = (ws: WorkspaceSnapshot, index: SymbolIndex, ask: Ask) =>
-	workOf(index, ws.entry, ask.resource, ask.scenario ?? topScenario(index));
+/** The scenario work is recorded in (null: the top one). */
+const scenarioOf = (index: SymbolIndex, { booking }: Ask): string =>
+	booking.scenario ?? topScenario(index);
 
-export function overFrozen(ws: WorkspaceSnapshot, index: SymbolIndex, ask: Ask, days: Days): Over {
+/** A date `recordedDates` wrote. */
+function instant(text: string, env: ZoneEnv): number | null {
+	const d = parseDate(text);
+	const at = d.ok && d.value.kind === 'date' ? dateEpoch(d.value.date, env) : null;
+	return at?.ok ? at.value : null;
+}
+
+export function overFrozen(ws: WorkspaceSnapshot, index: SymbolIndex, ask: Ask): Over {
+	const { booking, days, result, cal } = ask;
+	const { task, resource } = booking;
+	const scenario = scenarioOf(index, ask);
 	const name = (t: TaskId): string => index.tasks.get(t)?.name ?? t;
-	const lose = replaced(workFor(ws, index, ask), days).filter((t) => t !== ask.task);
-	for (const t of lose) {
-		const begun = begunAfter(ws, index, t);
-		if (begun.length > 0)
-			return { replaces: null, refused: trackingStrings.record.leaves(name(t), begun.map(name)) };
+	const at = (m: number): number => epochAt(m, cal.startEpoch);
+	const working =
+		result.resources.find((x) => x.id === resource)?.scenarios[scenario]?.workingTime ??
+		result.project?.workingTime ??
+		[];
+	const [from, to] = [instant(booking.start, cal.env), instant(booking.end, cal.env)];
+	const hours =
+		from === null || to === null
+			? []
+			: common(
+					[[from, to]],
+					working.map(([s, e]) => [at(s), at(e)] as const),
+				);
+	const stop = stopOf(ws, index, { task, resource, scenario, days: [days], hours }, (t) => {
+		const d = result.tasks.find((x) => x.id === t)?.scenarios[scenario];
+		return d
+			? { start: d.start === null ? null : at(d.start), end: d.end === null ? null : at(d.end) }
+			: null;
+	});
+	if (stop) {
+		const refused = trackingStrings.record.stops[stop.why](name(stop.task), stop.others.map(name));
+		return { replaces: null, refused };
 	}
+	const work = workOf(index, ws.entry, resource, scenario);
+	const length = (list: ReadonlyArray<readonly [number, number]>): number =>
+		list.reduce((n, [s, e]) => n + e - s, 0);
+	// The task itself is no news, unless it gets fewer hours than it had.
+	const own = work.frozen.filter((f) => f.task === task).map((f) => f.at);
+	const less = length(hours) < length(common(own, [days]));
+	const lose = replaced(work, days).filter((t) => t !== task || less);
 	const replaces = lose.length > 0 ? trackingStrings.record.replaces(lose.map(name)) : null;
 	return { replaces, refused: null };
 }
 
-/** The edit that records `booking` on `days`, or why there is none. */
+/** The edit that records the work, or why there is none. */
 export function frozenRecord(
 	ws: WorkspaceSnapshot,
 	index: SymbolIndex,
-	booking: IntentOf<'addBooking'>,
-	days: Days,
-	env: ZoneEnv,
+	ask: Ask,
 ): { readonly intent: EditIntent } | { readonly refused: string } {
-	const ask = { ...booking, scenario: booking.scenario ?? null };
-	const { refused } = overFrozen(ws, index, ask, days);
+	const { booking, days, cal } = ask;
+	const { refused } = overFrozen(ws, index, ask);
 	if (refused !== null) return { refused };
-	const steps = recordSteps(workFor(ws, index, ask), booking, days, env);
+	const work = workOf(index, ws.entry, booking.resource, scenarioOf(index, ask));
+	const steps = recordSteps(work, booking, days, cal.env);
 	if (steps === null) return { refused: refusalStrings['unsupported-form'] };
 	return { intent: steps.length === 1 ? booking : { type: 'batch', intents: steps } };
 }

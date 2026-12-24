@@ -56,6 +56,35 @@ export function laterThan(
 	return seen;
 }
 
+/**
+ * What `task` waits for, by any chain of dependencies, as in `laterThan`: the tasks that have to be `over`
+ * before it begins, and those that only have to have `begun`.
+ */
+export function soonerThan(
+	ws: WorkspaceSnapshot,
+	index: SymbolIndex,
+	task: TaskId,
+): { readonly over: ReadonlySet<TaskId>; readonly begun: ReadonlySet<TaskId> } {
+	const over = new Set<TaskId>();
+	const begun = new Set([task]);
+	const open = [task];
+	for (let id = open.pop(); id !== undefined; id = open.pop())
+		for (let up: TaskId | null = id; up !== null; up = index.tasks.get(up)?.parent ?? null)
+			for (const d of index.dependencies) {
+				if (d.succ !== up || d.pred === null) continue;
+				const onEnd = d.form === 'precedes' || depOnEnd(ws, d);
+				for (const t of under(index, d.pred)) {
+					if (onEnd) over.add(t);
+					if (!begun.has(t)) {
+						begun.add(t);
+						open.push(t);
+					}
+				}
+			}
+	begun.delete(task);
+	return { over, begun };
+}
+
 /** Where a message names the task whose recorded work is in the way. */
 const ABOUT: Readonly<Record<string, 'first' | 'last' | 'alone'>> = {
 	task_pred_before: 'first',

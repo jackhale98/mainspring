@@ -128,7 +128,10 @@ const hasDates = (f: TaskFacts): f is TaskFacts & { readonly s: TaskScenarioResu
 /** Why a task that is over in a frozen plan cannot go on after the status date, or null. */
 function goesOn(s: ReviewSource, f: TaskFacts, a: Answer): string | null {
 	if (a.end === null && !(a.left && a.left.amount > 0)) return null;
-	const names = begunAfter(s.snap, s.index, f.id).map((t) => s.index.tasks.get(t)?.name ?? t);
+	const scenario = recordsIn(s) ?? topScenario(s.index);
+	const names = begunAfter(s.snap, s.index, f.id, scenario).map(
+		(t) => s.index.tasks.get(t)?.name ?? t,
+	);
 	return names.length === 0 ? null : trackingStrings.record.begun(names);
 }
 

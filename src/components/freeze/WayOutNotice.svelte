@@ -24,6 +24,11 @@
 	let shown = $state.raw<Stopped | null>(null);
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
+	// Another plan is open: what was found is of the one before.
+	$effect(() => {
+		void app.openSerial;
+		untrack(hide);
+	});
 	$effect(() => {
 		const at = stopped;
 		const ok = app.run?.status === 'ok';
@@ -32,7 +37,7 @@
 			if (ok) return hide();
 			if (!at || frozenDay(app) === null) return;
 			// Another text: what was found, or is being looked for, is of the old one.
-			if (shown && at.ws.version !== shown.ws.version) flow.cancel();
+			if (shown && at.ws !== shown.ws) flow.cancel();
 			if (shown) shown = at;
 			else timer = setTimeout(() => (shown = at), SETTLE);
 		});

@@ -73,10 +73,24 @@
 			// No picker here, or it is open already.
 		}
 	}
-	/** A year that is still being typed is no day yet. */
+	/** A year is still being typed: that is no day yet, and the field keeps what is typed. */
+	let half = $state(false);
 	function dated(value: string): void {
-		if (value === '' || value >= '1970') flow.setDay(value);
+		half = value !== '' && value < '1970';
+		if (!half) flow.setDay(value);
 	}
+	/** Why the day cannot be frozen. No earlier day is left to choose when it is not to be today either. */
+	const refusal = $derived.by(() => {
+		if (plan?.status !== 'refused') return '';
+		if (plan.reason !== 'freeze-early' || flow.day !== flow.last) return refusalOf(plan);
+		return plan.affects?.length ? S.workToday : S.statusLater;
+	});
+	// Another plan is open: this was of the one before.
+	// svelte-ignore state_referenced_locally
+	const serial = app.openSerial;
+	$effect(() => {
+		if (app.openSerial !== serial) untrack(close);
+	});
 </script>
 
 {#snippet changes(kind: 'start' | 'finish', c: Change | null)}
@@ -122,7 +136,7 @@
 							? S.noneMoved(trial.ticked)
 							: S.moved(trial.outcome.moved.length, trial.ticked)}</strong
 					>
-					<span class="hint">{F.frozen(dayText(flow.day))}</span>
+					<span class="hint">{S.keeps(dayText(flow.day))}</span>
 				</p>
 				{#if rows.length > 0}
 					<ul class="card moved" data-testid="freeze-moved">
@@ -177,10 +191,13 @@
 				</p>
 			{:else if plan?.status === 'refused'}
 				<div class="note" role="status" data-testid="freeze-refused">
-					<p>{refusalOf(plan)}</p>
+					<p>{refusal}</p>
 					{#if plan.affects?.length}<p class="names">{F.names(plan.affects.map(name))}</p>{/if}
 				</div>
 			{:else if plan?.status === 'ready'}
+				{#if plan.tasks === 0}
+					<p class="note" role="status" data-testid="freeze-no-work">{S.noWork}</p>
+				{/if}
 				{#if plan.behind.length > 0}
 					<section aria-labelledby="{uid}-behind">
 						<h3 id="{uid}-behind">{S.behind(plan.behind.length)}</h3>
@@ -250,7 +267,7 @@
 					class="primary"
 					data-testid="freeze-preview"
 					data-focus
-					disabled={plan?.status !== 'ready'}
+					disabled={half || plan?.status !== 'ready'}
 					onclick={() => void flow.preview()}>{S.preview}</button
 				>
 			</div>

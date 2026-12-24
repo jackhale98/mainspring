@@ -89,14 +89,14 @@ async function both(page: Page, info: TestInfo, name: string, include: string): 
 }
 
 /** The plan above, open and scheduled, in Text. */
-async function open(page: Page): Promise<void> {
+async function open(page: Page, plan = PLAN): Promise<void> {
 	await openWithHooks(page, 'ui-basic', 'files,edits');
 	const [chooser] = await Promise.all([
 		page.waitForEvent('filechooser'),
 		pressFileButton(page, 'open-files'),
 	]);
-	await chooser.setFiles({ name: 'plan.tjp', mimeType: 'text/plain', buffer: Buffer.from(PLAN) });
-	await expect.poll(() => text(page, 'plan.tjp'), { timeout: READY_TIMEOUT_MS }).toBe(PLAN);
+	await chooser.setFiles({ name: 'plan.tjp', mimeType: 'text/plain', buffer: Buffer.from(plan) });
+	await expect.poll(() => text(page, 'plan.tjp'), { timeout: READY_TIMEOUT_MS }).toBe(plan);
 	await expect
 		.poll(async () => (await result(page))?.tasks.some((t) => t.id === 'w') ?? false, {
 			timeout: READY_TIMEOUT_MS,
@@ -390,6 +390,42 @@ test.describe('freeze', () => {
 		await page.keyboard.press('Enter');
 		await expect(at).toBeHidden();
 		await expect.poll(() => text(page, 'plan.tjp')).toContain('trackingscenario');
+	});
+
+	test('a preview goes when another plan opens, and is not written into that one', async ({
+		page,
+	}, info) => {
+		await open(page);
+		const [chooser] = await Promise.all([
+			page.waitForEvent('filechooser'),
+			pressFileButton(page, 'open-files'),
+		]);
+		await openSheet(page, info);
+		const at = sheet(page);
+		await at.getByTestId('freeze-date').fill(DAY);
+		await press(info, at.getByTestId('freeze-preview'));
+		await expect(at.getByTestId('freeze-confirm')).toBeVisible({ timeout: READY_TIMEOUT_MS });
+		await expect(at.getByTestId('freeze-summary')).toContainText(/Work before (Jan 19|19 Jan) is/);
+
+		const other = PLAN.replace('"Freeze plan"', '"Another plan"').replace('effort 6d', 'effort 3d');
+		await chooser.setFiles({
+			name: 'plan.tjp',
+			mimeType: 'text/plain',
+			buffer: Buffer.from(other),
+		});
+		await expect(at).toBeHidden({ timeout: READY_TIMEOUT_MS });
+		await expect.poll(() => text(page, 'plan.tjp'), { timeout: READY_TIMEOUT_MS }).toBe(other);
+	});
+
+	test('today cannot be frozen under a later status date, and says to change that', async ({
+		page,
+	}, info) => {
+		const day = (ago: number): string =>
+			new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+		await open(page, PLAN.replace('2026-01-05', day(7)).replace('2026-01-14', `${day(0)}-23:00`));
+		await openSheet(page, info);
+		await expect(sheet(page).getByTestId('freeze-refused')).toContainText(S.statusLater);
+		await expect(sheet(page).getByTestId('freeze-preview')).toBeDisabled();
 	});
 
 	test('freezes from the plan settings too', async ({ page }, info) => {

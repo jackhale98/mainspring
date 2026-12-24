@@ -105,9 +105,10 @@ export const TEXT_FIRST_CAP = 480_000;
  * (2026-12-23): 142,449 with release 6, as a person's details reach the depth chunk and its edits. Raised to 158,000
  * (2026-12-24): 156,632 with the edits of leaves, working hours and "Move to file…", which left the first load (4,500 less
  * there), and with what keeps the status notes of a deleted person, fetched by the delete. Raised to 164,000
- * (2026-12-24): 162,834 with the freeze's edits, which a lane's "Record work" fetches on a frozen plan.
+ * (2026-12-24): 162,834 with the freeze's edits, which a lane's "Record work" fetches on a frozen plan. Raised to
+ * 165,000 (2026-12-24): 164,201 with the check that a record does not stop a frozen plan (tracking/frozen-stop.ts).
  */
-export const PEOPLE_VIEWS_CAP = 164_000;
+export const PEOPLE_VIEWS_CAP = 165_000;
 /**
  * Lazy chunks with their own cap, by file name (Rollup names a chunk after its entry module, and
  * a chunk two views share after one of its modules). `lazy: true` marks a chunk no first load may
@@ -277,7 +278,8 @@ export const CHUNK_CAPS = [
 	{ name: 'freeze-edits', pattern: /^freeze\./, cap: 4_500, lazy: true },
 	{ name: 'way-out', pattern: /^WayOutNotice\./, cap: 1_800, lazy: true },
 	{ name: 'plan-date', pattern: /^PlanDate\./, cap: 700, lazy: true },
-	{ name: 'record-frozen', pattern: /^record-frozen\./, cap: 900, lazy: true },
+	// 1,028 bytes on 2026-12-24, when it got the check whether a record stops the plan.
+	{ name: 'record-frozen', pattern: /^record-frozen\./, cap: 1_150, lazy: true },
 	// Import from Microsoft Project (ADR-0027): the report with its copy, fetched when a file is chosen, and the
 	// reader and converter in a worker of their own (6,731 and 21,507 bytes on 2026-12-23, after the review).
 	{ name: 'import-sheet', pattern: /^ImportSheet\./, cap: 7_400, lazy: true },

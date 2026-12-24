@@ -158,12 +158,33 @@
 	let recorded = $state(false);
 	let asked = $state(false);
 	const shut = $derived(!asked && (recorded || start === null));
-	/** Whose frozen work the days of the form would replace: said before the press. */
-	const replaces = $derived.by(() => {
+	/** The booking the form asks for, or why there is none; `over`: the frozen work gives way. */
+	function booked(
+		resource: string,
+		over: typeof frozen,
+	): IntentOf<'addBooking'> | RecordRefusal | null {
+		if (!project || !cal) return null;
+		// Frozen work gives way, so it is not "recorded already".
+		const hand = over
+			? recordLines(over.byHand(sites, entryOf()), cal.startEpoch, nameOfPerson)
+					.filter((l) => l.resource === resource)
+					.map((l) => [l.start, l.end] as const)
+			: mine;
+		const days = recordedDates(form, project, cal, hand, working);
+		return typeof days === 'string'
+			? days
+			: { type: 'addBooking', task, resource, ...days, scenario };
+	}
+	const entryOf = (): string => app.workspace?.snapshot().entry ?? '';
+	/** What the days of the form would do to frozen work, or why they cannot: said before the press. */
+	const said = $derived.by(() => {
 		const ws = app.workspace?.snapshot();
 		const days = frozen && cal ? frozen.daysOf(form, cal) : null;
-		if (!frozen || !days || !ws || !index || !who) return null;
-		return frozen.overFrozen(ws, index, { task, resource: who.id, scenario }, days).replaces;
+		if (!frozen || !days || !ws || !index || !who || !result || !cal) return null;
+		const booking = booked(who.id, frozen);
+		if (!booking || typeof booking === 'string') return null;
+		const over = frozen.overFrozen(ws, index, { booking, days, result, cal });
+		return over.replaces ?? over.refused;
 	});
 	let title: HTMLHeadingElement;
 	let more = $state<HTMLButtonElement>();
@@ -207,7 +228,6 @@
 	/** The edit the form asks for; null when it says why there is none. */
 	async function recordEdit(resource: string): Promise<EditIntent | null> {
 		problem = refusal = null;
-		const said = { form: { ...form }, cal: cal!, project: project! };
 		let over: typeof frozen = null;
 		if (maybeFrozen) {
 			over = await loadFrozen().catch(() => null);
@@ -216,29 +236,15 @@
 				return null;
 			}
 		}
-		const entry = app.workspace?.snapshot().entry ?? '';
-		// Frozen work gives way, so it is not "recorded already".
-		const hand = over
-			? recordLines(over.byHand(sites, entry), said.cal.startEpoch, nameOfPerson)
-					.filter((l) => l.resource === resource)
-					.map((l) => [l.start, l.end] as const)
-			: mine;
-		const days = recordedDates(said.form, said.project, said.cal, hand, working);
-		if (typeof days === 'string') {
-			problem = days;
+		const booking = booked(resource, over);
+		if (booking === null || typeof booking === 'string') {
+			problem = booking;
 			return null;
 		}
-		const booking: IntentOf<'addBooking'> = {
-			type: 'addBooking',
-			task,
-			resource,
-			...days,
-			scenario,
-		};
-		const span = over?.daysOf(said.form, said.cal);
+		const days = cal && over?.daysOf(form, cal);
 		const ws = app.workspace?.snapshot();
-		if (!over || !span || !ws || !index) return booking;
-		const r = over.frozenRecord(ws, index, booking, span, said.cal.env);
+		if (!over || !days || !ws || !index || !result || !cal) return booking;
+		const r = over.frozenRecord(ws, index, { booking, days, result, cal });
 		if ('intent' in r) return r.intent;
 		refusal = r.refused;
 		return null;
@@ -324,8 +330,8 @@
 					<p class="problem wide" role="alert">
 						{refusal ?? (problem && S.problem[problem](who.name))}
 					</p>
-				{:else if replaces}
-					<p class="replaces wide" data-testid="record-replaces">{replaces}</p>
+				{:else if said}
+					<p class="replaces wide" data-testid="record-replaces">{said}</p>
 				{/if}
 				<div class="acts wide">
 					<button type="button" class="primary" disabled={busy} onclick={() => void record()}

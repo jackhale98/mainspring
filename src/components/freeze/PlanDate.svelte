@@ -32,6 +32,8 @@
 
 <style>
 	p {
+		/* The row is as high as its buttons, so this one can be as well. */
+		--status-date-size: var(--size-tap);
 		margin: 0;
 		color: var(--color-text-muted);
 		font-size: var(--text-xs);

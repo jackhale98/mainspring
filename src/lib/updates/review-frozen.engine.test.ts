@@ -186,7 +186,7 @@ describe.skipIf(!HAS_ENGINE)('a reply about frozen days', () => {
 		);
 		const [t] = r.tasks;
 		expect(t?.offers.map((o) => [o.kind, o.ticked, o.refused])).toEqual([
-			['days', false, 'These days are frozen for Paint, and work after it has begun: Fence.'],
+			['days', false, 'Paint would not be finished, and work after it has begun: Fence.'],
 			['size', false, 'Work after it has begun: Paint, Fence.'],
 		]);
 		// It would have: the same days, recorded without the check.

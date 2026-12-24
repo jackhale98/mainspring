@@ -187,7 +187,11 @@ export function scheduleRequestOf(ws: Workspace, revision: Revision): ScheduleRe
 	const snap = ws.snapshot();
 	const mayRead = (p: WorkspacePath): boolean =>
 		snap.includes.order.includes(p) || hiddenIncludes(snap).length > 0;
-	return { files: withoutBaselines(ws.texts(), snap.entry, mayRead), entry: snap.entry, revision };
+	// An empty file nothing reads yet is no news either: one is made just before the edit that fills it.
+	const files = Object.fromEntries(
+		Object.entries(ws.texts()).filter(([p, text]) => text !== '' || p === snap.entry || mayRead(p)),
+	);
+	return { files: withoutBaselines(files, snap.entry, mayRead), entry: snap.entry, revision };
 }
 
 export function createWorkspace(seed: WorkspaceSeed, opts: WorkspaceOptions = {}): Workspace {

@@ -3,8 +3,8 @@
  * The days a person says they worked, as an offer of a reply's review (review.ts): whole days as `booking`s,
  * without those with a record of the person already. On a frozen day (ADR-0029) they take the place of what
  * the freeze has for the person (tracking/frozen-days.ts). That leaves the other task with work to do after
- * the status date, so the offer names it and starts unticked; and it is none where work after that task
- * has begun, as the plan would stop.
+ * the status date, so the offer names it and starts unticked; and it is none where the plan would stop
+ * (tracking/frozen-stop.ts), as work after one of the two tasks has begun.
  */
 import type { TaskFacts } from '../gantt/intents-facts';
 import { refusalMessage } from '../gantt/intents-check';
@@ -14,7 +14,8 @@ import { bookingScenario } from '../tjp/edit/bookings-checks';
 import { topScenario } from '../tjp/edit/dep-graph';
 import type { IntentOf } from '../tjp/edit/types';
 import type { ResourceId, TaskId } from '../tjp/index';
-import { begunAfter, recordSteps, replaced, workOf } from '../tracking/frozen-days';
+import { hasFrozen, recordSteps, replaced, workOf } from '../tracking/frozen-days';
+import { common, stopOf } from '../tracking/frozen-stop';
 import { recordScenario } from '../tracking/lines';
 import { offer, type Offer, type ReviewSource } from './review-offer';
 import { bookedDays, workingOf, type Span } from './review-size';
@@ -81,13 +82,32 @@ export function daysOffer(
 	if (steps.includes(null))
 		return offer(s, { ...none, refused: refusalMessage('unsupported-form') }, sure);
 	const nameOf = (t: TaskId): string => s.index.tasks.get(t)?.name ?? t;
-	const lose = [...new Set(b.spans.flatMap(others))];
-	for (const t of lose) {
-		const begun = begunAfter(s.snap, s.index, t);
-		if (begun.length === 0) continue;
-		const refused = trackingStrings.record.leaves(nameOf(t), begun.map(nameOf));
+	const stop =
+		hasFrozen(s.index, s.snap.entry) &&
+		stopOf(
+			s.snap,
+			s.index,
+			{
+				task: f.id,
+				resource: person,
+				scenario: scenario ?? top,
+				days: b.spans.map(epochs),
+				hours: common(b.spans.map(epochs), workingOf(s, person).map(epochs)),
+			},
+			(t) => {
+				const d = s.result.tasks.find((x) => x.id === t)?.scenarios[scenario ?? top];
+				const at = (m: number | null): number | null => (m === null ? null : base + m * 60);
+				return d ? { start: at(d.start), end: at(d.end) } : null;
+			},
+		);
+	if (stop) {
+		const refused = trackingStrings.record.stops[stop.why](
+			nameOf(stop.task),
+			stop.others.map(nameOf),
+		);
 		return offer(s, { ...none, refused }, sure);
 	}
+	const lose = [...new Set(b.spans.flatMap(others))];
 	const note = [
 		why && `${all}: ${why}`,
 		lose.length > 0 && trackingStrings.record.replaces(lose.map(nameOf)),

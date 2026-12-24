@@ -409,12 +409,28 @@ mark touches a name of two lines.
 | 4. Tasks behind, with "Work left" | `freeze-plan.engine.test.ts`: "Work left" in the same edit, and none where a later task has begun; `freeze.spec.ts` |
 | 5. Tried first; the tasks that would move are named; one Undo | `freeze.spec.ts`: shows what moves, and Undo gives the text back byte for byte; `freeze-flow.svelte.test.ts`: writes nothing before the yes, nor when the trial stops |
 | 6. A way out of a frozen plan's errors | `freeze-way.test.ts` and `freeze-out.test.ts`, on the engine; `freeze.spec.ts` |
-| 7. Record work and accepted updates on a frozen day | `frozen-days.test.ts`, `review-frozen.engine.test.ts`, `record-frozen.test.ts`; `freeze.spec.ts` records a day |
+| 7. Record work and accepted updates on a frozen day | `frozen-days.test.ts`, `review-frozen.engine.test.ts`, `record-frozen.test.ts`; `frozen-stop.engine.test.ts`: a record is offered exactly where the plan still schedules; `freeze.spec.ts` records a day |
 | 8. Moving, renaming and deleting a frozen task | `freeze-ids.test.ts` |
 | 9. A person who wrote status notes can be deleted | `person-edit.test.ts`, `status-authors.test.ts` |
 
 Pictures, phone and desktop: `screenshots/phase-5/freeze-*`.
 
-Sizes: first loads 364,150 and 474,973 bytes, within their limits. Everything of the freeze loads when it is opened: the sheet 3,717,
-its steps 5,167, the edits 4,090. The People views are 162,827 (guard raised to 164,000: "Record work" of a lane loads the freeze's
-edits on a frozen plan) and the whole app 1,040,175 (guard 1,045,000).
+**Review.** One review before it went live, with the engine and native TaskJuggler (52 of 52 plans agree). It found two faults that
+blocked, both fixed:
+
+- Recorded work and accepted updates could stop a frozen plan without a word: of 424 records on 93 random plans 232 did, and of the
+  updates ticked by default 96 of 149. The check now looks at the recorded task itself, at tasks without recorded work that have a
+  start, and at what the task waits for. On 382 records that were offered 5 stop the plan, all with a gap between tasks
+  (`gapduration`), which the check does not know; nothing was refused that would have been fine.
+- A preview could be written into another plan that was opened meanwhile. The text is compared now, not its version, and the sheet
+  closes with its plan.
+
+Smaller ones, fixed too: today refused by a later status date said "Choose a later day"; the first freeze scheduled the plan twice; a
+half-typed year still allowed Preview; a read-only plan got an empty file; the preview said "Frozen" before anything was.
+
+Known: a cancelled preview lets the engine finish what it began; on a plan that is not frozen, a record before the end of the task
+it waits for still stops the plan, and only the message after it says so.
+
+Sizes: first loads 364,179 and 475,008 bytes, within their limits. Everything of the freeze loads when it is opened: the sheet, its
+steps and the edits, each under 5,600. The People views are 164,201 (guard raised to 165,000: "Record work" of a lane loads the
+freeze's edits and its check on a frozen plan) and the whole app 1,041,843 (guard 1,045,000).

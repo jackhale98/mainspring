@@ -96,6 +96,16 @@ it('sends the plan’s baselines to the scheduler only when the plan reads them,
 		expect(sent(plan)).toHaveLength(3);
 });
 
+it('sends no empty file that nothing reads, so making one is no new schedule', () => {
+	const sent = (plan: string) => {
+		const files = { 'p.tjp': plan, 'new.tji': '', 'kept.tji': '# x\n' };
+		return Object.keys(scheduleRequestOf(createWorkspace({ entry: 'p.tjp', files }), 1).files);
+	};
+	expect(sent('')).toEqual(['p.tjp', 'kept.tji']);
+	expect(sent('include "new.tji"\n')).toHaveLength(3);
+	expect(sent('macro inc [include "new.tji"]\n${inc}\n')).toHaveLength(3);
+});
+
 describe('commit', () => {
 	it('reparses the file, bumps versions and notifies', () => {
 		const ws = seed();

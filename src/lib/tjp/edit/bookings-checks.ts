@@ -248,7 +248,11 @@ interface OwnDates {
 }
 
 /** The dates a task writes in `scenario`: `start`, `end` and `period`, the last of each. */
-function datesOf({ ws, index }: EditContext, sym: TaskSymbol, scenario: string): OwnDates {
+export function datesOf(
+	{ ws, index }: Pick<EditContext, 'ws' | 'index'>,
+	sym: TaskSymbol,
+	scenario: string,
+): OwnDates {
 	const chain = scenarioChain(index, scenario);
 	let start: number | null = null;
 	let end: number | null = null;

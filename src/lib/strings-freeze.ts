@@ -36,6 +36,12 @@ export const freezeStrings = {
 		date: 'Freeze date',
 		hint: 'Work before this day is kept as planned.',
 		later: 'Choose today or an earlier day.',
+		/** Today cannot be frozen, and no later day can be chosen. */
+		statusLater:
+			'The status date is later than the start of today. Set it to the start of today or earlier first.',
+		workToday: 'Work is recorded for today already. Freeze tomorrow.',
+		noWork: 'No work is planned before this day.',
+		keeps: (day: string) => `Work before ${day} is kept.`,
 		behind: (n: number) => `Tasks behind (${n})`,
 		update: (name: string) => `Change work left of ${name}`,
 		left: 'Work left',

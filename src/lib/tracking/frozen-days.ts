@@ -5,11 +5,11 @@
  * recorded by hand is never taken out. It is one `batch`: `clearBookings` for the frozen stretches, then
  * `addBooking`; freeze.ts and batch.ts have to be loaded for it (`hasFrozen`).
  *
- * The task that loses its work has that much left to do, after the status date. Where work after it has
- * begun already, the plan can stop, and the message has a way out (freeze-way.ts): say what is replaced.
+ * A task that loses its work has that much left to do, after the status date: say what is replaced. Where
+ * the plan would stop, the record is refused (frozen-stop.ts).
  */
 import type { SymbolIndex } from '../tjp/index';
-import { inScenario } from '../tjp/edit/bookings-checks';
+import { datesOf, inScenario, statusDate } from '../tjp/edit/bookings-checks';
 import { bookingsPath } from '../tjp/edit/freeze-file';
 import { laterThan } from '../tjp/edit/freeze-out';
 import type { BatchIntent, IntentOf, TaskId, WorkspacePath } from '../tjp/edit/types';
@@ -62,16 +62,23 @@ export const replaced = (work: WorkOf, days: Stretch): readonly TaskId[] => [
 ];
 
 /**
- * The tasks after `task` that have recorded work. While there is one, `task` cannot get work after the
+ * The tasks after `task` that have begun: they have recorded work, or their own start is over, which a
+ * freeze also writes for a task nobody works on. While there is one, `task` cannot get work after the
  * status date: TaskJuggler refuses the plan, as those would have begun before it ends.
  */
 export function begunAfter(
 	ws: WorkspaceSnapshot,
 	index: SymbolIndex,
 	task: TaskId,
+	scenario: string,
 ): readonly TaskId[] {
 	const has = new Set(index.bookings.map((b) => b.task));
-	return [...laterThan(ws, index, task, true)].filter((t) => has.has(t));
+	const now = statusDate(index) ?? -Infinity;
+	return [...laterThan(ws, index, task, true)].filter((t) => {
+		const sym = index.tasks.get(t);
+		const start = sym ? datesOf({ ws, index }, sym, scenario).start : null;
+		return has.has(t) || (start !== null && start < now);
+	});
 }
 
 /** The frozen stretches of `days`, joined where no work by hand is in between. */

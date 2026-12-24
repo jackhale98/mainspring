@@ -13,6 +13,7 @@ import { refusalStrings } from '../strings';
 import { freezeOutcome, frozenTexts, planFreeze, withWorkLeft } from '../tjp/edit/freeze-plan';
 import type { FreezeAsk, FreezeOutcome, FreezePlan, FrozenFiles } from '../tjp/edit/freeze-types';
 import { isNoop, isRefused, type EditIntent, type Refused, type TaskId } from '../tjp/edit/types';
+import type { WorkspaceSnapshot } from '../workspace/workspace';
 
 const S = freezeStrings.sheet;
 
@@ -34,8 +35,8 @@ export interface FreezeHost {
 	settled(): Promise<FreezeBasis | NoBasis>;
 	/** The engine's result for these files; null when there is none. */
 	schedule(files: FrozenFiles, entry: string, signal: AbortSignal): Promise<ScheduleResult | null>;
-	/** Whether any text differs from the one of this workspace version. */
-	changedSince(version: number): boolean;
+	/** Whether the open plan's text is another than this one: changed since, or another plan's. */
+	changedSince(was: WorkspaceSnapshot): boolean;
 	/** Makes `path`, empty, unless it is there; false when it cannot. */
 	ensureFile(path: string): boolean;
 	dispatch(intent: EditIntent, label: string): Promise<Written>;
@@ -188,8 +189,7 @@ export class FreezeFlow {
 	async confirm(): Promise<void> {
 		const trial = this.trial;
 		if (this.view !== 'preview' || !trial?.outcome) return;
-		const basedOn = trial.plan.intent.basedOn;
-		if (basedOn !== undefined && this.#host.changedSince(basedOn)) return this.#again();
+		if (this.#host.changedSince(trial.basis.ws)) return this.#again();
 		if (!this.#host.ensureFile(trial.plan.path)) return this.#back(S.failed);
 		this.view = 'writing';
 		const o = await this.#host.dispatch(trial.intent, freezeStrings.edit.freeze(dayText(this.day)));

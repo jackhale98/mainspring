@@ -24,7 +24,8 @@ export interface WayHost {
 	/** The plan as it stands, stopped; null while it is not. */
 	stopped(): Stopped | null;
 	schedule(files: FrozenFiles, entry: string, signal: AbortSignal): Promise<ScheduleResult | null>;
-	changedSince(version: number): boolean;
+	/** Whether the open plan's text is another than this one: changed since, or another plan's. */
+	changedSince(was: WorkspaceSnapshot): boolean;
 	dispatch(intent: EditIntent, label: string): Promise<Written>;
 }
 
@@ -36,7 +37,8 @@ export type WayState =
 			readonly kind: 'found';
 			readonly way: WayOut | null;
 			readonly names: readonly string[];
-			readonly version: number;
+			/** The text it was found for. */
+			readonly ws: WorkspaceSnapshot;
 	  }
 	| { readonly kind: 'failed' };
 
@@ -66,7 +68,7 @@ export class WayOutFlow {
 			});
 			if (run !== this.#run) return;
 			const names = way?.tasks.map((t) => at.index.tasks.get(t)?.name ?? t) ?? [];
-			this.state = { kind: 'found', way, names, version: at.ws.version };
+			this.state = { kind: 'found', way, names, ws: at.ws };
 		} catch {
 			if (run === this.#run) this.state = { kind: 'failed' };
 		}
@@ -76,7 +78,7 @@ export class WayOutFlow {
 	async apply(): Promise<void> {
 		const found = this.state;
 		if (found.kind !== 'found' || !found.way) return;
-		if (this.#host.changedSince(found.version)) return this.find();
+		if (this.#host.changedSince(found.ws)) return this.find();
 		const label = found.way.all ? freezeStrings.edit.unfreeze : freezeStrings.edit.clear;
 		const o = await this.#host.dispatch(found.way.intent, label);
 		if (o.status === 'applied') this.state = { kind: 'idle' };

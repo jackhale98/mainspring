@@ -52,10 +52,26 @@ describe('the freeze host', () => {
 	it('makes the bookings file once, and sees a change of text only', () => {
 		const t = app();
 		const host = freezeHost(t.app);
-		const before = t.ws.snapshot().version;
+		const before = t.ws.snapshot();
 		expect(host.ensureFile('plan-bookings.tji')).toBe(true);
 		expect(host.ensureFile('plan-bookings.tji')).toBe(true);
 		expect(host.changedSince(before)).toBe(false);
+	});
+
+	it('takes another plan’s text for a change, though its versions count the same', () => {
+		const [a, b] = [app(), app({}, { 'more.tji': 'task b "B"\n' })];
+		const was = a.ws.snapshot();
+		expect(b.ws.snapshot().version).toBe(was.version);
+		expect(freezeHost(b.app).changedSince(was)).toBe(true);
+		expect(wayHost(b.app).changedSince(was)).toBe(true);
+		expect(freezeHost(a.app).changedSince(b.ws.snapshot())).toBe(true);
+		expect(freezeHost({ ...a.app, workspace: null }).changedSince(was)).toBe(true);
+	});
+
+	it('makes no file in a plan that is read only here', () => {
+		const t = app();
+		expect(freezeHost({ ...t.app, readOnly: true }).ensureFile('plan-bookings.tji')).toBe(false);
+		expect(t.ws.snapshot().files.size).toBe(1);
 	});
 
 	it('stops waiting for a run that is cancelled', async () => {

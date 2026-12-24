@@ -32,9 +32,19 @@ export const trackingStrings = {
 		all: (name: string) => `${name}’s work on this task is recorded.`,
 		/** Days a freeze recorded for other tasks (tracking/frozen-days.ts). */
 		replaces: (tasks: readonly string[]) => `Replaces frozen work on ${tasks.join(', ')}.`,
-		/** Taking them from `task` would stop the plan: it is not done, and work after it has begun. */
-		leaves: (task: string, later: readonly string[]) =>
-			`These days are frozen for ${task}, and work after it has begun: ${later.join(', ')}.`,
+		/** Why a record would stop a frozen plan (tracking/frozen-stop.ts). */
+		stops: {
+			leaves: (task: string, later: readonly string[]) =>
+				`${task} would not be finished, and work after it has begun: ${later.join(', ')}.`,
+			ends: (task: string, later: readonly string[]) =>
+				`${task} would end after ${later.join(', ')} began.`,
+			starts: (task: string, later: readonly string[]) =>
+				`${task} would start after ${later.join(', ')} began.`,
+			before: (task: string, sooner: readonly string[]) =>
+				`${task} cannot begin before ${sooner.join(', ')} ${sooner.length === 1 ? 'begins' : 'begin'}.`,
+			early: (task: string, sooner: readonly string[]) =>
+				`${task} cannot begin before ${sooner.join(', ')} ${sooner.length === 1 ? 'ends' : 'end'}.`,
+		},
 		/** Why a task that is over in a frozen plan cannot have more work. */
 		begun: (later: readonly string[]) => `Work after it has begun: ${later.join(', ')}.`,
 		loadFailed: 'This could not be loaded.',

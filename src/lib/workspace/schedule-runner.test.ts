@@ -105,6 +105,16 @@ describe('runs', () => {
 		expect(client.requests).toHaveLength(2);
 	});
 
+	it('makes no run for an empty file that nothing reads yet', async () => {
+		start();
+		client.done(1, { tasks: TASKS });
+		await shown();
+		ws.addFile('plan-bookings.tji', '');
+		await shown();
+		expect(client.requests).toHaveLength(1);
+		expect(runner.state).toMatchObject({ status: 'ok', pending: false, version: 1 });
+	});
+
 	it('honours debounceMs and sends a version only once while it is open', () => {
 		start({ debounceMs: 50 });
 		runner.changed('now');

@@ -54,7 +54,7 @@ async function rig(over: Partial<FreezeHost> = {}) {
 			return host.basis();
 		},
 		schedule: (other, entry) => run({ ...other }, entry),
-		changedSince: (version) => q.workspace.changesSince(version).size > 0,
+		changedSince: (was) => q.workspace.changesSince(was.version).size > 0,
 		ensureFile: (path) =>
 			q.workspace.snapshot().files.has(path) || q.workspace.addFile(path, '') === 'added',
 		dispatch(intent, label) {

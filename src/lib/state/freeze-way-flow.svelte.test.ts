@@ -45,7 +45,7 @@ async function rig(over: Partial<WayHost> = {}) {
 	const host: WayHost = {
 		stopped: () => ({ ws: q.workspace.snapshot(), index: q.index(), message }),
 		schedule: (other, entry) => run({ ...other }, entry),
-		changedSince: (version) => q.workspace.changesSince(version).size > 0,
+		changedSince: (was) => q.workspace.changesSince(was.version).size > 0,
 		dispatch(intent, label) {
 			written.push(label);
 			const r = q.apply(intent);
