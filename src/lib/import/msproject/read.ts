@@ -40,7 +40,7 @@ const LAST_DAY = 24_106;
 const KEPT = new Set(
 	`Active ActualFinish ActualStart ActualWork Alias AvailabilityPeriod AvailabilityPeriods AvailableFrom
 	AvailableTo AvailableUnits BaseCalendarUID Baseline CalendarUID ConstraintDate ConstraintType Contact
-	CostPerUse CreationDate CrossProject CurrencyCode CurrencySymbol DayType DayWorking DaysOfWeek Deadline
+	Cost CostPerUse CreationDate CrossProject CurrencyCode CurrencySymbol DayType DayWorking DaysOfWeek Deadline
 	Delay Duration DurationFormat EmailAddress Exception Exceptions ExtendedAttribute ExternalTask FieldID
 	FieldName Finish FinishDate FixedCost FixedCostAccrual FromDate FromTime Group HyperlinkAddress HyperlinkSubAddress ID
 	IsCostResource IsNull IsSubproject LagFormat LastSaved LevelingDelay LinkLag Manual ManualDuration
@@ -124,7 +124,13 @@ function readTask(f: Fields): MspTask {
 		links: f.all('PredecessorLink').map(readLink),
 		baselines: f.all('Baseline').map((n) => {
 			const b = new Fields(n);
-			return { number: b.int('Number') ?? 0, start: b.date('Start'), finish: b.date('Finish') };
+			const cost = b.number('Cost');
+			return {
+				number: b.int('Number') ?? 0,
+				start: b.date('Start'),
+				finish: b.date('Finish'),
+				cost: cost === null ? null : cost / 100,
+			};
 		}),
 		extras: extras([
 			['contact', f.text('Contact').trim() !== ''],

@@ -53,6 +53,7 @@ export interface MspBaseline {
 	readonly number: number;
 	readonly start: Wall | null;
 	readonly finish: Wall | null;
+	readonly cost: number | null;
 }
 
 export interface MspActual {

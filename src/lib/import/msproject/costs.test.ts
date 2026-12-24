@@ -2,6 +2,8 @@
 // Rates and fixed costs of the file (T52), in the plan and as the wasm engine adds them up. The engine part
 // needs the built engine (npm run build:engine); it is skipped without it unless TJP_EDIT_ENGINE=1.
 import { describe, expect, it, vi } from 'vitest';
+import { parseBaselines } from '../../baselines/file';
+import { isBaselinesPath } from '../../baselines/path';
 import { NO_ENGINE, refused, schedule } from './testing/engine';
 import { importText, notesOf, planOf } from './testing/fixtures';
 import { projectXml, type Xml } from './testing/random';
@@ -131,6 +133,36 @@ task garden "Garden" {
 			expect(planOf(importText(text))).not.toMatch(/account|charge|balance|rate/);
 			expect(notesOf(importText(text))).toEqual({});
 		}
+	});
+
+	it('keeps the cost of a baseline as its budget, when it had one', () => {
+		const set = (n: number, cost: number): Xml[number] => [
+			'Baseline',
+			[
+				['Number', n],
+				['Start', '2026-03-02T08:00:00'],
+				['Finish', '2026-03-03T17:00:00'],
+				['Cost', cost],
+			],
+		];
+		const rows: Row[] = [
+			['Walls', 1, 16, [set(0, 75050), set(1, 0)]],
+			['Garden', 1, 8, [set(0, 0), set(1, 0)]],
+		];
+		const budgets = (rate: number | null) => {
+			const i = importText(file(rows, rate));
+			const text = [...i.files].find(([name]) => isBaselinesPath(name))?.[1] ?? '';
+			return parseBaselines(text).map((b) => b.tasks.map((t) => t.cost));
+		};
+		expect(budgets(50)).toEqual([
+			[750.5, 0],
+			[undefined, undefined],
+		]);
+		// What cost something then is not in a plan without rates and fixed costs.
+		expect(budgets(null)).toEqual([
+			[undefined, undefined],
+			[undefined, undefined],
+		]);
 	});
 
 	it('says which fixed costs are left out: below zero, or on the project as a whole', () => {

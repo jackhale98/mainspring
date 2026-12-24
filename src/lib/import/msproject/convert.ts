@@ -243,7 +243,7 @@ export function convertProject(file: MspProject, zone: string | null): Imported 
 	];
 	const text = parts.flatMap((lines) => (lines.length === 0 ? [] : [`${lines.join('\n')}\n`]));
 	const files = new Map([[ENTRY, text.join('\n')]]);
-	const baselines = baselinesText(tasks, ENTRY, p.saved ?? start, time.epoch);
+	const baselines = baselinesText(tasks, ENTRY, p.saved ?? start, time.epoch, texts.costs !== null);
 	if (baselines !== null) files.set(baselinesPath(ENTRY), baselines);
 	return {
 		name,

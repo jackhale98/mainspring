@@ -30,6 +30,7 @@ describe('the file of baselines', () => {
 			name: 'Research',
 			start: null,
 			end: null,
+			cost: 2400,
 		});
 		expect(all[1]?.tasks[0]?.name).toBe('design');
 		const [b] = all;
