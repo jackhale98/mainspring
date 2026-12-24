@@ -8,7 +8,8 @@
  * `NAMELESS` statements are left out of the ranges (scan.ts): a status note (`journalentry`) names a
  * person after `author` and nothing else, accounts and money name accounts (rule_journalEntryAttributes,
  * rule_accountAttributes, rule_chargeSetItem). What is inside one has a range of its own, so `author bob`
- * is still found, as a person.
+ * is still found, as a person. One with a macro call in it is kept whole: the grammar reads a call after
+ * `chargeset dev` as a part of it, and the call can name anything.
  */
 import type { TextOnly } from '../text-only';
 import type { WorkspaceSnapshot } from '../../workspace/workspace';

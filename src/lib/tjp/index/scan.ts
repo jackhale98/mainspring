@@ -62,11 +62,14 @@ export function scanFile(file: TjpFile): FileFacts {
 			base.filter(
 				(t) =>
 					(t.reason === 'opaque' || t.reason === 'macro-body') &&
-					!NAMELESS.test(text.slice(t.at.from, t.at.to)),
+					!nameless(text.slice(t.at.from, t.at.to)),
 			),
 		),
 	};
 }
+
+/** A macro call behind such a statement is read as a part of it, and its arguments can name anything. */
+const nameless = (s: string): boolean => NAMELESS.test(s) && !s.includes('${');
 
 function outermost<T extends { at: SourceRange }>(sorted: readonly T[]): T[] {
 	const out: T[] = [];

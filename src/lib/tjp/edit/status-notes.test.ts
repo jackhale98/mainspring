@@ -316,6 +316,15 @@ describe('removeStatusNote', () => {
 		expect(after(s, remove(s))).toBe('task a "A" {\n  # why\n}\n');
 	});
 
+	it('leaves the braces before a macro call, which would join the header', () => {
+		const head = `${HEAD}macro rest [ { duration 1d } ]\n`;
+		for (const body of [`{ journalentry ${WHEN} "x" }`, `{\n  journalentry ${WHEN} "x"\n}`]) {
+			const s = setup(`${head}task a "A" ${body}\n\${rest}\n`);
+			const text = textsAfter(s.snap, remove(s))['plan.tjp'] ?? '';
+			expect(text.slice(head.length)).toMatch(/^task a "A" \{\s*\}\n\$\{rest\}\n$/);
+		}
+	});
+
 	it('takes one of several, also in a supplement', () => {
 		const body = `task a "A"\nsupplement task a {\n  journalentry 2026-12-02 "x"\n  journalentry ${WHEN} "y"\n}\n`;
 		const s = setup(HEAD + body);

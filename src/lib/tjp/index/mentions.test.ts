@@ -72,4 +72,29 @@ taskreport a "a" { taskroot a }
 			new Set(['taskreport a', 'taskreport a "a', 'taskreport a "a" { taskroot a']),
 		);
 	});
+
+	it('a macro call behind a status note or money can name anything', () => {
+		const before = [
+			'journalentry 2026-01-06 "x"',
+			'chargeset dev',
+			'charge 5 onstart',
+			'priority 5',
+		];
+		for (const [kind, id, written] of [
+			['resource', 'bob', 'bob'],
+			['task', 'b', '!b'],
+		] as const) {
+			for (const statement of before) {
+				const text = `project p "P" 2026-01-05 +2m\nmacro m [ allocate \${1} ]\naccount dev "Dev"\nresource bob "Bob"\ntask b "B"\ntask a "A" {\n  ${statement}\n  \${m "${written}"}\n}\n`;
+				const idx = buildIndex(inline({ 'plan.tjp': text }).snapshot(), undefined, { cache: null });
+				const found = idx.mentions(kind, id).map((m) => text.slice(m.at.from, m.at.to));
+				expect(found, statement).toContain(written);
+			}
+		}
+		for (const top of ['account rev "Rev"', 'balance dev dev']) {
+			const text = `project p "P" 2026-01-05 +2m\nmacro m [ supplement task \${1} { priority 5 } ]\naccount dev "Dev"\ntask b "B"\n${top}\n\${m "b"}\n`;
+			const idx = buildIndex(inline({ 'plan.tjp': text }).snapshot(), undefined, { cache: null });
+			expect(idx.mentions('task', 'b').length, top).toBeGreaterThan(0);
+		}
+	});
 });
