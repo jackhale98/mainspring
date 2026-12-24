@@ -58,6 +58,10 @@
 		return S.details.amountPer(amount, S.details[t.charge.when]);
 	};
 
+	/** A milestone is paid, unless the text gives it a cost. */
+	const isPayment = (t: TaskCosts): boolean =>
+		t.milestone && (t.charge === null || t.chargeIs === 'payment');
+
 	/** The two rows of a task's short details. */
 	const rowRead = keptRead();
 	export function costRows(app: AppState, task: TaskId): RowFact<CostKey>[] {
@@ -66,7 +70,7 @@
 		const { currency, amounts } = engineOf(app, task);
 		const total = amounts?.cost.total ?? 0;
 		const charge = chargeText(currency, read.task);
-		const paid = read.task.milestone && read.task.chargeIs === 'payment';
+		const paid = isPayment(read.task);
 		return [
 			{
 				key: 'cost',
@@ -174,7 +178,7 @@
 	}
 
 	// --- Fixed cost or payment
-	const paid = $derived(!!t?.milestone && t.chargeIs === 'payment');
+	const paid = $derived(!!t && isPayment(t));
 	const perUnit = $derived(t?.charge?.when === 'perhour' || t?.charge?.when === 'perweek');
 	const chargeLock = $derived(t?.lock ?? (perUnit ? 'unit' : null));
 	let chosen = $state<'onstart' | 'onend' | 'perday' | null>(null);
@@ -184,11 +188,17 @@
 			: (chosen ?? (t?.milestone ? 'onstart' : 'onend')),
 	);
 	let wrong = $state(false);
+	let sent: string | null = null;
 	const example = typedForm('1200');
 
-	function write(amount: string | null, at: 'onstart' | 'onend' | 'perday'): Promise<boolean> {
+	function write(
+		amount: string | null,
+		at: 'onstart' | 'onend' | 'perday',
+		label?: string,
+	): Promise<boolean> {
 		const name = nameOf(task);
 		const shown = amount === null ? '' : typedForm(amount);
+		sent = amount;
 		return paid
 			? costEdit(
 					app,
@@ -198,7 +208,7 @@
 			: costEdit(
 					app,
 					{ type: 'setFixedCost', task, cost: amount === null ? null : { amount, when: at } },
-					amount === null ? S.edit.fixedCleared(name) : S.edit.fixed(name, shown),
+					label ?? (amount === null ? S.edit.fixedCleared(name) : S.edit.fixed(name, shown)),
 				);
 	}
 	async function setAmount(typed: string): Promise<boolean> {
@@ -214,7 +224,9 @@
 	function setWhen(to: string): void {
 		const at = to === 'onstart' || to === 'perday' ? to : 'onend';
 		chosen = at;
-		if (t?.charge) void write(t.charge.amount, at);
+		// The amount just typed counts too, while the index has not read it yet.
+		const amount = t?.charge?.amount ?? sent;
+		if (amount !== null) void write(amount, at, S.edit.charged(nameOf(task), S.details[at]));
 	}
 </script>
 
@@ -282,7 +294,7 @@
 				{@render locked(chargeText(engine.currency, t) ?? S.details.none, chargeLock)}
 			</div>
 		{:else}
-			<div class="charge" class:single={paid || t.milestone}>
+			<div class="charge">
 				<Field {label} id="{uid}-amount" hint={wrong ? S.details.badAmount(example) : null}>
 					{#snippet children({ id, describedby })}
 						<CommitInput
@@ -339,12 +351,8 @@
 	}
 	.charge {
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: var(--space-2);
-		align-items: start;
-	}
-	.charge.single {
-		grid-template-columns: minmax(0, 1fr);
+		gap: var(--space-3);
+		min-inline-size: 0;
 	}
 	.block {
 		display: grid;
