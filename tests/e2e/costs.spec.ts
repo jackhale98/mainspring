@@ -144,6 +144,8 @@ async function closeSheets(page: Page): Promise<void> {
 
 async function turnOn(page: Page, info: TestInfo, rate = '400'): Promise<Locator> {
 	const row = await costSettings(page, info);
+	// The form that turns them on: just after an Undo the other one may still be there.
+	await expect(row.getByTestId('costs-on')).toBeVisible({ timeout: READY_TIMEOUT_MS });
 	await row.getByLabel(S.setting.rate).fill(rate);
 	await row.getByLabel(S.setting.currency, { exact: true }).fill('EUR');
 	await press(info, row.getByTestId('costs-on'));

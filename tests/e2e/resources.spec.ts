@@ -10,7 +10,7 @@
 // - W6: Alt+Shift+Arrow moves a person into the group above and out again; the grip drags a row (a
 //   mouse; a finger's long-press); a drop on a person that tasks are allocated to is refused as
 //   `not-a-group`; each with the exact text after it, Undo restoring the bytes and Redo the patch;
-// - W8: the person details: efficiency (a stepper whose burst is one undo step), rate, e-mail,
+// - W8: the person details: efficiency (a stepper whose burst is one undo step), e-mail,
 //   managers, the Group select, the working-hours editor, leaves; the project sheet's working hours,
 //   working day, week start, time format and currency;
 // - the keyboard path (Enter opens the details with the focus in them), axe in light and dark, and
@@ -322,8 +322,9 @@ test('a person’s details: initials, name and group, the facts, the booked task
 			key,
 		).toHaveCount(1);
 	await openSettings(d, 'contact', 'text');
-	for (const name of ['Rate', 'E-mail'])
-		await expect(d.getByLabel(name, { exact: true })).toBeVisible();
+	await expect(d.getByLabel('E-mail', { exact: true })).toBeVisible();
+	// A plan without costs has no rate (ADR-0030; costs.spec.ts has it with them).
+	await expect(d.getByLabel('Rate per day', { exact: true })).toHaveCount(0);
 	await expect(d.locator('code')).toHaveText('ana');
 	await expect(d.getByRole('button', { name: 'Show in text' })).toBeVisible();
 
@@ -335,7 +336,7 @@ test('a person’s details: initials, name and group, the facts, the booked task
 	expect(id).not.toBeNull();
 });
 
-test('W8: the details of a person: efficiency (one undo step), rate, e-mail, managers and group', async ({
+test('W8: the details of a person: efficiency (one undo step), e-mail, managers and group', async ({
 	page,
 }, info) => {
 	await openResources(page, info);
@@ -362,12 +363,7 @@ test('W8: the details of a person: efficiency (one undo step), rate, e-mail, man
 	await expect.poll(() => text(page)).toBe(eff);
 	await caughtUp(page);
 
-	// Rate and e-mail commit on Enter.
-	const rate = d.getByLabel('Rate', { exact: true });
-	await rate.fill('450');
-	await rate.press('Enter');
-	await expect.poll(() => text(page)).toContain('    rate 450\n');
-	await caughtUp(page);
+	// E-mail commits on Enter.
 	const email = d.getByLabel('E-mail', { exact: true });
 	await email.fill('ana@example.com');
 	await email.press('Enter');
