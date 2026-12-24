@@ -64,6 +64,12 @@ export default defineConfig({
 								name: 'core-shared',
 								test: /[\\/]src[\\/](lib[\\/](report|gantt[\\/](analysis|describe|grid|handles|ticks|intents-facts)|schedule[\\/](working-time|float|graph|critical|finish|date-text|duration-text)|inspector[\\/](task|actions|field)|tjp[\\/]edit[\\/]dep-(orphans|loops|graph))\.ts|tjp[\\/]values[\\/]|engine[\\/]timezone\.ts)/,
 							},
+							// The status marks (ADR-0029) are one small chunk: the Gantt's first load names it, and every
+							// further name there would cost the first load bytes. Only status code may be listed.
+							{
+								name: 'status-marks',
+								test: /[\\/]src[\\/](components[\\/]status[\\/](gantt-marks|StatusMark|LevelShape)|lib[\\/](status[\\/](levels|notes)|strings-status|tjp[\\/]edit[\\/]status-text))/,
+							},
 							{
 								name: 'health-checks',
 								test: /[\\/]src[\\/]lib[\\/](health[\\/](common|messages|constraints|links|people|spans|report|compute|panel-model|settings|types)|schedule[\\/](demand|explain|explain-prep|explain-text|explain-window)|workload[\\/](intervals|availability|axis)|strings-health)\.ts/,

@@ -23,7 +23,11 @@
 	let open = $state(false);
 </script>
 
-<details class="row {place}" bind:open data-status={place}>
+<details
+	class="row {place}"
+	ontoggle={(e) => (open = e.currentTarget.open)}
+	data-status={place}
+>
 	<summary>
 		<svelte:element this={place === 'card' ? 'span' : 'h3'} class="name">{S.title}</svelte:element>
 		<span class="value"><StatusSummary {app} {task} /></span>

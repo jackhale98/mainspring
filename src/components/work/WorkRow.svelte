@@ -5,6 +5,7 @@
 	it, and its progress.
 -->
 <script lang="ts">
+	import { loadStatus } from '../status/status-load';
 	import { workStrings as S } from '../../lib/strings-work';
 	import { progressStrings } from '../../lib/strings';
 	import { expectedBeside } from '../../lib/tracking/expected';
@@ -27,7 +28,6 @@
 	let { w, item, readOnly, ondetails, ...handle }: Props = $props();
 	const uid = $props.id();
 	const card = $derived(handle.card);
-	const status = () => import('../status/StatusPart.svelte');
 	const journal = $derived(w.result?.journal);
 
 	const people = $derived(item.people.map((id) => w.personOf(id)));
@@ -94,7 +94,7 @@
 			></span>{/if}{/snippet}
 	{#snippet meta()}
 		{#if journal?.alerts[item.task]}
-			<LazyMount when load={status} props={{ kind: 'mark', journal, task: item.task }} />
+			<LazyMount when load={loadStatus} props={{ kind: 'mark', journal, task: item.task }} />
 		{/if}
 		{#if item.recorded !== null && expected !== null && item.column !== 'done'}
 			<span class="apart">{progressStrings.beside(item.recorded, expected)}</span>
@@ -155,7 +155,7 @@
 		{/if}
 		<LazyMount
 			when
-			load={status}
+			load={loadStatus}
 			props={{ kind: 'row', app: w.app, task: item.task, place: 'card' }}
 		/>
 		<div class="links">

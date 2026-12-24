@@ -38,4 +38,8 @@
 		place-items: center;
 		vertical-align: -0.125em;
 	}
+	/* On the Gantt: at the end of the name's room, where the marks of the rows line up. */
+	:global([data-col='name']) > .status-mark {
+		margin-inline: var(--space-1) 2px;
+	}
 </style>

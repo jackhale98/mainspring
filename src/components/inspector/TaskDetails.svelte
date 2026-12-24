@@ -11,6 +11,7 @@
 	Over 400 lines: every setting is one branch of one snippet, drawn in both layouts.
 -->
 <script lang="ts">
+	import { loadStatus } from '../status/status-load';
 	import type { GanttModel } from '../../lib/gantt/model';
 	import type { LinkFact } from '../../lib/inspector/links';
 	import type { TaskDetails } from '../../lib/inspector/task';
@@ -120,7 +121,6 @@
 		}),
 	);
 	// Status notes (ADR-0029): one of the first rows once the plan says something, else offered.
-	const status = () => import('../status/StatusPart.svelte');
 	const noted = $derived(
 		d.sym.attrs.some((a) => a.keyword === 'journalentry') ||
 			Object.hasOwn(app.run?.lastGood?.result.journal?.alerts ?? {}, d.id),
@@ -189,13 +189,13 @@
 
 {#snippet statusValue(key: string)}
 	{#if key === 'status' && noted}
-		<LazyMount when load={status} props={{ kind: 'summary', app, task: d.id }} />
+		<LazyMount when load={loadStatus} props={{ kind: 'summary', app, task: d.id }} />
 	{/if}
 {/snippet}
 
 {#snippet editor(key: RowKey)}
 	{#if key === 'status'}
-		<LazyMount when load={status} props={{ kind: 'body', app, task: d.id, onshow: showInText }} />
+		<LazyMount when load={loadStatus} props={{ kind: 'body', app, task: d.id, onshow: showInText }} />
 	{:else if key === 'size'}
 		<SizeSection {d} focusNow={sizeWanted} />
 	{:else if key === 'people'}
@@ -313,7 +313,7 @@
 {#snippet statusRow(place: 'main' | 'section')}
 	<LazyMount
 		when
-		load={status}
+		load={loadStatus}
 		props={{ kind: 'row', app, task: d.id, place, onshow: showInText }}
 	/>
 {/snippet}

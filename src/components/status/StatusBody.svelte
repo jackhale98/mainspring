@@ -10,10 +10,11 @@
 	import { InspectorActions } from '../../lib/inspector/actions';
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { browserStorage } from '../../lib/state/storage';
-	import { noteText, noteWhen, splitNote } from '../../lib/status/notes';
+	import { noteText, noteWhen } from '../../lib/status/notes';
 	import { statusStrings as S } from '../../lib/strings-status';
 	import { noteDate, type WrittenNote } from '../../lib/tjp/edit/status-read';
 	import '../../lib/tjp/edit/status-notes';
+	import { noteParts } from '../../lib/tjp/edit/status-text';
 	import type { EditIntent } from '../../lib/tjp/edit/types';
 	import type { SourceRange } from '../../lib/tjp/index';
 	import { readWorkPerson } from '../../lib/work/prefs';
@@ -67,7 +68,7 @@
 		const read = s.text;
 		const date = project && read && noteDate(project, read.notes, Date.now() / 1000, app.zones);
 		if (!date) return false;
-		const { headline, details } = splitNote(text);
+		const { headline, details } = noteParts(text);
 		const me = readWorkPerson(browserStorage(), app.planKey);
 		return write(
 			{
@@ -108,7 +109,7 @@
 	async function save(text: string, level: string | null): Promise<boolean> {
 		if (!editing) return false;
 		const { note, version, key } = editing;
-		const { headline, details } = splitNote(text);
+		const { headline, details } = noteParts(text);
 		// A note without a level keeps none while the lowest stays chosen.
 		const alert = note.alert === null && level === lowest ? null : level;
 		const done = await write(

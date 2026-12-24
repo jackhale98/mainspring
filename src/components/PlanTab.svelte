@@ -15,6 +15,7 @@
 	import { rowFacts } from '../lib/state/outline-facts';
 	import { strings } from '../lib/strings';
 	import LazyMount from './app/LazyMount.svelte';
+	import { loadStatus } from './status/status-load';
 	import AddTaskMenu from './gantt/AddTaskMenu.svelte';
 	import RowDropMarks from './gantt/RowDropMarks.svelte';
 	import EmptyState from './app/EmptyState.svelte';
@@ -80,7 +81,7 @@
 	{#if journal?.alerts[id]}
 		<LazyMount
 			when
-			load={() => import('./status/StatusPart.svelte')}
+			load={loadStatus}
 			props={{ kind: 'mark', journal, task: id }}
 		/>
 	{/if}

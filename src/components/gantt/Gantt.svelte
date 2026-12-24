@@ -185,6 +185,11 @@
 	// flags and people to choose from. A view state; the text and the schedule are untouched. Its
 	// logic is fetched the first time a filter is on or its panel is open (the first-load JS budget),
 	// so a filter set before then (T18's "Show in Gantt") shows for a moment as the whole tree.
+	// Status marks beside the names (ADR-0029), put into the grid's cells by the status code.
+	$effect(() => {
+		if (result?.journal) void import('../status/gantt-marks.svelte').then((m) => m.paintMarks(app));
+	});
+
 	// svelte-ignore state_referenced_locally
 	const filter = app.ganttFilter;
 	/** Whether the filter's panel is open: the flags are read from the index only when they are wanted. */

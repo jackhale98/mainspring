@@ -7,12 +7,6 @@
 import type { JournalEntryResult, JournalResult } from '../../engine/protocol';
 import { plainWords } from '../tjp/edit/status-text';
 
-/** The first line is the headline, the rest the details. */
-export function splitNote(text: string): { headline: string; details: string | null } {
-	const [first = '', ...rest] = text.replace(/\r\n?/g, '\n').trim().split('\n');
-	return { headline: first.trim(), details: rest.join('\n').trim() || null };
-}
-
 /** What the field of a note starts with; a headline that only says the level is left out. */
 export function noteText(
 	note: { readonly headline: string; readonly details: string | null },
