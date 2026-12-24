@@ -8,6 +8,7 @@ read in `engine/tj` at `3b36c79`; file and line are given where a rule rests on 
 unless this document says otherwise (section 14).
 
 OneDrive and Dropbox come after release 7, as release 8 (ADR-0028, and decision 1 with ADR-0019 #1, amended).
+Status notes, freeze and costs are releases 9 to 11 (ADR-0029 and ADR-0030, proposed; asked for by the user, 2026-12-24).
 
 ## 1. Goal
 
@@ -314,10 +315,11 @@ Done when:
 
 - **One behaviour for both services.** Two locations and two providers behind the interface that exists. What differs from GitHub and a folder is a small table of traits in place of the `github` boolean in `sync/core.ts`.
 - **The base of the merge** is the text this device last read from or wrote to the service: `SyncBase.files`, with each file's version in `SyncBase.revision`, in this browser's IndexedDB. It is never at the service. So a save by an editor without the app is simply "theirs", and the base stays right.
-- **`sending`.** Files are written one by one, with no transaction, and an answer can be lost. Before the first upload the app stores a
-  fingerprint (SHA-256) of each text it sends, and keeps those of every attempt until a write is answered. At the next read, a file whose text
-  has such a fingerprint is ours and becomes the base. This closes a gap the folder path has: a save that landed unnoticed, then more
+- **`sending`.** Files are written one by one, with no transaction, and an answer can be lost. Before the first upload the app stores each
+  text it sends, and keeps those that went out until a write is answered, at most five for a file. At the next read, what arrived of such a
+  text becomes the base, also when someone has built on it. This closes a gap the folder path has: a save that landed unnoticed, then more
   typing, looks like a conflict with oneself. One attempt is not enough: an upload that was given up can arrive after the next one began.
+  So a provider says with each failure which files went out (`WriteResult.sent`).
 - **Reading.** List, download, list again; if a version changed in between, read again, up to three times. So half of someone's save is rarely taken in; if it is, the next check brings the rest.
 - **Writing.** List; if anything differs from the base, merge first. Then one conditional write per file: new files, changed includes, the main file last. The first refusal stops it, and the app reads, merges and goes on (up to four rounds, as for a folder). The new revision is that first list with the versions just written, so another person's change in between still shows at the next check.
 - **When it checks:** on opening, on coming back to the page, when online again, before each save, and every 30 seconds while the page is visible and in use (every 2 minutes after 5 minutes without input), a little spread so that devices do not move in step. Never when hidden.
@@ -336,7 +338,7 @@ Done when:
 // WriteResult 'moved': for these two some files may already be written (the comment says none)
 
 // src/lib/storage/store-types.ts
-interface SyncBase { /* as now */ readonly sending?: ReadonlyMap<WorkspacePath, readonly string[]> | null }  // fingerprints
+interface SyncBase { /* as now */ readonly sending?: ReadonlyMap<WorkspacePath, readonly string[]> | null }  // texts
 interface CloudCredential {              // in the `credentials` store beside GitHub's; no database upgrade
   readonly account: string;              // 'ms:…' or 'dbx:…'
   readonly kind: 'microsoft' | 'dropbox';
@@ -437,7 +439,7 @@ Then run the "Pages preview" workflow again. Both ids are public. If the app mov
 | T39 | Two devices, cut-off saves, every state, CSP, sizes | `test-writer`; `perf-a11y-auditor` | M | `tests/`, `scripts/js-sizes.mjs` | T38; again after T37 |
 | T40 | Help ("one of three places" is no longer true), changelog, landing copy | `docs-writer` | S | `docs/help/`, `src/lib/landing-copy*.ts` | T38, T37 |
 
-Order, at most two tracks: T33's interface and page; then T35, which needs no service; T34 once the trial has shown the hosts; then T36; then T38 and T39 (**8a live**); then T37 with its tests (**8b live**); then the gate.
+Order, at most two tracks: T33's interface and page; then T35, which needs no service; T34 once the trial has shown the hosts; then T36; then T38 and T39 (**8a live**); then T37 with its tests (**8b live**).
 
 #### Tests, sizes and risks
 
@@ -472,12 +474,350 @@ The user agreed with every recommendation.
 5. **OneDrive goes live first, then Dropbox, and the Phase 5 gate comes after both.** If Dropbox fails its trial, the gate does not wait
    for it.
 
+### Release 9: Status notes (ADR-0029)
+
+A person sets a task's status where the task is: On track, At risk or Need help, with a short note. Everyone sees which tasks need attention.
+
+Done when:
+
+1. "Status" in a task's details adds a note, and the newest shows first with older ones below it. Each can be edited and removed.
+2. A task or group above the lowest level has a mark on the Gantt, the Plan tab, the board and My work. The level is the one native `tj3` reports.
+3. An accepted update writes its status note without another step. The same reply taken in again writes nothing.
+4. Two people's notes on one task are both there after a merge.
+5. No date changes when a note is added. A plan without notes looks as it does today, with "Status" among the optional settings.
+
+```
+task walls "Walls" {
+  effort 10d
+  allocate bob
+  journalentry 2026-12-24-14:00 "Waiting for parts" {
+    author bob
+    alert red
+    details -8<-
+      <nowiki>The supplier says two weeks.</nowiki>
+    ->8-
+  }
+}
+```
+
+The first line of the note is the headline; the rest goes to `details`. A status without words uses its name as the headline. An author declared later in the text than the task cannot be named there: the entry is written without `author` and the name starts the headline.
+
+**Waits:** notes on people and on the project, flags, trends, editing `alertlevels`, notes in exports.
+
+### Release 10: Freeze (ADR-0029)
+
+Past work stays where it is while the rest of the plan changes.
+
+Done when:
+
+1. "Freeze" beside the status date asks for a date, today unless changed and never later. It keeps all work before that day.
+2. After a freeze, a leave in the past, a smaller effort and a new urgent task change nothing before the date, and new work starts on or after it.
+3. The bookings written equal those of native `tj3 --freeze` for the same plan and date, apart from work recorded by hand.
+4. Tasks that are behind are listed with "Work left". Ticked ones change in the same edit.
+5. Tasks whose remaining dates moved are named after the run. One Undo gives the text back byte for byte.
+6. The hard error of a frozen plan has a way out from its message, and it leaves a plan that schedules.
+7. Record work and accepted updates on a frozen day replace what was frozen for that person on that day.
+8. Moving, renaming and deleting a frozen task keeps the bookings file right.
+
+`plan.tjp`:
+
+```
+project p "Plan" 2026-01-05 +6m {
+  now 2026-01-21
+  trackingscenario plan
+}
+...
+include "plan-bookings.tji"
+```
+
+`plan-bookings.tji`:
+
+```
+supplement resource ann {
+  booking p.a 2026-01-05-09:00-+0000 + 8.0h,
+    2026-01-06-09:00-+0000 + 8.0h { overtime 2 }
+}
+```
+
+The exact line breaks and order are native's; T41 records them. The `include` stays last in the main file: a freeze moves it down when something was added after it. A `now` in an included header file is changed there. The scenario is the one Record work writes to.
+
+**Work left** is offered only for a task with no begun successor; otherwise the row says why not. Its value starts from the recorded progress. The new effort is what is booked plus what is left.
+
+**Waits:** freezing one task or person, editing frozen days on the timeline, showing frozen work differently on bars.
+
+### Release 11: Costs (ADR-0030)
+
+Done when:
+
+1. A plan without costs shows no cost field anywhere except "Costs" in Settings.
+2. Turning costs on is one step and one Undo, and gives a plan native `tj3` accepts.
+3. Cost and revenue of every task, and of every account and month, equal native reports to the cent, in each scenario.
+4. A person's rate, a task's fixed cost and account, and a milestone's payment are set in their details.
+5. Costs shows Actual, Remaining, At completion, Revenue and Balance, and Budget and Variance against a baseline that has costs.
+6. No task costs 0 without a word: tasks with work and no account are listed.
+7. A Microsoft Project file with rates or fixed costs opens with costs on, and its report says what was left out.
+
+Turning costs on writes this directly after the project header, before people and tasks:
+
+```
+rate 400
+account cost "Cost" {
+  account labor "Labor"
+  account other "Other"
+}
+account revenue "Revenue"
+balance cost revenue
+```
+
+and in the tasks:
+
+```
+task build "Build" {
+  chargeset labor
+  task crane "Crane" {
+    length 5d
+    purge chargeset
+    chargeset other
+    charge 1200 onstart
+  }
+  task handover "Handover" {
+    milestone
+    purge chargeset
+    chargeset revenue
+    charge 9000 onstart
+  }
+}
+```
+
+- `chargeset` and `charge` go before a task's first subtask. `purge` is written only when something is inherited.
+- An id already taken gets a number, as elsewhere.
+- A top-level task with a `chargeset` anywhere inside it is left alone and listed if it has no cost account.
+- The currency goes to `currency` in the project header.
+- A fixed cost is an amount at the start, at the end, or per day. Payment is for milestones only.
+
+**Layout.** On a desktop, Costs is an entry in the left bar, only while costs are on. On a phone it opens from the plan's menu; there is no sixth tab. It starts with the totals and the table by task; Accounts, People and Months are the other choices.
+
+**Waits:** a cost column on the Gantt and the Plan tab, earned value, split chargesets, `credits` as a form, amounts per scenario, cost in exports, overtime rates, cost per use and materials from Microsoft Project.
+
+### Releases 9 to 11: how they are built
+
+#### What each part of the app gets
+
+| Part | Status notes | Freeze | Costs |
+| --- | --- | --- | --- |
+| Details | Status row | Recorded work, as today | Rate, Cost, Fixed cost, Account, Payment |
+| Gantt | Mark at the name | Status date line, as today | Waits |
+| Plan tab | Mark | Freeze beside the status date | Waits |
+| Board, My work | Mark, and Status in the opened card | Nothing | Nothing |
+| Ask for updates | Reply becomes a note | Replaces frozen days | Nothing |
+| Compare with a baseline | Nothing | Works as today | Budget and Variance, in Costs only |
+| Microsoft Project import | Nothing | Nothing | Rate and fixed cost |
+
+#### Engine result, schema v5 (`src/engine/protocol.ts`, `engine/bridge/serialize.rb`)
+
+One change for all three. Both keys are absent when the plan has none, so other plans pay nothing and their goldens change in the version only. Freeze needs no new field: `bookings`, `recorded` and `trackingScenario` are there.
+
+```ts
+// ScheduleResult gains:
+/** v5. Absent when the plan has no `journalentry`. */
+journal?: JournalResult;
+/** v5. Absent when the plan has no `balance` at its top level. */
+costs?: CostsResult;
+
+export interface JournalResult {
+	/** `alertlevels`, least severe first. */
+	levels: Array<{ id: string; name: string; color: string }>;
+	/** In reading order. */
+	entries: JournalEntryResult[];
+	/** Task id to level id: Journal#alertLevel at the project's end. Only tasks above the first level. */
+	alerts: Record<string, string>;
+}
+export interface JournalEntryResult {
+	of: { kind: 'project' | 'task' | 'resource'; id: string };
+	date: Minutes;
+	headline: string;
+	alert: string;
+	author: string | null;
+	/** As written in the plan (rich text source). */
+	summary: string | null;
+	details: string | null;
+	flags: string[];
+	source: { file: string; line: number } | null;
+}
+
+/** Amounts in `currency`, not rounded. `toDate`: up to `now`. */
+export interface Amount {
+	total: number;
+	toDate: number;
+}
+export interface CostsResult {
+	currency: string;
+	costAccount: string;
+	revenueAccount: string;
+	/** The two accounts and all below them, in declaration pre-order. */
+	accounts: Array<{ id: string; name: string; parent: string | null }>;
+	/** Start of each calendar month in the plan's zone; the first is the project's start. */
+	months: Minutes[];
+	/** Active scenarios. */
+	scenarios: Record<string, ScenarioCosts>;
+}
+export interface ScenarioCosts {
+	/** Every task with an amount; a group has the sum of its subtasks and its own charges. */
+	tasks: Record<string, { cost: Amount; revenue: Amount }>;
+	/** Booked time times rate on tasks charged to the cost account. Leaf people only. */
+	people: Record<string, Amount>;
+	/** `byMonth` runs parallel to `CostsResult.months`; `credits` are included. */
+	accounts: Record<string, Amount & { byMonth: number[] }>;
+	/** Leaf tasks with booked work or a charge, and no cost or revenue account. */
+	withoutAccount: string[];
+}
+```
+
+- Tasks: `TaskScenario#turnover`. Months: the same method, called only for tasks that are active in the month and only for accounts they are charged to. This skips zeros and changes no formula.
+- People: `ResourceScenario#cost` for each task, times the task's share for the cost account. Native's own `cost` column for a person reads the person's `chargeset`, so it shows 0 here. The native proof is a test copy of the plan with `chargeset` on each person.
+
+#### Edit intents (`src/lib/tjp/edit/types.ts`)
+
+Handlers load with their view (`addHandlers`), as for bookings and baselines.
+
+```ts
+export interface StatusNote {
+	/** On the timing resolution: '2026-12-24-14:00'. */
+	readonly date: string;
+	readonly headline: string;
+	/** A level's id; null writes none. */
+	readonly alert: string | null;
+	readonly author: ResourceId | null;
+	readonly details: string | null;
+}
+/** One booked stretch of one day, in epoch seconds. */
+export interface FrozenItem {
+	readonly task: TaskId;
+	readonly start: number;
+	readonly end: number;
+}
+export interface FrozenWork {
+	readonly resource: ResourceId;
+	readonly items: readonly FrozenItem[];
+}
+export interface FixedCost {
+	readonly amount: string;
+	readonly when: 'onstart' | 'onend' | 'perday';
+}
+
+// EditIntent gains:
+| { type: 'addStatusNote'; task: TaskId; note: StatusNote }
+/** `at`: the entry's statement, read in workspace version `basedOn` (ADR-0018). Its flags and summary stay. */
+| { type: 'setStatusNote'; task: TaskId; at: SourceRange; basedOn: number; note: StatusNote }
+| { type: 'removeStatusNote'; task: TaskId; at: SourceRange; basedOn: number }
+/** `work`: all of it before `until`, without what is recorded by hand. Writes only lines that differ. */
+| { type: 'freeze'; until: string; scenario: string; work: readonly FrozenWork[] }
+| { type: 'unfreeze' }
+/** Removes recorded work, frozen or by hand; a line over an edge is trimmed. Null: any. Dates, `end` exclusive. */
+| {
+		type: 'clearBookings';
+		scenario: string | null;
+		resource: ResourceId | null;
+		task: TaskId | null;
+		start: string | null;
+		end: string | null;
+  }
+| { type: 'setUpCosts'; rate: string | null; currency: string }
+/** Removes the `balance` line. */
+| { type: 'turnOffCosts' }
+| { type: 'setDefaultRate'; rate: string | null }
+| { type: 'setFixedCost'; task: TaskId; cost: FixedCost | null }
+| { type: 'setPayment'; task: TaskId; amount: string | null }
+/** Null: back to the inherited account. */
+| { type: 'setTaskAccount'; task: TaskId; account: string | null }
+| { type: 'addAccount'; id?: string; name: string; parent: string }
+
+export type BatchIntent = Extract<
+	EditIntent,
+	{
+		type:
+			| 'setAttr' | 'removeAttr' | 'addBooking'
+			| 'addStatusNote' | 'freeze' | 'clearBookings';
+	}
+>;
+
+// RefusalReason gains:
+/** Freeze: the tasks are in `Refused.affects`. */
+| 'freeze-alap'
+| 'freeze-effort-set'
+| 'freeze-unreadable'
+| 'freeze-scenarios'
+/** Costs: the text has a form only the text can edit (split, several charges, one scenario). */
+| 'cost-form'
+| 'not-a-milestone'
+```
+
+- A person's rate is `setResourceAttr` with `rate`, which exists.
+- The bookings file is made empty with `Workspace.addFile` before the edit, as the baselines file is.
+- **Mentions.** Moving or deleting a task is refused today when a statement the index cannot read mentions its id. A note "Paint the walls" would block task `walls`, and `chargeset labor` a task `labor`. The index must not count `journalentry`, `account`, `charge`, `chargeset`, `credits` and `balance` as mentions of tasks. For bookings in the app's own file, the ids are changed in the same edit.
+
+#### Tasks
+
+| # | Task | Owner | Size | Depends on |
+| --- | --- | --- | --- | --- |
+| T41 | **Trial:** the limits below; native's exact freeze text; every text form above through native `tj3` | `engine-specialist` | S | Approval |
+| T42 | **Interface, then v5:** types of result and intents merged first; serializer for journal and costs; golden plans `syn-29` notes, `syn-30` frozen, `syn-31` costs; goldens recorded once | `engine-specialist`, `fixture-maker`; `reviewer` | M | T41, question 1 |
+| T43 | Status note edits, and the mentions rule | `grammar-specialist`; `reviewer` | M | T42's types |
+| T44 | Status in details, marks | `ui-builder` | M | T42, T43 |
+| T45 | Accepted updates become status notes | main session | S | T43 |
+| T46 | `freeze`, `unfreeze`, `clearBookings`; ids that follow | `grammar-specialist`; `reviewer` with native | L | T42's types |
+| T47 | Freeze sheet, status date, way out, Record work on a frozen day | `ui-builder` | M | T46 |
+| T48 | Accepted updates on a frozen plan | main session | S | T45, T46 |
+| T49 | Cost edits; `chargeset` for new top-level tasks | `grammar-specialist`; `reviewer` with native | L | T42's types |
+| T50 | Settings, fields in details, Costs view | `ui-builder` | L | T42, T49 |
+| T51 | Cost in baselines; Budget and Variance | main session | S | T50 |
+| T52 | Rates and fixed costs from Microsoft Project | main session | S | T49 |
+| T53 | End-to-end and property tests, with each release | `test-writer` | M | T44, T47, T50 |
+| T54 | Sizes, speed and accessibility, with each release | `perf-a11y-auditor` | S | T44, T47, T50 |
+| T55 | Help, changelog, landing copy, with each release | `docs-writer` | S | T44, T47, T50 |
+
+Order, at most two tracks here beside release 8: T41, T42; then T43 to T45 (**release 9 live**); T46 starts once T43 is merged, then T47 and T48 (**release 10 live**); T49 starts once T46 is merged, then T50 to T52 (**release 11 live**). Costs do not need freeze: if T46 gets stuck, T49 goes first.
+
+#### Limits of the trial (T41)
+
+| Question | Limit | If it fails |
+| --- | --- | --- |
+| Costs on the two large goldens, with rates and accounts added | At most 10 % more engine time | Months are asked for when the Costs view opens. Then, only with native parity as proof, months are added up from booked time and rate |
+| A frozen large plan against the same plan not frozen | At most 1.25 times the run | The user is told the size from which it slows down, before release 10 |
+| Typing with a large bookings file open in the plan | No task over 50 ms at 4x CPU | The bookings file is indexed after the rest |
+| The fast path (ADR-0010) on a frozen plan | Same result as a full run | Frozen plans run in full |
+
+#### Tests
+
+- **Golden:** `syn-29`: notes on tasks, groups and people, two with one date, own `alertlevels`. `syn-30`: frozen with a leave, a smaller effort and a new task afterwards. `syn-31`: inherited, purged and split chargesets, every kind of charge, `credits`, two scenarios.
+- **Property:** for each intent only the target changes, the file parses, no new engine errors, and Undo gives the bytes back. A note, turning costs on and a payment move no dates.
+- **Native:** the freeze file against `tj3 --freeze`; amounts against `taskreport` and monthly `accountreport`.
+- **Merge:** two notes on one task; two freezes; costs turned on twice.
+- **End to end** on desktop, Pixel 7 and iPhone 14, one spec per release, with screenshots, axe and keyboard. No new WebKit skips.
+
+#### Sizes
+
+- **First load:** 367 bytes are left for Visual and about 2,000 for Text. Only two things may join it: the mentions rule, and one line that loads the marks and cost edits when a result has `journal` or `costs`. If they do not fit, something moves out. The caps stay.
+- **Lazy chunks:** status, freeze and costs get one each, with copy in `strings-status.ts`, `strings-freeze.ts` and `strings-costs.ts`. Each cap comes from the first measurement. The caps of the details, work and record chunks have a few hundred bytes left, so new fields load from the new chunks.
+- **Whole app:** 987,082 of 990,000 is used, so the guard rises with each release (decision 10).
+
+#### Risks
+
+| Risk | What we do |
+| --- | --- |
+| Freeze records work nobody did | The sheet says "as planned" and lists tasks that are behind |
+| A frozen plan stops scheduling | The way out is a "Done when" line, tested with the error itself |
+| The freeze file differs from native's | Compared byte for byte in T46 |
+| Amounts differ from native's | TaskJuggler's own methods, compared to the cent |
+| Rates reach people who should not see them | Said when costs are turned on |
+| Notes make long tasks hard to read in the text | One line for a short note; `details` only when there is more |
+
 ## 3. Scope
 
 ### 3.1 In
 
-The seven releases and 4a, and ADR-0022 (board and My work), ADR-0023 (tracking, scenarios, schema v4) and ADR-0024 (ask for updates) and ADR-0025 (the desktop layout) and ADR-0027 (import from Microsoft Project). ADR-0021 is accepted
-with the details of 5.2. Release 8 (ADR-0028) is proposed. The next free ADR number is 0029.
+Releases 1 to 11, and ADR-0022 (board and My work), ADR-0023 (tracking, scenarios, schema v4) and ADR-0024 (ask for updates) and ADR-0025 (the desktop layout) and ADR-0027 (import from Microsoft Project). ADR-0021 is accepted
+with the details of 5.2. Release 8 (ADR-0028) is accepted. ADR-0029 (status notes and freeze) and ADR-0030 (costs) are proposed. The next free ADR number is 0031.
 
 ### 3.2 Already there, so not built again
 
@@ -487,7 +827,7 @@ with the details of 5.2. Release 8 (ADR-0028) is proposed. The next free ADR num
 
 ### 3.3 Out
 
-- Freeze, journal, alerts and costs (v1.x or Later in the plan).
+- What releases 9 to 11 list under **Waits**. Time sheets and earned value.
 - Two-way sync between an issue and a task. Issue comments, milestones and projects, and labels other than "in progress"
   (ADR-0021 #7).
 - GitLab, Forgejo and Bitbucket adapters. The interface allows them; GitLab storage does not exist yet, and Atlassian
@@ -748,7 +1088,7 @@ export interface CustomDecl { id: string; name: string; type: CustomValue['type'
 - **Prefixed values** go after the last plain statement of the same family, supplements included (4.3).
 - **`addScenario`** on a plan without scenarios writes both, keeping the id `plan`:
   `scenario plan "Plan" { scenario actual "Actual" }`, before any `trackingscenario`.
-- The app **never writes `trackingscenario`** (4.2, decision 8). A plan that has one is respected: bookings go to it.
+- The app writes `trackingscenario` only with a freeze (ADR-0029 #7). A plan that has one is respected: bookings go to it.
 
 ### 5.5 Scenario data for the views (`src/lib/schedule/scenarios.ts`)
 
@@ -868,11 +1208,15 @@ At most three tracks. An interface is merged before its consumers start.
 | 5b | T29, then T30 | | T28 (T17 goes on beside it) | **Release 5b** after T30 |
 | 6 | T18 | | fixes | **Release 6** after T18 |
 | 7 | T32 | | T31 | **Release 7** after T32 |
-| 8 | T38 | T33, T34, T36, T37 | T35 | **Release 8a** (OneDrive) after T39, **8b** (Dropbox) after T37; then the gate |
+| 8 | T38 | T33, T34, T36, T37 | T35 | **Release 8a** (OneDrive) after T39, **8b** (Dropbox) after T37 |
+| 9 | T44, T45 | T41, T42 | T43 | **Release 9** (status notes) after T45 |
+| 10 | T47, T48 | | T46 | **Release 10** (freeze) after T48 |
+| 11 | T50, T51, T52 | | T49 | **Release 11** (costs) after T52; then the gate |
 
 - The board and issues come first because they need no engine change: `complete`, dates and `now` are in schema v3.
 - After release 1 the user tries the board on a phone before T7's layout is fixed.
 - Each release records its evidence in the gate file. There is one gate, at the end.
+- Release 8 waits for the user's registration at Microsoft and runs beside 9 to 11. The gate comes after all of them.
 
 ## 10. Tests
 
@@ -897,6 +1241,7 @@ At most three tracks. An interface is merged before its consumers start.
   2026-12-22). Only the new tab, the view's entry and `shownScenario` may join it.
 - **Lazy chunks,** each with a cap in `scripts/js-sizes.mjs`, to be set from the first measurement: `work`, `issues`,
   `add-to-plan`, `scenarios`, and the depth controls apart from `task-details` (cap 12,500, 11,483 used).
+- **Schema v5** adds at most 10 % engine time on the two large goldens with costs on, and nothing measurable without.
 - **Whole app:** 801,097 of 810,000 is used, so the guard must rise (decision 10).
 - **Board and My work:** no task over 50 ms at 4x CPU on `gantt-500`; long lists draw only what is on screen.
 - **Engine:** v4 adds at most 10 % to the engine's time on the two large goldens (the target ADR-0014 used). A second
@@ -936,6 +1281,8 @@ The plan's bullets, word for word:
 | "Scenario switcher and compare overlay; baseline ghost bars." | 5 |
 | "Allocation alternatives, select modes, mandatory, limits, shifts, custom attributes from `extend`." | 6 |
 
+Releases 7 to 11 have no bullet in the build plan; their evidence is the "Done when" lines.
+
 The gate file also has the criteria of section 2, screenshots on desktop and phones, sizes and timings.
 
 ## 14. Conflicts, and what is not verified
@@ -952,6 +1299,8 @@ The gate file also has the criteria of section 2, screenshots on desktop and pho
    `TaskScenario.rb:373-380`). Decision 7 follows the plan in the form TaskJuggler supports.
 5. **Placeholders, limits as caps and link ends** are in the v1 matrix, and Phase 3 left the first two to this phase, but
    none is in its bullets. They are in release 6.
+6. **Status notes, freeze and costs** are v1.x in the build plan, and freeze is "after v1" in its open questions. The user moved them
+   forward on 2026-12-24. The plan's cost column waits, and its `startcredit` is `credits` in TaskJuggler 3.8.4.
 
 **Not verified**
 
@@ -988,6 +1337,7 @@ The user agreed with every recommendation below.
    how TaskJuggler does it and adds one statement, but tasks added later appear in both.
 8. **Should the app ever write `trackingscenario`?** Recommended: no. It would move all past work without bookings to
    after today; recording work does not need it, and plans that have it keep it.
+   Changed by ADR-0029: a freeze writes it.
 9. **May the golden files be recorded again, once, for schema v4?** Recommended: yes, on Ruby 3.4.1 as on 2026-12-22,
    after a check that every existing field is unchanged.
 10. **May the whole-app size guard rise from 810,000 bytes with each release's measured size?** Recommended: yes, with the
