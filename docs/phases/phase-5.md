@@ -326,6 +326,10 @@ Done when:
   same length are read; Dropbox lists a [content hash](https://docs.dropboxapi.com/dropbox-api/docs/technical-reference/content-hash),
   so none are. A place without a history (it can be switched off for a work account) falls back to: a sent text is the base when merging
   it into theirs changes nothing. T33 tries both.
+- **Undo in a shared plan** (T35's first review, 2026-12-23). Undo and Redo take back and bring back one's own edits only, as in other
+  shared editors: a colleague's change is no undo step, or Ctrl+Z would take it back for everyone. One's own steps are moved to where
+  their text is now; a step whose text the colleague changed since is dropped. To get a colleague's version back, use the service's own
+  version history (`src/lib/workspace/history-remote.ts`). GitHub and a folder keep "Took changes" as a step.
 - **Reading.** List, download, list again; if a version changed in between, read again, up to three times. So half of someone's save is rarely taken in; if it is, the next check brings the rest.
 - **Writing.** List; if anything differs from the base, merge first. Then one conditional write per file: new files, changed includes, the main file last. The first refusal stops it, and the app reads, merges and goes on (up to four rounds, as for a folder). The new revision is that first list with the versions just written, so another person's change in between still shows at the next check.
 - **When it checks:** on opening, on coming back to the page, when online again, before each save, and every 30 seconds while the page is visible and in use (every 2 minutes after 5 minutes without input), a little spread so that devices do not move in step. Never when hidden.

@@ -88,7 +88,7 @@ function intentOf(ws: Workspace, o: Extract<Op, { k: 'intent' }>): EditIntent | 
 	const v = ['1d', '2d', '3w', '4h', '10d'][o.value] ?? '1d';
 	if (o.kind === 0) return { type: 'setAttr', task, attr: 'effort', value: v };
 	if (o.kind === 1) return { type: 'renameTask', task, name: `Task ${v}` };
-	if (o.kind === 2) return { type: 'setAttr', task, attr: 'note', value: `note ${v}` };
+	if (o.kind === 2) return { type: 'setAttr', task, attr: 'note', value: `"note ${v}"` };
 	// Across files in the seed: deleting `a` edits `depends a` in b.tji; moving `top` under `a`
 	// moves text from plan.tjp to a.tji.
 	if (o.kind === 3) return { type: 'deleteTask', task };

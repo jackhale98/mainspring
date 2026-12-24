@@ -22,8 +22,14 @@
  *   inverse is ever applied to text it was not made for.
  * - **Reveal.** A done outcome names the range to show: for an undo the first range the undo
  *   changed, for a redo the edit's `select` or the first range it changed.
+ * - **Somebody else's change** (a plan at OneDrive or Dropbox, ADR-0028) is no step of its own: undoing
+ *   it here would take it back for everybody. It is applied with `addToHistory` false, and
+ *   history-remote.ts, which loads with the sync, then fits the steps to the new text (`replace`).
  * - Listeners hear about a change of `top()`, `redoTop()`, `canUndo` or `canRedo`, not about
  *   typing that only grows the top entry.
+ *
+ * Over 400 lines on purpose (CLAUDE.md): the stacks, their versions and what records into them are one
+ * state machine; what could stand alone is in history-steps.ts and history-remote.ts.
  *
  * The history must subscribe before any listener that edits in response to a change, so that it
  * sees changes in the order they happen; the app creates it right after the workspace.
@@ -100,9 +106,18 @@ export interface WorkspaceHistory {
 	 */
 	rewind(steps: number): RewindOutcome;
 	redo(): HistoryOutcome;
+	/** Somebody else changed the text: `f` gives the steps that fit it now (history-remote.ts). */
+	replace(f: ReplaceSteps): void;
 	subscribe(l: (h: WorkspaceHistory) => void): () => void;
 	dispose(): void;
 }
+
+/** New stacks from the old ones, the newest step last; `next` gives a version no file has. */
+export type ReplaceSteps = (
+	done: readonly Rec[],
+	undone: readonly Rec[],
+	next: () => number,
+) => [done: Rec[], undone: Rec[]];
 
 export interface HistoryOptions {
 	/** Typing joins a group within this many ms of the previous keystroke (default 500). */
@@ -229,6 +244,11 @@ class History implements WorkspaceHistory {
 		this.#done.push(r);
 		for (const s of r.steps) this.#restamp(s.path, s.after, res.versions[s.path]);
 		return this.#finish(r, 'redo');
+	}
+
+	replace(f: ReplaceSteps): void {
+		[this.#done, this.#undone] = f(this.#done, this.#undone, () => this.#placeholder--);
+		this.#notify();
 	}
 
 	subscribe(l: (h: WorkspaceHistory) => void): () => void {
