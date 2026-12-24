@@ -212,29 +212,37 @@ export function statusNotes(
 	return out.sort((a, b) => (when(a) === when(b) ? 0 : when(a) - when(b)));
 }
 
+const STRING = /"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*'/.source;
+/** One level: its id, its name and its colour. */
+const LEVEL = new RegExp(`(\\w+)\\s*(${STRING})\\s*(?:${STRING})`, 'g');
+
 /**
- * The plan's own `alertlevels` statement as written: null without one, `$` when a macro may write the
- * levels.
+ * The levels of the plan's own `alertlevels`, id and name: `none` without one, `unknown` when a macro may
+ * write them or the statement has something else in it, such as a comment.
  */
-function ownLevels(ws: WorkspaceSnapshot, index: SymbolIndex): string | null {
+function ownLevels(
+	ws: WorkspaceSnapshot,
+	index: SymbolIndex,
+): ReadonlyMap<string, string> | 'none' | 'unknown' {
 	for (const [path, file] of ws.files) {
 		const all = fileText(file);
 		if (!/\balertlevels\b/.test(all)) continue;
 		const at = index
 			.textOnly(path)
 			.find((t) => t.reason === 'opaque' && /^alertlevels\b/.test(all.slice(t.at.from, t.at.to)));
-		const text = at ? all.slice(at.at.from, at.at.to) : '$';
-		return text.includes('$') ? '$' : text;
+		const text = at ? all.slice(at.at.from + 'alertlevels'.length, at.at.to) : '$';
+		if (text.includes('$') || !/^[\s,]*$/.test(text.replace(LEVEL, ''))) return 'unknown';
+		const named = [...text.matchAll(LEVEL)];
+		return new Map(named.map((m) => [m[1] ?? '', stringValue(m[2] ?? '') ?? '']));
 	}
-	return null;
+	return 'none';
 }
 
-/** The levels the plan's own `alertlevels` names, or TaskJuggler's; null when a macro may write them. */
+/** The levels the plan's own `alertlevels` names, or TaskJuggler's; null when the text does not say. */
 export function alertLevels(ws: WorkspaceSnapshot, index: SymbolIndex): readonly string[] | null {
-	const text = ownLevels(ws, index);
-	if (text === '$') return null;
-	if (text === null) return ['green', 'yellow', 'red'];
-	return [...text.matchAll(/(\w+)\s+["']/g)].map((m) => m[1] ?? '');
+	const own = ownLevels(ws, index);
+	if (own === 'unknown') return null;
+	return own === 'none' ? ['green', 'yellow', 'red'] : [...own.keys()];
 }
 
 /** The names the plan's own `alertlevels` gives, by id; null without such a statement in plain text. */
@@ -242,10 +250,8 @@ export function alertNames(
 	ws: WorkspaceSnapshot,
 	index: SymbolIndex,
 ): ReadonlyMap<string, string> | null {
-	const text = ownLevels(ws, index);
-	if (text === null || text === '$') return null;
-	const named = [...text.matchAll(/(\w+)\s+(["'])(.*?)\2/g)];
-	return new Map(named.map((m) => [m[1] ?? '', m[3] ?? '']));
+	const own = ownLevels(ws, index);
+	return typeof own === 'string' ? null : own;
 }
 
 /** What `noteDate` needs of the engine's `ProjectInfo`: a result's `project` fits as it is. */

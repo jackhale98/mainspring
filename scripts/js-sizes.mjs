@@ -253,9 +253,9 @@ export const CHUNK_CAPS = [
 	// Status notes (ADR-0029; phase-5.md release 9): the marks, fetched once a result has notes, so a first
 	// load of a plan with notes (the measured tutorial has them) counts them; the form, the list and the rows,
 	// fetched when a status shows or is opened; and the edits, shared with the review of updates (3,150,
-	// 4,375 and 4,356 bytes on 2026-12-24).
+	// 5,025 and 4,356 bytes on 2026-12-24, after the review: words that are not sent are kept by task).
 	{ name: 'status-marks', pattern: /^status-marks\./, cap: 3_500 },
-	{ name: 'status', pattern: /^StatusPart\./, cap: 4_900, lazy: true },
+	{ name: 'status', pattern: /^StatusPart\./, cap: 5_600, lazy: true },
 	{ name: 'status-notes', pattern: /^status-notes\./, cap: 4_800, lazy: true },
 	// Import from Microsoft Project (ADR-0027): the report with its copy, fetched when a file is chosen, and the
 	// reader and converter in a worker of their own (6,731 and 21,507 bytes on 2026-12-23, after the review).

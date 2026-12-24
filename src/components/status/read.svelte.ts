@@ -49,6 +49,7 @@ export function statusRead(app: () => AppState, task: () => string) {
 		currentStatus({
 			task: task(),
 			journal,
+			start: run?.result.project?.start,
 			fresh: (run?.workspaceVersion ?? -1) >= (text?.version ?? 0),
 			newest: text?.notes.at(-1) ?? null,
 			lowest: levels?.[0]?.id ?? '',

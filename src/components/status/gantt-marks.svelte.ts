@@ -3,13 +3,15 @@
  * The status marks of the Gantt's names (ADR-0029). The Gantt is in the first load, which has no room
  * for them, so the marks are not part of its rows: this code, fetched when a result has notes, puts one
  * into the name cell of each task above the lowest level and follows the rows as they come and go. It
- * only adds its own element; the cell stays the Gantt's.
+ * only adds its own element, and makes it the row's description, which someone who moves by row hears
+ * after the row's name; the cell stays the Gantt's.
  */
 import { mount, unmount } from 'svelte';
 import type { JournalResult } from '../../engine/protocol';
 import type { AppState } from '../../lib/state/app.svelte';
 import StatusMark from './StatusMark.svelte';
 
+let ids = 0;
 const NAME_CELLS = '[data-key^="task:"] > [data-col="name"]';
 
 /** Puts the marks of one journal into the cells and keeps them there; returns how to take them off. */
@@ -22,11 +24,14 @@ export function marksOf(journal: JournalResult, root: HTMLElement): () => void {
 				marks.delete(cell);
 			}
 		for (const cell of root.querySelectorAll(NAME_CELLS)) {
-			const task = cell.parentElement?.getAttribute('data-key')?.slice('task:'.length);
+			const row = cell.parentElement;
+			const task = row?.getAttribute('data-key')?.slice('task:'.length);
 			if (marks.has(cell) || !task || !Object.hasOwn(journal.alerts, task)) continue;
 			const grip = cell.querySelector(':scope > .grip');
 			const at = grip ? { anchor: grip } : {};
-			marks.set(cell, mount(StatusMark, { target: cell, ...at, props: { journal, task } }));
+			const id = `status-mark-${ids++}`;
+			marks.set(cell, mount(StatusMark, { target: cell, ...at, props: { journal, task, id } }));
+			row?.setAttribute('aria-describedby', id);
 		}
 	};
 	const rows = new MutationObserver(paint);
@@ -34,7 +39,10 @@ export function marksOf(journal: JournalResult, root: HTMLElement): () => void {
 	paint();
 	return () => {
 		rows.disconnect();
-		for (const mark of marks.values()) void unmount(mark);
+		for (const [cell, mark] of marks) {
+			cell.parentElement?.removeAttribute('aria-describedby');
+			void unmount(mark);
+		}
 		marks.clear();
 	};
 }

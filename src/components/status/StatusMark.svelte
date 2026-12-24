@@ -11,7 +11,7 @@
 	import { plainWords } from '../../lib/tjp/edit/status-text';
 	import LevelShape from './LevelShape.svelte';
 
-	let { journal, task }: { journal: JournalResult; task: string } = $props();
+	let { journal, task, id }: { journal: JournalResult; task: string; id?: string } = $props();
 
 	const level = $derived(
 		Object.hasOwn(journal.alerts, task)
@@ -26,7 +26,7 @@
 </script>
 
 {#if level}
-	<span class="status-mark" role="img" aria-label={title} {title} data-level={level.id}>
+	<span class="status-mark" {id} role="img" aria-label={title} {title} data-level={level.id}>
 		<LevelShape {level} />
 	</span>
 {/if}

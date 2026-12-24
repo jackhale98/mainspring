@@ -18,6 +18,8 @@ export const statusStrings = {
 	open: (task: string) => `Open ${task}`,
 	locked: 'Only the text can change this note.',
 	formatted: 'Its details have formatting. Change them in the text.',
+	/** The note that was being changed is not there as it was; its new words are in the field. */
+	moved: 'That note was changed or removed. Your text is kept here.',
 	showInText: 'Show in text',
 	notScheduled: 'A note can be added once the plan has been scheduled.',
 	added: (task: string) => `Added status to ${task}`,

@@ -2,14 +2,18 @@
 <!--
 	The fields of a status note: the level (the same choice as on the update page), one field for the
 	words, which grows with them, and the button. The first line is the headline, the rest the details.
-	Ctrl or Cmd and Enter sends. A new note and a changed one use the same form.
+	Ctrl or Cmd and Enter sends. A new note and a changed one use the same form. A new note needs words or
+	a level that was picked for it, so that a second press on "Add" writes nothing.
 -->
 <script lang="ts">
 	import { statusStrings as S } from '../../lib/strings-status';
 	import type { Level } from '../../lib/status/levels';
+	import type { Words } from './drafts.svelte';
 	import LevelShape from './LevelShape.svelte';
 
 	interface Props {
+		/** What was typed and picked; whoever sends it clears it. */
+		words: Words;
 		/** Lowest first; null when nobody knows them: no choice is offered. */
 		levels: readonly Level[] | null;
 		/** The level it starts from. */
@@ -22,27 +26,31 @@
 		oncancel?: (() => void) | undefined;
 		/** Puts the words into the field and the focus at their end. */
 		focus?: boolean;
-		/** False when nothing was written: the words stay. */
-		onsend: (text: string, level: string | null) => Promise<boolean>;
+		onsend: (text: string, level: string | null) => Promise<void>;
 	}
-	let { levels, start, initial = '', action, oncancel, focus = false, onsend }: Props = $props();
+	let {
+		words,
+		levels,
+		start,
+		initial = '',
+		action,
+		oncancel,
+		focus = false,
+		onsend,
+	}: Props = $props();
 	const uid = $props.id();
 
-	/** Null until it is typed in: the words it starts with. */
-	let typed = $state<string | null>(null);
-	const text = $derived(typed ?? initial);
-	/** Null until one is picked: the level it starts from, which a newer result may change. */
-	let picked = $state<string | null>(null);
-	const level = $derived(levels ? (picked ?? start ?? levels[0]?.id ?? null) : null);
-	const empty = $derived(level === null && text.trim() === '');
+	const text = $derived(words.typed ?? initial);
+	/** Until one is picked, the level it starts from, which a newer result may change. */
+	const level = $derived(levels ? (words.picked ?? start ?? levels[0]?.id ?? null) : null);
+	const empty = $derived(text.trim() === '' && (oncancel ? level : words.picked) === null);
 	let busy = $state(false);
 
 	async function send(): Promise<void> {
 		if (busy || empty) return;
 		busy = true;
-		const done = await onsend(text, level);
+		await onsend(text, level);
 		busy = false;
-		if (done) typed = picked = null;
 	}
 
 	/** As high as its words. */
@@ -71,7 +79,7 @@
 						name="{uid}-level"
 						value={l.id}
 						checked={level === l.id}
-						onchange={() => (picked = l.id)}
+						onclick={() => (words.picked = l.id)}
 					/>
 					<LevelShape level={l} />
 					{l.name}
@@ -86,7 +94,7 @@
 		value={text}
 		{@attach grow}
 		{@attach first}
-		oninput={(e) => (typed = e.currentTarget.value)}
+		oninput={(e) => (words.typed = e.currentTarget.value)}
 		onkeydown={(e) => {
 			if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
 				e.preventDefault();

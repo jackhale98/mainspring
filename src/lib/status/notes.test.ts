@@ -2,7 +2,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { JournalResult } from '../../engine/protocol';
-import { currentStatus, levelLine, levelSource, newestEntry, noteText, noteWhen } from './notes';
+import { currentStatus, levelLine, levelSource, noteText, noteWhen } from './notes';
+import { createTimeZoneHost } from '../../engine/timezone';
+import { statusNotes } from '../tjp/edit/status-read';
+import { setup } from '../tjp/edit/testing';
+import { buildIndex } from '../tjp/index';
 import { entry, journal } from './testing';
 
 const group = journal({ a: 'red', 'a.b': 'red', 'a.b.c': 'red', 'a.d': 'yellow' }, [
@@ -36,26 +40,53 @@ describe('levelSource', () => {
 	});
 });
 
-it('newestEntry takes the latest date, and of one date the worst level', () => {
-	const j = journal({}, [
+it('takes the latest date, and of one date the worst level', () => {
+	const j = journal({ a: 'red' }, [
 		entry('a', 200, 'red', 'Bad'),
 		entry('a', 200, 'green', 'Fine'),
 		entry('a', 100, 'red', 'Old'),
 	]);
-	expect(newestEntry(j, 'a')?.headline).toBe('Bad');
+	expect(levelSource(j, 'a')?.entry.headline).toBe('Bad');
 });
 
-it('newestEntry counts no note without a headline, which also hides the older ones', () => {
-	const j = journal({}, [entry('a', 100, 'red', 'Old'), entry('a', 200, 'red', '')]);
-	expect(newestEntry(j, 'a')).toBeNull();
-	const two = journal({}, [entry('a', 200, 'yellow', 'Counted'), entry('a', 200, 'red', '')]);
-	expect(newestEntry(two, 'a')?.headline).toBe('Counted');
+it('counts no note without a headline, which also hides the older ones', () => {
+	const j = journal({ a: 'red' }, [entry('a', 100, 'red', 'Old'), entry('a', 200, 'red', '')]);
+	expect(levelSource(j, 'a')).toBeNull();
+	const two = journal({ a: 'yellow' }, [
+		entry('a', 200, 'yellow', 'Counted'),
+		entry('a', 200, 'red', ''),
+	]);
+	expect(levelSource(two, 'a')?.entry.headline).toBe('Counted');
+});
+
+it('works out the sources once for a journal, however many tasks ask', () => {
+	const n = 2_000;
+	const ids = Array.from({ length: n }, (_, i) => `p.k${i % 20}.t${i}`);
+	const groups = ['p', ...Array.from({ length: 20 }, (_, i) => `p.k${i}`)];
+	const j = journal(
+		Object.fromEntries([...groups, ...ids].map((id) => [id, 'red'])),
+		ids.map((id, i) => entry(id, i, 'red', id)),
+	);
+	let reads = 0;
+	const entries = j.entries;
+	const counted = Object.defineProperty({ ...j }, 'entries', {
+		get: () => (reads++, entries),
+	});
+	expect(levelSource(counted, 'p')).toMatchObject({ task: ids.at(-1) });
+	expect(levelSource(counted, 'p.k3')).toMatchObject({ task: ids.at(-17) });
+	for (const id of ids) expect(levelSource(counted, id)?.task).toBe(id);
+	expect(reads).toBe(1);
 });
 
 describe("the engine's own journal (golden plan 29-status-notes)", () => {
 	const file = new URL('../../../engine/golden/expected/syn-29-status-notes.json', import.meta.url);
-	const golden = JSON.parse(readFileSync(file, 'utf8')) as { result: { journal: JournalResult } };
+	const golden = JSON.parse(readFileSync(file, 'utf8')) as {
+		result: { journal: JournalResult; project: { start: string } };
+	};
 	const real = golden.result.journal;
+	const plan = new URL('../../../engine/golden/plans/synthetic/29-status-notes/', import.meta.url);
+	const { snap } = setup(readFileSync(new URL('plan.tjp', plan), 'utf8'));
+	const index = buildIndex(snap, undefined, { cache: null, zones: createTimeZoneHost() });
 
 	it('has, for every task above the lowest level, a note that says that level', () => {
 		expect(Object.keys(real.alerts).length).toBeGreaterThan(5);
@@ -71,17 +102,45 @@ describe("the engine's own journal (golden plan 29-status-notes)", () => {
 			currentStatus({
 				task,
 				journal: real,
+				start: undefined,
 				fresh: true,
-				newest: { alert, headline },
+				newest: { epoch: null, alert, headline },
 				lowest: 'fine',
 			});
 		expect(at('ship.pack', 'stop', '')).toMatchObject({ level: 'fine', from: null });
 	});
+
+	it('says the same of an older text with the same notes', () => {
+		const { start } = golden.result.project;
+		const lowest = real.levels[0]!.id;
+		let seen = 0;
+		for (const id of index.tasks.keys()) {
+			const newest = statusNotes(snap, index, id).at(-1) ?? null;
+			const o = { task: id, journal: real, start, newest, lowest };
+			const fresh = currentStatus({ ...o, fresh: true });
+			// The engine leaves a note without a headline out, which the text alone cannot know.
+			if (newest?.headline === '') continue;
+			expect(currentStatus({ ...o, fresh: false }), id).toEqual(fresh);
+			if (newest) seen++;
+		}
+		expect(seen).toBeGreaterThan(3);
+	});
 });
 
 describe('currentStatus', () => {
+	/** The journal counts minutes from the project's start, the text's notes are instants. */
+	const START = '2026-01-04T23:00:00Z';
+	const at0 = (minutes: number) => Date.parse(START) / 1000 + minutes * 60;
 	const at = (task: string, o: Partial<Parameters<typeof currentStatus>[0]> = {}) =>
-		currentStatus({ task, journal: group, fresh: true, newest: null, lowest: 'green', ...o });
+		currentStatus({
+			task,
+			journal: group,
+			start: START,
+			fresh: true,
+			newest: null,
+			lowest: 'green',
+			...o,
+		});
 
 	it('is null without a note and without a level', () => {
 		expect(at('z')).toBeNull();
@@ -93,7 +152,7 @@ describe('currentStatus', () => {
 	});
 
 	it("says the text's newest note until the result is of that text", () => {
-		const newest = { alert: 'green', headline: 'Sorted' };
+		const newest = { epoch: at0(300), alert: 'green', headline: 'Sorted' };
 		expect(at('a.d', { fresh: false, newest })).toEqual({
 			level: 'green',
 			from: null,
@@ -102,8 +161,39 @@ describe('currentStatus', () => {
 		expect(at('a.d', { newest })).toMatchObject({ level: 'yellow', headline: 'Slow' });
 	});
 
+	it('keeps the level from below while a run is on, or the plan has an error', () => {
+		const j = journal({ g: 'red', 'g.a': 'red' }, [
+			entry('g', 100, 'green', 'All fine'),
+			entry('g.a', 200, 'red', 'Stuck'),
+		]);
+		const of = (newest: { epoch: number | null; alert: string | null; headline: string } | null) =>
+			at('g', { journal: j, fresh: false, newest });
+		const below = { level: 'red', from: 'g.a', headline: 'Stuck' };
+		expect(of({ epoch: at0(100), alert: 'green', headline: 'All fine' })).toEqual(below);
+		expect(of({ epoch: at0(100), alert: null, headline: 'All fine' })).toEqual(below);
+		expect(of({ epoch: null, alert: 'green', headline: 'All fine' })).toEqual(below);
+		expect(of(null)).toEqual(below);
+		// A note that the result does not have yet counts at once.
+		for (const newest of [
+			{ epoch: at0(300), alert: 'green', headline: 'All fine' },
+			{ epoch: at0(100), alert: 'yellow', headline: 'All fine' },
+			{ epoch: at0(100), alert: 'green', headline: 'Changed' },
+		])
+			expect(of(newest)).toEqual({ level: newest.alert, from: null, headline: newest.headline });
+	});
+
+	it('goes back to the older note, or to none, when the newest is removed', () => {
+		const j = journal({ a: 'red' }, [
+			entry('a', 100, 'yellow', 'Slow'),
+			entry('a', 200, 'red', 'Stuck'),
+		]);
+		const older = { epoch: at0(100), alert: 'yellow', headline: 'Slow' };
+		expect(at('a', { journal: j, fresh: false, newest: older })).toMatchObject({ level: 'yellow' });
+		expect(at('a', { journal: j, fresh: false, newest: null })).toBeNull();
+	});
+
 	it('takes a note without a level, or one at the lowest, as the lowest', () => {
-		const newest = { alert: null, headline: 'A remark' };
+		const newest = { epoch: at0(300), alert: null, headline: 'A remark' };
 		expect(at('z', { newest })).toEqual({ level: 'green', from: null, headline: 'A remark' });
 	});
 });

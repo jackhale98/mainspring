@@ -65,7 +65,7 @@ async function details(page: Page, info: TestInfo, id: string): Promise<Locator>
 async function status(info: TestInfo, at: Locator): Promise<Locator> {
 	const body = at.getByTestId('status');
 	if (phone(info)) await openSettings(at, 'status');
-	else await at.locator('[data-status] > summary').click();
+	else if (!(await body.isVisible())) await at.locator('[data-status] > summary').click();
 	await expect(body).toBeVisible({ timeout: 30_000 });
 	return body;
 }
@@ -124,6 +124,10 @@ test.describe('status notes', () => {
 			'aria-label',
 			`${RED} · Waiting for parts`,
 			{ timeout: READY_TIMEOUT_MS },
+		);
+		// Someone who moves by row hears it after the row's name.
+		await expect(row(page, 'discover.survey')).toHaveAccessibleDescription(
+			`${RED} · Waiting for parts`,
 		);
 		// Every level above its own on the way up, and no other row.
 		await expect(mark(row(page, 'discover'))).toHaveAttribute('data-level', 'red');
@@ -304,6 +308,50 @@ test.describe('status notes', () => {
 		await page.keyboard.press('Enter');
 		await expect(body.getByRole('listitem')).toHaveCount(0);
 		await expect(body.getByRole('textbox', { name: S.note })).toBeFocused();
+	});
+
+	test('typed words are neither lost nor written twice', async ({ page }, info) => {
+		await gantt(page, info);
+		let body = await status(info, await details(page, info, 'discover.survey'));
+		await add(info, body, AMBER, 'Older');
+		await add(info, body, RED, 'Newer');
+		// The other note goes while this one is being changed.
+		await press(info, more(body, 'Newer'));
+		await press(info, action(body, S.change));
+		const form = body.getByRole('listitem').getByRole('textbox', { name: S.note });
+		await form.fill('Parts are on the way');
+		await press(info, more(body, 'Older'));
+		await press(info, action(body, S.remove));
+		await expect(body.getByRole('listitem')).toHaveCount(1);
+		await expect(form).toHaveValue('Parts are on the way');
+		await press(info, body.getByRole('button', { name: S.save }));
+		await expect(body.getByRole('listitem').locator('.headline')).toHaveText([
+			'Parts are on the way',
+		]);
+
+		// A second press on Add.
+		const field = body.getByRole('textbox', { name: S.note });
+		const send = body.getByRole('button', { name: S.add, exact: true });
+		await field.fill('Crane is broken');
+		const click = () => send.evaluate((b: HTMLButtonElement) => b.click());
+		await click();
+		await expect(field).toHaveValue('');
+		await click();
+		await expect(send).toBeDisabled();
+		await expect(body.getByRole('listitem').locator('.headline')).toHaveText([
+			'Crane is broken',
+			'Parts are on the way',
+		]);
+		expect((await text(page)).match(/journalentry .*(Crane|Parts)/g)).toHaveLength(2);
+
+		// Another task's details, and back.
+		await field.fill('Half a sentence');
+		await closeSheet(page, info);
+		body = await status(info, await details(page, info, 'discover.interviews'));
+		await expect(body.getByRole('textbox', { name: S.note })).toHaveValue('');
+		await closeSheet(page, info);
+		body = await status(info, await details(page, info, 'discover.survey'));
+		await expect(body.getByRole('textbox', { name: S.note })).toHaveValue('Half a sentence');
 	});
 
 	test('three notes show, and the rest open on demand', async ({ page }, info) => {

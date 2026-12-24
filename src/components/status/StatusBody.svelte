@@ -3,10 +3,12 @@
 	What "Status" opens, in a task's details and in an opened card (ADR-0029): where a group's level comes
 	from, the form for a new note, and the task's notes, newest first. The notes are read from the text, so
 	a new one is there at once. Each change is one edit and one Undo (tjp/edit/status-notes.ts, which
-	loading this also brings); nothing here schedules.
+	loading this also brings); nothing here schedules. Words that are not sent yet are kept
+	(drafts.svelte.ts), and a note that is being changed is found by what it says, never by its place:
+	other notes come and go while the form is open.
 -->
 <script lang="ts">
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { InspectorActions } from '../../lib/inspector/actions';
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { browserStorage } from '../../lib/state/storage';
@@ -20,6 +22,7 @@
 	import { readWorkPerson } from '../../lib/work/prefs';
 	import Icon from '../Icon.svelte';
 	import Menu from '../ui/Menu.svelte';
+	import { Change, draftOf } from './drafts.svelte';
 	import LevelShape from './LevelShape.svelte';
 	import NoteForm from './NoteForm.svelte';
 	import { statusRead } from './read.svelte';
@@ -38,12 +41,34 @@
 	const SHOWN = 3;
 
 	const lowest = $derived(s.levels?.[0]?.id ?? null);
-	/** Newest first, each with a key that a newer note does not change. */
-	const notes = $derived(
-		(s.text?.notes ?? []).map((note, i) => ({ note, key: `${i} ${note.date}` })).reverse(),
-	);
+	/** Newest first, each with a key that a note of another date does not change. */
+	const notes = $derived.by(() => {
+		const dates = new Map<string, number>();
+		return (s.text?.notes ?? [])
+			.map((note) => {
+				const n = dates.get(note.date) ?? 0;
+				dates.set(note.date, n + 1);
+				return { note, key: `${note.date} ${n}` };
+			})
+			.reverse();
+	});
+	const draft = $derived(draftOf(app.workspace ?? app, task));
+	/** The note that is being changed, where it is now; null when it is not there as it was. */
+	const edited = $derived.by(() => {
+		const was = draft.change?.note;
+		const same = (n: WrittenNote): boolean =>
+			n.date === was?.date &&
+			n.headline === was.headline &&
+			n.details === was.details &&
+			n.alert === was.alert &&
+			!n.locked;
+		return notes.find(({ note }) => same(note)) ?? null;
+	});
 	let all = $state(false);
-	const listed = $derived(all ? notes : notes.slice(0, SHOWN));
+	/** A read-only tab has no buttons that work: it shows them all. */
+	const listed = $derived(
+		all || app.readOnly ? notes : notes.filter((n, i) => i < SHOWN || n === edited),
+	);
 	/** The group's level that comes from a subtask. */
 	const below = $derived.by(() => {
 		const now = s.current;
@@ -60,20 +85,26 @@
 	const when = (n: WrittenNote): string => noteWhen(n.epoch, n.date, zone, Date.now() / 1000);
 
 	const actions = new InspectorActions({ edits: () => app.edits, view: () => null });
-	/** False when the edit was refused, so that the form keeps its words; nothing to change is done as well. */
+	/** False when the edit was refused: its words stay. Nothing to change is done as well. */
 	async function write(intent: EditIntent, text: string): Promise<boolean> {
 		const { status } = await actions.edit({ intent, label: { text, approx: false } });
 		return status === 'applied' || status === 'noop';
 	}
 
-	async function add(text: string, level: string | null): Promise<boolean> {
+	/** A note that was written and that the index does not have yet: the next one is dated after it. */
+	let sent: { readonly task: string; readonly epoch: number; readonly version: number } | null =
+		null;
+	async function add(text: string, level: string | null): Promise<void> {
 		const project = s.project;
 		const read = s.text;
-		const date = project && read && noteDate(project, read.notes, Date.now() / 1000, app.zones);
-		if (!date) return false;
+		const known = sent?.task === task && sent.version === read?.version ? [sent] : [];
+		const date =
+			project && read && noteDate(project, [...read.notes, ...known], Date.now() / 1000, app.zones);
+		if (!date) return;
 		const { headline, details } = noteParts(text);
 		const me = readWorkPerson(browserStorage(), app.planKey);
-		return write(
+		const from = draft;
+		const done = await write(
 			{
 				type: 'addStatusNote',
 				task,
@@ -87,42 +118,68 @@
 			},
 			S.added(taskName()),
 		);
+		if (!done) return;
+		sent = { task: from.task, epoch: date.epoch, version: read.version };
+		from.add.clear();
+		from.moved = false;
+		// Its button is off now.
+		if (from === draft && draft.change === null) void focus(next());
 	}
 
 	const ACTIONS = [
 		{ id: 'change', label: S.change },
 		{ id: 'remove', label: S.remove },
 	];
-	/** The note in the form. */
-	let editing = $state<{ key: string; note: WrittenNote; version: number } | null>(null);
 	let root: HTMLDivElement;
 	/** Where the focus goes when its control has gone. */
-	async function focus(selector: string): Promise<void> {
+	async function focus(selector: string | null): Promise<void> {
 		await tick();
-		(root.querySelector<HTMLElement>(selector) ?? root).focus();
+		((selector && root.querySelector<HTMLElement>(selector)) || root).focus();
 	}
+	/** The new note's field; on a phone that would open the keyboard. */
+	const next = (): string | null =>
+		matchMedia('(pointer: coarse)').matches ? null : '.new textarea';
 	const moreOf = (key: string): string => `[data-more="${CSS.escape(key)}"]`;
 
-	function change(note: WrittenNote, key: string): void {
-		editing = { key, note, version: s.text?.version ?? 0 };
+	/** "Change" was pressed here: its field takes the focus, but not when a kept form comes back. */
+	let pressed = $state(false);
+	let saving = $state(false);
+	function change(note: WrittenNote): void {
+		pressed = true;
+		draft.change = new Change(note);
 	}
 	function cancel(): void {
-		const key = editing?.key;
-		editing = null;
+		const key = edited?.key;
+		draft.change = null;
 		if (key) void focus(moreOf(key));
 	}
-	async function save(text: string, level: string | null): Promise<boolean> {
-		if (!editing) return false;
-		const { note, version, key } = editing;
+	// The note was changed or removed elsewhere, or its adding undone: what was typed is not lost with it.
+	$effect(() => {
+		const gone = draft.change && !edited && !saving && s.text;
+		if (gone) untrack(() => draft.keep());
+	});
+	// A change that nothing was typed for is not kept.
+	$effect(() => {
+		const d = draft;
+		return () => {
+			if (d.change?.empty) d.change = null;
+			pressed = false;
+		};
+	});
+	async function save(text: string, level: string | null): Promise<void> {
+		const from = draft;
+		if (!edited || !s.text) return;
+		const { note, key } = edited;
 		const { headline, details } = noteParts(text);
 		// A note without a level keeps none while the lowest stays chosen.
 		const alert = note.alert === null && level === lowest ? null : level;
+		saving = true;
 		const done = await write(
 			{
 				type: 'setStatusNote',
 				task,
 				at: note.at,
-				basedOn: version,
+				basedOn: s.text.version,
 				note: {
 					date: note.date,
 					headline: headline || nameOf(alert ?? lowest),
@@ -133,10 +190,9 @@
 			},
 			S.changed(taskName()),
 		);
-		if (!done) return false;
-		editing = null;
-		void focus(moreOf(key));
-		return true;
+		if (done) from.change = null;
+		saving = false;
+		if (done) void focus(moreOf(key));
 	}
 	async function remove(note: WrittenNote): Promise<void> {
 		const version = s.text?.version ?? 0;
@@ -144,7 +200,7 @@
 			{ type: 'removeStatusNote', task, at: note.at, basedOn: version },
 			S.removed(taskName()),
 		);
-		void focus('textarea');
+		void focus(next());
 	}
 </script>
 
@@ -159,8 +215,15 @@
 	{#if !app.readOnly}
 		{#if s.project}
 			<!-- One form at a time: what was typed here stays while a note is changed. -->
-			<div hidden={editing !== null}>
-				<NoteForm levels={s.levels} start={s.current?.level ?? null} action={S.add} onsend={add} />
+			<div class="new" hidden={draft.change !== null}>
+				{#if draft.moved}<p class="hint" role="status">{S.moved}</p>{/if}
+				<NoteForm
+					words={draft.add}
+					levels={s.levels}
+					start={s.current?.level ?? null}
+					action={S.add}
+					onsend={add}
+				/>
 			</div>
 		{:else}
 			<p class="hint">{S.notScheduled}</p>
@@ -168,17 +231,19 @@
 	{/if}
 	{#if notes.length > 0}
 		<ul>
-			{#each listed as { note, key } (key)}
+			{#each listed as shown (shown.key)}
+				{@const { note, key } = shown}
 				{@const level = s.level(note.alert)}
 				{@const name = level?.name ?? note.alert ?? ''}
 				<li>
-					{#if editing?.key === key}
+					{#if draft.change && shown === edited && !app.readOnly}
 						<NoteForm
+							words={draft.change}
 							levels={s.levels}
 							start={note.alert ?? lowest}
 							initial={note.markup ? note.headline : noteText(note, name)}
 							action={S.save}
-							focus
+							focus={pressed}
 							oncancel={cancel}
 							onsend={save}
 						/>
@@ -202,7 +267,7 @@
 									items={ACTIONS}
 									label={S.more(note.headline)}
 									align="end"
-									onselect={(id) => (id === 'change' ? change(note, key) : void remove(note))}
+									onselect={(id) => (id === 'change' ? change(note) : void remove(note))}
 								>
 									{#snippet trigger({ attrs, toggle })}
 										<button
@@ -252,6 +317,11 @@
 	}
 	.status:focus {
 		outline: none;
+	}
+	.new:not([hidden]) {
+		display: grid;
+		gap: var(--space-2);
+		min-inline-size: 0;
 	}
 	ul {
 		display: grid;

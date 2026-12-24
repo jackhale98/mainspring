@@ -20,46 +20,101 @@ export function noteText(
 export const levelLine = (level: string, headline: string | null): string =>
 	headline === null || headline === '' || headline === level ? level : `${level} · ${headline}`;
 
+/** A note and the task it is of. */
+export interface LevelSource {
+	readonly task: string;
+	readonly entry: JournalEntryResult;
+}
+
 /**
- * The task's note that TaskJuggler counts (Journal.rb `currentEntries`): of the latest date, the worst,
- * then the one read last. A note without a headline is not counted, and hides the older ones.
+ * The note of each task that TaskJuggler counts (Journal.rb `currentEntries`): of the latest date, the
+ * worst, then the one read last. A note without a headline is not counted, and hides the older ones.
  */
-export function newestEntry(journal: JournalResult, task: string): JournalEntryResult | null {
-	const rank = (e: JournalEntryResult): number => journal.levels.findIndex((l) => l.id === e.alert);
-	let date = -Infinity;
-	let best: JournalEntryResult | null = null;
+function newestOf(journal: JournalResult): Map<string, LevelSource> {
+	const rank = new Map(journal.levels.map((l, i) => [l.id, i]));
+	const dates = new Map<string, number>();
+	const best = new Map<string, LevelSource>();
 	for (const e of journal.entries) {
-		if (e.of.kind !== 'task' || e.of.id !== task || e.date < date) continue;
-		if (e.date > date) best = null;
-		date = e.date;
-		if (e.headline !== '' && (!best || rank(e) >= rank(best))) best = e;
+		if (e.of.kind !== 'task') continue;
+		const task = e.of.id;
+		const date = dates.get(task) ?? -Infinity;
+		if (e.date < date) continue;
+		if (e.date > date) best.delete(task);
+		dates.set(task, e.date);
+		const now = best.get(task);
+		const worse = !now || (rank.get(e.alert) ?? -1) >= (rank.get(now.entry.alert) ?? -1);
+		if (e.headline !== '' && worse) best.set(task, { task, entry: e });
 	}
 	return best;
 }
 
 /**
- * The note behind a task's level, and whose it is: its own newest, or a subtask's when the level comes
- * from below (Journal.rb `currentEntriesR`: a group's own note counts when no subtask's is newer). Null
- * for a task at the lowest level or without a note to show.
+ * The note behind each task's level, worked out once for a journal: a mark asks for it in every row. A
+ * group's own note counts when no subtask's is newer (Journal.rb `currentEntriesR`), else a subtask's of
+ * the group's level, the newest.
  */
-export function levelSource(
-	journal: JournalResult,
-	task: string,
-): { readonly task: string; readonly entry: JournalEntryResult } | null {
-	// A task may be called `constructor`.
-	const level = Object.hasOwn(journal.alerts, task) ? journal.alerts[task] : undefined;
-	if (level === undefined) return null;
-	const own = newestEntry(journal, task);
-	let below: { task: string; entry: JournalEntryResult } | null = null;
-	for (const [id, at] of Object.entries(journal.alerts)) {
-		const child = id.startsWith(`${task}.`) && !id.slice(task.length + 1).includes('.');
-		if (!child || at !== level) continue;
-		const s = levelSource(journal, id);
-		if (s && (!below || s.entry.date > below.entry.date)) below = s;
+function sourcesOf(journal: JournalResult): Map<string, LevelSource> {
+	const own = newestOf(journal);
+	const out = new Map<string, LevelSource>();
+	const below = new Map<string, LevelSource>();
+	const depth = (id: string): number => id.split('.').length;
+	// Subtasks before their groups. The object's own keys: a task may be called `constructor`.
+	const levels = Object.entries(journal.alerts).sort(([a], [b]) => depth(b) - depth(a));
+	for (const [task, level] of levels) {
+		const mine = own.get(task);
+		const theirs = below.get(task);
+		const isOwn = mine?.entry.alert === level && (!theirs || mine.entry.date >= theirs.entry.date);
+		const source = isOwn ? mine : (theirs ?? mine);
+		if (!source) continue;
+		out.set(task, source);
+		const group = task.slice(0, Math.max(0, task.lastIndexOf('.')));
+		if (!Object.hasOwn(journal.alerts, group) || journal.alerts[group] !== level) continue;
+		const other = below.get(group);
+		if (!other || source.entry.date > other.entry.date) below.set(group, source);
 	}
-	if (own && own.alert === level && (!below || own.date >= below.entry.date))
-		return { task, entry: own };
-	return below ?? (own ? { task, entry: own } : null);
+	return out;
+}
+
+const sources = new WeakMap<JournalResult, Map<string, LevelSource>>();
+
+/**
+ * The note behind a task's level, and whose it is: its own newest, or a subtask's when the level comes
+ * from below. Null for a task at the lowest level or without a note to show.
+ */
+export function levelSource(journal: JournalResult, task: string): LevelSource | null {
+	let all = sources.get(journal);
+	if (!all) sources.set(journal, (all = sourcesOf(journal)));
+	return all.get(task) ?? null;
+}
+
+/** The text's newest note of a task, as `statusNotes` reads it. */
+export interface NewestNote {
+	readonly epoch: number | null;
+	readonly alert: string | null;
+	readonly headline: string;
+}
+
+/**
+ * Whether the journal, made from an older text, has the task's newest note as it is in the text now. The
+ * journal's dates are minutes from `start`, the project's (ISO 8601 UTC).
+ */
+function has(
+	journal: JournalResult,
+	start: string,
+	task: string,
+	note: NewestNote,
+	lowest: string,
+): boolean {
+	const own = journal.entries.filter((e) => e.of.kind === 'task' && e.of.id === task);
+	const last = Math.max(...own.map((e) => e.date));
+	const at = note.epoch === null ? last : (note.epoch - Date.parse(start) / 1000) / 60;
+	return own.some(
+		(e) =>
+			e.date === last &&
+			at === last &&
+			e.alert === (note.alert ?? lowest) &&
+			plainWords(e.headline) === note.headline,
+	);
 }
 
 export interface CurrentStatus {
@@ -72,27 +127,34 @@ export interface CurrentStatus {
 
 /**
  * The status a task has now; null without a note and without a level. `fresh`: the journal is of the text
- * as it is. Until it is, the task's newest note in the text says more than the result.
+ * as it is. Until it is, the text counts where the task's newest note is another one than the journal's;
+ * else the last level stays, so that a group whose level comes from a subtask keeps it during a run and
+ * in a plan with an error.
  */
 export function currentStatus(o: {
 	readonly task: string;
 	readonly journal: JournalResult | undefined;
+	/** `ProjectInfo.start` of the journal's result. */
+	readonly start: string | undefined;
 	readonly fresh: boolean;
-	readonly newest: { readonly alert: string | null; readonly headline: string } | null;
+	readonly newest: NewestNote | null;
 	readonly lowest: string;
 }): CurrentStatus | null {
-	const { task, journal, newest, lowest } = o;
+	const { task, journal, start, newest, lowest } = o;
+	const current =
+		o.fresh || (journal && start && newest && has(journal, start, task, newest, lowest));
 	// The level is the engine's: a task that its journal gives none is at the lowest, whatever the newest
 	// note says (a note without a headline, or one dated after the project, does not count).
-	const none = o.fresh && journal !== undefined && !Object.hasOwn(journal.alerts, task);
+	const none = current && journal !== undefined && !Object.hasOwn(journal.alerts, task);
 	const own = newest && {
 		level: none ? lowest : (newest.alert ?? lowest),
 		from: null,
 		headline: newest.headline,
 	};
-	if (!o.fresh && own) return own;
+	if (!current && own) return own;
 	const source = journal ? levelSource(journal, task) : null;
-	if (!source) return own;
+	// Its own note was the last one, and is not in the text any more.
+	if (!source || (!current && source.task === task)) return own;
 	return {
 		level: journal?.alerts[task] ?? lowest,
 		from: source.task === task ? null : source.task,

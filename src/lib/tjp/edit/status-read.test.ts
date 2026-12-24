@@ -103,6 +103,8 @@ it("alertLevels gives the plan's own, TaskJuggler's, or null when a macro may wr
 	const own = 'alertlevels ok "Fine" "#0F0", bad "Bad" "#F00"';
 	expect(levels(HEAD.replace('"UTC"', `"UTC"\n  ${own}`))).toEqual(['ok', 'bad']);
 	expect(levels(`macro l [ ${own} ]\n${HEAD.replace('"UTC"', '"UTC"\n  ${l}')}`)).toBeNull();
+	const odd = `alertlevels ok "Fine" "#0F0" /* or "Good" */, bad "Bad" "#F00"`;
+	expect(levels(HEAD.replace('"UTC"', `"UTC"\n  ${odd}`))).toBeNull();
 });
 
 it("alertNames gives the names of the plan's own levels, else null", () => {
@@ -116,6 +118,11 @@ it("alertNames gives the names of the plan's own levels, else null", () => {
 	expect(names(HEAD.replace('"UTC"', `"UTC"\n  ${own}`))).toEqual([
 		['ok', 'All fine'],
 		['bad', 'Bad'],
+	]);
+	const quoted = `alertlevels ok "Not 'bad' at all"'#0F0', bad "Say \\"no\\" now" "#F00"`;
+	expect(names(HEAD.replace('"UTC"', `"UTC"\n  ${quoted}`))).toEqual([
+		['ok', "Not 'bad' at all"],
+		['bad', 'Say "no" now'],
 	]);
 });
 

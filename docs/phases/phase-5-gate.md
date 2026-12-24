@@ -373,3 +373,24 @@ keep the worker busy for minutes. The screen's found fifteen: a plan too large t
 
 Left: a person with a 7 h 36 min day in a plan of 8-hour days ends some minutes later than in the file (the report says so); after "Open plan" the plan is scheduled a second time, although the report has scheduled it already; two Project files at once are
 not taken.
+
+## Release 9: Status notes (ADR-0029)
+
+| Done when | Evidence |
+| --- | --- |
+| 1. "Status" adds a note, the newest first; each can be changed and removed | `status.spec.ts` on desktop, Pixel 7 and iPhone 14, each step with its Undo; `StatusBody.svelte.test.ts`; `status-notes.test.ts` for the bytes |
+| 2. A mark on the Gantt, the Plan tab, the board and My work, with native's level | `status.spec.ts` and `status-levels.spec.ts` (a plan with levels of its own); golden plan `syn-29` holds native `tj3`'s level of every task, and `notes.test.ts` checks the marks' words against it |
+| 3. An accepted update writes its note; the same reply again writes nothing | `ask-updates.spec.ts` and the tests beside `src/lib/updates` |
+| 4. Two people's notes are both there after a merge | `merge/notes.test.ts` and `notes.property.test.ts`: random notes and forms of a task, the same both ways round |
+| 5. No date changes; a plan without notes looks as before | `status-notes.engine.test.ts` adds notes to the golden plans; `status.spec.ts` |
+
+Pictures, phone and desktop: `screenshots/phase-5/status-*`.
+
+**Two independent reviews.** The edits' led to the rule that no edit moves a task above the person its note names. The screens' found four
+faults, all fixed with a test each: a changed note
+could be saved over another note of the same hour that had just arrived; the words of a changed note were lost when an older one was
+removed meanwhile; a second press on Add wrote a second note; and a group showed its own older level instead of its subtask's while the
+plan was being scheduled. Words that are not sent now also stay when another task is selected or the sheet is closed.
+
+Left: after "Open" of a subtask, as after any dependency, the keyboard's place is at the start of the page; on a phone's Gantt the
+mark touches a name of two lines.
