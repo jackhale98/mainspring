@@ -209,6 +209,9 @@ export function subjectsOf(i: EditIntent): Subjects {
 		case 'moveTask':
 		case 'removeBooking':
 		case 'removeStatusNote':
+		case 'setFixedCost':
+		case 'setPayment':
+		case 'setTaskAccount':
 			return [[i.task], []];
 		case 'addDepends':
 		case 'removeDepends':
@@ -277,6 +280,10 @@ export function subjectsOf(i: EditIntent): Subjects {
 				| 'renameBaseline'
 				| 'deleteBaseline'
 				| 'addShift'
+				| 'setUpCosts'
+				| 'turnOffCosts'
+				| 'setDefaultRate'
+				| 'addAccount'
 				| 'format'
 			>;
 			return [[], []];

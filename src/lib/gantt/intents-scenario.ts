@@ -51,6 +51,13 @@ const QUIET: ReadonlySet<EditIntent['type']> = new Set([
 	'addStatusNote',
 	'setStatusNote',
 	'removeStatusNote',
+	'setUpCosts',
+	'turnOffCosts',
+	'setDefaultRate',
+	'setFixedCost',
+	'setPayment',
+	'setTaskAccount',
+	'addAccount',
 	'format',
 ]);
 

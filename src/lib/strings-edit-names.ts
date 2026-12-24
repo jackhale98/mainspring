@@ -35,4 +35,11 @@ export const lateEditNames = {
 	freeze: 'freeze',
 	unfreeze: 'unfreeze',
 	clearBookings: 'clear recorded work',
+	setUpCosts: 'turn on costs',
+	turnOffCosts: 'turn off costs',
+	setDefaultRate: 'set default rate',
+	setFixedCost: 'set fixed cost',
+	setPayment: 'set payment',
+	setTaskAccount: 'set account',
+	addAccount: 'add account',
 } as const satisfies Record<LateIntent, string>;

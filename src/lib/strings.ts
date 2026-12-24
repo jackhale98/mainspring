@@ -4,7 +4,7 @@
 // (strings-editor.ts, strings-workload.ts, strings-lanes.ts, strings-calendar.ts, strings-resources.ts), so a view's
 // copy loads with it. It passes 400 lines on purpose: the first load's copy is one module.
 import type { EngineErrorKind } from '../engine/protocol';
-import type { FreezeRefusal, IntentType, RefusalReason } from './tjp/edit/types';
+import type { CostRefusal, FreezeRefusal, IntentType, RefusalReason } from './tjp/edit/types';
 import type { ValueErrorCode } from './tjp/values/result';
 
 /**
@@ -85,7 +85,7 @@ export type EngineStatus = keyof typeof engineStatusLabels;
 
 /**
  * Why an edit intent was refused (src/lib/tjp/edit/types.ts), one sentence each, for toasts. Those of a freeze
- * come with its handlers (strings-freeze.ts), which alone can give them.
+ * and of costs come with their handlers (strings-freeze.ts, strings-costs.ts), which alone can give them.
  */
 export const refusalStrings = {
 	'unknown-target': 'That item no longer exists in the plan.',
@@ -132,7 +132,10 @@ export const refusalStrings = {
 		'Those days are outside the fixed dates of the group this task is in. Change those dates first.',
 	'booking-outside': 'Those days are outside the project.',
 	'booking-resolution': 'Those times do not fit the time steps of the plan.',
-} satisfies Record<Exclude<RefusalReason, FreezeRefusal>, string> as Record<RefusalReason, string>;
+} satisfies Record<Exclude<RefusalReason, FreezeRefusal | CostRefusal>, string> as Record<
+	RefusalReason,
+	string
+>;
 
 /** Why the scheduler stopped, by `EngineError.kind`. */
 export const engineFailureStrings = {
@@ -196,7 +199,14 @@ export type LateIntent =
 	| 'removeStatusNote'
 	| 'freeze'
 	| 'unfreeze'
-	| 'clearBookings';
+	| 'clearBookings'
+	| 'setUpCosts'
+	| 'turnOffCosts'
+	| 'setDefaultRate'
+	| 'setFixedCost'
+	| 'setPayment'
+	| 'setTaskAccount'
+	| 'addAccount';
 
 /** Edits while a scenario below the plan's top one is on screen (gantt/intents-scenario.ts). */
 export const scenarioEditStrings = {

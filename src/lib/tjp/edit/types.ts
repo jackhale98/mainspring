@@ -27,7 +27,8 @@
  * from `inherits-bookings` on (bookings-checks.ts); `scenario`, `addScenario` and `not-in-scenario`;
  * `renameScenario` and `deleteScenario` (ADR-0026);
  * and the intents of release 6: `setAllocation`, `setLimit`, the three of shifts, `setLinkEnds`,
- * `replacePerson` and `setResourceFlag`; and those of release 9, status notes (ADR-0029).
+ * `replacePerson` and `setResourceFlag`; those of release 9, status notes (ADR-0029); and those of
+ * release 11, costs (ADR-0030; costs-types.ts says how a view uses them).
  */
 import type { ChangeSet } from '@codemirror/state';
 import type { BaselineTask } from '../../baselines/file';
@@ -138,6 +139,13 @@ export interface FrozenWork {
 	readonly resource: ResourceId;
 	/** By start; no two of them at one time. */
 	readonly items: readonly FrozenItem[];
+}
+
+/** A charge as the app writes one (ADR-0030): an amount once, or for each calendar day the task lasts. */
+export interface FixedCost {
+	/** `1200` or `90.25`. */
+	readonly amount: string;
+	readonly when: 'onstart' | 'onend' | 'perday';
 }
 
 export type EditIntent =
@@ -368,6 +376,30 @@ export type EditIntent =
 	| { type: 'replacePerson'; from: ResourceId; to: ResourceId }
 	/** A flag of a person; declares the flag on first use (resource-flags.ts). */
 	| { type: 'setResourceFlag'; resource: ResourceId; flag: string; on: boolean }
+	/**
+	 * ADR-0030: writes the default rate, the accounts, `balance`, the currency, and a `chargeset` at the
+	 * start of each top-level task that has none anywhere in it (costs.ts). `rate` null and `currency` ''
+	 * leave the plan's own as it is. `accounts`: the two top-level accounts that count, or new ones; without
+	 * it those of an earlier time (`CostsState.found`), else new ones.
+	 */
+	| {
+			type: 'setUpCosts';
+			rate: string | null;
+			currency: string;
+			accounts?: { readonly cost: string; readonly revenue: string } | 'new';
+	  }
+	/** Removes the `balance` line; rates, accounts and amounts stay. */
+	| { type: 'turnOffCosts' }
+	/** The rate of everyone declared after it who has none; null removes it. */
+	| { type: 'setDefaultRate'; rate: string | null }
+	/** The task's `charge`, or null to remove it. It gets the first cost account when it has none. */
+	| { type: 'setFixedCost'; task: TaskId; cost: FixedCost | null }
+	/** What a milestone brings in: a `charge` on a revenue account. Null removes both (costs-task.ts). */
+	| { type: 'setPayment'; task: TaskId; amount: string | null }
+	/** The account of the task and everything in it that sets none. Null: back to the inherited one. */
+	| { type: 'setTaskAccount'; task: TaskId; account: string | null }
+	/** An account in another one; without `id` it is made from the name. */
+	| { type: 'addAccount'; id?: string; name: string; parent: string }
 	/** Several intents as one edit and one undo step, in this order (batch.ts). */
 	| { type: 'batch'; intents: readonly BatchIntent[] }
 	/** Produced by formatFile only. */
@@ -377,7 +409,16 @@ export type EditIntent =
 export type BatchIntent = Extract<
 	EditIntent,
 	{
-		type: 'setAttr' | 'removeAttr' | 'addBooking' | 'addStatusNote' | 'freeze' | 'clearBookings';
+		type:
+			| 'setAttr'
+			| 'removeAttr'
+			| 'addBooking'
+			| 'addStatusNote'
+			| 'freeze'
+			| 'clearBookings'
+			| 'setFixedCost'
+			| 'setPayment'
+			| 'setTaskAccount';
 	}
 >;
 
@@ -397,8 +438,28 @@ export type FreezeRefusal =
 	/** A scenario below the tracked one differs before the date, or is not right below it. */
 	| 'freeze-scenarios';
 
+/** Why the app does not write a cost. The texts come with the handlers (strings-costs.ts). */
+export type CostRefusal =
+	/** The text has a form only the text can edit (`CostLock`). */
+	| 'cost-form'
+	/** A payment is for a milestone. */
+	| 'not-a-milestone'
+	/** A milestone lasts no day, so an amount per day is nothing. */
+	| 'milestone-per-day'
+	/** The plan has no account the amount could go to: costs are off. */
+	| 'costs-off'
+	/** The plan has accounts, and which two count is not said (`CostsState.choose`). */
+	| 'costs-which'
+	/** A milestone has a payment or a fixed cost, not both. */
+	| 'cost-other'
+	/** A charge there would be left without an account, which TaskJuggler refuses. */
+	| 'charge-no-account'
+	/** Tasks are charged to that account, so it cannot get accounts below it. */
+	| 'account-in-use';
+
 export type RefusalReason =
 	| FreezeRefusal
+	| CostRefusal
 	| 'unknown-target'
 	| 'text-only'
 	| 'macro-in-body'
