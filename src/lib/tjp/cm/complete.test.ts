@@ -7,7 +7,7 @@ import {
 } from '@codemirror/autocomplete';
 import type { EditorState } from '@codemirror/state';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { editorStrings as S } from '../../strings';
+import { editorStrings as S } from '../../strings-editor';
 import { DOCS_WAIT_MS } from './docs-wait';
 import { buildIndex } from '../index/build';
 import { NO_HINTS } from '../index/hints';

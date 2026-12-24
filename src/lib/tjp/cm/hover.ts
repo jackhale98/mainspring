@@ -19,7 +19,7 @@
  */
 import type { EditorState, Extension } from '@codemirror/state';
 import { EditorView, hoverTooltip, type Tooltip } from '@codemirror/view';
-import { editorStrings as S } from '../../strings';
+import { editorStrings as S } from '../../strings-editor';
 import type { WorkspacePath } from '../../../engine/protocol';
 import { tjLineOf } from '../lines';
 import type { SourceRange, SymbolHit, SymbolIndex } from '../index/types';

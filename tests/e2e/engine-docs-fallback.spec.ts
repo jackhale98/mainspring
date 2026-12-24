@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { editorStrings } from '../../src/lib/strings';
+import { editorStrings } from '../../src/lib/strings-editor';
 import { SUMMARIES } from '../../src/lib/tjp/syntax/summaries.generated';
 import { boxStable, engineIdle, panelSettled, resultAfter, resultRevision } from './lib/settle';
 import {

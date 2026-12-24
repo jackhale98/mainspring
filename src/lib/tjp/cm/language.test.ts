@@ -2,7 +2,7 @@
 import { toggleComment } from '@codemirror/commands';
 import { foldable, syntaxTree } from '@codemirror/language';
 import { EditorSelection, EditorState, type Transaction } from '@codemirror/state';
-import { codemirrorPhrases } from '../../strings';
+import { codemirrorPhrases } from '../../strings-editor';
 import { highlightTree } from '@lezer/highlight';
 import { describe, expect, it } from 'vitest';
 import { tjpLanguage, tjpLanguageSupport } from './language';

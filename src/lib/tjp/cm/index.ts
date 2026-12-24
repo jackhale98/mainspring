@@ -14,7 +14,7 @@
  * - lint: pushed diagnostics with a gutter (lint.ts);
  * - the editor keys: format, docs at the cursor, Enter in strings, lint (commands.ts);
  * - the selected-source highlight a visual selection draws (source-highlight.ts);
- * - CodeMirror's own phrases from strings.ts (`codemirrorPhrases`);
+ * - CodeMirror's own phrases from strings-editor.ts (`codemirrorPhrases`);
  * - the theme (theme.ts);
  * - '\n' as the only line separator, so '\r' stays in the text (spec 6; the workspace sets it
  *   too).
@@ -30,7 +30,7 @@ import { keymap } from '@codemirror/view';
 import type { WorkspacePath } from '../../../engine/protocol';
 import type { TopContext } from '../document';
 import { LINE_SEPARATOR } from '../document';
-import { codemirrorPhrases } from '../../strings';
+import { codemirrorPhrases } from '../../strings-editor';
 import { tjpKeymap } from './commands';
 import { idCompletionSource, keywordCompletionSource } from './complete';
 import { envOf, tjpEnv, type TjpEditorOptions } from './env';

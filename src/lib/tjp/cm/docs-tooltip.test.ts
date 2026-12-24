@@ -2,7 +2,7 @@
 import { EditorSelection, type EditorState, type TransactionSpec } from '@codemirror/state';
 import { showTooltip, type EditorView } from '@codemirror/view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { editorStrings as S } from '../../strings';
+import { editorStrings as S } from '../../strings-editor';
 import type { KeywordDocsSource } from '../syntax/docs';
 import {
 	docsAtCursor,

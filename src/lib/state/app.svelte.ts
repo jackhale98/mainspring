@@ -79,7 +79,7 @@ import type {
 	ScheduleResult,
 	WorkspacePath,
 } from '../../engine/protocol';
-import { editorStrings, strings } from '../strings';
+import { editorAnswers, strings } from '../strings';
 import type { FormatOutcome, HoverContent } from '../tjp/cm';
 import { NEW_PLAN_ID, SAMPLES, type Sample, type SampleWorkspace } from '../workspace/samples';
 import type { SampleId } from '../workspace/samples';
@@ -1598,7 +1598,7 @@ export class AppState implements AppStorageState {
 	/** Goes to a definition the editor found (tjp/cm/definition.ts); null: says there is none here. */
 	goTo(at: SourceRange | null): void {
 		if (at) this.revealRange(at.file, at.from, at.to, !coarsePointer());
-		else this.#tell(editorStrings.noDefinition);
+		else this.#tell(editorAnswers.noDefinition);
 	}
 
 	/** Runs the scheduler again after a failure. */
@@ -1607,7 +1607,7 @@ export class AppState implements AppStorageState {
 	}
 
 	#onFormat(outcome: FormatOutcome): void {
-		const f = editorStrings.format;
+		const f = editorAnswers.format;
 		this.#tell(
 			outcome.status === 'formatted'
 				? f.formatted

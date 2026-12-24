@@ -25,7 +25,7 @@ import {
 	type TransactionSpec,
 } from '@codemirror/state';
 import { keymap, ViewPlugin, type EditorView, type ViewUpdate } from '@codemirror/view';
-import { editorStrings as S } from '../../strings';
+import { editorStrings as S } from '../../strings-editor';
 import { mapRange } from '../diagnostics-map';
 import type { TjpDiagnostic } from '../diagnostics-types';
 import { ANDROID_MAX_RETRIES, ANDROID_RETRY_MS, androidKeyPending } from './android-key';

@@ -8,7 +8,8 @@
 -->
 <script lang="ts">
 	import type { AppState } from '../lib/state/app.svelte';
-	import { editorStrings, strings } from '../lib/strings';
+	import { strings } from '../lib/strings';
+	import { editorStrings } from '../lib/strings-editor';
 	import Sheet from './Sheet.svelte';
 
 	let { app }: { app: AppState } = $props();

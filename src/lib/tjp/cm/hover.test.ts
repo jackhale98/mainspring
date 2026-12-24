@@ -4,7 +4,7 @@ import { ensureSyntaxTree } from '@codemirror/language';
 import { EditorSelection, type EditorState } from '@codemirror/state';
 import { EditorView, type Tooltip } from '@codemirror/view';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { editorStrings as S } from '../../strings';
+import { editorStrings as S } from '../../strings-editor';
 import { createWorkspace, type Workspace } from '../../workspace/workspace';
 import { buildIndex } from '../index/build';
 import { NO_HINTS } from '../index/hints';

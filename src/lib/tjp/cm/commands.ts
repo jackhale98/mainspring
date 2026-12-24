@@ -16,7 +16,7 @@
  * refused. A read-only editor does not format (the command returns false). Otherwise the command
  * reports what happened through the editor options' `onFormat` and returns true.
  *
- * Key bindings (`tjpKeymap`, labels in strings.ts `editorStrings.commands`):
+ * Key bindings (`tjpKeymap`, labels in strings-editor.ts `editorStrings.commands`):
  * - Format: Shift-Alt-f on Windows and Linux (spec 6.7). On macOS Option-Shift-F types "Ï", so
  *   binding it would swallow text input; there it is Cmd-Option-Shift-f, which types nothing.
  * - Show documentation at the cursor: Mod-k Mod-i (docs-tooltip.ts), Escape closes it.

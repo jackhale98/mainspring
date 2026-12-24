@@ -6,7 +6,7 @@
 // Edits are small inserts (CDP insertText is slow for big ones on phones).
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { editorStrings } from '../../src/lib/strings';
+import { editorStrings } from '../../src/lib/strings-editor';
 import {
 	READY_TIMEOUT_MS,
 	cursorAtEndOf,

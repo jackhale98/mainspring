@@ -19,7 +19,8 @@
 	import Icon from './Icon.svelte';
 	import type { AppState } from '../lib/state/app.svelte';
 	import type { LayoutKind } from '../lib/state/layout.svelte';
-	import { editorStrings, strings } from '../lib/strings';
+	import { strings } from '../lib/strings';
+	import { editorStrings } from '../lib/strings-editor';
 	import type { Workspace } from '../lib/workspace/workspace';
 	import FileSwitcher from './FileSwitcher.svelte';
 

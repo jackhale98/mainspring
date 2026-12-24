@@ -10,7 +10,7 @@
  */
 import { StateEffect, StateField, type EditorState } from '@codemirror/state';
 import { showTooltip, type Command, type EditorView, type Tooltip } from '@codemirror/view';
-import { editorStrings as S } from '../../strings';
+import { editorStrings as S } from '../../strings-editor';
 import { keywordDoc, type KeywordDocsSource } from '../syntax/docs';
 import { docsWithin, waitsForDocs } from './docs-wait';
 import { tjpEnv } from './env';

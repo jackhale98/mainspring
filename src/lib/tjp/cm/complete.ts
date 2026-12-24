@@ -26,7 +26,7 @@ import type {
 } from '@codemirror/autocomplete';
 import type { EditorState } from '@codemirror/state';
 import type { SyntaxNode, Tree } from '@lezer/common';
-import { editorStrings as S } from '../../strings';
+import { editorStrings as S } from '../../strings-editor';
 import { keywordDoc, type KeywordDocsSource, type KeywordDocView } from '../syntax/docs';
 import { keywordsInContext, type KeywordEntry } from '../syntax/keywords';
 import { enclosingStatement, statementHead } from '../tree';

@@ -6,7 +6,7 @@ import { EditorView } from '@codemirror/view';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EngineDocsLoader, EngineDocsState } from '../../engine/docs-asset';
 import type { SyntaxDocs } from '../../engine/protocol';
-import { editorStrings } from '../strings';
+import { editorStrings } from '../strings-editor';
 import { DOCS_WAIT_MS } from '../tjp/cm/docs-wait';
 import { engineDocs } from '../tjp/cm/testing';
 import { SUMMARIES } from '../tjp/syntax/summaries.generated';

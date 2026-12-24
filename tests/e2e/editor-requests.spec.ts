@@ -9,7 +9,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './lib/fixtures';
 import { axeClean, closeSettings, openSettingsFromPanel, settings } from './lib/settings-rig';
 import { READY_TIMEOUT_MS, editor, openApp, wordBox } from './lib/text-mode';
-import { editorStrings } from '../../src/lib/strings';
+import { editorAnswers } from '../../src/lib/strings';
 
 test.setTimeout(READY_TIMEOUT_MS + 60_000);
 
@@ -87,7 +87,7 @@ test.describe('T30: jump to definition', () => {
 		await line(page, 'resource ben').click();
 		await page.keyboard.press('Home');
 		await page.keyboard.press('F12');
-		await expect(page.getByText(editorStrings.noDefinition)).toBeVisible();
+		await expect(page.getByText(editorAnswers.noDefinition)).toBeVisible();
 	});
 
 	test('a click with Ctrl or Cmd goes there', async ({ page, hasTouch }) => {
