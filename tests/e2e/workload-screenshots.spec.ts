@@ -8,6 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { REPO } from '../golden/corpus';
 import { READY_TIMEOUT_MS, deviceName, isTouch } from './lib/gantt-rig';
 import { openHeatmap, oracle, resultOf, shape } from './lib/workload-rig';
+import { closeCell } from './lib/rebalance-rig';
 import { pictureReady } from './lib/settle';
 
 const DIR = path.join(REPO, 'docs', 'phases', 'screenshots', 'phase-3');
@@ -85,7 +86,7 @@ test.describe('workload screenshots', () => {
 		await page.mouse.click(at.x, at.y);
 		await expect(page.getByTestId('cell-details')).toBeVisible();
 		await shoot(page, device, 'details');
-		await page.getByRole('button', { name: 'Close' }).click();
+		await closeCell(page);
 		// Thresholds at 90 %: the full weeks turn over (hatched, with the corner mark).
 		await page.getByTestId('heat-legend-chip').click();
 		await shoot(page, device, 'thresholds');

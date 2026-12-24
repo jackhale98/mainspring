@@ -15,7 +15,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { REPO } from '../golden/corpus';
 import { showDay, tapDay } from './lib/calendar-rig';
 import { READY_TIMEOUT_MS, Rig, deviceName } from './lib/gantt-rig';
-import { dragCell, openCell, taskIn } from './lib/rebalance-rig';
+import { dragCell, openCell, openTask } from './lib/rebalance-rig';
 import { openResources, selectRow } from './lib/resources-rig';
 import { pictureReady } from './lib/settle';
 import { openHeatmap } from './lib/workload-rig';
@@ -140,9 +140,8 @@ test.describe('phase 3 pictures (T21)', () => {
 		await page.getByRole('button', { name: 'Undo' }).first().click();
 		// A refusal: Team training is booked through the group.
 		const details = await openCell(page, info, 'ben', 5);
-		await taskIn(details, 'rollout.train').getByRole('combobox').first().selectOption({
-			label: 'Eli',
-		});
+		const train = await openTask(details, 'rollout.train');
+		await train.getByRole('combobox').first().selectOption({ label: 'Eli' });
 		await expect(page.getByTestId('toast').filter({ hasText: 'Booked through Team' })).toBeVisible({
 			timeout: 30_000,
 		});

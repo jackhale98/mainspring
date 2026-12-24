@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // replacePerson and setResourceFlag (phase-5.md, release 6). A generated plan has no alternatives and no
-// flags of people, so some cases write one first (`Drawn.prior`).
+// flags of people, so some cases write one first (`Drawn.prior`). A limit for the person alone goes with them,
+// on the task they leave, its groups and its subtasks.
 import type { EditIntent } from '../../../src/lib/tjp/edit/types';
 import {
 	effectiveIds,
@@ -16,7 +17,7 @@ import {
 } from '../gen/facts';
 import type { Rng } from '../gen/rng';
 import type { Change, Drawn, Family, Region } from './types';
-import { giveLine, leafResources, own, sorted } from './util';
+import { giveLine, leafResources, own, parentOf, sorted, subtreeOf, task } from './util';
 import '../../../src/lib/tjp/edit/replace-person';
 import '../../../src/lib/tjp/edit/resource-flags';
 
@@ -33,6 +34,18 @@ const lists = (f: Facts): Array<{ t: TaskF; s: StmtF; items: readonly ItemF[] }>
 			.filter((s) => s.key === 'allocate' && !s.macro)
 			.map((s) => ({ t, s, items: s.items ?? [] })),
 	);
+
+/** The tasks whose limits for one person go with them (module comment). */
+function limited(intent: Swap, f: Facts): ReadonlySet<string> {
+	const out = new Set<string>();
+	for (const { t, items } of lists(f)) {
+		if (!items.some((i) => i.target === intent.from)) continue;
+		if (effectiveIds(f, t, 'allocate').includes(intent.to)) continue;
+		for (const id of subtreeOf(f.tasks, t.id)) out.add(id);
+		for (let up: TaskF | null = t; up; up = parentOf(f, up)) out.add(up.id);
+	}
+	return out;
+}
 
 function drawSwap(f: Facts, rng: Rng): Drawn | null {
 	const people = leafResources(f);
@@ -63,7 +76,10 @@ const swapRegion =
 			return (
 				c.insert === intent.to &&
 				cut(f, c) === intent.from &&
-				lists(f).some(({ s }) => within(c, s.range))
+				(lists(f).some(({ s }) => within(c, s.range)) ||
+					[...limited(intent, f)].some((id) =>
+						own(task(f, id), 'limits').some((s) => within(c, s.range)),
+					))
 			);
 		return lists(f).some(
 			({ t, s, items }) =>
@@ -139,11 +155,17 @@ export const peopleFamily: Family = {
 			: intent.type === 'setResourceFlag'
 				? flagRegion(intent, f)
 				: [],
-	expect(sem, _f, intent): Sem {
+	expect(sem, f, intent): Sem {
 		const out = structuredClone(sem);
-		if (intent.type === 'replacePerson')
-			for (const t of out.tasks)
+		if (intent.type === 'replacePerson') {
+			const limits = limited(intent, f);
+			const alone = new RegExp(`(\\bresources\\s+)${intent.from}(?=\\s*\\})`, 'g');
+			for (const t of out.tasks) {
 				t.allocate = sorted(t.allocate.map((r) => (r === intent.from ? intent.to : r)));
+				const was = limits.has(t.id) ? t.attrs['limits'] : undefined;
+				if (was) t.attrs['limits'] = was.map((v) => v.replace(alone, `$1${intent.to}`));
+			}
+		}
 		if (intent.type === 'setResourceFlag') {
 			const { resource, flag, on } = intent;
 			for (const r of out.resources)

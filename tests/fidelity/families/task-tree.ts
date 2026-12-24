@@ -3,7 +3,8 @@
 // sibling at index 0, at the end of the parent's body when it has no children); a delete removes the block
 // with its comments, every `depends` and `precedes` item that names the subtree and its supplement blocks; a
 // move cuts the block, inserts it at the new place and rewrites every reference whose meaning changes
-// (absolute ids into the subtree, relative ids across its edge) and the supplement paths. Moves and adds
+// (absolute ids into the subtree, relative ids across its edge), also in the work booked on a person, and the
+// supplement paths. Moves and adds
 // are drawn under parents that give no flags, responsible or allocate list, so the effective lists of the
 // moved or new tasks stay as they were.
 import type { AttrValue, EditIntent, TaskAttr } from '../../../src/lib/tjp/edit/types';
@@ -105,6 +106,13 @@ const referencing = (f: Facts, ids: ReadonlySet<string>): ReturnType<typeof stmt
 			.flatMap((s) => stmtZone(f, s)),
 	);
 
+/** The bookings written with a person that name one of `ids`. */
+const booked = (f: Facts, ids: ReadonlySet<string>): ReturnType<typeof stmtZone> =>
+	f.resTree
+		.flatMap((r) => r.stmts)
+		.filter((s) => s.key === 'booking' && ids.has(/^[\w.]+/.exec(s.text)?.[0] ?? ''))
+		.flatMap((s) => stmtZone(f, s));
+
 const suppZones = (f: Facts, ids: Iterable<string>): ReturnType<typeof removeZone> =>
 	[...ids].flatMap((id) =>
 		(f.byId.get(id)?.suppBlocks ?? []).flatMap((b) => removeZone(f, { range: b })),
@@ -143,6 +151,7 @@ export const taskTreeFamily: Family = {
 				gapZoneIn(TASK_TREE, f, t),
 				...slotZoneIn(TASK_TREE, f, intent.parent, intent.index, t.id),
 				...referencing(f, ids),
+				...booked(f, ids),
 				...inner,
 				...suppZones(f, ids),
 			];
@@ -185,6 +194,9 @@ export const taskTreeFamily: Family = {
 				parent: t.parent === null ? null : map(t.parent),
 			}));
 			out.deps = out.deps.map((e) => mapDep(e, map));
+			for (const { attrs } of out.resources)
+				for (const [k, all] of Object.entries(attrs))
+					if (/(?:^|:)booking$/.test(k)) attrs[k] = all.map((v) => v.replace(/^[\w.]+/, map));
 			const item = out.tasks.find((t) => t.id === root);
 			if (item)
 				out.tasks = placeIn(

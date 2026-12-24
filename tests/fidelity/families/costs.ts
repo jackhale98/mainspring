@@ -34,8 +34,13 @@ function onlyCosts(c: Change, f: Facts): boolean {
 }
 
 const inside = (c: Change, r: Rg): boolean => c.file === r.file && r.from <= c.from && c.to <= r.to;
+/** The blocks of tasks; without a body the line's end too, where a first one goes on behind a comment. */
 const blocksOf = (f: Facts, ids: readonly string[]): Rg[] =>
-	ids.flatMap((id) => [task(f, id).block, ...(task(f, id).suppBlocks ?? [])]);
+	ids.flatMap((id) => {
+		const { block, body, suppBlocks } = task(f, id);
+		const to = body ? block.to : lineEndOf(f.texts[block.file] ?? '', block.to);
+		return [{ ...block, to }, ...(suppBlocks ?? [])];
+	});
 
 /** Accounts, their `balance` when costs are on, and an account for some of the top-level tasks. */
 function given(f: Facts, rng: Rng, on: boolean): Change[] | null {
@@ -88,7 +93,11 @@ function draw(type: IntentType, f: Facts, rng: Rng): Drawn | null {
 		if (intent.type === 'setUpCosts' || intent.type === 'setDefaultRate')
 			return { intent: { ...intent, rate: '1,200' }, mustRefuse: ['invalid-value'] };
 		if (intent.type === 'setFixedCost')
-			return { intent, mustRefuse: ['costs-off', 'macro-in-body', 'text-only'] };
+			// Per day on a milestone is refused with costs on too; either reason is true.
+			return {
+				intent,
+				mustRefuse: ['costs-off', 'macro-in-body', 'text-only', 'milestone-per-day'],
+			};
 	}
 	if (type === 'setUpCosts' && rng.chance(0.6)) return { intent };
 	const prior = given(f, rng, type !== 'setUpCosts');
@@ -115,7 +124,10 @@ export const costsFamily: Family = {
 				f.tasks.map((t) => t.id),
 			);
 			if (intent.type === 'setUpCosts')
-				return !f.tasks.some((t) => t.parent !== null && inside(c, t.block));
+				return !f.tasks.some(
+					// What goes in just before a subtask is its group's.
+					(t) => t.parent !== null && inside(c, t.block) && c.to > t.block.from,
+				);
 			if ('task' in intent)
 				return blocksOf(f, subtreeOf(f.tasks, intent.task)).some((r) => inside(c, r));
 			return ![...all, ...f.resTree.map((r) => r.block)].some((r) => inside(c, r));

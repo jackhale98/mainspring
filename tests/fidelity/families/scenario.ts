@@ -2,7 +2,9 @@
 // addScenario, and setAttr and removeAttr in a scenario below the top one (phase-5.md 5.4). The oracle,
 // written from the spec:
 // - without scenarios both are declared, at the header's end but before a `trackingscenario`; else the
-//   new one goes in its parent's statement;
+//   new one goes in its parent's statement; the parent's bookings are written once more for the new one,
+//   each behind the last of its task, unless the parent is the tracking scenario or below it, where TaskJuggler
+//   copies them itself;
 // - `late:effort 5d` goes after the last statement it takes the place of, or before one of a scenario
 //   below, else by its rank; the scenario's own statement is rewritten where it is. Nothing without the
 //   prefix changes, nor any other scenario's.
@@ -165,6 +167,20 @@ function takesOnly(id: string, c: Change, f: Facts): boolean {
 	return /^(?:\s*\{?|\s*\{?\s*\}?)$/.test(rest);
 }
 
+/** The parent's own bookings that a new scenario below it gets (module comment). */
+function copied(f: Facts, parent: string): { t: TaskF; s: StmtF }[] {
+	const tracking = f.project?.stmts.find((s) => s.key === 'trackingscenario');
+	const up = (id: string | null | undefined): string[] =>
+		id ? [id, ...up(f.scenarios.find((s) => s.id === id)?.parent)] : [];
+	if (tracking && up(parent).includes(normValue(tracking.text))) return [];
+	const top = f.scenarios[0]?.id ?? 'plan';
+	return f.tasks.flatMap((t) =>
+		t.stmts
+			.filter((s) => s.key === 'booking' && !s.macro && (s.scenario ?? top) === parent)
+			.map((s) => ({ t, s })),
+	);
+}
+
 function region(intent: EditIntent, f: Facts): Region {
 	if (intent.type === 'renameScenario')
 		return f.scenarios
@@ -176,14 +192,15 @@ function region(intent: EditIntent, f: Facts): Region {
 			});
 	if (intent.type === 'deleteScenario') return (c) => takesOnly(intent.id, c, f);
 	if (intent.type !== 'addScenario' || !f.project) return [];
+	const work = copied(f, intent.parent).map(({ s }) => after(f, s));
 	const up = f.scenarios.find((s) => s.id === intent.parent);
-	if (up) return [after(f, up)];
+	if (up) return [after(f, up), ...work];
 	const { body, block } = f.project;
-	if (!body) return [after(f, { range: block })];
+	if (!body) return [after(f, { range: block }), ...work];
 	const at = body.elems.findIndex((e) => e.key === 'trackingscenario');
 	const next = body.elems[at];
 	const prev = at < 0 ? body.elems[body.elems.length - 1] : body.elems[at - 1];
-	return [rg(body.file, prev?.to ?? body.open, next?.start ?? body.close)];
+	return [rg(body.file, prev?.to ?? body.open, next?.start ?? body.close), ...work];
 }
 
 export const scenarioFamily: Family = {
@@ -209,6 +226,10 @@ export const scenarioFamily: Family = {
 		if (intent.type !== 'addScenario') return out;
 		if (out.scenarios.length === 0) out.scenarios.push(scenarioSem(intent.parent, null, 'Plan'));
 		out.scenarios.push(scenarioSem(intent.id, intent.parent, intent.name));
+		for (const { t, s } of copied(f, intent.parent)) {
+			const attrs = out.tasks.find((x) => x.id === t.id)?.attrs;
+			if (attrs) (attrs[`${intent.id}:booking`] ??= []).push(normValue(s.text));
+		}
 		return out;
 	},
 };

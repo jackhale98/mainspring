@@ -52,7 +52,8 @@ const holds = (r: Rg, c: Change): boolean => r.file === c.file && r.from <= c.fr
 function leading(f: Facts, t: TaskF): Rg {
 	const text = f.texts[t.block.file] ?? '';
 	if (!t.body) return { file: t.block.file, from: t.block.to, to: lineEndOf(text, t.block.to) + 2 };
-	const first = t.body.elems.find((e) => !/^[A-Z]/.test(e.key ?? ''));
+	// By its text: in a plan of the corpus the element of a custom attribute has no keyword.
+	const first = t.body.elems.find((e) => !/^[A-Z]/.test(text.slice(e.from, e.to)));
 	return { file: t.body.file, from: t.body.open, to: first ? first.from : t.body.close };
 }
 

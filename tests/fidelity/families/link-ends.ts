@@ -6,12 +6,13 @@
 //   such work still fits before the successor's end needs the schedule: golden plans only.
 // A generated plan has no link from a start, so some cases give it one first (`Drawn.prior`). Such a
 // link is from a task without an effort there: TaskJuggler moves the start of one whose people are
-// not free at first, and then gives an error for the link.
+// not free at first, and then gives an error for the link. Nor is it one between two milestones, which
+// TaskJuggler takes for a loop when they are in one group.
 import type { EditIntent } from '../../../src/lib/tjp/edit/types';
 import { insertZone, listEndZone, stmtZone, type Facts, type ItemF, type Rg } from '../gen/facts';
 import type { Rng } from '../gen/rng';
 import type { Drawn, Family } from './types';
-import { isLeaf, own } from './util';
+import { hasSizing, isLeaf, own } from './util';
 import '../../../src/lib/tjp/edit/link-ends';
 
 type Ends = Extract<EditIntent, { type: 'setLinkEnds' }>;
@@ -35,6 +36,12 @@ const fixed = (f: Facts, id: string): boolean => {
 	return t !== undefined && isLeaf(t) && own(t, 'effort').length === 0;
 };
 
+/** `milestone`, or a leaf without a size, which TaskJuggler makes one. */
+const isPoint = (f: Facts, id: string): boolean => {
+	const t = f.byId.get(id);
+	return t !== undefined && isLeaf(t) && !hasSizing(t);
+};
+
 function draw(f: Facts, rng: Rng): Drawn | null {
 	const all = links(f).filter((l) => !f.frameDates || fixed(f, l.target));
 	if (all.length === 0) return null;
@@ -50,6 +57,7 @@ function draw(f: Facts, rng: Rng): Drawn | null {
 		return { intent: { ...intent, from: rng.pick(['start', 'end']) } };
 	}
 	if (item.gap || rng.chance(0.6)) return { intent };
+	if (isPoint(f, task) && isPoint(f, target)) return { intent };
 	const { file, to } = item.range;
 	const insert = rng.pick([' { onstart }', ' { onstart gaplength 2h }', ' { onend onstart }']);
 	return { intent: { ...intent, from: 'end' }, prior: [{ file, from: to, to, insert }] };
