@@ -473,8 +473,8 @@ export interface Refused {
 	/** For `text-only` and `syntax-error` from a text-only range: the rule that blocked. */
 	readonly textOnly?: TextOnlyReason;
 	/**
-	 * For `shared-declaration`: the task and resource ids the text change would edit; for a freeze, the tasks
-	 * (or the scenarios) in the way.
+	 * For `shared-declaration`: the task and resource ids the text change would edit; for a freeze the tasks
+	 * in the way, for `freeze-scenarios` the scenarios.
 	 */
 	readonly affects?: readonly string[];
 }

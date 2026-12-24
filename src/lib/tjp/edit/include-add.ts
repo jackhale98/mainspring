@@ -11,7 +11,9 @@
  *   as a macro): the people must come before every task that could allocate them. With no such
  *   includes, the line goes right after the header.
  * - 'tasks': at the end of the file, after its last statement (and that statement's trailing
- *   comment). Comment lines after the last statement stay below the new line.
+ *   comment). Comment lines after the last statement stay below the new line. The bookings file of a
+ *   frozen plan stays last (freeze.ts), so that work on the new file's tasks can be frozen, and a frozen
+ *   task can move there.
  *
  * The name is relative to the entry's directory (paths.ts `includeName`: `parts/build.tji`,
  * `../shared/people.tji`), written as a double-quoted string, and must resolve back to the file as
@@ -61,6 +63,7 @@ import {
 	pathLookup,
 	resolveIncludePath,
 } from '../../workspace/paths';
+import type { TjpFile } from '../document';
 import { statementsIn, syntaxIssues } from '../tree';
 import { printString } from '../values';
 import type { IntentHandler } from './apply';
@@ -128,8 +131,12 @@ function anchorOf(
 	stmts: readonly SyntaxNode[],
 	header: number,
 ): SyntaxNode {
-	if (intent.kind === 'tasks') return stmts[stmts.length - 1] as SyntaxNode;
 	const entry = ctx.ws.entry;
+	if (intent.kind === 'tasks') {
+		const last = stmts[stmts.length - 1] as SyntaxNode;
+		const text = ctx.ws.files.get(entry)?.text.sliceString(last.from, last.to) ?? '';
+		return (/^include.*-bookings\.tji"/.test(text) && stmts[stmts.length - 2]) || last;
+	}
 	let anchor = stmts[header] as SyntaxNode;
 	for (const s of stmts.slice(header + 1)) {
 		if (s.name !== 'IncludeStatement') break;
@@ -189,8 +196,16 @@ export function planAddInclude(ctx: EditContext, intent: IntentOf<'addInclude'>)
 		return r.ok && r.path === intent.file;
 	};
 	if (ctx.ws.includes.edges.some(names)) return noop('already-set');
-	const hidden = checkHiddenIncludes(ctx.ws);
-	if (hidden) return hidden;
+	return checkHiddenIncludes(ctx.ws) ?? placeInclude(ctx, file, intent);
+}
+
+/** The line of a new include, for one that is known to be wanted (`addInclude`, a freeze). */
+export function placeInclude(
+	ctx: EditContext,
+	file: TjpFile,
+	intent: IntentOf<'addInclude'>,
+): EditOp[] | Refused {
+	const entry = ctx.ws.entry;
 	const stmt = includeStatement(ctx.ws, entry, intent.file);
 	if (isRefused(stmt)) return stmt;
 

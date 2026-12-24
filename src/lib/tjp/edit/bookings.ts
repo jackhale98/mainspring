@@ -79,7 +79,7 @@ const inside = (r: SourceRange, o: SourceRange): boolean =>
 	r.file === o.file && o.from <= r.from && r.to <= o.to;
 
 /** The written interval at `at`, read again from the statement (the index keeps instants only). */
-function writtenAt(
+export function writtenAt(
 	ctx: EditContext,
 	site: BookingSite,
 	at: SourceRange,
@@ -94,7 +94,7 @@ function writtenAt(
 }
 
 /** The date `epoch` is written as where `at` is read. */
-function dateAt(ctx: EditContext, epoch: number, at: SourceRange): string | Refused {
+export function dateAt(ctx: EditContext, epoch: number, at: SourceRange): string | Refused {
 	const d = dateFromEpoch(epoch, ctx.index.contextAt(at.file, at.from));
 	const text = d && printDate({ kind: 'date', date: d });
 	return text?.ok ? text.value : refused('unsupported-form', [at]);
@@ -259,7 +259,7 @@ export function planRemoveBooking(ctx: EditContext, intent: IntentOf<'removeBook
 }
 
 /** Block comments on the lines a statement is on. */
-function blockComments(file: TjpFile, st: SourceRange): number {
+export function blockComments(file: TjpFile, st: SourceRange): number {
 	const from = file.text.lineAt(st.from).from;
 	return file.text.sliceString(from, file.text.lineAt(st.to).to).split('/*').length - 1;
 }

@@ -15,7 +15,7 @@
  *    are behind and the warnings; or a refusal, with the tasks in `affects`.
  * 3. `withWorkLeft` adds the ticked rows: one `batch`, so one edit and one Undo.
  * 4. `frozenTexts` gives the plan's files after that intent, without touching the workspace: the caller
- *    schedules them (they need the same `options` as the plan).
+ *    schedules them (they need the same `options` as the plan). A no-op says there is nothing to do.
  * 5. `freezeOutcome` compares the two results: with `errors`, nothing may be written and the message names
  *    the tasks; else the sheet shows `moved` and asks.
  * 6. On a yes, and only if the workspace still has the version the plan was made from (otherwise start again at
@@ -28,17 +28,16 @@ import type { EngineMessage, ScheduleResult } from '../../../engine/protocol';
 import type { WorkspaceSnapshot } from '../../workspace/workspace';
 import type { SourceRange, SymbolIndex } from '../index';
 import type { ZoneOffsets } from '../values/civil';
-import type { EditIntent, IntentOf, Refused, TaskId, WorkspacePath } from './types';
+import type { EditIntent, IntentOf, Noop, Refused, TaskId, WorkspacePath } from './types';
 
 export interface FreezeAsk {
 	readonly ws: WorkspaceSnapshot;
-	/** Built from `ws`. */
+	/** Built from `ws`, with the zone data (`EditDispatcher` has one). */
 	readonly index: SymbolIndex;
 	/** The schedule on screen: of this text, and `ok`. */
 	readonly result: ScheduleResult;
 	/** The day, `2026-01-21`: work before its midnight in the plan's zone is kept. */
 	readonly day: string;
-	readonly zones?: ZoneOffsets;
 }
 
 /** The recorded work of a plan, as its text has it. */
@@ -58,7 +57,7 @@ export type NoWorkLeft =
 	| 'successor'
 	/** Its size is a length, a duration or two dates. */
 	| 'no-effort'
-	/** The effort is written in a macro, or for another scenario. */
+	/** The effort is written in a macro. */
 	| 'text-only';
 
 /** A task whose recorded progress is behind what the freeze would record (`APART` in tracking/expected.ts). */
@@ -144,12 +143,15 @@ export interface FreezeApi {
 		plan: FreezePlan,
 		left: ReadonlyMap<TaskId, string>,
 	): IntentOf<'freeze'> | IntentOf<'batch'> | Refused;
-	/** The files of the plan after `intent` (`freeze`, or a `batch` with one); the workspace stays as it is. */
+	/**
+	 * The files of the plan after `intent` (`freeze`, or a `batch` with one), also while the bookings file is
+	 * not there yet; the workspace stays as it is. A no-op when the plan says all of it already.
+	 */
 	frozenTexts(
 		ws: WorkspaceSnapshot,
+		index: SymbolIndex,
 		intent: EditIntent,
-		zones?: ZoneOffsets,
-	): Readonly<Record<WorkspacePath, string>> | Refused;
+	): Readonly<Record<WorkspacePath, string>> | Refused | Noop;
 	/** `changed`: tasks that were to move, the ticked rows. */
 	freezeOutcome(
 		before: ScheduleResult,
