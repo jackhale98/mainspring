@@ -121,6 +121,20 @@ export interface StatusNote {
 	readonly details: string | null;
 }
 
+/** Work of a person that stays where it is: one stretch without a break, in epoch seconds (ADR-0029). */
+export interface FrozenItem {
+	readonly task: TaskId;
+	readonly start: number;
+	/** Exclusive. */
+	readonly end: number;
+}
+export interface FrozenWork {
+	/** A group, too: it gets an empty block, as TaskJuggler's own freeze writes one. */
+	readonly resource: ResourceId;
+	/** By start; no two of them at one time. */
+	readonly items: readonly FrozenItem[];
+}
+
 export type EditIntent =
 	/** `scenario`: one below the top one, for sizes, dates, complete and priority (task-attrs-scenario.ts). */
 	| { type: 'setAttr'; task: TaskId; attr: TaskAttr; value: AttrValue; scenario?: string }
@@ -276,6 +290,35 @@ export type EditIntent =
 	| { type: 'setStatusNote'; task: TaskId; at: SourceRange; basedOn: number; note: StatusNote }
 	| { type: 'removeStatusNote'; task: TaskId; at: SourceRange; basedOn: number }
 	/**
+	 * ADR-0029: keeps `work`, all of it before `until` without what is recorded by hand, in the plan's
+	 * bookings file (freeze.ts), and sets `now`, `trackingscenario` and the `include`. The file must be there
+	 * (`Workspace.addFile`). `work` is in the order it is written, everybody of the plan in it, and a person
+	 * twice where the hours of a task only add up in another order. `starts`: a task sized by length
+	 * or duration whose people began later than the task, with its start (epoch seconds). Made by `planFreeze`.
+	 */
+	| {
+			type: 'freeze';
+			/** The new status date, `2026-01-21`. */
+			until: string;
+			/** The tracked scenario. */
+			scenario: string;
+			work: readonly FrozenWork[];
+			starts: readonly { readonly task: TaskId; readonly start: number }[];
+	  }
+	/** Empties the bookings file and removes its `include` and `trackingscenario`; `now` stays. */
+	| { type: 'unfreeze' }
+	/**
+	 * Removes recorded work, frozen or by hand; an interval over an edge is trimmed, one around both is split.
+	 * Null: any. `start` and `end` are dates; `end` is exclusive.
+	 */
+	| {
+			type: 'clearBookings';
+			of: { readonly task: TaskId | null; readonly resource: ResourceId | null };
+			scenario: string | null;
+			start: string | null;
+			end: string | null;
+	  }
+	/**
 	 * The options of a person's `allocate` item on a task, all four of them (allocation-options.ts).
 	 * `select`: how one is chosen among the person and the alternatives; null for none written.
 	 * A view must build it from the text as it is when the edit is planned (`allocationOptions`), not
@@ -325,13 +368,29 @@ export type EditIntent =
 /** What a `batch` may hold: intents that name their target by its id, and change no id. */
 export type BatchIntent = Extract<
 	EditIntent,
-	{ type: 'setAttr' | 'removeAttr' | 'addBooking' | 'addStatusNote' }
+	{
+		type: 'setAttr' | 'removeAttr' | 'addBooking' | 'addStatusNote' | 'freeze' | 'clearBookings';
+	}
 >;
 
 export type IntentType = EditIntent['type'];
 export type IntentOf<K extends IntentType> = Extract<EditIntent, { type: K }>;
 
+/** Why a plan cannot be frozen; the tasks are in `Refused.affects`. The texts come with the handlers. */
+export type FreezeRefusal =
+	/** Before the status date, or before the end of work recorded by hand. */
+	| 'freeze-early'
+	/** A task planned backwards has work before the date. */
+	| 'freeze-alap'
+	/** An `effortdone` or `effortleft` on a task with work before the date. */
+	| 'freeze-effort-set'
+	/** The bookings file holds something other than recorded work, or recorded work cannot be read. */
+	| 'freeze-unreadable'
+	/** A scenario below the tracked one differs before the date, or is not right below it. */
+	| 'freeze-scenarios';
+
 export type RefusalReason =
+	| FreezeRefusal
 	| 'unknown-target'
 	| 'text-only'
 	| 'macro-in-body'
@@ -413,7 +472,10 @@ export interface Refused {
 	readonly at: readonly SourceRange[];
 	/** For `text-only` and `syntax-error` from a text-only range: the rule that blocked. */
 	readonly textOnly?: TextOnlyReason;
-	/** For `shared-declaration`: the task and resource ids the text change would edit. */
+	/**
+	 * For `shared-declaration`: the task and resource ids the text change would edit; for a freeze, the tasks
+	 * (or the scenarios) in the way.
+	 */
 	readonly affects?: readonly string[];
 }
 export interface Noop {

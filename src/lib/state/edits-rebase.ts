@@ -222,6 +222,8 @@ export function subjectsOf(i: EditIntent): Subjects {
 		case 'addStatusNote':
 		case 'setStatusNote':
 			return [[i.task], i.note.author === null ? [] : [i.note.author]];
+		case 'clearBookings':
+			return [i.of.task === null ? [] : [i.of.task], i.of.resource === null ? [] : [i.of.resource]];
 		case 'setLimit':
 			return i.of === 'task' ? [[i.id], []] : [[], [i.id]];
 		case 'replaceAllocation':
@@ -254,6 +256,8 @@ export function subjectsOf(i: EditIntent): Subjects {
 			// The intents that act on no id (checked when this compiles; no code at run time).
 			i satisfies IntentOf<
 				| 'addResource'
+				| 'freeze'
+				| 'unfreeze'
 				| 'updateLeave'
 				| 'removeLeave'
 				| 'setProjectHeader'

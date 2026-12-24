@@ -26,4 +26,7 @@ export const lateEditNames = {
 	addStatusNote: 'add status',
 	setStatusNote: 'change status',
 	removeStatusNote: 'remove status',
+	freeze: 'freeze',
+	unfreeze: 'unfreeze',
+	clearBookings: 'clear recorded work',
 } as const satisfies Record<LateIntent, string>;
