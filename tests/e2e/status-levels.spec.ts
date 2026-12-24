@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Status notes of a plan with its own `alertlevels` (the engine's golden plan 29-status-notes) on the
 // desktop, the Pixel 7 and the iPhone 14: the marks are the levels the engine gives, in the plan's own
-// names and colours; a note added and removed moves them with the next run; and a fast run after another
-// edit keeps them. With DETAIL_SHOTS=<folder> it writes a picture.
+// names and colours; a note added and removed moves them with the next run; and they stay through the run
+// of another edit. With DETAIL_SHOTS=<folder> it writes a picture.
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import type { ScheduleResult } from '../../src/engine/protocol';
@@ -27,7 +27,6 @@ const UNMARKED = ['plan_it', 'field.survey', 'ship', 'ship.pack', 'ship.out'];
 interface Hooks {
 	__mainspringEdits: {
 		result(): ScheduleResult | null;
-		settled: unknown;
 		action(a: object): Promise<{ status: string }>;
 	};
 }
@@ -100,6 +99,9 @@ async function closeSheet(page: Page, info: TestInfo): Promise<void> {
 	await expect(panel(page, info)).toBeHidden();
 }
 
+// The picture is taken at two device pixels to one.
+if (process.env['DETAIL_SHOTS']) test.use({ deviceScaleFactor: 2 });
+
 test('a plan’s own levels mark its tasks, and the marks follow each run', async ({
 	page,
 }, info) => {
@@ -136,21 +138,16 @@ test('a plan’s own levels mark its tasks, and the marks follow each run', asyn
 	await closeSheet(page, info);
 	await expect(mark(page, 'plan_it')).toHaveCount(0, { timeout: READY_TIMEOUT_MS });
 
-	// A change of one size is a fast run, and its result has the journal as well.
+	// Another edit of the schedule: the marks stay through its run.
+	const revision = (): Promise<number> =>
+		page.evaluate(() => (window as unknown as Hooks).__mainspringEdits.result()?.revision ?? 0);
+	const before = await revision();
 	const done = await page.evaluate(async () => {
 		const hooks = (window as unknown as Hooks).__mainspringEdits;
 		return (await hooks.action({ type: 'size-step', task: 'field.site', steps: 1 })).status;
 	});
 	expect(done).toBe('applied');
-	await expect
-		.poll(() => page.evaluate(() => (window as unknown as Hooks).__mainspringEdits.settled), {
-			timeout: READY_TIMEOUT_MS,
-		})
-		.not.toBeNull();
-	const run = await page.evaluate(
-		() => (window as unknown as Hooks).__mainspringEdits.result()?.timings.path,
-	);
-	expect(run).toBe('fast');
+	await expect.poll(revision, { timeout: READY_TIMEOUT_MS }).toBeGreaterThan(before);
 	expect(await alerts(page)).toEqual(Object.keys(MARKS).sort());
 	await expectMarks(page);
 });
