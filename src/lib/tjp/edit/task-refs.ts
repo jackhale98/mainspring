@@ -129,7 +129,7 @@ export function moveRewrites(
 	next: string,
 	subtree: readonly string[],
 	block: SourceRange,
-	booked: readonly { readonly id: SourceRange }[] = [],
+	booked: ReturnType<typeof bookedFor> = [],
 ): MoveRewrites | Refused {
 	const inner: Rewrite[] = [];
 	const outer: Rewrite[] = [];
@@ -138,6 +138,7 @@ export function moveRewrites(
 	const map = idMap(old, next);
 	const bad: SourceRange[] = [];
 	const seen = new Set<string>();
+	for (const b of booked) outer.push({ at: b.id, insert: map(b.task as string) });
 	for (const id of subtree)
 		for (const m of index.mentions('task', id))
 			if (!booked.some((b) => within(m.at, b.id))) bad.push(m.at);

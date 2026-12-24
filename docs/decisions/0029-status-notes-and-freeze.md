@@ -52,6 +52,11 @@ Status: **Accepted**, 2026-12-24. The user asked for status notes, freeze and co
 - People with efficiencies other than 1 need care. TaskJuggler adds up booked hours person by person, and 0.8 and 1.2 can give
   23.999999999999993 of 24 hours, which reopens a finished task. The app then writes that task's people in the order that adds up.
   TaskJuggler also warns for every such task that it is booked a little over its effort; the app shows these warnings as one line.
+- What a freeze cannot hold, in native TaskJuggler either (T46); the trial names these tasks:
+  - A `duration` with people still running at the date counts on from there, so it ends later by the hours since its last booked one.
+  - A `length` or `duration` with people that is running at the date, but that nobody has worked on yet, starts to count there.
+- Such a task that is over by the date is held by its dates in the bookings file, with `scheduled` where it needs its end. A change of its
+  length then shows only once its recorded work is cleared.
 - Two people who freeze on two branches get a conflict in the bookings file. Either side is a valid answer; the next freeze rewrites it.
 - Work recorded by hand is written with `sloppy 2`, so a leave entered later can still take hours from it.
 - Freeze is refused, with the tasks named, for: a task planned backwards with work before the date; `effortdone` or `effortleft` on a

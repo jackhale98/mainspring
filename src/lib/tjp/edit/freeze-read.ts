@@ -39,7 +39,7 @@ export const keyOf = (task: string, person: string): string => `${task} ${person
 export interface Row {
 	readonly sym: TaskSymbol;
 	readonly r: TaskScenarioResult;
-	/** The attributes that count in the scenario, own ones. */
+	/** The attributes that count in the scenario, own ones, without what the bookings file says. */
 	readonly own: readonly AttrSite[];
 	/** Every stretch booked, and those before the date; also by hand. */
 	readonly all: readonly { readonly person: string; readonly at: Span }[];
@@ -97,7 +97,11 @@ function readResult(ask: FreezeAsk, scenario: string, until: number): Reading | 
 		const past = all
 			.filter((b) => b.at[0] < until)
 			.map((b) => ({ ...b, at: [b.at[0], Math.min(b.at[1], until)] as Span }));
-		const own = sym.attrs.filter((a) => a.scenario === null || chain.includes(a.scenario));
+		const own = sym.attrs.filter(
+			(a) =>
+				(a.scenario === null || chain.includes(a.scenario)) &&
+				a.statement.file !== bookingsPath(ask.ws.entry),
+		);
 		rows.set(t.id, { sym, r, own, all, past });
 	}
 	const by = new Map(result.resources.map((r) => [r.id, r.scenarios[scenario]?.efficiency ?? 1]));

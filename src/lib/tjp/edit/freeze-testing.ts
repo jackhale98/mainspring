@@ -32,6 +32,13 @@ export async function run(files: Files, entry: string, base = blank): Promise<Sc
 	return (await booted).schedule({ ...base, entry, files, revision: ++revision });
 }
 
+/** The answer of a planner that is not to refuse. */
+export function must<T extends object>(r: T): Exclude<T, { status: 'refused' | 'noop' }> {
+	if ('status' in r && (r.status === 'refused' || r.status === 'noop'))
+		throw new Error(JSON.stringify(r));
+	return r as Exclude<T, { status: 'refused' | 'noop' }>;
+}
+
 export const read = (file: string): string => fs.readFileSync(path.join(DIR, file), 'utf8');
 
 export interface Plan {

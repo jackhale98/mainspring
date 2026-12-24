@@ -733,6 +733,11 @@ export interface FrozenWork {
 	readonly resource: ResourceId;
 	readonly items: readonly FrozenItem[];
 }
+export interface FrozenStart {
+	readonly task: TaskId;
+	readonly start: number;
+	readonly end?: number;
+}
 export interface FixedCost {
 	readonly amount: string;
 	readonly when: 'onstart' | 'onend' | 'perday';
@@ -743,15 +748,33 @@ export interface FixedCost {
 /** `at`: the entry's statement, read in workspace version `basedOn` (ADR-0018). Its flags and summary stay. */
 | { type: 'setStatusNote'; task: TaskId; at: SourceRange; basedOn: number; note: StatusNote }
 | { type: 'removeStatusNote'; task: TaskId; at: SourceRange; basedOn: number }
-/** `work`: all of it before `until`, without what is recorded by hand. Writes only lines that differ. */
-| { type: 'freeze'; until: string; scenario: string; work: readonly FrozenWork[] }
+/**
+ * ADR-0029: keeps `work`, all of it before `until` without what is recorded by hand, in the plan's
+ * bookings file (freeze.ts), and sets `now`, `trackingscenario` and the `include`. The file must be there
+ * (`Workspace.addFile`). `work` is in the order it is written, everybody of the plan in it, and a person
+ * twice where the hours of a task only add up in another order. `starts`: a task sized by length
+ * or duration whose people began later than the task, with its start (epoch seconds); with its `end` too
+ * where it is over and would run again from the date. Made by `planFreeze`.
+ */
+| {
+		type: 'freeze';
+		/** The new status date, `2026-01-21`. */
+		until: string;
+		/** The tracked scenario. */
+		scenario: string;
+		work: readonly FrozenWork[];
+		starts: readonly FrozenStart[];
+  }
+/** Empties the bookings file and removes its `include` and `trackingscenario`; `now` stays. */
 | { type: 'unfreeze' }
-/** Removes recorded work, frozen or by hand; a line over an edge is trimmed. Null: any. Dates, `end` exclusive. */
+/**
+ * Removes recorded work, frozen or by hand; an interval over an edge is trimmed, one around both is split.
+ * Null: any. `start` and `end` are dates; `end` is exclusive.
+ */
 | {
 		type: 'clearBookings';
+		of: { readonly task: TaskId | null; readonly resource: ResourceId | null };
 		scenario: string | null;
-		resource: ResourceId | null;
-		task: TaskId | null;
 		start: string | null;
 		end: string | null;
   }
@@ -775,7 +798,8 @@ export type BatchIntent = Extract<
 >;
 
 // RefusalReason gains:
-/** Freeze: the tasks are in `Refused.affects`. */
+/** Freeze: the tasks are in `Refused.affects`; for `freeze-scenarios` the scenarios. */
+| 'freeze-early'
 | 'freeze-alap'
 | 'freeze-effort-set'
 | 'freeze-unreadable'

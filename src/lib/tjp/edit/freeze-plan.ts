@@ -9,9 +9,12 @@
  * - `starts`: a task sized by length or duration has no start of its own when its bookings are read, so
  *   TaskJuggler starts it at the first of them. Where its people began later than the task, its start is
  *   written too (proven with native tj3: the dates then stay). Not where the task has a `start` itself.
+ * - A length or duration that is over by the date counts again from there when nobody worked on it, and a
+ *   duration that ends just then goes on by the hours since its last booked one: `runsAgain`. Its end is
+ *   written too, with `scheduled`. A change of its length then shows once that is cleared.
  * - What cannot be held, in native either: a `duration` that is still running counts on from the date and
- *   not from its last working hour, so it ends later by the hours between the two; a length or duration
- *   nobody has worked on yet starts to count at the date. The trial run finds these (`freezeOutcome`).
+ *   not from its last working hour, so it ends later by the hours between the two; a running
+ *   one nobody has worked on yet starts to count at the date. The trial run finds these (`freezeOutcome`).
  */
 import type { WorkspaceSnapshot } from '../../workspace/workspace';
 import type { SourceRange, SymbolIndex } from '../index';
@@ -36,7 +39,14 @@ import {
 import { freezeOutcome, frozenTexts } from './freeze-trial';
 import type { FreezeApi, FreezeAsk, FreezePlan, FreezeState, FreezeWarning } from './freeze-types';
 import { fileText } from './lines';
-import { isRefused, refused, type FrozenItem, type Refused, type TaskId } from './types';
+import {
+	isRefused,
+	refused,
+	type FrozenItem,
+	type FrozenStart,
+	type Refused,
+	type TaskId,
+} from './types';
 
 export { freezeOutcome, frozenTexts, wayOut, withWorkLeft };
 
@@ -145,6 +155,17 @@ function doneTasks(ask: FreezeAsk, read: Reading): DoneTask[] {
 	return out;
 }
 
+/** The dates of a task sized by length or duration that is over, and would run again (module comment). */
+function runsAgain({ base, until }: Reading, row: Row): { start: number; end: number } | null {
+	const { r, past } = row;
+	const size = sizeOf(row)?.keyword;
+	if (r.start === null || r.end === null || r.allocate.length === 0) return null;
+	if (size !== 'length' && size !== 'duration') return null;
+	const [start, end] = [base + r.start * 60, base + r.end * 60];
+	const again = past.length === 0 ? end <= until : size === 'duration' && end === until;
+	return again ? { start, end } : null;
+}
+
 export function planFreeze(ask: FreezeAsk): FreezePlan | Refused {
 	const got = ready(ask);
 	if (isRefused(got)) return got;
@@ -154,16 +175,19 @@ export function planFreeze(ask: FreezeAsk): FreezePlan | Refused {
 	const { rows, hand, base, until, scenario } = read;
 
 	const items = new Map<string, FrozenItem[]>();
-	const starts: { task: TaskId; start: number }[] = [];
+	const starts: FrozenStart[] = [];
 	const warnings: FreezeWarning[] = [];
-	for (const [task, { past, r, own }] of rows) {
+	for (const [task, row] of rows) {
+		const { past, r, own } = row;
+		const again = runsAgain(read, row);
+		if (again) starts.push({ task, ...again });
 		if (past.length === 0) continue;
 		for (const { person, at } of past)
 			for (const [start, end] of without([at], hand.get(keyOf(task, person)) ?? []))
 				items.set(person, [...(items.get(person) ?? []), { task, start, end }]);
 		const first = Math.min(...past.map((w) => w.at[0]));
 		const start = r.start === null ? first : base + r.start * 60;
-		if (first > start && !own.some((a) => ['start', 'period'].includes(a.keyword)))
+		if (!again && first > start && !own.some((a) => ['start', 'period'].includes(a.keyword)))
 			starts.push({ task, start });
 		const goesOn = r.end === null || base + r.end * 60 > until;
 		if (goesOn && r.allocate.some((a) => a.persistent && a.candidates.length > 1))

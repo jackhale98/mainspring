@@ -10,7 +10,8 @@
  *
  * - A block for every person and group, also an empty one; a person's work in time order, with a new
  *   `booking` at each change of task, and the scenario in front when it is not the top one.
- * - What native does not write: at the end, `supplement task x { start … }` for the `starts` of the intent.
+ * - What native does not write: at the end, `supplement task x { start … }` for the `starts` of the intent, or
+ *   `end`, `start` and `scheduled` (in this order: an `end` written last would turn the task around).
  * - `readBookings` takes only this, laid out in any way. Anything else, a comment too, was written by
  *   somebody: null, and the file is edited as text.
  * - `lineOps` turns the old text into the new one by the lines that differ, block by block, so a second
@@ -19,21 +20,17 @@
 import type { TjpFile } from '../document';
 import { epochToLocal, offsetAt, type ZoneEnv } from '../values/civil';
 import { fileText } from './lines';
-import type { EditOp, FrozenItem, FrozenWork, TaskId, WorkspacePath } from './types';
+import type { EditOp, FrozenItem, FrozenStart, FrozenWork, TaskId, WorkspacePath } from './types';
 
 /** The bookings file of the plan whose main file is `entry`, named as native names it. */
 export const bookingsPath = (entry: WorkspacePath): WorkspacePath =>
 	entry.replace(/\.tjp$/, '') + '-bookings.tji';
 
-export interface FrozenStart {
-	readonly task: TaskId;
-	readonly start: number;
-}
-
 export interface BookingsFile {
 	/** In reading order; a person can have several. */
 	readonly work: readonly FrozenWork[];
-	readonly starts: readonly FrozenStart[];
+	/** The tasks with dates of their own; the dates are not read, as the next freeze takes the schedule's. */
+	readonly dated: readonly TaskId[];
 	/** The prefixes used; '' for none. */
 	readonly scenarios: ReadonlySet<string>;
 }
@@ -83,7 +80,13 @@ export function printBookings(
 		out.push('}');
 	}
 	for (const s of starts)
-		out.push(`supplement task ${s.task} {`, `  ${tag}start ${date(s.start)}`, '}');
+		out.push(
+			`supplement task ${s.task} {`,
+			...(s.end === undefined ? [] : [`  ${tag}end ${date(s.end)}`]),
+			`  ${tag}start ${date(s.start)}`,
+			...(s.end === undefined ? [] : [`  ${tag}scheduled`]),
+			'}',
+		);
 	return [...dates.values()].includes('') ? null : out.map((l) => l + '\n').join('');
 }
 
@@ -92,7 +95,8 @@ const BLOCK = /\s*supplement\s+(resource|task)\s+([A-Za-z_][\w.]*)\s*\{/y;
 const BOOKING = /\s*(?:(\w+):)?booking\s+([A-Za-z_][\w.]*)/y;
 const PIECE = new RegExp(String.raw`\s*${STAMP}\s*\+\s*(\d+(?:\.\d+)?)h`, 'y');
 const NEXT = /\s*(,|\{\s*overtime\s+2\s*\})/y;
-const START = new RegExp(String.raw`\s*(?:(\w+):)?start\s+${STAMP}`, 'y');
+/** Also as an edit of the task's dates leaves them. */
+const DATED = /\s*(?:(\w+):)?(?:(?:start|end)\s+[\d:+-]+|scheduled\b)/y;
 const CLOSE = /\s*\}/y;
 const END = /\s*$/y;
 
@@ -112,17 +116,19 @@ export function readBookings(text: string): BookingsFile | null {
 		return m;
 	};
 	const work: FrozenWork[] = [];
-	const starts: FrozenStart[] = [];
+	const dated: TaskId[] = [];
 	const scenarios = new Set<string>();
 	while (!take(END)) {
 		const block = take(BLOCK);
 		if (!block) return null;
 		const id = block[2] as string;
 		if (block[1] === 'task') {
-			const s = take(START);
-			if (!s || !take(CLOSE)) return null;
-			scenarios.add(s[1] ?? '');
-			starts.push({ task: id, start: instant(s, 2) });
+			while (!take(CLOSE)) {
+				const s = take(DATED);
+				if (!s) return null;
+				scenarios.add(s[1] ?? '');
+			}
+			dated.push(id);
 			continue;
 		}
 		const items: FrozenItem[] = [];
@@ -142,7 +148,7 @@ export function readBookings(text: string): BookingsFile | null {
 		}
 		work.push({ resource: id, items });
 	}
-	return { work, starts, scenarios };
+	return { work, dated, scenarios };
 }
 
 /** The lines of a text by block, each block ending with its `}` line; every line with its break. */

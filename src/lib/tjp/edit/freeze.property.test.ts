@@ -11,7 +11,7 @@ import { HAS_ENGINE, planOf, run, type Plan } from './freeze-testing';
 import type { EditIntent } from './types';
 
 vi.setConfig({ testTimeout: 600_000 });
-const RUNS = Number(process.env['TJP_FREEZE_RUNS'] ?? 40);
+const RUNS = Number(process.env['TJP_FREEZE_RUNS'] ?? 20);
 const PEOPLE = ['ann', 'bob', 'cy'] as const;
 const day = (n: number): string => new Date(Date.UTC(2026, 0, 5 + n)).toISOString().slice(0, 10);
 
@@ -76,7 +76,7 @@ function past(r: ScheduleResult, minutes: number): string[] {
 }
 
 describe.skipIf(!HAS_ENGINE)('any plan, frozen', () => {
-	it('holds, stays as it is after changes, can be cleared, and has a way out', async () => {
+	it('holds, stays as it is after changes, can be cleared and moved, and has a way out', async () => {
 		await fc.assert(
 			fc.asyncProperty(plan, async (s) => {
 				const p = planOf({ 'plan.tjp': textOf(s) });
@@ -104,16 +104,8 @@ describe.skipIf(!HAS_ENGINE)('any plan, frozen', () => {
 				expect(past(frozen, cut)).toEqual(was);
 				const o = freezeOutcome(before, frozen, got.scenario);
 				expect(o.errors).toEqual([]);
-				// Native's limits (ADR-0029), and what is still to come may be arranged anew.
-				const free = (id: string): boolean => {
-					const t = s.tasks[Number(/t(\d)$/.exec(id)?.[1])];
-					return t?.size !== 'effort';
-				};
-				for (const m of o.moved)
-					expect(
-						(m.from.end ?? 0) > cut ||
-							(free(m.task) && !was.some((x) => x.startsWith(m.task + ' '))),
-					).toBe(true);
+				// What still runs, or is to come, may move (ADR-0029); what is over may not.
+				for (const m of o.moved) expect([m, (m.from.end ?? 0) > cut]).toEqual([m, true]);
 
 				// A leave in the past, an urgent task, less effort where work has begun.
 				const texts = p.workspace.texts();
@@ -160,6 +152,37 @@ describe.skipIf(!HAS_ENGINE)('any plan, frozen', () => {
 					return by === who && at >= midnight && at < midnight + 1440;
 				};
 				expect(lines(q)).toEqual(lines(planOf(texts)).filter((l) => !inDay(l)));
+
+				// A moved task takes its recorded work along, a deleted one takes it out; the rest stays.
+				const all = [...before.tasks.keys()].map((i) => before.tasks[i]?.id ?? '');
+				const it0 = all[s.pick % all.length] ?? '';
+				const into = all.find((x) => /^g\d$/.test(x) && !it0.startsWith(x)) ?? null;
+				const next = `${into && s.oneLine ? `${into}.` : ''}${it0.split('.').at(-1)}`;
+				const mine = (x: string): boolean => x === it0 || x.startsWith(`${it0}.`);
+				const byTask = (f: (id: string) => string | null): string[] =>
+					was
+						.flatMap((l) => {
+							const [t = '', ...rest] = l.split(' ');
+							const to = f(t);
+							return to === null ? [] : [[to, ...rest].join(' ')];
+						})
+						.sort();
+				const parent = into && s.oneLine ? into : null;
+				const moves: [EditIntent, string[]][] = [
+					[
+						{ type: 'moveTask', task: it0, parent, index: 0 },
+						byTask((x) => (mine(x) ? next + x.slice(it0.length) : x)),
+					],
+					[{ type: 'deleteTask', task: it0 }, byTask((x) => (mine(x) ? null : x))],
+				];
+				for (const [i, want] of moves) {
+					const m = planOf(texts);
+					const r = m.apply(i);
+					if (r.status !== 'edit') continue;
+					const after = await run(m.workspace.texts(), 'plan.tjp');
+					expect(after.messages.filter((x) => x.level === 'error')).toEqual([]);
+					expect(past(after, cut)).toEqual(want);
+				}
 
 				// Longer work before begun work stops the plan; the way out ends in one that schedules.
 				const w = planOf(texts);

@@ -14,6 +14,7 @@ import type { WorkspaceSnapshot } from '../../workspace/workspace';
 import type { SymbolIndex } from '../index';
 import { bookingScenario } from './bookings-checks';
 import { depOnEnd, topScenario } from './dep-graph';
+import { bookingsPath } from './freeze-file';
 import type { WayOut } from './freeze-types';
 import type { TaskId } from './types';
 
@@ -110,6 +111,10 @@ export function wayOut(
 			.filter((b) => (b.scenario ?? topScenario(index)) === scenario)
 			.map((b) => b.task),
 	);
+	// Those a freeze wrote dates for alone.
+	const own = bookingsPath(ws.entry);
+	for (const [id, t] of index.tasks)
+		if (t.supplements.some((s) => s.block.file === own)) recorded.add(id);
 	const wanted = new Set([
 		...under(index, seed),
 		...(about === 'alone' ? [] : laterThan(ws, index, seed)),

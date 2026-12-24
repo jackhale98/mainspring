@@ -3,7 +3,7 @@
 // Needs the built engine (npm run build:engine); skipped without it unless TJP_EDIT_ENGINE=1.
 import { describe, expect, it, vi } from 'vitest';
 import { freezeOutcome, frozenTexts, planFreeze, wayOut } from './freeze-plan';
-import { HAS_ENGINE, planOf, read, run } from './freeze-testing';
+import { HAS_ENGINE, must, planOf, read, run } from './freeze-testing';
 import type { FreezePlan } from './freeze-types';
 
 vi.setConfig({ testTimeout: 120_000 });
@@ -29,11 +29,6 @@ const filesOf = (name: string): Record<string, string> => ({
 			}
 		: {}),
 });
-
-const must = <T extends { status?: unknown }>(r: T): Exclude<T, { status: 'refused' | 'noop' }> => {
-	if (r.status === 'refused' || r.status === 'noop') throw new Error(JSON.stringify(r));
-	return r as never;
-};
 
 describe.skipIf(!HAS_ENGINE)('freeze on the engine', () => {
 	it.each(NATIVE)('%s: the bookings native writes, twice', async (name, first, second) => {
@@ -93,6 +88,25 @@ describe.skipIf(!HAS_ENGINE)('freeze on the engine', () => {
 		expect(outcome).toMatchObject(still);
 	});
 
+	/** Freezes a frozen plan a second time. */
+	async function again({ p, after }: Awaited<ReturnType<typeof frozen>>, day: string) {
+		const plan = must(planFreeze(p.ask(after, day)));
+		must(p.apply(plan.intent));
+		const texts = p.workspace.texts();
+		const last = await run(texts, 'plan.tjp');
+		return { texts, outcome: freezeOutcome(after, last, plan.scenario) };
+	}
+
+	it('len, twice: the start is written again, also after the task’s dates were edited', async () => {
+		const got = await frozen(read('cases/len.tjp'), '2026-01-19');
+		const start = 'supplement task len {\n  start 2026-01-06-17:00-+0000\n}\n';
+		must(got.p.apply({ type: 'setAttr', task: 'len', attr: 'start', value: '2026-01-06-17:00' }));
+		expect(got.p.workspace.texts()['plan-bookings.tji']).not.toContain(start);
+		const { texts, outcome } = await again(got, '2026-01-20');
+		expect(texts['plan-bookings.tji']).toContain(start);
+		expect(outcome).toMatchObject(still);
+	});
+
 	const HELD = (size: string): string => `project l "L" 2026-01-05 +3m { now 2026-01-05 }
 resource ann "Ann" { leaves annual 2026-01-07 - 2026-01-09 }
 resource bob "Bob"
@@ -100,6 +114,53 @@ task a "A" { effort 2d allocate ann }
 task x "X" { depends !a ${size} allocate ann }
 task next "Next" { depends !x effort 3d allocate bob }
 `;
+	const LINES = (end: string): string =>
+		`supplement task x {\n  end ${end}-+0000\n  start 2026-01-06-17:00-+0000\n  scheduled\n}\n`;
+	// Native stops at its own text for these: "next must start after end of x" (scratch run of T46).
+	it.each([
+		['a duration', 'duration 1d', '2026-01-07-17:00'],
+		['a length', 'length 1d', '2026-01-07-17:00'],
+	])(
+		'%s that is over and nobody worked on: held by its end, twice, with a way out',
+		async (_, size, end) => {
+			const got = await frozen(HELD(size), '2026-01-09');
+			expect(got.texts['plan-bookings.tji']).toContain(LINES(end));
+			expect(got.outcome).toMatchObject(still);
+			const { texts, outcome } = await again(got, '2026-01-12');
+			expect(texts['plan-bookings.tji']).toContain(LINES(end));
+			expect(outcome).toMatchObject(still);
+			// Its own work out: the dates go. What came after it is then in the way, and goes too.
+			const { p } = got;
+			must(
+				p.apply({
+					type: 'clearBookings',
+					of: { task: 'x', resource: null },
+					scenario: null,
+					start: null,
+					end: null,
+				}),
+			);
+			expect(p.workspace.texts()['plan-bookings.tji']).not.toContain('task x');
+			const error = (await run(p.workspace.texts(), 'plan.tjp')).messages.find(
+				(m) => m.level === 'error',
+			);
+			const out = error && wayOut(p.workspace.snapshot(), p.index(), error);
+			expect(out?.tasks).toEqual(['next']);
+			if (out) must(p.apply(out.intent));
+			expect((await run(p.workspace.texts(), 'plan.tjp')).ok).toBe(true);
+		},
+	);
+
+	it('a duration that ends just at the date is held by its end', async () => {
+		const text = HELD('duration 5d')
+			.replace(/^task a.*\n/m, '')
+			.replace('depends !a ', '')
+			.replace(/ \{ leaves.*\}/, '');
+		const { outcome, texts } = await frozen(text, '2026-01-10');
+		expect(texts['plan-bookings.tji']).toContain('end 2026-01-10-00:00-+0000');
+		expect(outcome).toMatchObject(still);
+	});
+
 	// ADR-0029, what a freeze cannot hold; checked with native, which moves them by the same hours.
 	it.each([
 		['a duration still running counts on from the date', 'duration 7d', '2026-01-10', ['x']],

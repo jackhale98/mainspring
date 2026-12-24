@@ -128,6 +128,11 @@ export interface FrozenItem {
 	/** Exclusive. */
 	readonly end: number;
 }
+export interface FrozenStart {
+	readonly task: TaskId;
+	readonly start: number;
+	readonly end?: number;
+}
 export interface FrozenWork {
 	/** A group, too: it gets an empty block, as TaskJuggler's own freeze writes one. */
 	readonly resource: ResourceId;
@@ -294,7 +299,8 @@ export type EditIntent =
 	 * bookings file (freeze.ts), and sets `now`, `trackingscenario` and the `include`. The file must be there
 	 * (`Workspace.addFile`). `work` is in the order it is written, everybody of the plan in it, and a person
 	 * twice where the hours of a task only add up in another order. `starts`: a task sized by length
-	 * or duration whose people began later than the task, with its start (epoch seconds). Made by `planFreeze`.
+	 * or duration whose people began later than the task, with its start (epoch seconds); with its `end` too
+	 * where it is over and would run again from the date. Made by `planFreeze`.
 	 */
 	| {
 			type: 'freeze';
@@ -303,7 +309,7 @@ export type EditIntent =
 			/** The tracked scenario. */
 			scenario: string;
 			work: readonly FrozenWork[];
-			starts: readonly { readonly task: TaskId; readonly start: number }[];
+			starts: readonly FrozenStart[];
 	  }
 	/** Empties the bookings file and removes its `include` and `trackingscenario`; `now` stays. */
 	| { type: 'unfreeze' }

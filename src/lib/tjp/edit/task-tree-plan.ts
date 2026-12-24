@@ -46,7 +46,7 @@ import { withAttrs } from './task-add-attrs';
 import { addedLines } from './task-add-custom';
 import { checkMovedText } from './task-order';
 import { destination, insertBlock, siblingsAt, type Destination } from './task-place';
-import { checkUses } from './file-move-order';
+import { checkReadingOrder } from './file-move-order';
 import {
 	baselineIds,
 	bookedFor,
@@ -280,7 +280,7 @@ function planMove(ctx: EditContext, intent: IntentOf<'moveTask'>): IntentPlan {
 	if (ancestry) return ancestry;
 	const leaf = pid === sym.parent ? null : checkNewParent(ctx, parent);
 	if (leaf) return leaf;
-	const booked = next === sym.id ? [] : bookedFor(ctx, ids);
+	const booked = bookedFor(ctx, ids);
 	const rw = moveRewrites(ctx.index, sym.id, next, ids, moved, booked);
 	if (isRefused(rw)) return rw;
 	const probe = insertBlock(dest, '', { from: 0, to: 0 });
@@ -308,13 +308,9 @@ function planMove(ctx: EditContext, intent: IntentOf<'moveTask'>): IntentPlan {
 	for (const w of rw.outer) {
 		const f = ctx.ws.files.get(w.at.file);
 		if (!f) return refused('unknown-target', [w.at]);
-		ops.push(replaceSpan(f, w.at, w.insert));
+		ops.push({ ...replaceSpan(f, w.at, w.insert), opaque: booked.map((b) => b.statement) });
 	}
 	const map = idMap(sym.id, next);
-	for (const { id, task, statement } of booked) {
-		const f = ctx.ws.files.get(id.file) as TjpFile;
-		ops.push({ ...replaceSpan(f, id, map(task as string)), opaque: [statement] });
-	}
 	const children = siblings.map((s) => map(s.id));
 	children.splice(intent.index, 0, next);
 	const bad = overlap(ops) ?? checkOps(ctx, ops);
@@ -330,7 +326,7 @@ function planMove(ctx: EditContext, intent: IntentOf<'moveTask'>): IntentPlan {
 			at,
 		) ??
 		checkEdited(ctx, edited, { moved: ids, touched: sym.parent ? [sym.parent] : [], map, at }) ??
-		checkUses(ctx, 'task', sym, ids, { file: dest.file.path, from: pos }) ?? [
+		checkReadingOrder(ctx, 'task', sym, ids, { file: dest.file.path, from: pos }, true) ?? [
 			...ops,
 			...(next === sym.id ? [] : baselineIds(ctx, map)),
 		]

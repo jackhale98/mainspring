@@ -228,13 +228,17 @@ function usesTooEarly(
 	return at;
 }
 
-/** The refusal of the module comment for moving `sym` (its subtree `ids`) to `pos`, or null. */
+/**
+ * The refusal of the module comment for moving `sym` (its subtree `ids`) to `pos`, or null. `moveTask` asks
+ * for `unfixable-reference` alone (`usesOnly`).
+ */
 export function checkReadingOrder(
 	ctx: EditContext,
 	kind: PropertyKind,
 	sym: TaskSymbol | ResourceSymbol,
 	ids: readonly string[],
 	pos: ParsePosition,
+	usesOnly = false,
 ): Refused | null {
 	const block = sym.decl.block;
 	const old: ParsePosition = { file: block.file, from: block.from };
@@ -268,25 +272,10 @@ export function checkReadingOrder(
 		for (const s of between)
 			if (s.keyword !== null && GLOBAL[kind].has(s.keyword)) settings.push(s.at);
 	}
-	if (settings.length > 0) return refused('reading-order', settings);
-	return checkUses(ctx, kind, sym, ids, pos, between);
-}
-
-/** `unfixable-reference` alone (module comment), which `moveTask` asks too. */
-export function checkUses(
-	ctx: EditContext,
-	kind: PropertyKind,
-	sym: TaskSymbol | ResourceSymbol,
-	ids: readonly string[],
-	pos: ParsePosition,
-	known?: readonly Statement[],
-): Refused | null {
-	const { block } = sym.decl;
-	const old: ParsePosition = { file: block.file, from: block.from };
-	const later = compareParseOrder(ctx.ws.includes, pos, old, 'first') > 0;
-	const between = known ?? (later ? readBetween(ctx, old, pos) : readBetween(ctx, pos, old));
-	const uses = later
-		? usesLeftBehind(ctx, kind, ids, block, pos, between)
-		: usesTooEarly(ctx, block, pos, old, between);
+	if (settings.length > 0 && !usesOnly) return refused('reading-order', settings);
+	const uses =
+		c > 0
+			? usesLeftBehind(ctx, kind, ids, block, pos, between)
+			: usesTooEarly(ctx, block, pos, old, between);
 	return uses.length > 0 ? refused('unfixable-reference', uses) : null;
 }

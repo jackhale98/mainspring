@@ -7,7 +7,8 @@
  *
  * - The text of an interval that changes keeps its form: `2026-01-05 - 2026-01-07` as dates, the frozen
  *   `… + 8.0h` as a start and its hours.
- * - A `start` the freeze wrote for a task (freeze-file.ts) goes with the last recorded work of that task.
+ * - The dates the freeze wrote for a task (freeze-file.ts) go with the last recorded work of that task, or when
+ *   all of the task's is asked for, if it has no work.
  * - Work whose task, person or days a macro writes may be what is asked for: `text-only`. Nothing
  *   recorded there: `not-present`.
  */
@@ -149,8 +150,11 @@ export function planClearBookings(ctx: EditContext, intent: IntentOf<'clearBooki
 			ops.push(op);
 		}
 	}
-	if (lost.size === 0) return noop('not-present');
 	const own = bookingsPath(ctx.ws.entry);
+	if (resource === null && intent.start === null && intent.end === null)
+		for (const id of task === null ? index.tasks.keys() : [task])
+			if (index.tasks.get(id)?.supplements.some((s) => s.block.file === own)) lost.add(id);
+	if (lost.size === 0) return noop('not-present');
 	for (const id of lost)
 		if (!keep.has(id))
 			for (const s of index.tasks.get(id)?.supplements ?? [])
