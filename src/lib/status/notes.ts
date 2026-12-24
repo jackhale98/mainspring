@@ -20,13 +20,19 @@ export function noteText(
 export const levelLine = (level: string, headline: string | null): string =>
 	headline === null || headline === '' || headline === level ? level : `${level} · ${headline}`;
 
-/** The task's note that TaskJuggler counts: of the latest date, the worst, then the one read last. */
+/**
+ * The task's note that TaskJuggler counts (Journal.rb `currentEntries`): of the latest date, the worst,
+ * then the one read last. A note without a headline is not counted, and hides the older ones.
+ */
 export function newestEntry(journal: JournalResult, task: string): JournalEntryResult | null {
 	const rank = (e: JournalEntryResult): number => journal.levels.findIndex((l) => l.id === e.alert);
+	let date = -Infinity;
 	let best: JournalEntryResult | null = null;
 	for (const e of journal.entries) {
-		if (e.of.kind !== 'task' || e.of.id !== task) continue;
-		if (!best || e.date > best.date || (e.date === best.date && rank(e) >= rank(best))) best = e;
+		if (e.of.kind !== 'task' || e.of.id !== task || e.date < date) continue;
+		if (e.date > date) best = null;
+		date = e.date;
+		if (e.headline !== '' && (!best || rank(e) >= rank(best))) best = e;
 	}
 	return best;
 }
@@ -76,22 +82,22 @@ export function currentStatus(o: {
 	readonly lowest: string;
 }): CurrentStatus | null {
 	const { task, journal, newest, lowest } = o;
+	// The level is the engine's: a task that its journal gives none is at the lowest, whatever the newest
+	// note says (a note without a headline, or one dated after the project, does not count).
+	const none = o.fresh && journal !== undefined && !Object.hasOwn(journal.alerts, task);
 	const own = newest && {
-		level: newest.alert ?? lowest,
+		level: none ? lowest : (newest.alert ?? lowest),
 		from: null,
 		headline: newest.headline,
 	};
 	if (!o.fresh && own) return own;
 	const source = journal ? levelSource(journal, task) : null;
-	if (source && source.task !== task)
-		return {
-			level: journal?.alerts[task] ?? lowest,
-			from: source.task,
-			headline: plainWords(source.entry.headline),
-		};
-	if (source)
-		return { level: source.entry.alert, from: null, headline: plainWords(source.entry.headline) };
-	return own;
+	if (!source) return own;
+	return {
+		level: journal?.alerts[task] ?? lowest,
+		from: source.task === task ? null : source.task,
+		headline: plainWords(source.entry.headline),
+	};
 }
 
 /**

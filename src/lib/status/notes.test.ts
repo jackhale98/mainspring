@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import type { JournalResult } from '../../engine/protocol';
 import { currentStatus, levelLine, levelSource, newestEntry, noteText, noteWhen } from './notes';
 import { entry, journal } from './testing';
 
@@ -41,6 +43,40 @@ it('newestEntry takes the latest date, and of one date the worst level', () => {
 		entry('a', 100, 'red', 'Old'),
 	]);
 	expect(newestEntry(j, 'a')?.headline).toBe('Bad');
+});
+
+it('newestEntry counts no note without a headline, which also hides the older ones', () => {
+	const j = journal({}, [entry('a', 100, 'red', 'Old'), entry('a', 200, 'red', '')]);
+	expect(newestEntry(j, 'a')).toBeNull();
+	const two = journal({}, [entry('a', 200, 'yellow', 'Counted'), entry('a', 200, 'red', '')]);
+	expect(newestEntry(two, 'a')?.headline).toBe('Counted');
+});
+
+describe("the engine's own journal (golden plan 29-status-notes)", () => {
+	const file = new URL('../../../engine/golden/expected/syn-29-status-notes.json', import.meta.url);
+	const golden = JSON.parse(readFileSync(file, 'utf8')) as { result: { journal: JournalResult } };
+	const real = golden.result.journal;
+
+	it('has, for every task above the lowest level, a note that says that level', () => {
+		expect(Object.keys(real.alerts).length).toBeGreaterThan(5);
+		for (const [task, level] of Object.entries(real.alerts))
+			expect(levelSource(real, task)?.entry.alert, task).toBe(level);
+		expect(levelSource(real, 'field')?.task).toBe('field.depot');
+		expect(levelSource(real, 'core')?.task).toBe('core');
+		expect(levelSource(real, 'field.site')?.entry.headline).toBe('Road is closed');
+	});
+
+	it('takes a task the engine gives no level as the lowest, whatever its note says', () => {
+		const at = (task: string, alert: string, headline: string) =>
+			currentStatus({
+				task,
+				journal: real,
+				fresh: true,
+				newest: { alert, headline },
+				lowest: 'fine',
+			});
+		expect(at('ship.pack', 'stop', '')).toMatchObject({ level: 'fine', from: null });
+	});
 });
 
 describe('currentStatus', () => {
