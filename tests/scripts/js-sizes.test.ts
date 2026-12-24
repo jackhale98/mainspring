@@ -100,6 +100,9 @@ describe('checkBudgets', () => {
 			['work', 'WorkView.abc.js'],
 			['issues', 'IssuesView.abc.js'],
 			['health-checks', 'compute.abc.js'],
+			['status-marks', 'status-marks.abc.js'],
+			['status', 'StatusPart.abc.js'],
+			['status-notes', 'status-notes.abc.js'],
 		] as const) {
 			const c = cap(name);
 			expect(c?.view).toBeUndefined();
@@ -170,6 +173,9 @@ describe('checkBudgets', () => {
 				'merge.a.js',
 				'NewFileDialog.a.js',
 				'pwa-register.a.js',
+				'status-marks.a.js',
+				'StatusPart.a.js',
+				'status-notes.a.js',
 			]),
 		).toEqual([]);
 	});

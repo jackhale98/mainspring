@@ -77,8 +77,11 @@ import zlib from 'node:zlib';
  * Raised from 995,000 to 1,005,000 (2026-12-24; phase-5.md decision 10): the sync core of OneDrive and Dropbox measured
  * 1,001,620 (its flows, timers and Undo beside colleagues in a chunk of their own, 6,141); a first load has 108 more,
  * names of chunks.
+ * Raised from 1,005,000 to 1,015,000 (2026-12-24; phase-5.md decision 10): the screens of status notes measured
+ * 1,003,251 (the form and the list, the row in the details and the cards, the marks); 124 of it is in a
+ * first load.
  */
-export const TOTAL_CAP = 1_005_000;
+export const TOTAL_CAP = 1_015_000;
 /**
  * Raised from 360,000 and 470,000 by the user (2026-12-23): scenarios measured 363,219 and 476,463. The edits per
  * scenario and the scenario on screen are part of every edit and every view, so they are in the first load.
@@ -248,6 +251,12 @@ export const CHUNK_CAPS = [
 	// shifts and placeholders with their edits, fetched when details first show (18,881 bytes on 2026-12-23).
 	{ name: 'depth', pattern: /^depth\.(?!svelte)/, cap: 19_500, lazy: true },
 	{ name: 'plan-tab', pattern: /^PlanTab\./, cap: 4_800, lazy: true },
+	// Status notes (ADR-0029; phase-5.md release 9), none in a first load: the marks, fetched once a result has
+	// notes; the form, the list and the rows, fetched when a status shows or is opened; and the edits, shared
+	// with the review of updates (3,147, 4,406 and 4,386 bytes on 2026-12-24).
+	{ name: 'status-marks', pattern: /^status-marks\./, cap: 3_500, lazy: true },
+	{ name: 'status', pattern: /^StatusPart\./, cap: 4_900, lazy: true },
+	{ name: 'status-notes', pattern: /^status-notes\./, cap: 4_800, lazy: true },
 	// Import from Microsoft Project (ADR-0027): the report with its copy, fetched when a file is chosen, and the
 	// reader and converter in a worker of their own (6,731 and 21,507 bytes on 2026-12-23, after the review).
 	{ name: 'import-sheet', pattern: /^ImportSheet\./, cap: 7_400, lazy: true },

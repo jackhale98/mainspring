@@ -2,7 +2,7 @@
 // Status notes (ADR-0029; phase-5.md release 9) on the desktop, the Pixel 7 and the iPhone 14: a note
 // added, changed, removed and undone in a task's details, words with TaskJuggler's own signs in them, the
 // marks on the Gantt, the Plan tab and the board, a group that says whose level it shows, and the same by
-// keyboard. With DETAIL_SHOTS=<folder> it writes the pictures.
+// keyboard. The marks need the engine's `journal`. With DETAIL_SHOTS=<folder> it writes the pictures.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { detailStrings as D } from '../../src/lib/strings-details';
@@ -97,6 +97,8 @@ const action = (body: Locator, name: string): Locator => body.getByRole('menuite
 
 test.describe('status notes', () => {
 	test.setTimeout(READY_TIMEOUT_MS * 2);
+	// The pictures are taken at two device pixels to one.
+	if (process.env['DETAIL_SHOTS']) test.use({ deviceScaleFactor: 2 });
 
 	test('a note is added, marked, changed and removed, each with its Undo', async ({
 		page,
