@@ -67,6 +67,21 @@ export const more = {
 			title: 'Free and open source',
 			body: 'No account is needed, and no server of ours holds your plan. Mainspring is open source under GPL-2.0-or-later.',
 		},
+		{
+			icon: 'layers',
+			title: 'Scenarios and baselines',
+			body: 'Try a what-if beside the plan, and see how far the dates have moved from the ones you agreed on.',
+		},
+		{
+			icon: 'clock',
+			title: 'Status and costs',
+			body: 'Record progress and work, say what is at risk, and keep the past as it was planned. Set rates and fixed costs, and see them against a budget.',
+		},
+		{
+			icon: 'check',
+			title: 'Small tasks as issues',
+			body: 'Keep small jobs as issues in your GitHub repository, and add one to the plan when it grows.',
+		},
 	] satisfies FeatureCopy[],
 	coming: [
 		{
@@ -75,14 +90,9 @@ export const more = {
 			body: 'See how a change on another branch moves the dates before you merge it.',
 		},
 		{
-			icon: 'layers',
-			title: 'Scenarios and baselines',
-			body: 'Compare what-ifs, and see how far the plan has moved from the one you agreed on.',
-		},
-		{
-			icon: 'check',
-			title: 'Small tasks as issues',
-			body: 'Keep small jobs as issues in your GitHub repository, and add one to the plan when it grows.',
+			icon: 'folder',
+			title: 'OneDrive and Dropbox',
+			body: 'Open a plan from your OneDrive or Dropbox and save it there, with changes from others merged.',
 		},
 	] satisfies FeatureCopy[],
 	phone: {

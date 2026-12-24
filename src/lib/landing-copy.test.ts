@@ -21,18 +21,14 @@ function allText(value: unknown, out: string[] = []): string[] {
 
 describe('landing copy: honesty', () => {
 	it('lists only what the app does not do yet as coming', () => {
-		expect(landing.coming.map((c) => c.title)).toEqual([
-			'Schedule diff',
-			'Scenarios and baselines',
-			'Small tasks as issues',
-		]);
+		expect(landing.coming.map((c) => c.title)).toEqual(['Schedule diff', 'OneDrive and Dropbox']);
 	});
 
 	it('does not offer a planned feature as available', () => {
 		const available = allText([landing.available, landing.syntax, landing.hero, landing.faq])
 			.join(' ')
 			.toLowerCase();
-		for (const planned of ['schedule diff', 'scenario', 'baseline', 'issues']) {
+		for (const planned of ['schedule diff', 'onedrive', 'dropbox']) {
 			expect(available, planned).not.toContain(planned);
 		}
 	});

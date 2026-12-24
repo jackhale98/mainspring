@@ -82,10 +82,10 @@ test.describe('landing page', () => {
 		await page.goto('./');
 		const features = page.locator('#features');
 		const planned = features.locator('li.ahead');
-		await expect(planned).toHaveCount(3);
+		await expect(planned).toHaveCount(2);
 		for (const card of await planned.all()) await expect(card).toContainText('Coming');
 		const available = features.locator('li.card:not(.ahead)');
-		await expect(available).toHaveCount(9);
+		await expect(available).toHaveCount(12);
 		for (const card of await available.all()) await expect(card).not.toContainText('Coming');
 	});
 
