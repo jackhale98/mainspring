@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Freeze (ADR-0029; phase-5.md release 10) on the desktop, the Pixel 7 and the iPhone 14: a plan frozen with
 // a task behind ticked and undone byte for byte, a leave put into the past after it, an error of the frozen
-// plan with its way out, unfreezing, and the same by keyboard. With DETAIL_SHOTS=<folder> it writes the pictures.
+// plan with its way out, unfreezing, recording work on a frozen day, and the same by keyboard. With DETAIL_SHOTS=<folder> it writes the pictures.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import type { ScheduleResult } from '../../src/engine/protocol';
 import { freezeStrings as F } from '../../src/lib/strings-freeze';
+import { trackingStrings as T } from '../../src/lib/strings-tracking';
 import { openPlanSettings, openSettings } from './lib/details-rig';
 import { openWithHooks } from './lib/folder-rig';
 import { READY_TIMEOUT_MS, phone, press, show, text, typeInto } from './lib/new-file-rig';
@@ -314,6 +315,46 @@ test.describe('freeze', () => {
 		await press(info, at.getByTestId('freeze-confirm'));
 		await expect(at).toBeHidden({ timeout: READY_TIMEOUT_MS });
 		await expect(dateButton(page)).toContainText(/(Jan 21|21 Jan)/, { timeout: READY_TIMEOUT_MS });
+	});
+
+	test('work recorded on a frozen day takes the place of what was frozen, and says whose', async ({
+		page,
+	}, info) => {
+		await open(page);
+		await freeze(page, info);
+		const [frozen, work] = [await text(page, 'plan.tjp'), await text(page, BOOKINGS)];
+		// The freeze has Ann on the review that day.
+		expect(work).toContain('2026-01-07');
+		if (phone(info)) await page.locator('#tab-work').tap();
+		const view = page.getByTestId('work-view');
+		await press(info, view.getByRole('button', { name: 'Ann' }));
+		const design = view.locator('[data-card="a"]');
+		await press(info, design.locator('.head'));
+		await press(info, design.getByTestId('record-open'));
+		const form = page.getByTestId('record-work');
+		await press(info, form.getByRole('button', { name: T.record.other }));
+		await form.getByLabel(T.record.from, { exact: true }).fill('2026-01-07');
+		await form.getByLabel(T.record.to, { exact: true }).fill('2026-01-07');
+		const replaces = form.getByTestId('record-replaces');
+		await expect(replaces).toHaveText(T.record.replaces(['Review with the customer']), {
+			timeout: 30_000,
+		});
+		await form.scrollIntoViewIfNeeded();
+		await shot(page, info, 'record');
+		const r = await new AxeBuilder({ page }).include('[data-testid="record-work"]').analyze();
+		expect(r.violations.map((v) => v.id)).toEqual([]);
+
+		await press(info, form.getByRole('button', { name: T.record.record, exact: true }));
+		await expect
+			.poll(() => text(page, 'plan.tjp'))
+			.toContain('booking ann 2026-01-07 - 2026-01-08');
+		expect(await text(page, BOOKINGS)).not.toBe(work);
+		await expect
+			.poll(async () => (await result(page))?.ok, { timeout: READY_TIMEOUT_MS })
+			.toBe(true);
+		await undo(page, info);
+		await expect.poll(() => text(page, 'plan.tjp')).toBe(frozen);
+		expect(await text(page, BOOKINGS)).toBe(work);
 	});
 
 	test('the whole freeze goes by keyboard', async ({ page }, info) => {

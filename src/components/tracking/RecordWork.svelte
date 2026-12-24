@@ -4,7 +4,11 @@
 	the Work view, and under a task in the details of a person's lane. It proposes the days that are not
 	recorded yet up to the status date, and lists what is recorded, each with its removal. A record is one
 	`booking` line of the task (tjp/edit/bookings.ts); the engine plans the rest of the task after the
-	status date. Loading this module also brings the edits themselves (`addHandlers`).
+	status date. Loading this module also brings the edits themselves (`addHandlers`). On days that are
+	frozen (ADR-0029) the record takes the place of what was frozen for the person, and the form says whose
+	work that was (lib/tracking/record-frozen.ts, loaded for a plan with recorded work of a freeze).
+
+	Over 400 lines: the form, the edit it asks for and its style are one piece of one form.
 -->
 <script lang="ts">
 	import { tick } from 'svelte';
@@ -21,6 +25,7 @@
 	import { bookingScenario, inScenario } from '../../lib/tjp/edit/bookings-checks';
 	import { topScenario } from '../../lib/tjp/edit/dep-graph';
 	import type { BookingSite } from '../../lib/tjp/index';
+	import type { EditIntent, IntentOf } from '../../lib/tjp/edit/types';
 	import {
 		hasTextOnly,
 		recordLines,
@@ -102,9 +107,22 @@
 			(b) => b.task === task && inScenario(index, b, sc) && (!fixed || b.resource === person),
 		);
 	});
-	const lines = $derived(
-		cal ? recordLines(sites, cal.startEpoch, (r) => people.find((p) => p.id === r)?.name ?? r) : [],
+	const nameOfPerson = (r: string): string => people.find((p) => p.id === r)?.name ?? r;
+	const lines = $derived(cal ? recordLines(sites, cal.startEpoch, nameOfPerson) : []);
+
+	const loadFrozen = () => import('../../lib/tracking/record-frozen');
+	/** Whether the plan may have frozen work: a bookings file of a freeze is read. */
+	const maybeFrozen = $derived(
+		index?.bookings.some((b) => b.statement.file.endsWith('-bookings.tji')) ?? false,
 	);
+	let frozen = $state.raw<Awaited<ReturnType<typeof loadFrozen>> | null>(null);
+	$effect(() => {
+		if (maybeFrozen)
+			void loadFrozen().then(
+				(m) => (frozen = m),
+				() => undefined,
+			);
+	});
 
 	const range = $derived(project && cal ? recordable(project, cal) : null);
 	const mine = $derived(
@@ -133,23 +151,32 @@
 	);
 	let times = $state(false);
 	let problem = $state<RecordRefusal | null>(null);
+	/** Why frozen days cannot give way. */
+	let refusal = $state<string | null>(null);
 	let busy = $state(false);
 	/** Just recorded: the days shut, so that a second press does not record the next ones too. */
 	let recorded = $state(false);
 	let asked = $state(false);
 	const shut = $derived(!asked && (recorded || start === null));
+	/** Whose frozen work the days of the form would replace: said before the press. */
+	const replaces = $derived.by(() => {
+		const ws = app.workspace?.snapshot();
+		const days = frozen && cal ? frozen.daysOf(form, cal) : null;
+		if (!frozen || !days || !ws || !index || !who) return null;
+		return frozen.overFrozen(ws, index, { task, resource: who.id, scenario }, days).replaces;
+	});
 	let title: HTMLHeadingElement;
 	let more = $state<HTMLButtonElement>();
 	let first = $state<HTMLInputElement>();
 
 	function change(part: keyof RecordForm, value: string): void {
-		problem = null;
+		problem = refusal = null;
 		draft = { ...form, [part]: value };
 	}
 	function pick(id: string): void {
 		picked = id;
 		draft = null;
-		problem = null;
+		problem = refusal = null;
 		recorded = asked = false;
 	}
 	async function another(): Promise<void> {
@@ -169,28 +196,60 @@
 
 	async function record(): Promise<void> {
 		if (!project || !cal || !who || !app.edits || busy) return;
-		const days = recordedDates(form, project, cal, mine, working);
+		busy = true;
+		const edit = await recordEdit(who.id);
+		if (edit) {
+			const r = await runIntent(app.edits, edit, { text: S.done(who.name), approx: false }, ask);
+			busy = false;
+			if (r.status === 'applied') await done();
+		} else busy = false;
+	}
+	/** The edit the form asks for; null when it says why there is none. */
+	async function recordEdit(resource: string): Promise<EditIntent | null> {
+		problem = refusal = null;
+		const said = { form: $state.snapshot(form), cal: cal!, project: project! };
+		let over: typeof frozen = null;
+		if (maybeFrozen) {
+			over = await loadFrozen().catch(() => null);
+			if (!over) {
+				refusal = S.loadFailed;
+				return null;
+			}
+		}
+		const entry = app.workspace?.snapshot().entry ?? '';
+		// Frozen work gives way, so it is not "recorded already".
+		const hand = over
+			? recordLines(over.byHand(sites, entry), said.cal.startEpoch, nameOfPerson)
+					.filter((l) => l.resource === resource)
+					.map((l) => [l.start, l.end] as const)
+			: mine;
+		const days = recordedDates(said.form, said.project, said.cal, hand, working);
 		if (typeof days === 'string') {
 			problem = days;
-			return;
+			return null;
 		}
-		problem = null;
-		busy = true;
-		const r = await runIntent(
-			app.edits,
-			{ type: 'addBooking', task, resource: who.id, ...days, scenario },
-			{ text: S.done(who.name), approx: false },
-			ask,
-		);
-		busy = false;
+		const booking: IntentOf<'addBooking'> = {
+			type: 'addBooking',
+			task,
+			resource,
+			...days,
+			scenario,
+		};
+		const span = over?.daysOf(said.form, said.cal);
+		const ws = app.workspace?.snapshot();
+		if (!over || !span || !ws || !index) return booking;
+		const r = over.frozenRecord(ws, index, booking, span, said.cal.env);
+		if ('intent' in r) return r.intent;
+		refusal = r.refused;
+		return null;
+	}
+	async function done(): Promise<void> {
 		// The next days are proposed; a refusal has its sentence in the toast, and the days stay.
-		if (r.status === 'applied') {
-			draft = null;
-			times = asked = false;
-			recorded = true;
-			await tick();
-			more?.focus();
-		}
+		draft = null;
+		times = asked = false;
+		recorded = true;
+		await tick();
+		more?.focus();
 	}
 	async function remove(l: RecordLine): Promise<void> {
 		if (!index || !app.edits) return;
@@ -261,7 +320,13 @@
 						{/if}
 					</span>
 				{/each}
-				{#if problem}<p class="problem wide" role="alert">{S.problem[problem](who.name)}</p>{/if}
+				{#if problem || refusal}
+					<p class="problem wide" role="alert">
+						{refusal ?? (problem && S.problem[problem](who.name))}
+					</p>
+				{:else if replaces}
+					<p class="replaces wide" data-testid="record-replaces">{replaces}</p>
+				{/if}
 				<div class="acts wide">
 					<button type="button" class="primary" disabled={busy} onclick={() => void record()}
 						>{S.record}</button
@@ -332,6 +397,12 @@
 	}
 	.problem {
 		color: var(--color-ruby-ink);
+	}
+	.replaces {
+		padding: var(--space-2) var(--space-3);
+		border-radius: var(--radius-md);
+		background: var(--color-brass-wash);
+		color: var(--color-brass-ink);
 	}
 	.acts {
 		display: flex;
