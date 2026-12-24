@@ -90,6 +90,9 @@ const sourceless = (r: ScheduleResult): string =>
 			...r,
 			tasks: r.tasks.map((t) => ({ ...t, source: null })),
 			resources: r.resources.map((x) => ({ ...x, source: null })),
+			...(r.journal && {
+				journal: { ...r.journal, entries: r.journal.entries.map((e) => ({ ...e, source: null })) },
+			}),
 		},
 		false,
 	);

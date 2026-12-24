@@ -64,6 +64,11 @@ const EXPECTED: Record<string, { text: string; precision: string; line: number |
 		precision: 'token',
 		line: 9,
 	},
+	'syn-30-frozen-changed/overbooked_effort': {
+		text: 'effort 8d',
+		precision: 'statement',
+		line: 22,
+	},
 	'fedora-res/allocate_no_assigned': { text: 'task ', precision: 'statement', line: 'any' },
 	'fedora-res/attr_overwrite': {
 		text: 'hidetask hidden | isleaf()',
