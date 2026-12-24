@@ -97,7 +97,10 @@ export interface ScheduleResult {
 	bookings: BookingResult[];
 	/** Emission order. */
 	messages: EngineMessage[];
-	/** v5. Absent when the plan has no `journalentry`, and when it did not parse. */
+	/**
+	 * v5. Absent when the plan has no `journalentry` (nor a status in a `timesheet` or `statussheet`), and
+	 * when it did not parse.
+	 */
 	journal?: JournalResult;
 	/**
 	 * v5. Absent when the plan has no `balance` at its top level (one inside a report does not count),
@@ -175,8 +178,9 @@ export interface ScenarioCosts {
 	 */
 	people: Record<string, Amount>;
 	/**
-	 * By account id, every one of `CostsResult.accounts`. `byMonth` runs parallel to `months`. `credits`
-	 * are included, and a group has the sum of its accounts.
+	 * By account id, every one of `CostsResult.accounts`. `byMonth` runs parallel to `months` and adds up to
+	 * the total (serialize_costs.rb names the two cases where a native monthly report does not). `credits` are
+	 * included, and a group has the sum of its accounts.
 	 */
 	accounts: Record<string, Amount & { byMonth: number[] }>;
 	/**

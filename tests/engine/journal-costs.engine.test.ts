@@ -25,10 +25,10 @@ const PLANS = [
 	'upstream-template',
 ];
 const NOW = '2026-01-07T00:00:00Z';
-const plan = (header: string, body: string): Request => ({
+const plan = (header: string, body: string, now = '2026-01-07'): Request => ({
 	entry: 'p.tjp',
 	files: {
-		'p.tjp': `project p "P" 2026-01-05 - 2026-03-01 { now 2026-01-07 ${header} }
+		'p.tjp': `project p "P" 2026-01-05 - 2026-03-01 { now ${now} ${header} }
 account c "C"
 account r "R"
 balance c r
@@ -126,6 +126,58 @@ describe.skipIf(!ON)('journal and costs on every path of the engine', { timeout:
 		const r = run(plan('dailyworkinghours 0.0', 'task t "T" { chargeset c duration 5d allocate a }'));
 		expect(r.ok).toBe(true);
 		expect(r).not.toHaveProperty('costs');
+	});
+
+	// The amounts and levels here are what native TaskJuggler reports for these plans.
+	it('takes a level from a note after `now`, up to the end of the project', () => {
+		const note = 'journalentry 2026-02-10 "Later" { alert yellow }';
+		const r = run(plan('', `task later "Later" { milestone start 2026-01-20 ${note} }`));
+		expect(r.journal?.alerts).toEqual({ later: 'yellow' });
+	});
+
+	it('counts an adopted task in both of its groups', () => {
+		const body = `task lib "Lib" {
+ task x "X" { chargeset c effort 2d allocate a journalentry 2026-01-06 "Stuck" { alert red } }
+}
+task use "Use" { adopt lib.x }`;
+		const r = run(plan('', body));
+		expect(r.journal?.alerts).toEqual({ lib: 'red', 'lib.x': 'red', use: 'red' });
+		const tasks = r.costs?.scenarios['plan']?.tasks;
+		for (const id of ['lib', 'lib.x', 'use']) expect(tasks?.[id]?.cost.total, id).toBe(200);
+	});
+
+	it('leaves the slot that begins at `now` out of what is to date', () => {
+		const task = 'task t "T" { chargeset c start 2026-01-06 effort 2h allocate a }';
+		const r = run(plan('', task, '2026-01-06-10:00'));
+		expect(r.costs?.scenarios['plan']?.tasks['t']?.cost).toEqual({ total: 25, toDate: 12.5 });
+	});
+
+	it('keeps the result and the message when a task with a daily charge ends before it starts', () => {
+		const typo = run(plan('', 'task t "T" { chargeset c start 2026-01-20 end 2026-01-13 charge 5 perday }'));
+		const booked = run(
+			plan(
+				'',
+				'task t "T" { chargeset c start 2026-01-20 effort 1d allocate a charge 5 perday charge 7 onstart booking a 2026-01-06-09:00 +8h }',
+			),
+		);
+		for (const r of [typo, booked]) {
+			expect(r.ok).toBe(false);
+			expect(r.messages.map((m) => m.id)).toContain('start_after_end');
+		}
+		// The daily charge is left out; the work and the other charge count.
+		expect(typo.costs?.scenarios['plan']?.tasks).toEqual({});
+		expect(booked.costs?.scenarios['plan']?.tasks['t']?.cost.total).toBe(107);
+	});
+
+	it('keeps the schedule when such dates are only in a scenario that is not active', () => {
+		const r = run(
+			plan(
+				'scenario plan "Plan" { active no scenario slow "Slow" { active yes } }',
+				'task t "T" { chargeset c start 2026-01-20 end 2026-01-13 slow:start 2026-01-12 charge 5 perday }',
+			),
+		);
+		expect(r.ok).toBe(true);
+		expect(r.costs?.scenarios['slow']?.tasks).toEqual({});
 	});
 
 	it('counts everything as to date once `now` is at or after the end', () => {

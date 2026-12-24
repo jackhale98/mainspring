@@ -572,6 +572,9 @@ Done when:
 1. A plan without costs shows no cost field anywhere except "Costs" in Settings.
 2. Turning costs on is one step and one Undo, and gives a plan native `tj3` accepts.
 3. Cost and revenue of every task, and of every account and month, equal native reports to the cent, in each scenario.
+   Two exceptions, where a native monthly report does not add up to its own total and ours does: the last month of a
+   project that ends inside a month (native leaves out the project's last time slot), and the months after a clock change
+   at midnight on a 1st (native's begin at 1:00).
 4. A person's rate, a task's fixed cost and account, and a milestone's payment are set in their details.
 5. Costs shows Actual, Remaining, At completion, Revenue and Balance, and Budget and Variance against a baseline that has costs.
 6. No task costs 0 without a word: tasks with work and no account are listed.

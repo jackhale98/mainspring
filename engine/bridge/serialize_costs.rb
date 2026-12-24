@@ -35,8 +35,10 @@
 #   the scenario it comes from, not on its own. That is what native reports
 #   show, so it is what this file gives. Charge#turnover raises when a date
 #   it reads is missing (scheduling did not reach the task, or that scenario
-#   is not active), and a native report ends there; here the charge is left
-#   out.
+#   is not active) or a task starts after it ends (a slip in its dates, or
+#   work recorded before its start), and a native report ends there; here the
+#   charge is left out, and the plan keeps its result and TaskJuggler's own
+#   messages.
 # - An account's turnover: AccountScenario#turnover (AccountScenario.rb:52-103):
 #   its `credits` (AccountCredit.rb) dated in the period, its children's
 #   turnover, and for an account without children every task's own part. One
@@ -48,7 +50,10 @@
 # - Months: as the columns of a monthly report (reports/TableReport.rb:370,
 #   671), from the calendar in the plan's zone. A task is asked only about the
 #   months from its first to its last booked slot and the dates of its charges
-#   (#span). One that ends exactly where a month starts has its `onend` charge
+#   (#span). The months of an account always add up to its total. A native
+#   monthly report's do not in two cases: its last column ends after a project
+#   that ends inside a month, and then lacks the project's last slot; and after
+#   a clock change at midnight on a 1st its later columns begin at 1:00. One that ends exactly where a month starts has its `onend` charge
 #   there (TimeInterval#contains?, Interval.rb:38-46).
 module MainspringBridge
   class Costs
@@ -161,7 +166,10 @@ module MainspringBridge
     # revenue to date]. Adds it to its accounts and people on the way.
     def own_amounts(t, shares)
       crew = t.leaf? ? t['assignedresources', @idx] : []
-      charges = t['charge', @idx].select { |c| dates(t, c).all? }
+      charges = t['charge', @idx].select do |c|
+        read = dates(t, c)
+        read.all? && read.first <= read.last
+      end
       sums = [0.0, 0.0, 0.0, 0.0]
       first, last = span(t, crew, charges)
       return sums unless first
