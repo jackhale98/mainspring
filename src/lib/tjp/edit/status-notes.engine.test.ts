@@ -185,6 +185,8 @@ describe.skipIf(!REQUIRED && !fs.existsSync(ENGINE))('status notes on the engine
 	});
 
 	it('a note changes no schedule (golden plans)', async () => {
+		// The journal holds the new note; everything else is as before.
+		const schedules = ({ journal: _journal, ...r }: ScheduleResult) => normalized(r, false);
 		const e = await engine();
 		let edits = 0;
 		for (const [n, { plan: p, golden }] of loadCorpus().entries()) {
@@ -204,7 +206,7 @@ describe.skipIf(!REQUIRED && !fs.existsSync(ENGINE))('status notes on the engine
 			});
 			if (typeof after === 'string') continue;
 			edits++;
-			expect(normalized(schedule(e, after), false), p.id).toEqual(normalized(before, false));
+			expect(schedules(schedule(e, after)), p.id).toEqual(schedules(before));
 		}
 		expect(edits).toBeGreaterThan(3);
 	});
