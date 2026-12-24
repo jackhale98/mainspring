@@ -27,7 +27,7 @@ export interface ReviewSource extends AskSource {
 	readonly writes: string | null;
 }
 
-export type OfferKind = 'progress' | 'days' | 'size' | 'note';
+export type OfferKind = 'progress' | 'days' | 'size' | 'status';
 
 export interface Offer {
 	readonly kind: OfferKind;

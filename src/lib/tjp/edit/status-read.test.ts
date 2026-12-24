@@ -123,7 +123,11 @@ describe('noteDate', () => {
 		);
 
 	it('is now, on the resolution and in the time zone of the plan', () => {
-		expect(date('2026-12-24T14:47:31Z')).toEqual({ date: '2026-12-24-14:00', tied: false });
+		expect(date('2026-12-24T14:47:31Z')).toEqual({
+			date: '2026-12-24-14:00',
+			epoch: at('2026-12-24T14:00:00Z'),
+			tied: false,
+		});
 		const york = { timezone: 'America/New_York', timingResolutionMin: 15 };
 		expect(date('2026-12-24T14:47:31Z', [], york)?.date).toBe('2026-12-24-09:45');
 		// The hour the clock goes back is there twice: only the offset says which.
@@ -133,7 +137,7 @@ describe('noteDate', () => {
 
 	it("is inside the plan's dates, which are the engine's", () => {
 		expect(date('2026-11-01T00:00:00Z')?.date).toBe('2026-12-01');
-		expect(date('2027-05-01T00:00:00Z')).toEqual({ date: '2026-12-31', tied: false });
+		expect(date('2027-05-01T00:00:00Z')).toMatchObject({ date: '2026-12-31', tied: false });
 		// TaskJuggler reads the project's dates in UTC: a plan of Berlin starts at 01:00.
 		const berlin = { timezone: 'Europe/Berlin' };
 		expect(date('2026-11-01T00:00:00Z', [], berlin)?.date).toBe('2026-12-01-01:00');
@@ -149,7 +153,7 @@ describe('noteDate', () => {
 	});
 
 	it('shares the date of a note at the very end, and says so', () => {
-		const end = { date: '2026-12-31', tied: true };
+		const end = { date: '2026-12-31', epoch: at(FRAME.end), tied: true };
 		expect(date('2027-05-01T00:00:00Z', ['2026-12-31T00:00:00Z'])).toEqual(end);
 		expect(date('2026-12-24T14:47:31Z', ['2026-12-31T00:00:00Z'])).toEqual(end);
 		expect(date('2027-05-01T00:00:00Z', ['2026-12-30T23:00:00Z'])?.tied).toBe(false);

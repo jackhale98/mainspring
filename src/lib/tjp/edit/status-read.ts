@@ -251,7 +251,7 @@ export function noteDate(
 	notes: ReadonlyArray<{ readonly epoch: number | null }>,
 	now: number,
 	zones?: ZoneOffsets,
-): { readonly date: string; readonly tied: boolean } | null {
+): { readonly date: string; readonly epoch: number; readonly tied: boolean } | null {
 	const step = project.timingResolutionMin * 60;
 	const floor = (n: number): number => Math.floor(n / step) * step;
 	const end = floor(Date.parse(project.end) / 1000);
@@ -261,5 +261,5 @@ export function noteDate(
 	if (newest >= at) at = Math.min(floor(newest) + step, end);
 	const d = dateFromEpoch(at, { zone: project.timezone, ...(zones ? { zones } : {}) });
 	const text = d && printTjDate(d);
-	return text?.ok ? { date: text.value, tied: newest >= end } : null;
+	return text?.ok ? { date: text.value, epoch: at, tied: newest >= end } : null;
 }

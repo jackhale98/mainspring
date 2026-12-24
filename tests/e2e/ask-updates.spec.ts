@@ -115,10 +115,11 @@ test.describe('asking for updates', () => {
 		await expect(offer(page, 'Survey', 'progress')).toContainText('60% → 80%');
 		await expect(tick(page, 'Survey', 'progress')).toBeChecked();
 		await expect(tick(page, 'Survey', 'days')).toBeChecked();
-		// What moves dates, and what goes into the note, is for the manager to say.
+		// What moves dates is for the manager to say.
 		await expect(offer(page, 'Survey', 'size')).toContainText('4d → 6d');
 		await expect(tick(page, 'Survey', 'size')).not.toBeChecked();
-		await expect(tick(page, 'Survey', 'note')).not.toBeChecked();
+		await expect(offer(page, 'Survey', 'status')).toContainText('At risk');
+		await expect(tick(page, 'Survey', 'status')).toBeChecked();
 		await shot(page, info, 'review');
 		await axe(page);
 		await tick(page, 'Survey', 'size').check();
@@ -127,6 +128,7 @@ test.describe('asking for updates', () => {
 		const after = await text(page);
 		expect(after).toMatch(/effort 6d[\s\S]*complete 80/);
 		expect(after).toMatch(/booking dee 2026-03-02 - 2026-03-05/);
+		expect(after).toMatch(/journalentry \S+ "Two answers are missing\." \{ .*alert yellow \}/);
 		await shot(page, info, 'answered');
 		await page.keyboard.press('Escape');
 		await expect(sheet(page)).toBeHidden();

@@ -12,6 +12,7 @@ import {
 	plainDetails,
 	plainWords,
 	SPLIT,
+	noteParts,
 } from './status-text';
 
 /** The scanner's macro calls and environment references (ProjectFileScanner.rb). */
@@ -78,5 +79,16 @@ describe('the details', () => {
 			expect(plainDetails(s)).toEqual({ text: s, markup: true });
 		const two = '<nowiki>a</nowiki> and <nowiki>b</nowiki>';
 		expect(plainDetails(two)).toEqual({ text: two, markup: true });
+	});
+});
+
+describe('noteParts', () => {
+	it('takes the first line as the headline and the rest as the details', () => {
+		expect(noteParts('  Rain  ')).toEqual({ headline: 'Rain', details: null });
+		expect(noteParts('\n\nRain\r\n\n  all week\nand more\n')).toEqual({
+			headline: 'Rain',
+			details: 'all week\nand more',
+		});
+		expect(noteParts(' \n ')).toEqual({ headline: '', details: null });
 	});
 });

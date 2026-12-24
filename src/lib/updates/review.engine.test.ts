@@ -14,6 +14,7 @@ import { fixtureFrom } from '../gantt/intents-testing';
 import { finishScenario, showing } from '../schedule/finish';
 import { workingTimeOf } from '../schedule/working-time';
 import { applyIntent } from '../tjp/edit/apply';
+import { statusNotes } from '../tjp/edit/status-read';
 import { refOf } from './bytes';
 import {
 	intentsOf,
@@ -24,7 +25,7 @@ import {
 	type ReviewSource,
 } from './review';
 import type { Round } from './round';
-import type { Answer, Reply } from './types';
+import type { Answer, Reply, Status } from './types';
 
 const ENGINE = path.join(ROOT, 'public/engine/manifest.json');
 const REQUIRED = process.env['TJP_EDIT_ENGINE'] === '1';
@@ -160,7 +161,7 @@ describe.skipIf(!REQUIRED && !fs.existsSync(ENGINE))('a reply', () => {
 		return { complete: s?.complete, start: at(s?.start), end: at(s?.end) };
 	};
 
-	it('records progress, and offers the size and the note without a tick', async () => {
+	it('records progress and the status, and offers the size without a tick', async () => {
 		const r = await review(
 			reply([
 				answer('build.walls', {
@@ -176,13 +177,16 @@ describe.skipIf(!REQUIRED && !fs.existsSync(ENGINE))('a reply', () => {
 			['progress', null, '40%', true],
 			// Five days are planned by the status date, and eight are left.
 			['size', '10d', '13d', false],
-			['note', null, '2026-03-09 <nowiki>Ana: At risk. Rain [again] <b></nowiki>', false],
+			['status', null, 'At risk', true],
 		]);
 		const some = source(take(r, ticks(r)));
 		expect(task(some.result, 'build.walls')).toEqual({
 			...task(base.result, 'build.walls'),
 			complete: 40,
 		});
+		expect(some.snap.files.get('a.tji')?.text.toString()).toContain(
+			'    journalentry 2026-03-09-09:00 "Rain [again] <b>" { author ana alert yellow }\n',
+		);
 		const full = source(take(r, all(r)));
 		// Eight working days from the status date.
 		expect(task(full.result, 'build.walls').end).toBe('2026-03-18T17:00');
@@ -259,7 +263,7 @@ describe.skipIf(!REQUIRED && !fs.existsSync(ENGINE))('a reply', () => {
 		);
 	});
 
-	it('moves the end of a task sized by time, and adds to the note there is', async () => {
+	it('moves the end of a task sized by time, and leaves its own note alone', async () => {
 		const r = await review(
 			reply([
 				answer('build.dry', { complete: 50, end: day('2026-03-11') }),
@@ -269,14 +273,20 @@ describe.skipIf(!REQUIRED && !fs.existsSync(ENGINE))('a reply', () => {
 		expect(offers(r).map((o) => [o.kind, o.attr, o.from, o.to])).toEqual([
 			['progress', undefined, null, '50%'],
 			['size', 'length', '6d', '8d'],
-			['note', undefined, null, "2026-03-09 <nowiki>Ana: It's '''late''' \"now\"</nowiki>"],
+			['status', undefined, null, 'On track'],
 		]);
 		const files = take(r, all(r));
-		expect(files['a.tji']).toContain('Ask for tiles.');
+		expect(files['a.tji']).toContain('note "Ask for tiles."');
+		expect(statusOf(source(files), 'build.roof')).toEqual([
+			['2026-03-09-09:00', "It's '''late''' \"now\"", 'green', 'ana', null],
+		]);
 		expect(task(source(files).result, 'build.dry').end).toBe('2026-03-11T17:00');
 		// The same reply again has nothing left to say.
 		expect(offers(await review(r.reply, [round()], source(files)))).toEqual([]);
 	});
+
+	const statusOf = (s: ReviewSource, id: string) =>
+		statusNotes(s.snap, s.index, id).map((n) => [n.date, n.headline, n.alert, n.author, n.details]);
 
 	/** The plan with other tasks in `a.tji`, and more in its header. */
 	const withTasks = (tasks: string, more = '', header = ''): ReviewSource =>
@@ -346,9 +356,10 @@ describe.skipIf(!REQUIRED && !fs.existsSync(ENGINE))('a reply', () => {
 
 	it('keeps a note in its place, whatever it holds', async () => {
 		for (const note of ['</now</nowiki>iki> [[x', '</no</now</nowiki>iki>wiki> [[nope]] <[x]>']) {
-			const r = await review(walls({ note }));
-			source(take(r, all(r)));
-			expect(offers(r)[0]?.to.match(/<\/nowiki>/g)?.length).toBe(1);
+			const r = await review(walls({ note: `${note}\n\nand ${note}` }));
+			expect(statusOf(source(take(r, all(r))), 'build.walls')).toEqual([
+				['2026-03-09-09:00', note, 'green', 'ana', `and ${note}`],
+			]);
 		}
 		// The day it was sent where the project is: 23:30 in New York is the next day in UTC.
 		const files = {
@@ -356,8 +367,76 @@ describe.skipIf(!REQUIRED && !fs.existsSync(ENGINE))('a reply', () => {
 			'plan.tjp': PLAN['plan.tjp'].replace('"UTC"', '"America/New_York"'),
 		};
 		const at = Date.parse('2026-03-17T03:30:00Z') / 60_000;
-		const r = await review(walls({ note: 'Late' }, { at }), [round()], source(files));
-		expect(offers(r)[0]?.to).toBe('2026-03-16 Ana: Late');
+		const s = source(files);
+		const r = await review(walls({ note: 'Late' }, { at }), [round()], s);
+		expect(statusOf(source(take(r, all(r), s)), 'build.walls')[0]?.[0]).toBe('2026-03-16-23:00');
+	});
+
+	it('writes a status for a level or a word, and "On track" alone only over a worse one', async () => {
+		expect(offers(await review(walls({})))).toEqual([]);
+		const bad = await review(walls({ status: 'need-help' }));
+		const red = source(take(bad, ticks(bad)));
+		expect(statusOf(red, 'build.walls')).toEqual([
+			['2026-03-09-09:00', 'Need help', 'red', 'ana', null],
+		]);
+		const good = await review(
+			walls({}, { at: day('2026-03-10') * 1440, round: 8 }),
+			[round({}, 8)],
+			red,
+		);
+		expect(offers(good).map((o) => [o.kind, o.to, o.ticked])).toEqual([
+			['status', 'On track', true],
+		]);
+		const green = source(take(good, ticks(good), red));
+		expect(statusOf(green, 'build.walls').map((n) => n[2])).toEqual(['red', 'green']);
+		expect(offers(await review(walls({}), [round()], green))).toEqual([]);
+	});
+
+	it('puts an older reply before a newer note, and two of one time apart', async () => {
+		const mine = `task walls "Walls" { effort 10d allocate ana
+			journalentry 2026-03-09-09:00 "Mine" { alert yellow }
+			journalentry 2026-03-09-12:00 "Newer" }`;
+		const s = withTasks(mine);
+		const r = await review(walls({ status: 'need-help', note: 'Theirs' }), [round()], s);
+		const after = source(take(r, ticks(r), s));
+		expect(statusOf(after, 'build.walls').map((n) => [n[0], n[1]])).toEqual([
+			['2026-03-09-09:00', 'Mine'],
+			['2026-03-09-10:00', 'Theirs'],
+			['2026-03-09-12:00', 'Newer'],
+		]);
+		expect(offers(await review(r.reply, [round()], after))).toEqual([]);
+	});
+
+	it('names a person declared after the task in the headline, and once', async () => {
+		const late = {
+			...PLAN,
+			'plan.tjp': PLAN['plan.tjp']
+				.replace('resource ana "Ana" {}\n', '')
+				.replace('task one "One"\n', 'resource ana "Ana" {}\ntask one "One"\n'),
+			'a.tji': PLAN['a.tji'].replaceAll('allocate ana', 'allocate ben'),
+		};
+		const s = source(late);
+		const r = await review(walls({ status: 'at-risk', note: 'Rain' }), [round()], s);
+		const after = source(take(r, ticks(r), s));
+		expect(statusOf(after, 'build.walls')).toEqual([
+			['2026-03-09-09:00', 'Ana: Rain', 'yellow', null, null],
+		]);
+		expect(offers(await review(r.reply, [round()], after))).toEqual([]);
+	});
+
+	it("uses the plan's own levels, the highest for a call for help", async () => {
+		const levels = (l: string) =>
+			withTasks('task walls "Walls" { effort 10d allocate ana }', '', l);
+		const four = levels(
+			'  alertlevels ok "OK" "#00ff00", watch "Watch" "#ffff00", bad "Bad" "#ff8800", stop "Stop" "#ff0000"\n',
+		);
+		const written = async (status: Status, s: ReviewSource) => {
+			const r = await review(walls({ status, note: 'x' }), [round()], s);
+			return statusOf(source(take(r, ticks(r), s)), 'build.walls').map((n) => [n[1], n[2]])[0];
+		};
+		expect(await written('on-track', four)).toEqual(['x', 'ok']);
+		expect(await written('at-risk', four)).toEqual(['x', 'watch']);
+		expect(await written('need-help', four)).toEqual(['x', 'stop']);
 	});
 
 	it('says why days after the status date are left out', async () => {

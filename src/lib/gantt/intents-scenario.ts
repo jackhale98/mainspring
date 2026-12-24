@@ -48,6 +48,9 @@ const QUIET: ReadonlySet<EditIntent['type']> = new Set([
 	'deleteBaseline',
 	'addShift',
 	'setResourceFlag',
+	'addStatusNote',
+	'setStatusNote',
+	'removeStatusNote',
 	'format',
 ]);
 

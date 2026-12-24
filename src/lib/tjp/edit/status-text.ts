@@ -41,6 +41,12 @@ export const headlineWords = (s: string): string =>
 export const headlineSource = (words: string): string =>
 	split(words) + (words.endsWith('\\') ? SPLIT : '');
 
+/** What somebody typed in one field: the first line is the headline, the rest the details. */
+export function noteParts(typed: string): { headline: string; details: string | null } {
+	const [first = '', ...rest] = clean(typed).split('\n');
+	return { headline: headlineWords(first), details: detailsWords(rest.join('\n')) };
+}
+
 /** The details as plain words, or null when there are none. */
 export const detailsWords = (s: string | null): string | null => clean(s ?? '') || null;
 

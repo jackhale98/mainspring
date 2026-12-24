@@ -63,7 +63,7 @@ function reviewing(tasks: TaskReview[]): UpdatesState {
 it('counts what is ticked, and what cannot be written never', () => {
 	const t = task(1, [
 		offer('progress'),
-		offer('note', { ticked: false }),
+		offer('status', { ticked: false }),
 		offer('size', { refused: 'No.' }),
 	]);
 	const u = reviewing([t]);
@@ -155,7 +155,7 @@ async function reviewed(o: ReturnType<typeof opened>): Promise<void> {
 	o.u.reply = { round: 1, person: 1, at: 1, note: '', answers: [] };
 	flushSync();
 	await vi.waitFor(() => expect(o.u.review).not.toBeNull());
-	o.u.review = { ...o.u.review!, tasks: [task(1, [offer('note')])] };
+	o.u.review = { ...o.u.review!, tasks: [task(1, [offer('status')])] };
 }
 
 it('writes nothing to a plan that changed since the review', async () => {

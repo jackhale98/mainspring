@@ -72,8 +72,10 @@ import zlib from 'node:zlib';
  * controls is in a first load, whose caps stay.
  * Raised from 960,000 to 990,000 (2026-12-23; phase-5.md decision 10): the import from Microsoft Project measured 987,082
  * (the converter in its worker, 21,507, and the report, 6,731); nothing of it is in a first load.
+ * Raised from 990,000 to 995,000 (2026-12-24; phase-5.md decision 10): an accepted update that becomes a status note
+ * measured 994,235 (the edits of status notes, in the sheet that reviews an update).
  */
-export const TOTAL_CAP = 990_000;
+export const TOTAL_CAP = 995_000;
 /**
  * Raised from 360,000 and 470,000 by the user (2026-12-23): scenarios measured 363,219 and 476,463. The edits per
  * scenario and the scenario on screen are part of every edit and every view, so they are in the first load.

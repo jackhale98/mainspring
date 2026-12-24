@@ -1,8 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 <!--
 	One person's answers beside the plan (ADR-0024 #5, #6). Each change has a tick of its own; what moves
-	dates or goes into a note starts without one, and so does everything in an answer that is not the
-	newest. "Apply" writes what is ticked as one edit.
+	dates starts without one, and so does everything in an answer that is not the newest. "Apply" writes what is ticked as one edit.
 -->
 <script lang="ts">
 	import type { AppState } from '../../lib/state/app.svelte';
@@ -101,8 +100,9 @@
 									/>
 									<span
 										>{o.attr ? S.attr(o.attr) : S.kind[o.kind]}
-										<strong>{o.kind === 'note' ? '' : S.change(o.from, o.to)}</strong
-										>{#if o.kind === 'size'}<span class="moves">{S.moves}</span>{/if}</span
+										<strong>{S.change(o.from, o.to)}</strong>{#if o.kind === 'size'}<span
+												class="moves">{S.moves}</span
+											>{/if}</span
 									>
 								</label>
 								{#if more.length > 0}<p class="hint more" {id}>{more.join(' ')}</p>{/if}

@@ -25,7 +25,7 @@ const kind: Record<OfferKind, string> = {
 	progress: 'Progress',
 	days: 'Record work',
 	size: 'Size',
-	note: 'Add to the note',
+	status: 'Status',
 };
 
 export const updatesStrings = {

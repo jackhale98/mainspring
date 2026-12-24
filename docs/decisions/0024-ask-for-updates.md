@@ -90,5 +90,6 @@ or end instead, which is also what the manual tells the manager to do by hand.
 2. **Work left or an expected end that does not fit the plan:** the review offers a new size or duration for the task as a line of
    its own, unticked, because it moves dates.
 3. **A note** is shown in the review, and can be added to the task's note with a tick. At risk and Need help stand first there; they
-   are not written into the plan, since the journal is not in this version.
+   are not written into the plan, since the journal is not in this version. (Replaced by ADR-0029 #5, 2026-12-24: the status and the
+   note become a status note of the task, ticked from the start.)
 4. **Dates:** people see the start and end of their own tasks, and no other date of the plan.

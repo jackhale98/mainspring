@@ -8,21 +8,24 @@
  *   those that have a record of the person already or lie after the status date.
  * - **The size** follows the work left or the expected end (review-size.ts). It moves dates, so it starts
  *   unticked. With the days taken in, the records say what is done: `Offer.withDays` is the size then.
- * - **The note** is added below the task's own, with its day and author, and starts unticked too.
+ * - **The status** becomes a status note of the task (ADR-0029 #5): the level and the words, by the person
+ *   and with the time of the reply. It moves no dates, so it starts ticked. "On track" without a word is
+ *   written only where it clears a worse level.
  * - A reply is somebody else's text. A task that was not sent changes nothing; and whatever is not known
  *   to be the newest answer to the newest question starts unticked.
  */
 import type { TaskScenarioResult } from '../../engine/protocol';
 import { factsOf, type TaskFacts } from '../gantt/intents-facts';
 import { refusalMessage } from '../gantt/intents-check';
-import { dayOf, formatMinutes, midnightOf } from '../gantt/ticks';
-import { readField } from '../inspector/field';
+import { formatMinutes, midnightOf } from '../gantt/ticks';
 import { trackingStrings } from '../strings-tracking';
 import { bookingScenario, inScenario } from '../tjp/edit/bookings-checks';
 import { topScenario } from '../tjp/edit/dep-graph';
 import type { BatchIntent } from '../tjp/edit/types';
+import '../tjp/edit/status-notes';
+import { alertLevels, noteDate, statusNotes } from '../tjp/edit/status-read';
+import { headlineWords, noteParts } from '../tjp/edit/status-text';
 import type { ResourceId, TaskId } from '../tjp/index';
-import { printStringPreferring } from '../tjp/values/string-literal';
 import { recordLines, recordScenario } from '../tracking/lines';
 import { byRef } from './ask';
 import { refOf } from './bytes';
@@ -39,7 +42,7 @@ import {
 } from './review-offer';
 import { bookedDays, effortFor, workedIn, workingOf, type Span } from './review-size';
 import { standing, type AskedPerson, type Round, type Standing } from './round';
-import type { Answer, Reply } from './types';
+import { STATUSES, type Answer, type Reply, type Status } from './types';
 
 export type { Offer, OfferKind, ReviewSource } from './review-offer';
 
@@ -67,14 +70,6 @@ export interface Review {
 	readonly tasks: readonly TaskReview[];
 }
 
-/** Text TaskJuggler would read as markup is put in `<nowiki>`: somebody's bracket is no link. */
-function plain(text: string): string {
-	let line = text.replace(/\s+/g, ' ').trim();
-	// Until none is left: taking one out can make another.
-	while (line.includes('</nowiki>')) line = line.replaceAll('</nowiki>', '');
-	return /[[<]|''|==/.test(line) ? `<nowiki>${line}</nowiki>` : line;
-}
-
 interface Who {
 	readonly id: ResourceId | null;
 	readonly name: string;
@@ -91,23 +86,56 @@ const recordsIn = (s: ReviewSource): string | null =>
 		s.writes,
 	);
 
-function noteOffer(s: ReviewSource, f: TaskFacts, a: Answer, who: Who, words: Words): Offer | null {
-	const said = [a.status === 'on-track' ? '' : words[a.status], a.note].filter((x) => x !== '');
-	if (said.length === 0) return null;
-	const line = `${dayText(dayOf(s.cal, who.at))} ${plain(`${who.name}: ${said.join('. ')}`)}`;
-	const own = readField(s.index, f.sym, 'note');
-	const d = { kind: 'note', from: null, to: line } as const;
-	if (own.kind === 'text-only') {
-		return offer(s, { ...d, intents: [], refused: refusalMessage('text-only') }, false);
-	}
-	const was = own.kind === 'own' ? own.text.trimEnd() : '';
-	// A reply taken in before said the same.
-	if (was.includes(line)) return null;
-	const printed = printStringPreferring(was === '' ? line : `${was}\n\n${line}`, 'double');
-	const i = printed.ok
-		? ({ type: 'setAttr', task: f.id, attr: 'note', value: printed.value } as const)
-		: refusalMessage('invalid-value');
-	return offer(s, draft(d, i), false);
+/** The plan's level for an answer: its lowest, its highest, and the one above the lowest for "At risk". */
+function levelOf(levels: readonly string[] | null, status: Status): string | null {
+	if (!levels) return null;
+	return levels[status === 'need-help' ? levels.length - 1 : STATUSES.indexOf(status)] ?? null;
+}
+
+function statusOffer(
+	s: ReviewSource,
+	f: TaskFacts,
+	a: Answer,
+	who: Who,
+	sure: boolean,
+	words: Words,
+): Offer | null {
+	const project = s.result.project;
+	if (!project) return null;
+	const levels = alertLevels(s.snap, s.index);
+	const notes = statusNotes(s.snap, s.index, f.id);
+	const alert = levelOf(levels, a.status);
+	const typed = noteParts(a.note);
+	const newest = notes.at(-1);
+	const worse = newest?.alert != null && levels !== null && newest.alert !== levels[0];
+	if (a.status === 'on-track' && typed.headline === '' && !worse) return null;
+	// Without a level of the plan's to write, the words say it.
+	const level = headlineWords(words[a.status]);
+	const said = typed.headline || level;
+	const line = alert === null && typed.headline !== '' ? `${level}. ${said}` : said;
+	const headline = who.id === null && who.name !== '' ? `${who.name}: ${line}` : line;
+	const { details } = typed;
+	const when = (after: readonly { readonly epoch: number | null }[]) =>
+		noteDate(project, after, s.cal.startEpoch + who.at * 60, s.zones);
+	const first = when([]);
+	const d = { kind: 'status', from: null, to: level } as const;
+	if (!first)
+		return offer(s, { ...d, intents: [], refused: refusalMessage('invalid-value') }, sure);
+	const name = `${who.name}: `;
+	const plain = (h: string): string => (h.startsWith(name) ? h.slice(name.length) : h);
+	// A reply taken in before said the same. The author may have been written into the headline.
+	const same = notes.some(
+		(n) =>
+			(n.epoch ?? -Infinity) >= first.epoch &&
+			plain(n.headline) === plain(headline) &&
+			n.details === details &&
+			(n.alert ?? levels?.[0] ?? null) === alert,
+	);
+	if (same) return null;
+	// Older than the newest note, it goes before it; of two with one date TaskJuggler takes the worse level.
+	const at = when(notes.filter((n) => (n.epoch ?? Infinity) <= first.epoch));
+	const note = { date: (at ?? first).date, headline, alert, author: who.id, details };
+	return offer(s, { ...d, intents: [{ type: 'addStatusNote', task: f.id, note }] }, sure);
 }
 
 function daysOffer(
@@ -246,7 +274,7 @@ function taskReview(
 				);
 	const days = daysOffer(s, f, a, who, sure);
 	const size = sizeOffer(s, f, a, who, days, o.words);
-	const note = noteOffer(s, f, a, who, o.words);
+	const status = statusOffer(s, f, a, who, o.sure, o.words);
 	return {
 		...base,
 		task: id,
@@ -255,7 +283,7 @@ function taskReview(
 		now,
 		changedSince,
 		notSent,
-		offers: [progress, days, size, note].filter((x) => x !== null),
+		offers: [progress, days, size, status].filter((x) => x !== null),
 	};
 }
 
@@ -333,7 +361,7 @@ export function intentsOf(r: Review, ticked: ReadonlySet<string>): Taken {
 	const intents: BatchIntent[] = [];
 	const given = new Map<TaskId, number>();
 	let shared = false;
-	const order: readonly OfferKind[] = ['size', 'days', 'progress', 'note'];
+	const order: readonly OfferKind[] = ['size', 'days', 'progress', 'status'];
 	for (const t of r.tasks) {
 		for (const kind of order) {
 			const found = t.offers.find((x) => x.kind === kind);
