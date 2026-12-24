@@ -592,6 +592,13 @@
 	{/if}
 	<TopBar {app} {theme} layout={kind} {mode} {updates} onmode={(m) => modes.set(m)} />
 	<div class="notice-slot">
+		<!-- A plan with recorded work that does not schedule: what helps (release 10). -->
+		<LazyMount
+			when={app.run?.status === 'errors' &&
+				(app.index?.project?.attrs.some((a) => a.keyword === 'trackingscenario') ?? false)}
+			load={() => import('./freeze/WayOutNotice.svelte')}
+			props={{ app }}
+		/>
 		<LazyMount
 			when={planNotice || app.settingsOpen || (app.pwa.hintMay && !noticeFailed)}
 			load={() => import('./app/PlanNotice.svelte')}

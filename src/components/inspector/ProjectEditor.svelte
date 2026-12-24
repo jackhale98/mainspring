@@ -22,6 +22,8 @@
 	} from '../../lib/resources/project-edit';
 	import { projectSheetStrings as P } from '../../lib/strings-project-sheet';
 	import { projectFrameStrings as F } from '../../lib/strings-resources';
+	import LazyMount from '../app/LazyMount.svelte';
+	import { loadFreeze } from '../freeze/load';
 	import CommitInput from './CommitInput.svelte';
 	import { getInspector } from './context';
 	import DateInput from './DateInput.svelte';
@@ -94,6 +96,9 @@
 		{ kind: 'start', label: P.move.start },
 	];
 
+	/** The freeze part could not be fetched: the date's field alone. */
+	let freezeFailed = $state(false);
+
 	// The end as a date or as a length: as the plan writes it, until the link under it is pressed.
 	let endAs = $state<'date' | 'length' | null>(null);
 	const written = $derived(details?.end?.startsWith('+') ? 'length' : 'date');
@@ -117,6 +122,22 @@
 	required = true,
 )}
 	<DateInput {id} name={label} {value} {disabled} {describedby} {required} {oncommit} />
+{/snippet}
+
+{#snippet statusDate()}
+	<Field label={P.now} state={details?.now} hint={P.nowHint} onshow={showInText}>
+		{#snippet children({ id, disabled, describedby })}
+			{@render dateField(
+				P.now,
+				text(details!.now),
+				id,
+				disabled,
+				describedby,
+				commit('now'),
+				false,
+			)}
+		{/snippet}
+	</Field>
 {/snippet}
 
 {#if key === 'move'}
@@ -203,11 +224,19 @@
 		</Field>
 	</div>
 {:else if key === 'now'}
-	<Field label={P.now} state={details.now} hint={P.nowHint} onshow={showInText}>
-		{#snippet children({ id, disabled, describedby })}
-			{@render dateField(P.now, text(details.now), id, disabled, describedby, commit('now'), false)}
-		{/snippet}
-	</Field>
+	{#if freezeFailed}
+		{@render statusDate()}
+	{:else}
+		<!-- With the freeze beside the date, or in its place once the plan is frozen. -->
+		<div class="now">
+			<LazyMount
+				when
+				load={loadFreeze}
+				props={{ app, kind: 'place', field: statusDate }}
+				onfail={() => (freezeFailed = true)}
+			/>
+		</div>
+	{/if}
 {:else if key === 'timezone'}
 	<Field label={P.timezone} state={details.timezone} hint={P.timezoneHint} onshow={showInText}>
 		{#snippet children({ id, disabled, describedby })}
@@ -313,6 +342,11 @@
 	.frame {
 		display: grid;
 		gap: var(--space-3);
+	}
+	/* "Freeze…" or the frozen day, clear of the field's hint. */
+	.now {
+		display: grid;
+		gap: var(--space-4);
 	}
 	/* The two dates need their names in a row too (it says only "Dates"). */
 	.frame :global(label) {

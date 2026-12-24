@@ -16,6 +16,7 @@
 	import { strings } from '../lib/strings';
 	import LazyMount from './app/LazyMount.svelte';
 	import { loadStatus } from './status/status-load';
+	import { loadPlanDate } from './freeze/load';
 	import AddTaskMenu from './gantt/AddTaskMenu.svelte';
 	import RowDropMarks from './gantt/RowDropMarks.svelte';
 	import EmptyState from './app/EmptyState.svelte';
@@ -107,6 +108,9 @@
 	{#if add}
 		<div class="head">
 			<h3 id="outline-tasks">{strings.outline.tasks}</h3>
+			<div class="date">
+				<LazyMount when={!app.emptyPlan} load={loadPlanDate} props={{ app }} />
+			</div>
 			<div class="tools">
 				{#if !app.emptyPlan}<PlanFilter {app} bind:view={filtered} />{/if}
 				<AddTaskMenu
@@ -208,8 +212,16 @@
 	.head {
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
+		gap: var(--space-2);
 		padding-inline-end: var(--space-3);
 		padding-block: var(--space-2);
+	}
+	/* The status date takes what is left of the row, and sits by the tools. */
+	.date {
+		display: flex;
+		flex: 1;
+		justify-content: flex-end;
+		min-inline-size: 0;
+		padding-inline-end: var(--space-2);
 	}
 </style>
