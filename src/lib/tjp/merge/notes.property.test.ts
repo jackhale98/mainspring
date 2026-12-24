@@ -5,6 +5,11 @@
 // without a list turned round nor does its text, which is then in date order.
 import fc from 'fast-check';
 import { expect, it } from 'vitest';
+import { applyIntent } from '../edit/apply';
+import '../edit/status-notes';
+import { statusNotes } from '../edit/status-read';
+import { setup, textsAfter } from '../edit/testing';
+import { syntaxIssues } from '../tree';
 import { merge1 } from './testing';
 
 const N = 8;
@@ -64,6 +69,78 @@ it('notes merge as a set, the same both ways round', () => {
 			expect(dates).toEqual([...dates].sort());
 		}),
 		{ numRuns: 600, seed: Number(process.env['FC_SEED'] ?? 43) },
+	);
+	expect(clean).toBeGreaterThan(100);
+}, 60_000);
+
+/** Ways to write task `a` with the notes at these days; the app writes the lines, people the rest. */
+const NOTE = (k: number): string => `journalentry 2026-12-${10 + k} "n${k}"`;
+const FORMS: ReadonlyArray<(days: readonly number[]) => string> = [
+	(d) => `task a "A" {\n${d.map((k) => `  ${NOTE(k)}\n`).join('')}}\n`,
+	(d) => `task a "A" { ${d.map((k) => `${NOTE(k)}\n`).join('  ')}}\n`,
+	(d) => `task a "A" { ${d.map(NOTE).join(' ')} }\n`,
+	(d) => `task a "A" { priority 5 ${d.map(NOTE).join(' ')} }\n`,
+	(d) => `task a "A" {\n  priority 5\n${d.map((k) => `  ${NOTE(k)} { }\n`).join('')}}\n`,
+	(d) =>
+		d.length > 0
+			? `task a "A" { ${d.map((k) => `${NOTE(k)} {\n}`).join('\n')}\n}\n`
+			: 'task a "A"\n',
+];
+const edits = fc.array(
+	fc.record({ act: fc.constantFrom('add', 'remove', 'change'), k: fc.nat(3), day: fc.nat(8) }),
+	{ minLength: 1, maxLength: 2 },
+);
+
+it('no form of a task puts a note elsewhere, breaks the plan or loses one', () => {
+	const id = 'z.a';
+	const notes = (text: string): string[] => {
+		const s = setup(text);
+		expect(syntaxIssues(s.file().tree, s.file().text)).toEqual([]);
+		return statusNotes(s.snap, s.index, id).map((n) => n.headline);
+	};
+	const after = (
+		text: string,
+		side: string,
+		list: typeof edits extends fc.Arbitrary<infer T> ? T : never,
+	) =>
+		list.reduce((t, { act, k, day }, i) => {
+			const s = setup(t);
+			const there = statusNotes(s.snap, s.index, id);
+			const n = there[k % Math.max(1, there.length)];
+			const note = {
+				date: `2026-12-${10 + day}`,
+				headline: `${side}${i}`,
+				alert: null,
+				author: null,
+				details: null,
+			};
+			const at = n && { task: id, at: n.at, basedOn: s.index.version };
+			const intent =
+				act === 'add' || !at
+					? ({ type: 'addStatusNote', task: id, note } as const)
+					: act === 'remove'
+						? ({ type: 'removeStatusNote', ...at } as const)
+						: ({ type: 'setStatusNote', ...at, note } as const);
+			return textsAfter(s.snap, applyIntent(s.snap, s.index, intent))['plan.tjp'] ?? t;
+		}, text);
+	let clean = 0;
+	const days = fc.uniqueArray(fc.nat(6), { maxLength: 3 }).map((d) => d.sort());
+	fc.assert(
+		fc.property(fc.constantFrom(...FORMS), days, edits, edits, (form, d, x, y) => {
+			const a = form(d).trimEnd().replace(/\n/g, '\n  ');
+			const o = `project x "X" 2026-12-01 +4m\ntask z "Z" {\n  ${a}\n}\n`;
+			const [p, q] = [after(o, 'x', x), after(o, 'y', y)];
+			const m = merge1(o, p, q);
+			expect(merge1(o, q, p).conflicts.length > 0).toBe(m.conflicts.length > 0);
+			if (m.conflicts.length > 0) return;
+			clean++;
+			const [O, A, B] = [notes(o), notes(p), notes(q)];
+			const want = [...new Set([...O, ...A, ...B])].filter((h) =>
+				O.includes(h) ? A.includes(h) && B.includes(h) : true,
+			);
+			expect(notes(m.files.get('plan.tjp') ?? '').sort()).toEqual(want.sort());
+		}),
+		{ numRuns: Number(process.env['FC_RUNS'] ?? 400), seed: Number(process.env['FC_SEED'] ?? 43) },
 	);
 	expect(clean).toBeGreaterThan(100);
 }, 60_000);

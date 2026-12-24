@@ -154,6 +154,14 @@ function plan(cx: Cx, st: Tri<SyntaxNode>): Plan | null {
 	});
 	if (braces.some((b) => b === null)) return null;
 	const bs = braces as unknown as Tri<{ body: SyntaxNode; open: number; close: number }>;
+	const inside = textsOf(
+		cx,
+		tri((s) => ({ from: bs[s].open, to: bs[s].close })),
+	);
+	// One side took the body away with its braces: what the other changed in it has no place.
+	const bare = (s: 0 | 1 | 2): boolean => bs[s].body === st[s];
+	if (!bare(0) && ((bare(1) && inside[2] !== inside[0]) || (bare(2) && inside[1] !== inside[0])))
+		return null;
 	const head = tri((s) => ({ from: st[s].from, to: bs[s].open }));
 	const tail = tri((s) => ({ from: bs[s].close, to: st[s].to }));
 	if (!cleanly(textsOf(cx, head)) || !cleanly(textsOf(cx, tail))) return null;

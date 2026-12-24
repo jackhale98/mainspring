@@ -147,10 +147,50 @@ describe('a note changed or removed beside another change', () => {
 		expect(conflicts(base, said, del('old')).map((c) => c.length)).toEqual([1, 1]);
 	});
 
+	it.each([
+		['one line', 'task a "A" { journalentry 2026-12-10 "old" }\n'],
+		['the brace on the next line', 'task a "A" { journalentry 2026-12-10 "old"\n}\n'],
+		['with a body', 'task a "A" { journalentry 2026-12-10 "old" { alert red } }\n'],
+		['lines of its own', 'task a "A" {\n  journalentry 2026-12-10 "old"\n}\n'],
+	])('the only note removed with its braces and one added is a conflict: %s', (_, a) => {
+		const under = (s: string): string =>
+			`task z "Z" {\n  priority 5\n  ${s.replace(/\n(?=.)/g, '\n  ')}}\n`;
+		for (const base of [a, `${a}task b "B"\n`]) {
+			expect(conflicts(base, del('old'), add(LATE)).map((c) => c.length)).toEqual([1, 1]);
+			expect(conflicts(base, del('old'), FRESH).map((c) => c.length)).toEqual([1, 1]);
+			expect(clean(base, add(EARLY), add(LATE))).toEqual(['old', 'early', 'late']);
+		}
+		const inner = (c: EditIntent['type'], s: Setup): EditIntent => {
+			const n = statusNotes(s.snap, s.index, 'z.a')[0];
+			const task = 'z.a';
+			if (c === 'addStatusNote' || !n) return { type: 'addStatusNote', task, note: LATE };
+			return { type: 'removeStatusNote', task, at: n.at, basedOn: s.index.version };
+		};
+		const gone: Change = (x) => run(x, (s) => inner('removeStatusNote', s));
+		const more: Change = (x) => run(x, (s) => inner('addStatusNote', s));
+		expect(conflicts(under(a), gone, more).map((c) => c.length)).toEqual([1, 1]);
+	});
+
+	it('a body taken away and changed is one conflict of the whole task', () => {
+		const base = 'task z "Z"\ntask a "A" { priority 5 }\n';
+		const bare: Change = (t) => t.replace(' { priority 5 }', '');
+		const m = merged(base, bare, (t) => t.replace('5 }', '6 }'));
+		expect(m.conflicts.map((c) => [c.ours?.trim(), c.theirs?.trim()])).toEqual([
+			['task a "A"', 'task a "A" { priority 6 }'],
+		]);
+	});
+
 	it('leaves a macro and other statements to the usual rules', () => {
 		const macro = 'task a "A" {\n  journalentry 2026-12-10 "${old}"\n}\n';
 		const gone: Change = (t) => t.replace('  journalentry 2026-12-10 "${old}"\n', '');
 		expect(conflicts(macro, gone, add(LATE))[0]).not.toEqual([]);
+		// A macro behind the date can hold more than one word.
+		const who = 'task a "A" {\n  journalentry 2026-12-10 "old" { author ${who} }\n}\n';
+		const line = '  journalentry 2026-12-10 "old" { author ${who} }\n';
+		const more: Change = (t) =>
+			t.replace(line, `${line}  journalentry 2026-12-20 "x" { author \${who} }\n`);
+		const less: Change = (t) => t.replace(line, '  journalentry 2026-12-19 "y"\n');
+		expect(conflicts(who, more, less)[0]).not.toEqual([]);
 		const mixed: Change = (t) => t.replace('  duration 5d\n', '  duration 6d\n');
 		expect(clean(ONE, mixed, add(LATE))).toEqual(['old', 'late']);
 		const seven: Change = (t) => t.replace('  duration 5d\n', '  duration 7d\n');
