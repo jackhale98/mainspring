@@ -114,6 +114,29 @@ task l "L" { effort 5d allocate ann }
 		expect((await run(p.workspace.texts(), 'plan.tjp')).ok).toBe(true);
 	});
 
+	// TaskJuggler says these where the bookings file is read, with names of their own.
+	it.each([
+		['becomes a milestone', 'task a "A" { milestone }', ['a']],
+		// The new subtask is not booked, so what waits for the group has to move too.
+		['gets a subtask', 'task a "A" { task s "S" { effort 1d allocate ann } }', ['a', 'b']],
+	])('clears recorded work, not the freeze, when a task %s', async (_, line, cleared) => {
+		const p = planOf({ 'plan.tjp': TASKS });
+		const plan = must(planFreeze(p.ask(await run(p.workspace.texts(), 'plan.tjp'), '2026-01-14')));
+		p.workspace.addFile(plan.path, '');
+		must(p.apply(plan.intent));
+		const files = p.workspace.texts();
+		files['plan.tjp'] = files['plan.tjp']!.replace('task a "A" { effort 4d allocate ann }', line);
+		const q = planOf(files);
+		const first = (await run(files, 'plan.tjp')).messages.find((m) => m.level === 'error');
+		expect(first?.id).toMatch(/^booking_(milestone|no_leaf)$/);
+		const out = await findWayOut(q.workspace.snapshot(), q.index(), first!, (f) =>
+			run(f, 'plan.tjp'),
+		);
+		expect(out).toMatchObject({ tasks: cleared, all: false });
+		if (out) must(q.apply(out.intent));
+		expect((await run(q.workspace.texts(), 'plan.tjp')).ok).toBe(true);
+	});
+
 	it('takes the freeze out when the status date is gone', async () => {
 		const gone = { type: 'removeProjectAttr', attr: 'now' } as const;
 		const { p, out } = await after({ 'plan.tjp': TASKS }, '2026-01-14', gone);

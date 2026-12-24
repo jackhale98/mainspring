@@ -73,6 +73,9 @@ const ABOUT: Readonly<Record<string, 'first' | 'last' | 'alone'>> = {
 	booking_forward_only: 'first',
 	alap_booking: 'first',
 	bookings_and_effort: 'alone',
+	// Said where the bookings file is read: the task got a subtask or became a milestone.
+	booking_milestone: 'alone',
+	booking_no_leaf: 'alone',
 };
 
 /** The tasks a message names, in its order. */
