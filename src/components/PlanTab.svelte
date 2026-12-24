@@ -79,11 +79,7 @@
 
 {#snippet statusMark(id: string)}
 	{#if journal?.alerts[id]}
-		<LazyMount
-			when
-			load={loadStatus}
-			props={{ kind: 'mark', journal, task: id }}
-		/>
+		<LazyMount when load={loadStatus} props={{ kind: 'mark', journal, task: id }} />
 	{/if}
 {/snippet}
 

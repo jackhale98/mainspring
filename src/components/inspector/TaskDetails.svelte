@@ -195,7 +195,11 @@
 
 {#snippet editor(key: RowKey)}
 	{#if key === 'status'}
-		<LazyMount when load={loadStatus} props={{ kind: 'body', app, task: d.id, onshow: showInText }} />
+		<LazyMount
+			when
+			load={loadStatus}
+			props={{ kind: 'body', app, task: d.id, onshow: showInText }}
+		/>
 	{:else if key === 'size'}
 		<SizeSection {d} focusNow={sizeWanted} />
 	{:else if key === 'people'}
