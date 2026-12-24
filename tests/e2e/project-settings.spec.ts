@@ -5,6 +5,7 @@
 // pictures.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
+import { costsViewStrings as costs } from '../../src/lib/strings-costs-view';
 import { PROJECT_MAIN, PROJECT_OTHER } from '../../src/lib/inspector/project-rows';
 import { projectSheetStrings as P } from '../../src/lib/strings-project-sheet';
 import { detailStrings as D } from '../../src/lib/strings-details';
@@ -50,20 +51,12 @@ test.describe('the project settings', () => {
 					.getByRole('region', { name: part })
 					.getByRole('heading', { level: 4 })
 					.allTextContents();
-			expect(await names(S.plan)).toEqual(
-				(
-					[
-						'dates',
-						'now',
-						'baseline',
-						'scenarios',
-						'hours',
-						'timezone',
-						'format',
-						'checks',
-					] as const
-				).map((k) => S.row[k]),
-			);
+			const rows = (
+				['dates', 'now', 'baseline', 'scenarios', 'hours', 'timezone', 'format', 'checks'] as const
+			).map((k): string => S.row[k]);
+			// Costs has its own row after Scenarios (ADR-0030; costs.spec.ts).
+			rows.splice(rows.indexOf(S.row.scenarios) + 1, 0, costs.title);
+			expect(await names(S.plan)).toEqual(rows);
 			const browser = await names(S.browser);
 			for (const k of [
 				'theme',

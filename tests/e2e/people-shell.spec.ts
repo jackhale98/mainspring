@@ -129,7 +129,8 @@ test.describe('the view switcher (desktop and tablet)', () => {
 	}) => {
 		await open(page);
 		const radios = page.getByRole('radiogroup', { name: 'Views' }).getByRole('radio');
-		await expect(radios).toHaveText(['Gantt', 'Work', 'Workload', 'People', 'Calendar']);
+		// The tutorial has costs, so their view is in the bar too (ADR-0030).
+		await expect(radios).toHaveText(['Gantt', 'Work', 'Workload', 'People', 'Calendar', 'Costs']);
 		await expect(viewRadio(page, 'Gantt')).toBeChecked();
 		await expect(page.getByTestId('gantt')).toBeVisible();
 		await expect(page.getByTestId('people-slot')).toHaveCount(0);
@@ -147,13 +148,17 @@ test.describe('the view switcher (desktop and tablet)', () => {
 		await expect(viewRadio(page, 'People')).toBeFocused();
 		await expect(host).toHaveAttribute('data-content', 'resources');
 		await page.keyboard.press('End');
+		await expect(viewRadio(page, 'Costs')).toBeFocused();
+		await expect(page.getByTestId('costs-view')).toBeVisible();
+		await page.keyboard.press('ArrowLeft');
 		await expect(viewRadio(page, 'Calendar')).toBeFocused();
 		await expect(host).toHaveAttribute('data-content', 'calendar');
+		await page.keyboard.press('ArrowRight');
 		await page.keyboard.press('ArrowRight');
 		await expect(viewRadio(page, 'Gantt')).toBeFocused();
 		await expect(page.getByTestId('gantt')).toBeVisible();
 		await page.keyboard.press('ArrowLeft');
-		await expect(viewRadio(page, 'Calendar')).toBeFocused();
+		await expect(viewRadio(page, 'Costs')).toBeFocused();
 		await page.keyboard.press('Home');
 		await expect(viewRadio(page, 'Gantt')).toBeFocused();
 		await expect(radios.and(page.locator('[tabindex="0"]'))).toHaveCount(1);
@@ -206,6 +211,7 @@ test.describe('the view switcher (desktop and tablet)', () => {
 				/^Workload$/,
 				/^People$/,
 				/^Calendar$/,
+				/^Costs$/,
 				/^Outline$/,
 				/^Health\s*\d*$/,
 				/^Theme$/,
