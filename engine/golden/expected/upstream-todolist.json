@@ -23,6 +23,62 @@
   },
   "result": {
     "bookings": [],
+    "journal": {
+      "alerts": {},
+      "entries": [
+        {
+          "alert": "green",
+          "author": null,
+          "date": 493920,
+          "details": null,
+          "flags": [],
+          "headline": "Maybe a ring?",
+          "of": {
+            "id": "_Task_1._Task_4",
+            "kind": "task"
+          },
+          "source": {
+            "file": "todolist.tjp",
+            "line": 23
+          },
+          "summary": null
+        },
+        {
+          "alert": "green",
+          "author": null,
+          "date": 499680,
+          "details": null,
+          "flags": [],
+          "headline": "Too expensive. Some book?",
+          "of": {
+            "id": "_Task_1._Task_4",
+            "kind": "task"
+          },
+          "source": {
+            "file": "todolist.tjp",
+            "line": 24
+          },
+          "summary": null
+        }
+      ],
+      "levels": [
+        {
+          "color": "#008000",
+          "id": "green",
+          "name": "Green"
+        },
+        {
+          "color": "#BEA800",
+          "id": "yellow",
+          "name": "Yellow"
+        },
+        {
+          "color": "#C00000",
+          "id": "red",
+          "name": "Red"
+        }
+      ]
+    },
     "messages": [],
     "ok": true,
     "project": {
@@ -5478,5 +5534,5 @@
       }
     ]
   },
-  "schemaVersion": 4
+  "schemaVersion": 5
 }

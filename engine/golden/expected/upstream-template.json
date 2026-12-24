@@ -23,6 +23,93 @@
   },
   "result": {
     "bookings": [],
+    "costs": {
+      "accounts": [
+        {
+          "id": "cost",
+          "name": "Project Cost",
+          "parent": null
+        },
+        {
+          "id": "dev",
+          "name": "Development",
+          "parent": "cost"
+        },
+        {
+          "id": "doc",
+          "name": "Documentation",
+          "parent": "cost"
+        },
+        {
+          "id": "rev",
+          "name": "Customer Payments",
+          "parent": null
+        }
+      ],
+      "costAccount": "cost",
+      "currency": "USD",
+      "months": [
+        0,
+        28800,
+        73440,
+        118080,
+        159840
+      ],
+      "revenueAccount": "rev",
+      "scenarios": {
+        "plan": {
+          "accounts": {
+            "cost": {
+              "byMonth": [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "toDate": 0,
+              "total": 0
+            },
+            "dev": {
+              "byMonth": [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "toDate": 0,
+              "total": 0
+            },
+            "doc": {
+              "byMonth": [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "toDate": 0,
+              "total": 0
+            },
+            "rev": {
+              "byMonth": [
+                0,
+                0,
+                0,
+                0,
+                0
+              ],
+              "toDate": 0,
+              "total": 0
+            }
+          },
+          "people": {},
+          "tasks": {},
+          "withoutAccount": []
+        }
+      }
+    },
     "messages": [],
     "ok": true,
     "project": {
@@ -972,5 +1059,5 @@
       }
     ]
   },
-  "schemaVersion": 4
+  "schemaVersion": 5
 }

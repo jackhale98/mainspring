@@ -1866,6 +1866,567 @@
         "task": "AcSo.manual"
       }
     ],
+    "costs": {
+      "accounts": [
+        {
+          "id": "cost",
+          "name": "Project Cost",
+          "parent": null
+        },
+        {
+          "id": "dev",
+          "name": "Development",
+          "parent": "cost"
+        },
+        {
+          "id": "doc",
+          "name": "Documentation",
+          "parent": "cost"
+        },
+        {
+          "id": "rev",
+          "name": "Payments",
+          "parent": null
+        }
+      ],
+      "costAccount": "cost",
+      "currency": "USD",
+      "months": [
+        0,
+        22980,
+        63300,
+        107880,
+        151080
+      ],
+      "revenueAccount": "rev",
+      "scenarios": {
+        "delayed": {
+          "accounts": {
+            "cost": {
+              "byMonth": [
+                15534.166666666668,
+                32580,
+                19305.416666666664,
+                15223.75,
+                0
+              ],
+              "toDate": 50946.25,
+              "total": 82643.33333333334
+            },
+            "dev": {
+              "byMonth": [
+                11907.916666666668,
+                19560,
+                19095.416666666664,
+                15223.75,
+                0
+              ],
+              "toDate": 34090,
+              "total": 65787.08333333334
+            },
+            "doc": {
+              "byMonth": [
+                3626.25,
+                13020,
+                210,
+                0,
+                0
+              ],
+              "toDate": 16856.25,
+              "total": 16856.25
+            },
+            "rev": {
+              "byMonth": [
+                21000,
+                31000,
+                0,
+                46000,
+                0
+              ],
+              "toDate": 52000,
+              "total": 98000
+            }
+          },
+          "people": {
+            "dev1": {
+              "toDate": 11025,
+              "total": 15093.75
+            },
+            "dev2": {
+              "toDate": 12236.25,
+              "total": 20133.75
+            },
+            "dev3": {
+              "toDate": 10627.5,
+              "total": 19500
+            },
+            "doc": {
+              "toDate": 8812.5,
+              "total": 8812.5
+            },
+            "test": {
+              "toDate": 0,
+              "total": 3371.25
+            }
+          },
+          "tasks": {
+            "AcSo": {
+              "cost": {
+                "toDate": 50946.25,
+                "total": 82643.33333333333
+              },
+              "revenue": {
+                "toDate": 52000,
+                "total": 98000
+              }
+            },
+            "AcSo.deliveries": {
+              "cost": {
+                "toDate": 0,
+                "total": 0
+              },
+              "revenue": {
+                "toDate": 52000,
+                "total": 98000
+              }
+            },
+            "AcSo.deliveries.beta": {
+              "cost": {
+                "toDate": 0,
+                "total": 0
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 13000
+              }
+            },
+            "AcSo.deliveries.done": {
+              "cost": {
+                "toDate": 0,
+                "total": 0
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 33000
+              }
+            },
+            "AcSo.deliveries.prev": {
+              "cost": {
+                "toDate": 0,
+                "total": 0
+              },
+              "revenue": {
+                "toDate": 31000,
+                "total": 31000
+              }
+            },
+            "AcSo.deliveries.start": {
+              "cost": {
+                "toDate": 0,
+                "total": 0
+              },
+              "revenue": {
+                "toDate": 21000,
+                "total": 21000
+              }
+            },
+            "AcSo.manual": {
+              "cost": {
+                "toDate": 16856.25,
+                "total": 16856.25
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "AcSo.software": {
+              "cost": {
+                "toDate": 18315,
+                "total": 34100
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "AcSo.software.backend": {
+              "cost": {
+                "toDate": 10915,
+                "total": 11100
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "AcSo.software.database": {
+              "cost": {
+                "toDate": 7400,
+                "total": 7400
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "AcSo.software.gui": {
+              "cost": {
+                "toDate": 0,
+                "total": 15600
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "AcSo.spec": {
+              "cost": {
+                "toDate": 7530,
+                "total": 7530
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "AcSo.test": {
+              "cost": {
+                "toDate": 0,
+                "total": 8425
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "AcSo.test.alpha": {
+              "cost": {
+                "toDate": 0,
+                "total": 1770
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "AcSo.test.beta": {
+              "cost": {
+                "toDate": 0,
+                "total": 6655
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            }
+          },
+          "withoutAccount": []
+        },
+        "plan": {
+          "accounts": {
+            "cost": {
+              "byMonth": [
+                19824.166666666668,
+                30730,
+                18980.416666666664,
+                11158.75,
+                0
+              ],
+              "toDate": 53081.25,
+              "total": 80693.33333333334
+            },
+            "dev": {
+              "byMonth": [
+                14127.916666666668,
+                19570,
+                18980.416666666664,
+                11158.75,
+                0
+              ],
+              "toDate": 36225,
+              "total": 63837.083333333336
+            },
+            "doc": {
+              "byMonth": [
+                5696.25,
+                11160,
+                0,
+                0,
+                0
+              ],
+              "toDate": 16856.25,
+              "total": 16856.25
+            },
+            "rev": {
+              "byMonth": [
+                21000,
+                31000,
+                0,
+                46000,
+                0
+              ],
+              "toDate": 52000,
+              "total": 98000
+            }
+          },
+          "people": {
+            "dev1": {
+              "toDate": 11112.5,
+              "total": 15093.75
+            },
+            "dev2": {
+              "toDate": 13211.25,
+              "total": 19305
+            },
+            "dev3": {
+              "toDate": 11700,
+              "total": 18378.75
+            },
+            "doc": {
+              "toDate": 8812.5,
+              "total": 8812.5
+            },
+            "test": {
+              "toDate": 0,
+              "total": 3371.25
+            }
+          },
+          "tasks": {
+            "AcSo": {
+              "cost": {
+                "toDate": 53081.25,
+                "total": 80693.33333333333
+              },
+              "revenue": {
+                "toDate": 52000,
+                "total": 98000
+              }
+            },
+            "AcSo.deliveries": {
+              "cost": {
+                "toDate": 0,
+                "total": 0
+              },
+              "revenue": {
+                "toDate": 52000,
+                "total": 98000
+              }
+            },
+            "AcSo.deliveries.beta": {
+              "cost": {
+                "toDate": 0,
+                "total": 0
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 13000
+              }
+            },
+            "AcSo.deliveries.done": {
+              "cost": {
+                "toDate": 0,
+                "total": 0
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 33000
+              }
+            },
+            "AcSo.deliveries.prev": {
+              "cost": {
+                "toDate": 0,
+                "total": 0
+              },
+              "revenue": {
+                "toDate": 31000,
+                "total": 31000
+              }
+            },
+            "AcSo.deliveries.start": {
+              "cost": {
+                "toDate": 0,
+                "total": 0
+              },
+              "revenue": {
+                "toDate": 21000,
+                "total": 21000
+              }
+            },
+            "AcSo.manual": {
+              "cost": {
+                "toDate": 16856.25,
+                "total": 16856.25
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "AcSo.software": {
+              "cost": {
+                "toDate": 20450,
+                "total": 32150
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "AcSo.software.backend": {
+              "cost": {
+                "toDate": 11100,
+                "total": 11100
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "AcSo.software.database": {
+              "cost": {
+                "toDate": 7400,
+                "total": 7400
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "AcSo.software.gui": {
+              "cost": {
+                "toDate": 1950,
+                "total": 13650
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "AcSo.spec": {
+              "cost": {
+                "toDate": 7530,
+                "total": 7530
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "AcSo.test": {
+              "cost": {
+                "toDate": 0,
+                "total": 8425
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "AcSo.test.alpha": {
+              "cost": {
+                "toDate": 0,
+                "total": 1770
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "AcSo.test.beta": {
+              "cost": {
+                "toDate": 0,
+                "total": 6655
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            }
+          },
+          "withoutAccount": []
+        }
+      }
+    },
+    "journal": {
+      "alerts": {
+        "AcSo": "red",
+        "AcSo.software": "yellow",
+        "AcSo.software.database": "yellow",
+        "AcSo.test": "red",
+        "AcSo.test.alpha": "red"
+      },
+      "entries": [
+        {
+          "alert": "yellow",
+          "author": "dev1",
+          "date": 25860,
+          "details": "We have already contacted the vendor and are now waiting for\ntheir advise.\n",
+          "flags": [],
+          "headline": "Problems with the SQL Libary",
+          "of": {
+            "id": "AcSo.software.database",
+            "kind": "task"
+          },
+          "source": {
+            "file": "tutorial.tjp",
+            "line": 155
+          },
+          "summary": "We ran into some compatibility problems with the SQL\nLibrary.\n"
+        },
+        {
+          "alert": "red",
+          "author": "boss",
+          "date": 63300,
+          "details": "If we don't get the contract closed within the next week,\nthe start of the testing is at risk.\n",
+          "flags": [],
+          "headline": "Contract with Peter not yet signed",
+          "of": {
+            "id": "AcSo.test.alpha",
+            "kind": "task"
+          },
+          "source": {
+            "file": "tutorial.tjp",
+            "line": 212
+          },
+          "summary": "The paperwork is stuck with HR and I can't hunt it down.\n"
+        },
+        {
+          "alert": "green",
+          "author": "boss",
+          "date": 61860,
+          "details": null,
+          "flags": [],
+          "headline": "User manual completed",
+          "of": {
+            "id": "AcSo.manual",
+            "kind": "task"
+          },
+          "source": {
+            "file": "tutorial.tjp",
+            "line": 238
+          },
+          "summary": "The doc writers did a really great job to finish on time."
+        }
+      ],
+      "levels": [
+        {
+          "color": "#008000",
+          "id": "green",
+          "name": "Green"
+        },
+        {
+          "color": "#BEA800",
+          "id": "yellow",
+          "name": "Yellow"
+        },
+        {
+          "color": "#C00000",
+          "id": "red",
+          "name": "Red"
+        }
+      ]
+    },
     "messages": [],
     "ok": true,
     "project": {
@@ -5272,5 +5833,5 @@
       }
     ]
   },
-  "schemaVersion": 4
+  "schemaVersion": 5
 }

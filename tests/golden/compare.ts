@@ -35,9 +35,11 @@ const DIFF_LINE = /^(\/.*?): expected (.*), got (.*)$/;
 /**
  * Paths whose values are instants in minutes: task dates, booking, working-time and leave bounds
  * (schema v3: a resource's `workingTime` and `leaves[].intervals`, a global leave's `interval`),
- * and since schema v4 those of `recorded[].intervals` and of a limit's `interval`.
+ * since schema v4 those of `recorded[].intervals` and of a limit's `interval`, and since schema v5 a
+ * status note's `date` and the `months` of the costs.
  */
-const MINUTE_PATH = /\/(?:start|end|(?:intervals|workingTime)\/\d+\/\d+|interval\/\d+)$/;
+const MINUTE_PATH =
+	/\/(?:start|end|date|(?:intervals|workingTime)\/\d+\/\d+|(?:interval|months)\/\d+)$/;
 
 function isMinute(text: string): boolean {
 	return text === 'null' || /^-?\d+$/.test(text);

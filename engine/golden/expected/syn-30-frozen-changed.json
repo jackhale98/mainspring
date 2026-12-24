@@ -1,0 +1,1349 @@
+{
+  "entry": "plan.tjp",
+  "files": [
+    "plan-bookings.tji",
+    "plan.tjp"
+  ],
+  "id": "syn-30-frozen-changed",
+  "native": {
+    "gems": {
+      "base64": "0.3.0",
+      "bigdecimal": "4.1.3",
+      "drb": "2.2.3",
+      "sync": "0.5.0",
+      "term-ansicolor": "1.11.3",
+      "tins": "1.33.0"
+    },
+    "ruby": "3.4.1",
+    "tjCommit": "3b36c799605621103d7d065c69e3f958a3dd6698",
+    "tjVersion": "3.8.4",
+    "tzdata": "2026e"
+  },
+  "options": {
+    "now": null
+  },
+  "result": {
+    "bookings": [
+      {
+        "intervals": [
+          [
+            1920,
+            2400
+          ],
+          [
+            3360,
+            3840
+          ],
+          [
+            6240,
+            6720
+          ],
+          [
+            7680,
+            8160
+          ],
+          [
+            12000,
+            12480
+          ],
+          [
+            13440,
+            13920
+          ],
+          [
+            14880,
+            15360
+          ],
+          [
+            16320,
+            16800
+          ],
+          [
+            17760,
+            18240
+          ],
+          [
+            22080,
+            22560
+          ]
+        ],
+        "resource": "ann",
+        "scenario": "plan",
+        "task": "p.design"
+      },
+      {
+        "intervals": [
+          [
+            23520,
+            24000
+          ],
+          [
+            24960,
+            25440
+          ],
+          [
+            26400,
+            26880
+          ],
+          [
+            27840,
+            28320
+          ],
+          [
+            32160,
+            32640
+          ],
+          [
+            33600,
+            34080
+          ],
+          [
+            35040,
+            35520
+          ],
+          [
+            36480,
+            36960
+          ],
+          [
+            37920,
+            38400
+          ],
+          [
+            42240,
+            42720
+          ]
+        ],
+        "resource": "ann",
+        "scenario": "plan",
+        "task": "p.build"
+      },
+      {
+        "intervals": [
+          [
+            23520,
+            24000
+          ],
+          [
+            24960,
+            25440
+          ],
+          [
+            26400,
+            26880
+          ],
+          [
+            27840,
+            28320
+          ],
+          [
+            32160,
+            32640
+          ],
+          [
+            33600,
+            34080
+          ],
+          [
+            35040,
+            35520
+          ],
+          [
+            36480,
+            36960
+          ],
+          [
+            37920,
+            38400
+          ],
+          [
+            42240,
+            42720
+          ]
+        ],
+        "resource": "bob",
+        "scenario": "plan",
+        "task": "p.build"
+      },
+      {
+        "intervals": [
+          [
+            16320,
+            16800
+          ],
+          [
+            17760,
+            18240
+          ],
+          [
+            22080,
+            22560
+          ],
+          [
+            23520,
+            24000
+          ],
+          [
+            24960,
+            25440
+          ],
+          [
+            26400,
+            26880
+          ]
+        ],
+        "resource": "carl",
+        "scenario": "plan",
+        "task": "p.review"
+      },
+      {
+        "intervals": [
+          [
+            24960,
+            25440
+          ],
+          [
+            26400,
+            26880
+          ],
+          [
+            27840,
+            28320
+          ]
+        ],
+        "resource": "dora",
+        "scenario": "plan",
+        "task": "p.extra"
+      }
+    ],
+    "messages": [
+      {
+        "column": null,
+        "file": "plan.tjp",
+        "id": "overbooked_effort",
+        "level": "warning",
+        "line": 20,
+        "scenario": "plan",
+        "text": "The total effort (10.0d or 80.0h) of the provided bookings for task p.design exceeds the specified effort of 8.0d or 64.0h."
+      }
+    ],
+    "ok": true,
+    "project": {
+      "dailyWorkingHours": 8,
+      "end": "2026-04-24T00:00:00Z",
+      "id": "frozen30",
+      "leaves": [],
+      "monthlyWorkingDays": 21.726166666666668,
+      "name": "Frozen plan, changed later",
+      "now": "2026-01-20T23:00:00Z",
+      "scenarios": [
+        {
+          "active": true,
+          "id": "plan",
+          "name": "Plan Scenario",
+          "parent": null
+        }
+      ],
+      "start": "2026-01-04T00:00:00Z",
+      "timezone": "Europe/Berlin",
+      "timingResolutionMin": 60,
+      "trackingScenario": "plan",
+      "version": null,
+      "weekStartsMonday": true,
+      "weeklyWorkingDays": 5,
+      "workingTime": [
+        [
+          1920,
+          2400
+        ],
+        [
+          3360,
+          3840
+        ],
+        [
+          4800,
+          5280
+        ],
+        [
+          6240,
+          6720
+        ],
+        [
+          7680,
+          8160
+        ],
+        [
+          12000,
+          12480
+        ],
+        [
+          13440,
+          13920
+        ],
+        [
+          14880,
+          15360
+        ],
+        [
+          16320,
+          16800
+        ],
+        [
+          17760,
+          18240
+        ],
+        [
+          22080,
+          22560
+        ],
+        [
+          23520,
+          24000
+        ],
+        [
+          24960,
+          25440
+        ],
+        [
+          26400,
+          26880
+        ],
+        [
+          27840,
+          28320
+        ],
+        [
+          32160,
+          32640
+        ],
+        [
+          33600,
+          34080
+        ],
+        [
+          35040,
+          35520
+        ],
+        [
+          36480,
+          36960
+        ],
+        [
+          37920,
+          38400
+        ],
+        [
+          42240,
+          42720
+        ],
+        [
+          43680,
+          44160
+        ],
+        [
+          45120,
+          45600
+        ],
+        [
+          46560,
+          47040
+        ],
+        [
+          48000,
+          48480
+        ],
+        [
+          52320,
+          52800
+        ],
+        [
+          53760,
+          54240
+        ],
+        [
+          55200,
+          55680
+        ],
+        [
+          56640,
+          57120
+        ],
+        [
+          58080,
+          58560
+        ],
+        [
+          62400,
+          62880
+        ],
+        [
+          63840,
+          64320
+        ],
+        [
+          65280,
+          65760
+        ],
+        [
+          66720,
+          67200
+        ],
+        [
+          68160,
+          68640
+        ],
+        [
+          72480,
+          72960
+        ],
+        [
+          73920,
+          74400
+        ],
+        [
+          75360,
+          75840
+        ],
+        [
+          76800,
+          77280
+        ],
+        [
+          78240,
+          78720
+        ],
+        [
+          82560,
+          83040
+        ],
+        [
+          84000,
+          84480
+        ],
+        [
+          85440,
+          85920
+        ],
+        [
+          86880,
+          87360
+        ],
+        [
+          88320,
+          88800
+        ],
+        [
+          92640,
+          93120
+        ],
+        [
+          94080,
+          94560
+        ],
+        [
+          95520,
+          96000
+        ],
+        [
+          96960,
+          97440
+        ],
+        [
+          98400,
+          98880
+        ],
+        [
+          102720,
+          103200
+        ],
+        [
+          104160,
+          104640
+        ],
+        [
+          105600,
+          106080
+        ],
+        [
+          107040,
+          107520
+        ],
+        [
+          108480,
+          108960
+        ],
+        [
+          112800,
+          113280
+        ],
+        [
+          114240,
+          114720
+        ],
+        [
+          115680,
+          116160
+        ],
+        [
+          117120,
+          117600
+        ],
+        [
+          118560,
+          119040
+        ],
+        [
+          122820,
+          123300
+        ],
+        [
+          124260,
+          124740
+        ],
+        [
+          125700,
+          126180
+        ],
+        [
+          127140,
+          127620
+        ],
+        [
+          128580,
+          129060
+        ],
+        [
+          132900,
+          133380
+        ],
+        [
+          134340,
+          134820
+        ],
+        [
+          135780,
+          136260
+        ],
+        [
+          137220,
+          137700
+        ],
+        [
+          138660,
+          139140
+        ],
+        [
+          142980,
+          143460
+        ],
+        [
+          144420,
+          144900
+        ],
+        [
+          145860,
+          146340
+        ],
+        [
+          147300,
+          147780
+        ],
+        [
+          148740,
+          149220
+        ],
+        [
+          153060,
+          153540
+        ],
+        [
+          154500,
+          154980
+        ],
+        [
+          155940,
+          156420
+        ],
+        [
+          157380,
+          157860
+        ]
+      ],
+      "yearlyWorkingDays": 260.714
+    },
+    "resources": [
+      {
+        "group": true,
+        "id": "team",
+        "name": "Team",
+        "parent": null,
+        "scenarios": {
+          "plan": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": []
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 9
+        }
+      },
+      {
+        "group": false,
+        "id": "ann",
+        "name": "Ann",
+        "parent": "team",
+        "scenarios": {
+          "plan": {
+            "efficiency": 1,
+            "leaves": [
+              {
+                "intervals": [
+                  [
+                    4800,
+                    5280
+                  ]
+                ],
+                "type": "sick"
+              }
+            ],
+            "limits": [],
+            "workingTime": [
+              [
+                1920,
+                2400
+              ],
+              [
+                3360,
+                3840
+              ],
+              [
+                6240,
+                6720
+              ],
+              [
+                7680,
+                8160
+              ],
+              [
+                12000,
+                12480
+              ],
+              [
+                13440,
+                13920
+              ],
+              [
+                14880,
+                15360
+              ],
+              [
+                16320,
+                16800
+              ],
+              [
+                17760,
+                18240
+              ],
+              [
+                22080,
+                22560
+              ],
+              [
+                23520,
+                24000
+              ],
+              [
+                24960,
+                25440
+              ],
+              [
+                26400,
+                26880
+              ],
+              [
+                27840,
+                28320
+              ],
+              [
+                32160,
+                32640
+              ],
+              [
+                33600,
+                34080
+              ],
+              [
+                35040,
+                35520
+              ],
+              [
+                36480,
+                36960
+              ],
+              [
+                37920,
+                38400
+              ],
+              [
+                42240,
+                42720
+              ],
+              [
+                43680,
+                44160
+              ],
+              [
+                45120,
+                45600
+              ],
+              [
+                46560,
+                47040
+              ],
+              [
+                48000,
+                48480
+              ],
+              [
+                52320,
+                52800
+              ],
+              [
+                53760,
+                54240
+              ],
+              [
+                55200,
+                55680
+              ],
+              [
+                56640,
+                57120
+              ],
+              [
+                58080,
+                58560
+              ],
+              [
+                62400,
+                62880
+              ],
+              [
+                63840,
+                64320
+              ],
+              [
+                65280,
+                65760
+              ],
+              [
+                66720,
+                67200
+              ],
+              [
+                68160,
+                68640
+              ],
+              [
+                72480,
+                72960
+              ],
+              [
+                73920,
+                74400
+              ],
+              [
+                75360,
+                75840
+              ],
+              [
+                76800,
+                77280
+              ],
+              [
+                78240,
+                78720
+              ],
+              [
+                82560,
+                83040
+              ],
+              [
+                84000,
+                84480
+              ],
+              [
+                85440,
+                85920
+              ],
+              [
+                86880,
+                87360
+              ],
+              [
+                88320,
+                88800
+              ],
+              [
+                92640,
+                93120
+              ],
+              [
+                94080,
+                94560
+              ],
+              [
+                95520,
+                96000
+              ],
+              [
+                96960,
+                97440
+              ],
+              [
+                98400,
+                98880
+              ],
+              [
+                102720,
+                103200
+              ],
+              [
+                104160,
+                104640
+              ],
+              [
+                105600,
+                106080
+              ],
+              [
+                107040,
+                107520
+              ],
+              [
+                108480,
+                108960
+              ],
+              [
+                112800,
+                113280
+              ],
+              [
+                114240,
+                114720
+              ],
+              [
+                115680,
+                116160
+              ],
+              [
+                117120,
+                117600
+              ],
+              [
+                118560,
+                119040
+              ],
+              [
+                122820,
+                123300
+              ],
+              [
+                124260,
+                124740
+              ],
+              [
+                125700,
+                126180
+              ],
+              [
+                127140,
+                127620
+              ],
+              [
+                128580,
+                129060
+              ],
+              [
+                132900,
+                133380
+              ],
+              [
+                134340,
+                134820
+              ],
+              [
+                135780,
+                136260
+              ],
+              [
+                137220,
+                137700
+              ],
+              [
+                138660,
+                139140
+              ],
+              [
+                142980,
+                143460
+              ],
+              [
+                144420,
+                144900
+              ],
+              [
+                145860,
+                146340
+              ],
+              [
+                147300,
+                147780
+              ],
+              [
+                148740,
+                149220
+              ],
+              [
+                153060,
+                153540
+              ],
+              [
+                154500,
+                154980
+              ],
+              [
+                155940,
+                156420
+              ],
+              [
+                157380,
+                157860
+              ]
+            ]
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 10
+        }
+      },
+      {
+        "group": false,
+        "id": "bob",
+        "name": "Bob",
+        "parent": "team",
+        "scenarios": {
+          "plan": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 13
+        }
+      },
+      {
+        "group": false,
+        "id": "carl",
+        "name": "Carl",
+        "parent": null,
+        "scenarios": {
+          "plan": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 15
+        }
+      },
+      {
+        "group": false,
+        "id": "dora",
+        "name": "Dora",
+        "parent": null,
+        "scenarios": {
+          "plan": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 18
+        }
+      }
+    ],
+    "tasks": [
+      {
+        "id": "p",
+        "milestone": false,
+        "name": "Project",
+        "parent": null,
+        "scenarios": {
+          "plan": {
+            "allocate": [],
+            "allocated": [
+              "ann",
+              "bob",
+              "carl",
+              "dora"
+            ],
+            "complete": null,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 42720,
+            "expectedComplete": 35.33333333333333,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 49.94297742058936,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 1920
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 19
+        }
+      },
+      {
+        "id": "p.design",
+        "milestone": false,
+        "name": "Design",
+        "parent": "p",
+        "scenarios": {
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "ann"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "ann"
+            ],
+            "complete": null,
+            "criticalness": 17.19402985074627,
+            "depends": [],
+            "direction": "asap",
+            "end": 22560,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 49.94297742058936,
+            "precedes": [],
+            "recorded": [
+              {
+                "intervals": [
+                  [
+                    1920,
+                    2400
+                  ],
+                  [
+                    3360,
+                    3840
+                  ],
+                  [
+                    6240,
+                    6720
+                  ],
+                  [
+                    7680,
+                    8160
+                  ],
+                  [
+                    12000,
+                    12480
+                  ],
+                  [
+                    13440,
+                    13920
+                  ],
+                  [
+                    14880,
+                    15360
+                  ],
+                  [
+                    16320,
+                    16800
+                  ],
+                  [
+                    17760,
+                    18240
+                  ],
+                  [
+                    22080,
+                    22560
+                  ]
+                ],
+                "resource": "ann"
+              }
+            ],
+            "scheduled": true,
+            "start": 1920
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 20
+        }
+      },
+      {
+        "id": "p.build",
+        "milestone": false,
+        "name": "Build",
+        "parent": "p",
+        "scenarios": {
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "ann"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              },
+              {
+                "candidates": [
+                  "bob"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "ann",
+              "bob"
+            ],
+            "complete": null,
+            "criticalness": 31.74894756984309,
+            "depends": [
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "p.design"
+              }
+            ],
+            "direction": "asap",
+            "end": 42720,
+            "expectedComplete": 10,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 32.74894756984309,
+            "precedes": [],
+            "recorded": [
+              {
+                "intervals": [
+                  [
+                    23520,
+                    24000
+                  ]
+                ],
+                "resource": "ann"
+              },
+              {
+                "intervals": [
+                  [
+                    23520,
+                    24000
+                  ]
+                ],
+                "resource": "bob"
+              }
+            ],
+            "scheduled": true,
+            "start": 23520
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 25
+        }
+      },
+      {
+        "id": "p.review",
+        "milestone": false,
+        "name": "Review",
+        "parent": "p",
+        "scenarios": {
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "carl"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "carl"
+            ],
+            "complete": null,
+            "criticalness": 3.84,
+            "depends": [],
+            "direction": "asap",
+            "end": 26880,
+            "expectedComplete": 66.66666666666666,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 3.84,
+            "precedes": [],
+            "recorded": [
+              {
+                "intervals": [
+                  [
+                    16320,
+                    16800
+                  ],
+                  [
+                    17760,
+                    18240
+                  ],
+                  [
+                    22080,
+                    22560
+                  ],
+                  [
+                    23520,
+                    24000
+                  ]
+                ],
+                "resource": "carl"
+              }
+            ],
+            "scheduled": true,
+            "start": 16320
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 30
+        }
+      },
+      {
+        "id": "p.extra",
+        "milestone": false,
+        "name": "Extra",
+        "parent": "p",
+        "scenarios": {
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "dora"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "dora"
+            ],
+            "complete": null,
+            "criticalness": 0.9113924050632911,
+            "depends": [],
+            "direction": "asap",
+            "end": 28320,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 0.9113924050632911,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 24960
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 35
+        }
+      },
+      {
+        "id": "p.ready",
+        "milestone": true,
+        "name": "Ready",
+        "parent": "p",
+        "scenarios": {
+          "plan": {
+            "allocate": [],
+            "allocated": [],
+            "complete": null,
+            "criticalness": 1,
+            "depends": [
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "p.build"
+              },
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "p.review"
+              },
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "p.extra"
+              }
+            ],
+            "direction": "asap",
+            "end": 42720,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 1,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 42720
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 39
+        }
+      }
+    ]
+  },
+  "schemaVersion": 5
+}

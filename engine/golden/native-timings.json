@@ -5,619 +5,643 @@
   "plans": {
     "upstream-tutorial": {
       "tasks": 15,
-      "parseMs": 159.6,
-      "scheduleMs": 35.2,
-      "serializeMs": 4.6,
-      "totalMs": 199.5,
-      "processMs": 703.3
+      "parseMs": 166.6,
+      "scheduleMs": 33.6,
+      "serializeMs": 7.2,
+      "totalMs": 208.4,
+      "processMs": 648.7
     },
     "upstream-fedora-20": {
       "tasks": 414,
-      "parseMs": 339.5,
-      "scheduleMs": 319.6,
-      "serializeMs": 38.9,
-      "totalMs": 701.1,
-      "processMs": 1246.9
+      "parseMs": 363.4,
+      "scheduleMs": 329,
+      "serializeMs": 39.8,
+      "totalMs": 764.2,
+      "processMs": 1255.6
     },
     "upstream-template": {
       "tasks": 10,
-      "parseMs": 102.4,
-      "scheduleMs": 5.3,
-      "serializeMs": 1.6,
-      "totalMs": 109.4,
-      "processMs": 606.1
+      "parseMs": 161.6,
+      "scheduleMs": 5.9,
+      "serializeMs": 3.1,
+      "totalMs": 170.9,
+      "processMs": 637.5
     },
     "upstream-scrum": {
       "tasks": 18,
-      "parseMs": 83.4,
-      "scheduleMs": 12.9,
-      "serializeMs": 1.9,
-      "totalMs": 98.4,
-      "processMs": 613.6
+      "parseMs": 82.9,
+      "scheduleMs": 14.3,
+      "serializeMs": 2,
+      "totalMs": 99.4,
+      "processMs": 502.2
     },
     "upstream-todolist": {
       "tasks": 7,
-      "parseMs": 78,
-      "scheduleMs": 93.1,
-      "serializeMs": 9.6,
-      "totalMs": 181.3,
-      "processMs": 687.3
+      "parseMs": 58.7,
+      "scheduleMs": 77.3,
+      "serializeMs": 8.3,
+      "totalMs": 144.3,
+      "processMs": 504.7
     },
     "poc-sample": {
       "tasks": 13,
-      "parseMs": 76.3,
-      "scheduleMs": 13,
-      "serializeMs": 2,
-      "totalMs": 91.3,
-      "processMs": 595.6
+      "parseMs": 71,
+      "scheduleMs": 11.8,
+      "serializeMs": 1.9,
+      "totalMs": 84.8,
+      "processMs": 417.4
     },
     "syn-01-shifts-resource": {
       "tasks": 5,
-      "parseMs": 72.3,
-      "scheduleMs": 26.7,
-      "serializeMs": 1.3,
-      "totalMs": 100.4,
-      "processMs": 602.3
+      "parseMs": 61.7,
+      "scheduleMs": 26.3,
+      "serializeMs": 1,
+      "totalMs": 89.1,
+      "processMs": 471
     },
     "syn-02-shifts-allocation-task": {
       "tasks": 5,
-      "parseMs": 70,
-      "scheduleMs": 14,
-      "serializeMs": 1.1,
-      "totalMs": 85.2,
-      "processMs": 595.2
+      "parseMs": 58.8,
+      "scheduleMs": 13.9,
+      "serializeMs": 1.2,
+      "totalMs": 74,
+      "processMs": 427.9
     },
     "syn-03-limits-resource-max": {
       "tasks": 6,
-      "parseMs": 69.3,
-      "scheduleMs": 8.5,
-      "serializeMs": 3.2,
-      "totalMs": 81.4,
-      "processMs": 584.8
+      "parseMs": 59.4,
+      "scheduleMs": 9.8,
+      "serializeMs": 1.5,
+      "totalMs": 70.8,
+      "processMs": 441.1
     },
     "syn-04-limits-task-min-per-resource": {
       "tasks": 8,
-      "parseMs": 70.9,
-      "scheduleMs": 10.4,
-      "serializeMs": 1.8,
-      "totalMs": 83.2,
-      "processMs": 595.9
+      "parseMs": 63,
+      "scheduleMs": 11,
+      "serializeMs": 1.5,
+      "totalMs": 75.6,
+      "processMs": 445.6
     },
     "syn-05-scenarios-tree": {
       "tasks": 5,
-      "parseMs": 76.2,
-      "scheduleMs": 18.3,
-      "serializeMs": 2.3,
-      "totalMs": 97,
-      "processMs": 619.2
+      "parseMs": 65.7,
+      "scheduleMs": 18.9,
+      "serializeMs": 2.1,
+      "totalMs": 86.8,
+      "processMs": 453
     },
     "syn-06-scenarios-tracking": {
       "tasks": 5,
-      "parseMs": 75.1,
-      "scheduleMs": 10.7,
-      "serializeMs": 1.9,
-      "totalMs": 87.7,
-      "processMs": 611.3
+      "parseMs": 54.8,
+      "scheduleMs": 9.2,
+      "serializeMs": 1.3,
+      "totalMs": 65.5,
+      "processMs": 376.1
     },
     "syn-07-deps-onstart-onend": {
       "tasks": 9,
-      "parseMs": 75.1,
-      "scheduleMs": 6.4,
-      "serializeMs": 1.1,
-      "totalMs": 82.7,
-      "processMs": 589.8
+      "parseMs": 60.3,
+      "scheduleMs": 7.4,
+      "serializeMs": 1.2,
+      "totalMs": 69,
+      "processMs": 430.4
     },
     "syn-08-deps-gaps-alap": {
       "tasks": 9,
-      "parseMs": 75.7,
-      "scheduleMs": 9,
-      "serializeMs": 1.6,
-      "totalMs": 86.4,
-      "processMs": 622.8
+      "parseMs": 65.3,
+      "scheduleMs": 9.7,
+      "serializeMs": 1.3,
+      "totalMs": 76.5,
+      "processMs": 437.9
     },
     "syn-09-tz-dst-berlin": {
       "tasks": 5,
-      "parseMs": 87.3,
-      "scheduleMs": 15.2,
-      "serializeMs": 2.4,
-      "totalMs": 106.8,
-      "processMs": 650.9
+      "parseMs": 71.7,
+      "scheduleMs": 14.8,
+      "serializeMs": 2.2,
+      "totalMs": 89.3,
+      "processMs": 449.2
     },
     "syn-10-tz-fractional-offset": {
       "tasks": 5,
-      "parseMs": 75.3,
-      "scheduleMs": 12.7,
-      "serializeMs": 1.9,
-      "totalMs": 90.2,
-      "processMs": 615.6
+      "parseMs": 66,
+      "scheduleMs": 12,
+      "serializeMs": 1.5,
+      "totalMs": 80.2,
+      "processMs": 428.4
     },
     "syn-11-tz-southern-sydney": {
       "tasks": 6,
-      "parseMs": 90.1,
-      "scheduleMs": 15.9,
-      "serializeMs": 2.4,
-      "totalMs": 117.3,
-      "processMs": 638.7
+      "parseMs": 70.4,
+      "scheduleMs": 15.2,
+      "serializeMs": 2.3,
+      "totalMs": 88.1,
+      "processMs": 466
     },
     "syn-12-tz-unset": {
       "tasks": 4,
-      "parseMs": 69.6,
-      "scheduleMs": 3.7,
+      "parseMs": 63.4,
+      "scheduleMs": 3.3,
       "serializeMs": 0.8,
-      "totalMs": 74.2,
-      "processMs": 573.9
+      "totalMs": 67.7,
+      "processMs": 453
     },
     "syn-13-calendars-leaves": {
       "tasks": 6,
-      "parseMs": 73.8,
-      "scheduleMs": 7.3,
-      "serializeMs": 1.3,
-      "totalMs": 83.2,
-      "processMs": 590.5
+      "parseMs": 66.4,
+      "scheduleMs": 9.5,
+      "serializeMs": 1.4,
+      "totalMs": 77.4,
+      "processMs": 472.8
     },
     "syn-14-workinghours-resolution": {
       "tasks": 6,
-      "parseMs": 76.4,
-      "scheduleMs": 61.7,
-      "serializeMs": 4.7,
-      "totalMs": 144,
-      "processMs": 638.2
+      "parseMs": 75.4,
+      "scheduleMs": 62.2,
+      "serializeMs": 3.4,
+      "totalMs": 141.1,
+      "processMs": 503.7
     },
     "syn-15-allocate-select": {
       "tasks": 15,
-      "parseMs": 74.5,
-      "scheduleMs": 17.4,
+      "parseMs": 67.2,
+      "scheduleMs": 21,
       "serializeMs": 2.5,
-      "totalMs": 95.4,
-      "processMs": 601.3
+      "totalMs": 91.2,
+      "processMs": 459.8
     },
     "syn-16-constraints-violations": {
       "tasks": 4,
-      "parseMs": 67.3,
-      "scheduleMs": 5.1,
-      "serializeMs": 1,
-      "totalMs": 74.1,
-      "processMs": 579.6
+      "parseMs": 69.1,
+      "scheduleMs": 6.8,
+      "serializeMs": 1.2,
+      "totalMs": 79.1,
+      "processMs": 484.2
     },
     "syn-17-priority-efficiency": {
       "tasks": 9,
-      "parseMs": 71.8,
-      "scheduleMs": 10.5,
-      "serializeMs": 1.7,
-      "totalMs": 84.3,
-      "processMs": 580.4
+      "parseMs": 57.7,
+      "scheduleMs": 9.5,
+      "serializeMs": 1.3,
+      "totalMs": 68.6,
+      "processMs": 406.7
     },
     "syn-18-structure-include-macro": {
       "tasks": 4,
-      "parseMs": 100.8,
-      "scheduleMs": 4.7,
-      "serializeMs": 1,
-      "totalMs": 106.6,
-      "processMs": 611.4
+      "parseMs": 107.2,
+      "scheduleMs": 5.9,
+      "serializeMs": 1.2,
+      "totalMs": 116.2,
+      "processMs": 488.2
     },
     "syn-19-errors-parse": {
       "tasks": 0,
-      "parseMs": 70.7,
+      "parseMs": 63.5,
       "scheduleMs": 0,
       "serializeMs": 0.1,
-      "totalMs": 70.8,
-      "processMs": 572.6
+      "totalMs": 63.7,
+      "processMs": 491.9
     },
     "syn-20-scale-1000": {
       "tasks": 1225,
-      "parseMs": 611.3,
-      "scheduleMs": 1102.8,
-      "serializeMs": 184.3,
-      "totalMs": 1898.5,
-      "processMs": 2542.5
+      "parseMs": 550.7,
+      "scheduleMs": 1244.8,
+      "serializeMs": 157.3,
+      "totalMs": 2111.9,
+      "processMs": 2690.4
     },
     "syn-21-tz-dst-edges-newyork": {
       "tasks": 14,
-      "parseMs": 85.5,
-      "scheduleMs": 59.3,
-      "serializeMs": 2.8,
-      "totalMs": 147.9,
-      "processMs": 654.4
+      "parseMs": 72.6,
+      "scheduleMs": 50.7,
+      "serializeMs": 2.5,
+      "totalMs": 125.9,
+      "processMs": 490.7
     },
     "syn-22-tz-kathmandu-resolution": {
       "tasks": 0,
-      "parseMs": 68.2,
+      "parseMs": 55.2,
       "scheduleMs": 0,
       "serializeMs": 0.1,
-      "totalMs": 68.4,
-      "processMs": 577.9
+      "totalMs": 55.4,
+      "processMs": 412.5
     },
     "syn-23-unused-resources": {
       "tasks": 3,
-      "parseMs": 208.7,
-      "scheduleMs": 54.8,
-      "serializeMs": 46.6,
-      "totalMs": 310.2,
-      "processMs": 824
+      "parseMs": 201.6,
+      "scheduleMs": 55.5,
+      "serializeMs": 55,
+      "totalMs": 314.1,
+      "processMs": 708.5
     },
     "syn-24-status-date-progress": {
       "tasks": 23,
-      "parseMs": 77,
-      "scheduleMs": 30,
-      "serializeMs": 4,
-      "totalMs": 111,
-      "processMs": 615.7
+      "parseMs": 107.9,
+      "scheduleMs": 42.4,
+      "serializeMs": 6,
+      "totalMs": 156.5,
+      "processMs": 583.8
     },
     "syn-25-bookings-no-tracking": {
       "tasks": 6,
-      "parseMs": 76.2,
-      "scheduleMs": 15.3,
+      "parseMs": 68.6,
+      "scheduleMs": 16.6,
       "serializeMs": 2.3,
-      "totalMs": 93.8,
-      "processMs": 601.2
+      "totalMs": 87.7,
+      "processMs": 502
     },
     "syn-26-bookings-tracking": {
       "tasks": 5,
-      "parseMs": 73.3,
-      "scheduleMs": 32.2,
-      "serializeMs": 4.7,
-      "totalMs": 110.7,
-      "processMs": 610.5
+      "parseMs": 66.7,
+      "scheduleMs": 37,
+      "serializeMs": 4.3,
+      "totalMs": 108.1,
+      "processMs": 505
     },
     "syn-27-limits-allocation-options": {
       "tasks": 7,
-      "parseMs": 77.4,
-      "scheduleMs": 51.1,
-      "serializeMs": 4.8,
-      "totalMs": 133.7,
-      "processMs": 641.5
+      "parseMs": 67,
+      "scheduleMs": 44.2,
+      "serializeMs": 3.9,
+      "totalMs": 115.2,
+      "processMs": 496.4
     },
     "syn-28-custom-attributes-links": {
       "tasks": 16,
-      "parseMs": 159.7,
-      "scheduleMs": 8.4,
-      "serializeMs": 1.6,
-      "totalMs": 170,
-      "processMs": 548.9
+      "parseMs": 157.1,
+      "scheduleMs": 9.1,
+      "serializeMs": 1.5,
+      "totalMs": 167.7,
+      "processMs": 568.2
+    },
+    "syn-29-status-notes": {
+      "tasks": 11,
+      "parseMs": 74.5,
+      "scheduleMs": 9,
+      "serializeMs": 1.8,
+      "totalMs": 90.9,
+      "processMs": 464.9
+    },
+    "syn-30-frozen-changed": {
+      "tasks": 6,
+      "parseMs": 72.9,
+      "scheduleMs": 11.7,
+      "serializeMs": 1.8,
+      "totalMs": 86.5,
+      "processMs": 508.7
+    },
+    "syn-31-costs-accounts": {
+      "tasks": 13,
+      "parseMs": 78.9,
+      "scheduleMs": 25.1,
+      "serializeMs": 5.2,
+      "totalMs": 109.3,
+      "processMs": 505.6
     },
     "bridge-header-only": {
       "tasks": 0,
-      "parseMs": 60.6,
-      "scheduleMs": 1.9,
-      "serializeMs": 0.2,
-      "totalMs": 62.8,
-      "processMs": 547.5
+      "parseMs": 80.6,
+      "scheduleMs": 2.6,
+      "serializeMs": 0.5,
+      "totalMs": 84.4,
+      "processMs": 472.4
     },
     "bridge-parse-failure": {
       "tasks": 0,
-      "parseMs": 63.8,
+      "parseMs": 60,
       "scheduleMs": 0,
       "serializeMs": 0.1,
-      "totalMs": 63.9,
-      "processMs": 569.7
+      "totalMs": 60.2,
+      "processMs": 430.4
     },
     "bridge-schedule-error": {
       "tasks": 2,
-      "parseMs": 73.8,
+      "parseMs": 63.3,
       "scheduleMs": 1.7,
       "serializeMs": 0.4,
-      "totalMs": 76,
-      "processMs": 580.2
+      "totalMs": 65.6,
+      "processMs": 493.8
     },
     "bridge-scenario-warning": {
       "tasks": 2,
-      "parseMs": 68.5,
-      "scheduleMs": 4.6,
-      "serializeMs": 0.8,
-      "totalMs": 73.9,
-      "processMs": 587.7
+      "parseMs": 73.8,
+      "scheduleMs": 4.7,
+      "serializeMs": 1,
+      "totalMs": 79.6,
+      "processMs": 526.5
     },
     "bridge-include-subfolder": {
       "tasks": 3,
-      "parseMs": 69.3,
+      "parseMs": 71.8,
       "scheduleMs": 2.2,
       "serializeMs": 0.6,
-      "totalMs": 72.1,
-      "processMs": 599.1
+      "totalMs": 74.9,
+      "processMs": 472.2
     },
     "bridge-bom-invalid-utf8": {
       "tasks": 2,
-      "parseMs": 67.2,
-      "scheduleMs": 2,
+      "parseMs": 57.3,
+      "scheduleMs": 1.9,
       "serializeMs": 0.3,
-      "totalMs": 69.6,
-      "processMs": 566
+      "totalMs": 59.6,
+      "processMs": 448.6
     },
     "bridge-now-option": {
       "tasks": 1,
-      "parseMs": 66.4,
-      "scheduleMs": 2,
+      "parseMs": 58,
+      "scheduleMs": 1.8,
       "serializeMs": 0.3,
-      "totalMs": 68.7,
-      "processMs": 559.3
+      "totalMs": 60.1,
+      "processMs": 401.7
     },
     "bridge-now-line": {
       "tasks": 1,
-      "parseMs": 66.3,
-      "scheduleMs": 2,
+      "parseMs": 66.2,
+      "scheduleMs": 1.9,
       "serializeMs": 0.3,
-      "totalMs": 68.8,
-      "processMs": 561.1
+      "totalMs": 68.4,
+      "processMs": 488.3
     },
     "bridge-xref-stop": {
       "tasks": 8,
-      "parseMs": 68.8,
-      "scheduleMs": 3.3,
-      "serializeMs": 0.6,
-      "totalMs": 72.8,
-      "processMs": 571.1
+      "parseMs": 66.7,
+      "scheduleMs": 2.8,
+      "serializeMs": 0.7,
+      "totalMs": 70.2,
+      "processMs": 496.5
     },
     "gantt-manipulation": {
       "tasks": 16,
-      "parseMs": 70.5,
-      "scheduleMs": 13.4,
-      "serializeMs": 1.8,
-      "totalMs": 85.8,
-      "processMs": 564.1
+      "parseMs": 71.3,
+      "scheduleMs": 14.1,
+      "serializeMs": 2,
+      "totalMs": 87.6,
+      "processMs": 470.6
     },
     "gantt-200": {
       "tasks": 200,
-      "parseMs": 178,
-      "scheduleMs": 258.6,
-      "serializeMs": 40.8,
-      "totalMs": 485.7,
-      "processMs": 990.3
+      "parseMs": 221.5,
+      "scheduleMs": 357.9,
+      "serializeMs": 50.9,
+      "totalMs": 630.4,
+      "processMs": 1121.6
     },
     "gantt-500": {
       "tasks": 500,
-      "parseMs": 299,
-      "scheduleMs": 530.8,
-      "serializeMs": 76.8,
-      "totalMs": 913.1,
-      "processMs": 1459
+      "parseMs": 305.6,
+      "scheduleMs": 549.1,
+      "serializeMs": 92.4,
+      "totalMs": 947.2,
+      "processMs": 1379.9
     },
     "fedora-res": {
       "tasks": 414,
-      "parseMs": 442.3,
-      "scheduleMs": 706.9,
-      "serializeMs": 101.9,
-      "totalMs": 1253.7,
-      "processMs": 1838.9
+      "parseMs": 554.9,
+      "scheduleMs": 826,
+      "serializeMs": 102.6,
+      "totalMs": 1525.7,
+      "processMs": 2266.6
     },
     "workload-dst-weeks": {
       "tasks": 2,
-      "parseMs": 78.9,
-      "scheduleMs": 12.6,
-      "serializeMs": 2.1,
-      "totalMs": 93.6,
-      "processMs": 595
+      "parseMs": 88.6,
+      "scheduleMs": 13.8,
+      "serializeMs": 2.5,
+      "totalMs": 110.6,
+      "processMs": 655.1
     },
     "workload-resolution-15min": {
       "tasks": 5,
-      "parseMs": 70.2,
-      "scheduleMs": 4.3,
-      "serializeMs": 0.9,
-      "totalMs": 75.5,
-      "processMs": 573.8
+      "parseMs": 72.2,
+      "scheduleMs": 6.4,
+      "serializeMs": 1.1,
+      "totalMs": 79.8,
+      "processMs": 529.5
     },
     "workload-part-time-hours": {
       "tasks": 5,
-      "parseMs": 68.1,
-      "scheduleMs": 5.1,
+      "parseMs": 66.4,
+      "scheduleMs": 4.4,
       "serializeMs": 0.7,
-      "totalMs": 75.1,
-      "processMs": 599.9
+      "totalMs": 71.6,
+      "processMs": 537.5
     },
     "workload-efficiency": {
       "tasks": 4,
-      "parseMs": 68.6,
-      "scheduleMs": 4.9,
-      "serializeMs": 1,
-      "totalMs": 74.6,
-      "processMs": 588.6
+      "parseMs": 80.6,
+      "scheduleMs": 8.1,
+      "serializeMs": 1.4,
+      "totalMs": 90.2,
+      "processMs": 589.4
     },
     "workload-groups": {
       "tasks": 5,
-      "parseMs": 71.2,
-      "scheduleMs": 4,
-      "serializeMs": 0.8,
-      "totalMs": 76.1,
-      "processMs": 604.2
+      "parseMs": 123.6,
+      "scheduleMs": 6.4,
+      "serializeMs": 1.6,
+      "totalMs": 131.7,
+      "processMs": 924.2
     },
     "workload-leave-types": {
       "tasks": 7,
-      "parseMs": 71.9,
-      "scheduleMs": 7.1,
-      "serializeMs": 1,
-      "totalMs": 80.3,
-      "processMs": 571.7
+      "parseMs": 65.8,
+      "scheduleMs": 10.1,
+      "serializeMs": 1.2,
+      "totalMs": 80.9,
+      "processMs": 526.9
     },
     "workload-overtime": {
       "tasks": 4,
-      "parseMs": 67.8,
-      "scheduleMs": 1.7,
-      "serializeMs": 0.5,
-      "totalMs": 70,
-      "processMs": 564.7
+      "parseMs": 60.9,
+      "scheduleMs": 1.4,
+      "serializeMs": 0.4,
+      "totalMs": 62.7,
+      "processMs": 662.4
     },
     "workload-held-effort": {
       "tasks": 4,
-      "parseMs": 71.9,
-      "scheduleMs": 2.2,
+      "parseMs": 76.5,
+      "scheduleMs": 2,
       "serializeMs": 0.5,
-      "totalMs": 75,
-      "processMs": 588.7
+      "totalMs": 79.1,
+      "processMs": 570.2
     },
     "workload-unmet-length": {
       "tasks": 3,
-      "parseMs": 69.5,
-      "scheduleMs": 1.7,
-      "serializeMs": 0.5,
-      "totalMs": 71.8,
-      "processMs": 613.2
+      "parseMs": 92.3,
+      "scheduleMs": 1.6,
+      "serializeMs": 0.8,
+      "totalMs": 98.5,
+      "processMs": 606
     },
     "workload-group-allocation": {
       "tasks": 3,
-      "parseMs": 65.4,
-      "scheduleMs": 2.2,
-      "serializeMs": 0.5,
-      "totalMs": 68.3,
-      "processMs": 596.2
+      "parseMs": 85,
+      "scheduleMs": 2.7,
+      "serializeMs": 0.6,
+      "totalMs": 88.4,
+      "processMs": 589
     },
     "workload-alternatives": {
       "tasks": 3,
-      "parseMs": 69.1,
-      "scheduleMs": 2.4,
-      "serializeMs": 0.5,
-      "totalMs": 72.1,
-      "processMs": 582.2
+      "parseMs": 103,
+      "scheduleMs": 3.5,
+      "serializeMs": 0.8,
+      "totalMs": 107.4,
+      "processMs": 654.3
     },
     "workload-overlapping-global-leaves": {
       "tasks": 1,
-      "parseMs": 68.9,
-      "scheduleMs": 2,
-      "serializeMs": 0.5,
-      "totalMs": 71.5,
-      "processMs": 604.7
+      "parseMs": 73.1,
+      "scheduleMs": 1.6,
+      "serializeMs": 0.4,
+      "totalMs": 75.3,
+      "processMs": 527.3
     },
     "health-h1-pass": {
       "tasks": 4,
-      "parseMs": 70.6,
-      "scheduleMs": 4.7,
-      "serializeMs": 1,
-      "totalMs": 76.6,
-      "processMs": 594
+      "parseMs": 80.8,
+      "scheduleMs": 7.1,
+      "serializeMs": 1.5,
+      "totalMs": 93.2,
+      "processMs": 610.5
     },
     "health-h1-fail": {
       "tasks": 3,
-      "parseMs": 67.7,
-      "scheduleMs": 4.5,
-      "serializeMs": 0.9,
-      "totalMs": 73.2,
-      "processMs": 588.8
+      "parseMs": 77.1,
+      "scheduleMs": 7.4,
+      "serializeMs": 1.3,
+      "totalMs": 85.9,
+      "processMs": 533.4
     },
     "health-h2-pass": {
       "tasks": 4,
-      "parseMs": 65,
-      "scheduleMs": 4.8,
-      "serializeMs": 1,
-      "totalMs": 72.3,
-      "processMs": 585.2
+      "parseMs": 64.2,
+      "scheduleMs": 5.8,
+      "serializeMs": 1.3,
+      "totalMs": 72,
+      "processMs": 498.3
     },
     "health-h2-fail": {
       "tasks": 3,
-      "parseMs": 68.6,
-      "scheduleMs": 4.5,
-      "serializeMs": 0.9,
-      "totalMs": 74.3,
-      "processMs": 580.5
+      "parseMs": 65,
+      "scheduleMs": 6.4,
+      "serializeMs": 1.4,
+      "totalMs": 73.2,
+      "processMs": 557.1
     },
     "health-h3-pass": {
       "tasks": 4,
-      "parseMs": 69.8,
-      "scheduleMs": 5,
-      "serializeMs": 1,
-      "totalMs": 77.8,
-      "processMs": 615.4
+      "parseMs": 73.2,
+      "scheduleMs": 6.8,
+      "serializeMs": 1.4,
+      "totalMs": 81.5,
+      "processMs": 613.1
     },
     "health-h3-fail": {
       "tasks": 4,
-      "parseMs": 70.4,
-      "scheduleMs": 4.5,
-      "serializeMs": 0.9,
-      "totalMs": 75.9,
-      "processMs": 568.6
+      "parseMs": 64.5,
+      "scheduleMs": 6.3,
+      "serializeMs": 1.3,
+      "totalMs": 72.1,
+      "processMs": 435.9
     },
     "health-h4-pass": {
       "tasks": 4,
-      "parseMs": 69.9,
-      "scheduleMs": 4.7,
-      "serializeMs": 1,
-      "totalMs": 77.1,
-      "processMs": 595.7
+      "parseMs": 66.5,
+      "scheduleMs": 6.2,
+      "serializeMs": 1.4,
+      "totalMs": 75.3,
+      "processMs": 476.4
     },
     "health-h4-fail": {
       "tasks": 4,
-      "parseMs": 68,
-      "scheduleMs": 4.5,
-      "serializeMs": 0.9,
-      "totalMs": 75.1,
-      "processMs": 578.7
+      "parseMs": 65.8,
+      "scheduleMs": 6.3,
+      "serializeMs": 1.4,
+      "totalMs": 73.6,
+      "processMs": 505.9
     },
     "health-h5-pass": {
       "tasks": 4,
-      "parseMs": 72.9,
-      "scheduleMs": 7.7,
-      "serializeMs": 1,
-      "totalMs": 81.7,
-      "processMs": 635.5
+      "parseMs": 121.7,
+      "scheduleMs": 12.2,
+      "serializeMs": 1.8,
+      "totalMs": 142.7,
+      "processMs": 579.6
     },
     "health-h5-fail": {
       "tasks": 4,
-      "parseMs": 71.5,
-      "scheduleMs": 4.8,
-      "serializeMs": 0.9,
-      "totalMs": 77.3,
-      "processMs": 636.1
+      "parseMs": 82,
+      "scheduleMs": 6.9,
+      "serializeMs": 1.2,
+      "totalMs": 91.1,
+      "processMs": 509
     },
     "health-h6-pass": {
       "tasks": 4,
-      "parseMs": 68.7,
-      "scheduleMs": 4.9,
-      "serializeMs": 0.9,
-      "totalMs": 74.7,
-      "processMs": 593.2
+      "parseMs": 66.2,
+      "scheduleMs": 7.7,
+      "serializeMs": 1.3,
+      "totalMs": 75.3,
+      "processMs": 552.5
     },
     "health-h6-fail": {
       "tasks": 4,
-      "parseMs": 65.9,
-      "scheduleMs": 6.7,
-      "serializeMs": 0.9,
-      "totalMs": 73.6,
-      "processMs": 564.1
+      "parseMs": 67.6,
+      "scheduleMs": 7.8,
+      "serializeMs": 1.2,
+      "totalMs": 76.8,
+      "processMs": 691.8
     },
     "health-h7-pass": {
       "tasks": 5,
-      "parseMs": 67.2,
-      "scheduleMs": 5,
-      "serializeMs": 1,
-      "totalMs": 74.4,
-      "processMs": 585.3
+      "parseMs": 66.4,
+      "scheduleMs": 7,
+      "serializeMs": 1.2,
+      "totalMs": 74.7,
+      "processMs": 474.8
     },
     "health-h7-fail": {
       "tasks": 5,
-      "parseMs": 64,
-      "scheduleMs": 4.6,
-      "serializeMs": 0.9,
-      "totalMs": 69.5,
-      "processMs": 566
+      "parseMs": 66,
+      "scheduleMs": 6.8,
+      "serializeMs": 1.2,
+      "totalMs": 74.1,
+      "processMs": 447.5
     },
     "health-h8-pass": {
       "tasks": 5,
-      "parseMs": 64.9,
-      "scheduleMs": 4.9,
-      "serializeMs": 0.9,
-      "totalMs": 70.8,
-      "processMs": 554.5
+      "parseMs": 67,
+      "scheduleMs": 6.9,
+      "serializeMs": 1.2,
+      "totalMs": 75.3,
+      "processMs": 473.9
     },
     "health-h8-fail": {
       "tasks": 5,
-      "parseMs": 65.6,
-      "scheduleMs": 4.9,
-      "serializeMs": 1,
-      "totalMs": 73.2,
-      "processMs": 563.3
+      "parseMs": 68.8,
+      "scheduleMs": 6.8,
+      "serializeMs": 1.2,
+      "totalMs": 76.9,
+      "processMs": 510.5
     },
     "health-h9-pass": {
       "tasks": 5,
-      "parseMs": 65,
-      "scheduleMs": 4.6,
-      "serializeMs": 0.9,
-      "totalMs": 72.4,
-      "processMs": 627.7
+      "parseMs": 67.2,
+      "scheduleMs": 7.2,
+      "serializeMs": 1.5,
+      "totalMs": 76.2,
+      "processMs": 460.5
     },
     "health-h9-fail": {
       "tasks": 5,
-      "parseMs": 71.3,
-      "scheduleMs": 5.5,
-      "serializeMs": 1.2,
-      "totalMs": 78.1,
-      "processMs": 578.5
+      "parseMs": 65.9,
+      "scheduleMs": 7.8,
+      "serializeMs": 1.6,
+      "totalMs": 76.1,
+      "processMs": 469.6
     }
   }
 }

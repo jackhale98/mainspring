@@ -322,13 +322,65 @@ describe('compareWithGolden', () => {
 		}
 	});
 
+	it('fails on a change in, or a loss of, each schema v5 key, with ISO times on their dates', () => {
+		const cases: Array<[string, string, (r: ScheduleResult) => void]> = [
+			['syn-29-status-notes', '/journal: expected', (r) => delete r.journal],
+			[
+				'syn-29-status-notes',
+				'/journal/entries/0/date: expected 1380 (2026-01-04T23:00:00Z)',
+				(r) => {
+					if (r.journal?.entries[0]) r.journal.entries[0].date += 60;
+				},
+			],
+			[
+				'syn-29-status-notes',
+				'/journal/alerts/core: expected',
+				(r) => {
+					if (r.journal) delete r.journal.alerts['core'];
+				},
+			],
+			['syn-31-costs-accounts', '/costs: expected', (r) => delete r.costs],
+			[
+				'syn-31-costs-accounts',
+				'/costs/months/1: expected 40260 (2026-01-31T23:00:00Z)',
+				(r) => {
+					if (r.costs) r.costs.months[1] = 40320;
+				},
+			],
+			[
+				'syn-31-costs-accounts',
+				'/costs/scenarios/slow/accounts/crew/byMonth/0: expected',
+				(r) => {
+					const crew = r.costs?.scenarios['slow']?.accounts['crew'];
+					if (crew) crew.byMonth[0] = (crew.byMonth[0] ?? 0) + 0.01;
+				},
+			],
+			// A plan without either must not get one.
+			[
+				'syn-26-bookings-tracking',
+				'/journal: expected undefined',
+				(r) => {
+					r.journal = { levels: [], entries: [], alerts: {} };
+				},
+			],
+		];
+		for (const [id, path, mutate] of cases) {
+			const golden = byId(id);
+			const result = asResult(golden);
+			mutate(result);
+			const comparison = compareWithGolden(golden, result);
+			expect(comparison.ok, path).toBe(false);
+			expect(comparison.diffs.join('\n'), path).toContain(path);
+		}
+	});
+
 	it('fails with one line on a golden of another schema', () => {
 		const golden = byId('upstream-tutorial');
 		const comparison = compareWithGolden({ ...golden, schemaVersion: 1 }, asResult(golden));
 		expect(comparison.ok).toBe(false);
 		expect(comparison.diffs).toHaveLength(1);
 		expect(comparison.diffs[0]).toMatch(
-			/^\/schemaVersion: the golden is schema 1, .* 4; re-record/,
+			/^\/schemaVersion: the golden is schema 1, .* 5; re-record/,
 		);
 		expect(compareWithGolden({ result: golden.result }, asResult(golden)).ok).toBe(true);
 	});

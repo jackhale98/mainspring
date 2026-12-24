@@ -1,0 +1,1334 @@
+{
+  "entry": "plan.tjp",
+  "files": [
+    "plan.tjp"
+  ],
+  "id": "syn-29-status-notes",
+  "native": {
+    "gems": {
+      "base64": "0.3.0",
+      "bigdecimal": "4.1.3",
+      "drb": "2.2.3",
+      "sync": "0.5.0",
+      "term-ansicolor": "1.11.3",
+      "tins": "1.33.0"
+    },
+    "ruby": "3.4.1",
+    "tjCommit": "3b36c799605621103d7d065c69e3f958a3dd6698",
+    "tjVersion": "3.8.4",
+    "tzdata": "2026e"
+  },
+  "options": {
+    "now": null
+  },
+  "result": {
+    "bookings": [
+      {
+        "intervals": [
+          [
+            1920,
+            2400
+          ],
+          [
+            3360,
+            3840
+          ],
+          [
+            4800,
+            5280
+          ],
+          [
+            6240,
+            6720
+          ],
+          [
+            7680,
+            8160
+          ]
+        ],
+        "resource": "ada",
+        "scenario": "plan",
+        "task": "plan_it"
+      },
+      {
+        "intervals": [
+          [
+            12000,
+            12480
+          ],
+          [
+            13440,
+            13920
+          ],
+          [
+            14880,
+            15360
+          ],
+          [
+            16320,
+            16800
+          ],
+          [
+            17760,
+            18240
+          ],
+          [
+            22080,
+            22560
+          ],
+          [
+            23520,
+            24000
+          ],
+          [
+            24960,
+            25440
+          ]
+        ],
+        "resource": "ada",
+        "scenario": "plan",
+        "task": "core.ui"
+      },
+      {
+        "intervals": [
+          [
+            12000,
+            12480
+          ],
+          [
+            13440,
+            13920
+          ],
+          [
+            14880,
+            15360
+          ],
+          [
+            16320,
+            16800
+          ],
+          [
+            17760,
+            18240
+          ],
+          [
+            22080,
+            22560
+          ],
+          [
+            23520,
+            24000
+          ],
+          [
+            24960,
+            25440
+          ],
+          [
+            26400,
+            26880
+          ],
+          [
+            27840,
+            28320
+          ],
+          [
+            32160,
+            32640
+          ],
+          [
+            33600,
+            34080
+          ]
+        ],
+        "resource": "bea",
+        "scenario": "plan",
+        "task": "core.api"
+      },
+      {
+        "intervals": [
+          [
+            22080,
+            22560
+          ],
+          [
+            23520,
+            24000
+          ],
+          [
+            24960,
+            25440
+          ],
+          [
+            26400,
+            26880
+          ],
+          [
+            27840,
+            28320
+          ],
+          [
+            32160,
+            32640
+          ]
+        ],
+        "resource": "cem",
+        "scenario": "plan",
+        "task": "field.site"
+      },
+      {
+        "intervals": [
+          [
+            33600,
+            34080
+          ],
+          [
+            35040,
+            35520
+          ],
+          [
+            36480,
+            36960
+          ],
+          [
+            37920,
+            38400
+          ]
+        ],
+        "resource": "cem",
+        "scenario": "plan",
+        "task": "field.depot"
+      },
+      {
+        "intervals": [
+          [
+            42240,
+            42720
+          ],
+          [
+            43680,
+            44160
+          ]
+        ],
+        "resource": "cem",
+        "scenario": "plan",
+        "task": "ship.pack"
+      }
+    ],
+    "journal": {
+      "alerts": {
+        "core": "watch",
+        "core.api": "watch",
+        "core.ui": "late",
+        "field": "stop",
+        "field.depot": "stop",
+        "field.site": "late"
+      },
+      "entries": [
+        {
+          "alert": "fine",
+          "author": null,
+          "date": 1380,
+          "details": null,
+          "flags": [],
+          "headline": "Kick-off held",
+          "of": {
+            "id": "",
+            "kind": "project"
+          },
+          "source": {
+            "file": "plan.tjp",
+            "line": 11
+          },
+          "summary": "Everyone was there."
+        },
+        {
+          "alert": "watch",
+          "author": null,
+          "date": 11460,
+          "details": null,
+          "flags": [],
+          "headline": "Moves to the second floor",
+          "of": {
+            "id": "team",
+            "kind": "resource"
+          },
+          "source": {
+            "file": "plan.tjp",
+            "line": 19
+          },
+          "summary": null
+        },
+        {
+          "alert": "fine",
+          "author": "ada",
+          "date": 22080,
+          "details": null,
+          "flags": [],
+          "headline": "Back from leave",
+          "of": {
+            "id": "ada",
+            "kind": "resource"
+          },
+          "source": {
+            "file": "plan.tjp",
+            "line": 23
+          },
+          "summary": null
+        },
+        {
+          "alert": "fine",
+          "author": "ada",
+          "date": 6660,
+          "details": null,
+          "flags": [],
+          "headline": "Half way",
+          "of": {
+            "id": "plan_it",
+            "kind": "task"
+          },
+          "source": {
+            "file": "plan.tjp",
+            "line": 35
+          },
+          "summary": null
+        },
+        {
+          "alert": "watch",
+          "author": "bea",
+          "date": 38100,
+          "details": "What is left:\n\n* the search\n* the ''export''\n",
+          "flags": [
+            "internal"
+          ],
+          "headline": "Late, but the plan holds",
+          "of": {
+            "id": "core",
+            "kind": "task"
+          },
+          "source": {
+            "file": "plan.tjp",
+            "line": 42
+          },
+          "summary": "The interface took *longer*."
+        },
+        {
+          "alert": "watch",
+          "author": null,
+          "date": 35940,
+          "details": null,
+          "flags": [],
+          "headline": "Search is slower than planned",
+          "of": {
+            "id": "core.api",
+            "kind": "task"
+          },
+          "source": {
+            "file": "plan.tjp",
+            "line": 57
+          },
+          "summary": null
+        },
+        {
+          "alert": "fine",
+          "author": "bea",
+          "date": 18240,
+          "details": null,
+          "flags": [],
+          "headline": "Started",
+          "of": {
+            "id": "core.api",
+            "kind": "task"
+          },
+          "source": {
+            "file": "plan.tjp",
+            "line": 60
+          },
+          "summary": null
+        },
+        {
+          "alert": "late",
+          "author": "ada",
+          "date": 22980,
+          "details": null,
+          "flags": [
+            "external",
+            "internal"
+          ],
+          "headline": "Waits for the design",
+          "of": {
+            "id": "core.ui",
+            "kind": "task"
+          },
+          "source": {
+            "file": "plan.tjp",
+            "line": 68
+          },
+          "summary": null
+        },
+        {
+          "alert": "fine",
+          "author": null,
+          "date": 31620,
+          "details": null,
+          "flags": [],
+          "headline": "On schedule",
+          "of": {
+            "id": "field",
+            "kind": "task"
+          },
+          "source": {
+            "file": "plan.tjp",
+            "line": 77
+          },
+          "summary": null
+        },
+        {
+          "alert": "fine",
+          "author": "cem",
+          "date": 41700,
+          "details": null,
+          "flags": [],
+          "headline": "Permit arrived",
+          "of": {
+            "id": "field.site",
+            "kind": "task"
+          },
+          "source": {
+            "file": "plan.tjp",
+            "line": 84
+          },
+          "summary": null
+        },
+        {
+          "alert": "late",
+          "author": "cem",
+          "date": 41700,
+          "details": null,
+          "flags": [],
+          "headline": "Road is closed",
+          "of": {
+            "id": "field.site",
+            "kind": "task"
+          },
+          "source": {
+            "file": "plan.tjp",
+            "line": 88
+          },
+          "summary": null
+        },
+        {
+          "alert": "stop",
+          "author": "cem",
+          "date": 43620,
+          "details": null,
+          "flags": [],
+          "headline": "No power",
+          "of": {
+            "id": "field.depot",
+            "kind": "task"
+          },
+          "source": {
+            "file": "plan.tjp",
+            "line": 97
+          },
+          "summary": "The supplier has no date."
+        },
+        {
+          "alert": "stop",
+          "author": null,
+          "date": 14340,
+          "details": null,
+          "flags": [],
+          "headline": "Instrument broken",
+          "of": {
+            "id": "field.survey",
+            "kind": "task"
+          },
+          "source": {
+            "file": "plan.tjp",
+            "line": 106
+          },
+          "summary": null
+        },
+        {
+          "alert": "fine",
+          "author": null,
+          "date": 18660,
+          "details": null,
+          "flags": [],
+          "headline": "Done with a spare one",
+          "of": {
+            "id": "field.survey",
+            "kind": "task"
+          },
+          "source": {
+            "file": "plan.tjp",
+            "line": 109
+          },
+          "summary": null
+        },
+        {
+          "alert": "stop",
+          "author": null,
+          "date": 44580,
+          "details": null,
+          "flags": [],
+          "headline": "",
+          "of": {
+            "id": "ship.pack",
+            "kind": "task"
+          },
+          "source": {
+            "file": "plan.tjp",
+            "line": 120
+          },
+          "summary": null
+        }
+      ],
+      "levels": [
+        {
+          "color": "#2E7D32",
+          "id": "fine",
+          "name": "Fine"
+        },
+        {
+          "color": "#BEA800",
+          "id": "watch",
+          "name": "Keep an eye on it"
+        },
+        {
+          "color": "#EF6C00",
+          "id": "late",
+          "name": "Late"
+        },
+        {
+          "color": "#C00000",
+          "id": "stop",
+          "name": "Stopped"
+        }
+      ]
+    },
+    "messages": [],
+    "ok": true,
+    "project": {
+      "dailyWorkingHours": 8,
+      "end": "2026-03-27T00:00:00Z",
+      "id": "notes29",
+      "leaves": [],
+      "monthlyWorkingDays": 21.726166666666668,
+      "name": "Status notes",
+      "now": "2026-02-04T09:00:00Z",
+      "scenarios": [
+        {
+          "active": true,
+          "id": "plan",
+          "name": "Plan Scenario",
+          "parent": null
+        }
+      ],
+      "start": "2026-01-04T00:00:00Z",
+      "timezone": "Europe/Berlin",
+      "timingResolutionMin": 60,
+      "trackingScenario": null,
+      "version": null,
+      "weekStartsMonday": true,
+      "weeklyWorkingDays": 5,
+      "workingTime": [
+        [
+          1920,
+          2400
+        ],
+        [
+          3360,
+          3840
+        ],
+        [
+          4800,
+          5280
+        ],
+        [
+          6240,
+          6720
+        ],
+        [
+          7680,
+          8160
+        ],
+        [
+          12000,
+          12480
+        ],
+        [
+          13440,
+          13920
+        ],
+        [
+          14880,
+          15360
+        ],
+        [
+          16320,
+          16800
+        ],
+        [
+          17760,
+          18240
+        ],
+        [
+          22080,
+          22560
+        ],
+        [
+          23520,
+          24000
+        ],
+        [
+          24960,
+          25440
+        ],
+        [
+          26400,
+          26880
+        ],
+        [
+          27840,
+          28320
+        ],
+        [
+          32160,
+          32640
+        ],
+        [
+          33600,
+          34080
+        ],
+        [
+          35040,
+          35520
+        ],
+        [
+          36480,
+          36960
+        ],
+        [
+          37920,
+          38400
+        ],
+        [
+          42240,
+          42720
+        ],
+        [
+          43680,
+          44160
+        ],
+        [
+          45120,
+          45600
+        ],
+        [
+          46560,
+          47040
+        ],
+        [
+          48000,
+          48480
+        ],
+        [
+          52320,
+          52800
+        ],
+        [
+          53760,
+          54240
+        ],
+        [
+          55200,
+          55680
+        ],
+        [
+          56640,
+          57120
+        ],
+        [
+          58080,
+          58560
+        ],
+        [
+          62400,
+          62880
+        ],
+        [
+          63840,
+          64320
+        ],
+        [
+          65280,
+          65760
+        ],
+        [
+          66720,
+          67200
+        ],
+        [
+          68160,
+          68640
+        ],
+        [
+          72480,
+          72960
+        ],
+        [
+          73920,
+          74400
+        ],
+        [
+          75360,
+          75840
+        ],
+        [
+          76800,
+          77280
+        ],
+        [
+          78240,
+          78720
+        ],
+        [
+          82560,
+          83040
+        ],
+        [
+          84000,
+          84480
+        ],
+        [
+          85440,
+          85920
+        ],
+        [
+          86880,
+          87360
+        ],
+        [
+          88320,
+          88800
+        ],
+        [
+          92640,
+          93120
+        ],
+        [
+          94080,
+          94560
+        ],
+        [
+          95520,
+          96000
+        ],
+        [
+          96960,
+          97440
+        ],
+        [
+          98400,
+          98880
+        ],
+        [
+          102720,
+          103200
+        ],
+        [
+          104160,
+          104640
+        ],
+        [
+          105600,
+          106080
+        ],
+        [
+          107040,
+          107520
+        ],
+        [
+          108480,
+          108960
+        ],
+        [
+          112800,
+          113280
+        ],
+        [
+          114240,
+          114720
+        ],
+        [
+          115680,
+          116160
+        ],
+        [
+          117120,
+          117600
+        ]
+      ],
+      "yearlyWorkingDays": 260.714
+    },
+    "resources": [
+      {
+        "group": true,
+        "id": "team",
+        "name": "Team",
+        "parent": null,
+        "scenarios": {
+          "plan": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": []
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 18
+        }
+      },
+      {
+        "group": false,
+        "id": "ada",
+        "name": "Ada",
+        "parent": "team",
+        "scenarios": {
+          "plan": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 22
+        }
+      },
+      {
+        "group": false,
+        "id": "bea",
+        "name": "Bea",
+        "parent": "team",
+        "scenarios": {
+          "plan": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 27
+        }
+      },
+      {
+        "group": false,
+        "id": "cem",
+        "name": "Cem",
+        "parent": null,
+        "scenarios": {
+          "plan": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 29
+        }
+      }
+    ],
+    "tasks": [
+      {
+        "id": "plan_it",
+        "milestone": false,
+        "name": "Plan it",
+        "parent": null,
+        "scenarios": {
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "ada"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "ada"
+            ],
+            "complete": null,
+            "criticalness": 8.813559322033898,
+            "depends": [],
+            "direction": "asap",
+            "end": 8160,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 32.59322033898305,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 1920
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 31
+        }
+      },
+      {
+        "id": "core",
+        "milestone": false,
+        "name": "Core",
+        "parent": null,
+        "scenarios": {
+          "plan": {
+            "allocate": [],
+            "allocated": [
+              "ada",
+              "bea"
+            ],
+            "complete": null,
+            "criticalness": 0,
+            "depends": [
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "plan_it"
+              }
+            ],
+            "direction": "asap",
+            "end": 34080,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 23.779661016949156,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 12000
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 40
+        }
+      },
+      {
+        "id": "core.api",
+        "milestone": false,
+        "name": "API",
+        "parent": "core",
+        "scenarios": {
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "bea"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "bea"
+            ],
+            "complete": null,
+            "criticalness": 19.52542372881356,
+            "depends": [
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "plan_it"
+              }
+            ],
+            "direction": "asap",
+            "end": 34080,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 23.779661016949156,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 12000
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 54
+        }
+      },
+      {
+        "id": "core.ui",
+        "milestone": false,
+        "name": "Interface",
+        "parent": "core",
+        "scenarios": {
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "ada"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "ada"
+            ],
+            "complete": null,
+            "criticalness": 14.101694915254237,
+            "depends": [
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "plan_it"
+              }
+            ],
+            "direction": "asap",
+            "end": 25440,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 18.35593220338983,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 12000
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 65
+        }
+      },
+      {
+        "id": "field",
+        "milestone": false,
+        "name": "Field work",
+        "parent": null,
+        "scenarios": {
+          "plan": {
+            "allocate": [],
+            "allocated": [
+              "cem"
+            ],
+            "complete": null,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 38400,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 20.52542372881356,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 1380
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 76
+        }
+      },
+      {
+        "id": "field.site",
+        "milestone": false,
+        "name": "Site",
+        "parent": "field",
+        "scenarios": {
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "cem"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "cem"
+            ],
+            "complete": null,
+            "criticalness": 9.76271186440678,
+            "depends": [],
+            "direction": "asap",
+            "end": 32640,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 20.52542372881356,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 22080
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 80
+        }
+      },
+      {
+        "id": "field.depot",
+        "milestone": false,
+        "name": "Depot",
+        "parent": "field",
+        "scenarios": {
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "cem"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "cem"
+            ],
+            "complete": null,
+            "criticalness": 6.508474576271187,
+            "depends": [
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "field.site"
+              }
+            ],
+            "direction": "asap",
+            "end": 38400,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 10.76271186440678,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 33600
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 93
+        }
+      },
+      {
+        "id": "field.survey",
+        "milestone": false,
+        "name": "Survey",
+        "parent": "field",
+        "scenarios": {
+          "plan": {
+            "allocate": [],
+            "allocated": [],
+            "complete": null,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 21540,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 4.254237288135593,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 1380
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 103
+        }
+      },
+      {
+        "id": "ship",
+        "milestone": false,
+        "name": "Ship",
+        "parent": null,
+        "scenarios": {
+          "plan": {
+            "allocate": [],
+            "allocated": [
+              "cem"
+            ],
+            "complete": null,
+            "criticalness": 0,
+            "depends": [
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "core"
+              },
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "field"
+              }
+            ],
+            "direction": "asap",
+            "end": 44160,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 4.254237288135593,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 42240
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 115
+        }
+      },
+      {
+        "id": "ship.pack",
+        "milestone": false,
+        "name": "Pack",
+        "parent": "ship",
+        "scenarios": {
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "cem"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "cem"
+            ],
+            "complete": null,
+            "criticalness": 3.2542372881355934,
+            "depends": [
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "core"
+              },
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "field"
+              }
+            ],
+            "direction": "asap",
+            "end": 44160,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 4.254237288135593,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 42240
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 117
+        }
+      },
+      {
+        "id": "ship.out",
+        "milestone": true,
+        "name": "Out",
+        "parent": "ship",
+        "scenarios": {
+          "plan": {
+            "allocate": [],
+            "allocated": [],
+            "complete": null,
+            "criticalness": 1,
+            "depends": [
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "core"
+              },
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "field"
+              },
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "ship.pack"
+              }
+            ],
+            "direction": "asap",
+            "end": 44160,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 1,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 44160
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 124
+        }
+      }
+    ]
+  },
+  "schemaVersion": 5
+}

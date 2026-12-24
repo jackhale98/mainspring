@@ -200,9 +200,11 @@ checked against native Ruby each time. Before the patch, `syn-15-allocate-select
 different resource in ruby.wasm.
 
 The goldens committed now were recorded with Ruby 3.4.1, the version in the browser engine, on
-2026-12-22 (result schema 4, ADR-0023). Every schema 3 field, schedule and message was identical to
-the schema 3 recording of the same day on Ruby 3.4.1, and that one's schedules and messages to the
-earlier recording on Ruby 3.3.6 (ADR-0003 #5). `--allow-ruby` is only for trying another version; do not commit from it.
+2026-12-24 (result schema 5, ADR-0029 and ADR-0030). Of the 77 plans recorded before, 74 changed in the
+schema number only; `upstream-tutorial`, `upstream-template` and `upstream-todolist` also gained the new
+keys, for they have a `balance` or status notes, and nothing else. The schema 4 recording of 2026-12-22 on
+Ruby 3.4.1 had every schema 3 field, schedule and message of the one before it, and that one the
+schedules and messages of the earlier recording on Ruby 3.3.6 (ADR-0003 #5). `--allow-ruby` is only for trying another version; do not commit from it.
 
 ### What a run does
 
@@ -270,6 +272,27 @@ bridge code (`engine/bridge/request.rb`, `engine/bridge/serialize.rb`), never th
    (`JSON.stringify` of the sorted object with 2-space indent and a trailing newline, no
    timestamps, so re-recording unchanged plans gives no diff) and `native-timings.json`
    (minimum of the two runs; never compared).
+
+### Costs against native reports
+
+The cross-check above does not look at `costs`: TaskJuggler computes amounts only when a report asks, by a
+way that is slow for a large plan, and the bridge adds them up by itself (`serialize_costs.rb`). So
+`record-costs.mjs` records what native reports say, once, and `tests/engine/costs.native.test.ts` compares
+the engine with that in CI, without Ruby. From the repository root, with the setup above:
+
+```
+node engine/golden/record-costs.mjs
+```
+
+It takes the plans of `COST_PLANS` in `costs-plan.mjs` (`syn-31-costs-accounts`, and `syn-20-scale-1000` with
+costs added by `withCosts`), adds the reports of `withReports` and `peopleCopy` at the end, runs
+`TZ=UTC tj3 --silent plan.tjp` on each in a temporary folder, and copies the CSV files as they are to
+`tests/fixtures/costs/<id>/`. About a minute. Run it again when one of the two plans or `costs-plan.mjs`
+changes; the test says so, from the hashes in `plans.json`. Committed now: Ruby 3.4.1, 2026-12-24.
+
+What the reports need, for whoever writes another one: `monthly` shows an account's balance unless the
+column has `celltext 1 "<-query attribute='turnover'->"`, and the `cost` column of a person reads the
+person's own `chargeset`, which plans normally do not have.
 
 ### `now`
 

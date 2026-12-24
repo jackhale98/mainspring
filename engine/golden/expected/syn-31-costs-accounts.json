@@ -1,0 +1,2663 @@
+{
+  "entry": "plan.tjp",
+  "files": [
+    "plan.tjp"
+  ],
+  "id": "syn-31-costs-accounts",
+  "native": {
+    "gems": {
+      "base64": "0.3.0",
+      "bigdecimal": "4.1.3",
+      "drb": "2.2.3",
+      "sync": "0.5.0",
+      "term-ansicolor": "1.11.3",
+      "tins": "1.33.0"
+    },
+    "ruby": "3.4.1",
+    "tjCommit": "3b36c799605621103d7d065c69e3f958a3dd6698",
+    "tjVersion": "3.8.4",
+    "tzdata": "2026e"
+  },
+  "options": {
+    "now": null
+  },
+  "result": {
+    "bookings": [
+      {
+        "intervals": [
+          [
+            1920,
+            2400
+          ],
+          [
+            3360,
+            3840
+          ],
+          [
+            4800,
+            5280
+          ],
+          [
+            6240,
+            6720
+          ],
+          [
+            7680,
+            8160
+          ],
+          [
+            12000,
+            12480
+          ]
+        ],
+        "resource": "max",
+        "scenario": "plan",
+        "task": "site.prep"
+      },
+      {
+        "intervals": [
+          [
+            13440,
+            13920
+          ],
+          [
+            14880,
+            15360
+          ],
+          [
+            16320,
+            16800
+          ],
+          [
+            17760,
+            18240
+          ],
+          [
+            22080,
+            22560
+          ],
+          [
+            23520,
+            24000
+          ],
+          [
+            24960,
+            25440
+          ],
+          [
+            26400,
+            26880
+          ],
+          [
+            27840,
+            28320
+          ],
+          [
+            32160,
+            32640
+          ],
+          [
+            33600,
+            34080
+          ],
+          [
+            35040,
+            35520
+          ],
+          [
+            36480,
+            36960
+          ],
+          [
+            37920,
+            38100
+          ]
+        ],
+        "resource": "max",
+        "scenario": "plan",
+        "task": "site.hall"
+      },
+      {
+        "intervals": [
+          [
+            85440,
+            85920
+          ],
+          [
+            86880,
+            87360
+          ],
+          [
+            88320,
+            88800
+          ]
+        ],
+        "resource": "max",
+        "scenario": "plan",
+        "task": "site.lamps"
+      },
+      {
+        "intervals": [
+          [
+            92640,
+            93120
+          ],
+          [
+            94080,
+            94560
+          ]
+        ],
+        "resource": "max",
+        "scenario": "plan",
+        "task": "show"
+      },
+      {
+        "intervals": [
+          [
+            13440,
+            13920
+          ],
+          [
+            14880,
+            15360
+          ],
+          [
+            16320,
+            16800
+          ],
+          [
+            17760,
+            18240
+          ],
+          [
+            22080,
+            22560
+          ],
+          [
+            23520,
+            24000
+          ],
+          [
+            24960,
+            25440
+          ],
+          [
+            26400,
+            26880
+          ],
+          [
+            27840,
+            28320
+          ],
+          [
+            32160,
+            32640
+          ],
+          [
+            33600,
+            34080
+          ],
+          [
+            35040,
+            35520
+          ],
+          [
+            36480,
+            36960
+          ],
+          [
+            37920,
+            38100
+          ]
+        ],
+        "resource": "eva",
+        "scenario": "plan",
+        "task": "site.hall"
+      },
+      {
+        "intervals": [
+          [
+            38100,
+            38400
+          ],
+          [
+            42240,
+            42720
+          ],
+          [
+            43680,
+            44160
+          ],
+          [
+            45120,
+            45600
+          ],
+          [
+            46560,
+            47040
+          ],
+          [
+            48000,
+            48480
+          ],
+          [
+            52320,
+            52800
+          ],
+          [
+            53760,
+            54240
+          ],
+          [
+            55200,
+            55680
+          ],
+          [
+            56640,
+            57120
+          ],
+          [
+            58080,
+            58560
+          ],
+          [
+            62400,
+            62880
+          ],
+          [
+            63840,
+            64320
+          ],
+          [
+            65280,
+            65760
+          ],
+          [
+            66720,
+            67200
+          ],
+          [
+            68160,
+            68640
+          ],
+          [
+            72480,
+            72960
+          ],
+          [
+            73920,
+            74400
+          ],
+          [
+            75360,
+            75840
+          ],
+          [
+            76800,
+            77280
+          ],
+          [
+            78240,
+            78720
+          ],
+          [
+            82560,
+            83040
+          ],
+          [
+            84000,
+            84480
+          ]
+        ],
+        "resource": "eva",
+        "scenario": "plan",
+        "task": "site.wiring"
+      },
+      {
+        "intervals": [
+          [
+            52320,
+            52800
+          ],
+          [
+            53760,
+            54240
+          ],
+          [
+            55200,
+            55680
+          ],
+          [
+            56640,
+            57120
+          ],
+          [
+            58080,
+            58560
+          ]
+        ],
+        "resource": "zoe",
+        "scenario": "plan",
+        "task": "tidy"
+      },
+      {
+        "intervals": [
+          [
+            92640,
+            93120
+          ],
+          [
+            94080,
+            94560
+          ]
+        ],
+        "resource": "zoe",
+        "scenario": "plan",
+        "task": "lent"
+      },
+      {
+        "intervals": [
+          [
+            92640,
+            93120
+          ],
+          [
+            94080,
+            94560
+          ]
+        ],
+        "resource": "ralf",
+        "scenario": "plan",
+        "task": "show"
+      },
+      {
+        "intervals": [
+          [
+            1920,
+            2400
+          ],
+          [
+            3360,
+            3840
+          ],
+          [
+            4800,
+            5280
+          ],
+          [
+            6240,
+            6720
+          ],
+          [
+            7680,
+            8160
+          ],
+          [
+            12000,
+            12480
+          ]
+        ],
+        "resource": "max",
+        "scenario": "slow",
+        "task": "site.prep"
+      },
+      {
+        "intervals": [
+          [
+            13440,
+            13920
+          ],
+          [
+            14880,
+            15360
+          ],
+          [
+            16320,
+            16800
+          ],
+          [
+            17760,
+            18240
+          ],
+          [
+            22080,
+            22560
+          ],
+          [
+            23520,
+            24000
+          ],
+          [
+            24960,
+            25440
+          ],
+          [
+            26400,
+            26880
+          ],
+          [
+            27840,
+            28320
+          ],
+          [
+            32160,
+            32640
+          ],
+          [
+            33600,
+            34080
+          ],
+          [
+            35040,
+            35520
+          ],
+          [
+            36480,
+            36960
+          ],
+          [
+            37920,
+            38400
+          ],
+          [
+            42240,
+            42720
+          ],
+          [
+            43680,
+            44160
+          ],
+          [
+            45120,
+            45600
+          ],
+          [
+            46560,
+            46680
+          ]
+        ],
+        "resource": "max",
+        "scenario": "slow",
+        "task": "site.hall"
+      },
+      {
+        "intervals": [
+          [
+            93060,
+            93120
+          ],
+          [
+            94080,
+            94560
+          ],
+          [
+            95520,
+            96000
+          ],
+          [
+            96960,
+            97380
+          ]
+        ],
+        "resource": "max",
+        "scenario": "slow",
+        "task": "site.lamps"
+      },
+      {
+        "intervals": [
+          [
+            97380,
+            97440
+          ],
+          [
+            98400,
+            98880
+          ],
+          [
+            102720,
+            103140
+          ]
+        ],
+        "resource": "max",
+        "scenario": "slow",
+        "task": "show"
+      },
+      {
+        "intervals": [
+          [
+            13440,
+            13920
+          ],
+          [
+            14880,
+            15360
+          ],
+          [
+            16320,
+            16800
+          ],
+          [
+            17760,
+            18240
+          ],
+          [
+            22080,
+            22560
+          ],
+          [
+            23520,
+            24000
+          ],
+          [
+            24960,
+            25440
+          ],
+          [
+            26400,
+            26880
+          ],
+          [
+            27840,
+            28320
+          ],
+          [
+            32160,
+            32640
+          ],
+          [
+            33600,
+            34080
+          ],
+          [
+            35040,
+            35520
+          ],
+          [
+            36480,
+            36960
+          ],
+          [
+            37920,
+            38400
+          ],
+          [
+            42240,
+            42720
+          ],
+          [
+            43680,
+            44160
+          ],
+          [
+            45120,
+            45600
+          ],
+          [
+            46560,
+            46680
+          ]
+        ],
+        "resource": "eva",
+        "scenario": "slow",
+        "task": "site.hall"
+      },
+      {
+        "intervals": [
+          [
+            46680,
+            47040
+          ],
+          [
+            48000,
+            48480
+          ],
+          [
+            52320,
+            52800
+          ],
+          [
+            53760,
+            54240
+          ],
+          [
+            55200,
+            55680
+          ],
+          [
+            56640,
+            57120
+          ],
+          [
+            58080,
+            58560
+          ],
+          [
+            62400,
+            62880
+          ],
+          [
+            63840,
+            64320
+          ],
+          [
+            65280,
+            65760
+          ],
+          [
+            66720,
+            67200
+          ],
+          [
+            68160,
+            68640
+          ],
+          [
+            72480,
+            72960
+          ],
+          [
+            73920,
+            74400
+          ],
+          [
+            75360,
+            75840
+          ],
+          [
+            76800,
+            77280
+          ],
+          [
+            78240,
+            78720
+          ],
+          [
+            82560,
+            83040
+          ],
+          [
+            84000,
+            84480
+          ],
+          [
+            85440,
+            85920
+          ],
+          [
+            86880,
+            87360
+          ],
+          [
+            88320,
+            88800
+          ],
+          [
+            92640,
+            93060
+          ]
+        ],
+        "resource": "eva",
+        "scenario": "slow",
+        "task": "site.wiring"
+      },
+      {
+        "intervals": [
+          [
+            52320,
+            52800
+          ],
+          [
+            53760,
+            54240
+          ],
+          [
+            55200,
+            55680
+          ],
+          [
+            56640,
+            57120
+          ],
+          [
+            58080,
+            58560
+          ]
+        ],
+        "resource": "zoe",
+        "scenario": "slow",
+        "task": "tidy"
+      },
+      {
+        "intervals": [
+          [
+            92640,
+            93120
+          ],
+          [
+            94080,
+            94560
+          ]
+        ],
+        "resource": "zoe",
+        "scenario": "slow",
+        "task": "lent"
+      },
+      {
+        "intervals": [
+          [
+            97380,
+            97440
+          ],
+          [
+            98400,
+            98880
+          ],
+          [
+            102720,
+            103140
+          ]
+        ],
+        "resource": "ralf",
+        "scenario": "slow",
+        "task": "show"
+      }
+    ],
+    "costs": {
+      "accounts": [
+        {
+          "id": "cost",
+          "name": "Costs",
+          "parent": null
+        },
+        {
+          "id": "staff",
+          "name": "Staff",
+          "parent": "cost"
+        },
+        {
+          "id": "crew",
+          "name": "Crew",
+          "parent": "staff"
+        },
+        {
+          "id": "outside",
+          "name": "Outside help",
+          "parent": "staff"
+        },
+        {
+          "id": "goods",
+          "name": "Goods",
+          "parent": "cost"
+        },
+        {
+          "id": "office",
+          "name": "Office",
+          "parent": "cost"
+        },
+        {
+          "id": "income",
+          "name": "Income",
+          "parent": null
+        },
+        {
+          "id": "sales",
+          "name": "Sales",
+          "parent": "income"
+        },
+        {
+          "id": "grants",
+          "name": "Grants",
+          "parent": "income"
+        }
+      ],
+      "costAccount": "cost",
+      "currency": "CHF",
+      "months": [
+        0,
+        40260,
+        80580,
+        125160,
+        168360
+      ],
+      "revenueAccount": "income",
+      "scenarios": {
+        "plan": {
+          "accounts": {
+            "cost": {
+              "byMonth": [
+                18616.75,
+                16177,
+                5481.041666666666,
+                0,
+                0
+              ],
+              "toDate": 25092.5,
+              "total": 40274.791666666664
+            },
+            "crew": {
+              "byMonth": [
+                16316.25,
+                10352,
+                1987.5,
+                0,
+                0
+              ],
+              "toDate": 20148.25,
+              "total": 28655.75
+            },
+            "goods": {
+              "byMonth": [
+                2075.5,
+                3025,
+                2579.4791666666665,
+                0,
+                0
+              ],
+              "toDate": 3494.25,
+              "total": 7679.979166666666
+            },
+            "grants": {
+              "byMonth": [
+                0,
+                2500,
+                480,
+                0,
+                0
+              ],
+              "toDate": 2500,
+              "total": 2980
+            },
+            "income": {
+              "byMonth": [
+                9000,
+                2500,
+                21960.4,
+                0,
+                0
+              ],
+              "toDate": 11500,
+              "total": 33460.4
+            },
+            "office": {
+              "byMonth": [
+                0,
+                1750,
+                700,
+                0,
+                0
+              ],
+              "toDate": 831.25,
+              "total": 2450
+            },
+            "outside": {
+              "byMonth": [
+                225,
+                1050,
+                214.06249999999997,
+                0,
+                0
+              ],
+              "toDate": 618.75,
+              "total": 1489.0625
+            },
+            "sales": {
+              "byMonth": [
+                9000,
+                0,
+                21480.4,
+                0,
+                0
+              ],
+              "toDate": 9000,
+              "total": 30480.4
+            },
+            "staff": {
+              "byMonth": [
+                16541.25,
+                11402,
+                2201.5625,
+                0,
+                0
+              ],
+              "toDate": 20767,
+              "total": 30144.8125
+            }
+          },
+          "people": {
+            "eva": {
+              "toDate": 8550,
+              "total": 14400
+            },
+            "max": {
+              "toDate": 9300,
+              "total": 11700
+            }
+          },
+          "tasks": {
+            "guard": {
+              "cost": {
+                "toDate": 2062.5,
+                "total": 4963.541666666666
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "rent": {
+              "cost": {
+                "toDate": 1930,
+                "total": 1930
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "show": {
+              "cost": {
+                "toDate": 0,
+                "total": 960
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 960
+              }
+            },
+            "site": {
+              "cost": {
+                "toDate": 20148.25,
+                "total": 29775.75
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "site.hall": {
+              "cost": {
+                "toDate": 11770,
+                "total": 11770
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "site.lamps": {
+              "cost": {
+                "toDate": 0,
+                "total": 2080
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "site.prep": {
+              "cost": {
+                "toDate": 2970.25,
+                "total": 2970.25
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "site.wiring": {
+              "cost": {
+                "toDate": 4208,
+                "total": 11755.5
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "sold": {
+              "cost": {
+                "toDate": 0,
+                "total": 0
+              },
+              "revenue": {
+                "toDate": 9000,
+                "total": 30000.4
+              }
+            },
+            "sold.down": {
+              "cost": {
+                "toDate": 0,
+                "total": 0
+              },
+              "revenue": {
+                "toDate": 9000,
+                "total": 9000
+              }
+            },
+            "sold.rest": {
+              "cost": {
+                "toDate": 0,
+                "total": 0
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 21000.4
+              }
+            }
+          },
+          "withoutAccount": [
+            "tidy",
+            "lent"
+          ]
+        },
+        "slow": {
+          "accounts": {
+            "cost": {
+              "byMonth": [
+                21231.75,
+                17869.4375,
+                7544.791666666666,
+                0,
+                0
+              ],
+              "toDate": 29399.9375,
+              "total": 46645.979166666664
+            },
+            "crew": {
+              "byMonth": [
+                18931.25,
+                12044.4375,
+                3619,
+                0,
+                0
+              ],
+              "toDate": 24455.6875,
+              "total": 34594.6875
+            },
+            "goods": {
+              "byMonth": [
+                2075.5,
+                3025,
+                3011.7291666666665,
+                0,
+                0
+              ],
+              "toDate": 3494.25,
+              "total": 8112.229166666666
+            },
+            "grants": {
+              "byMonth": [
+                0,
+                2500,
+                520.75,
+                0,
+                0
+              ],
+              "toDate": 2500,
+              "total": 3020.75
+            },
+            "income": {
+              "byMonth": [
+                9000,
+                2500,
+                22041.9,
+                0,
+                0
+              ],
+              "toDate": 11500,
+              "total": 33541.9
+            },
+            "office": {
+              "byMonth": [
+                0,
+                1750,
+                700,
+                0,
+                0
+              ],
+              "toDate": 831.25,
+              "total": 2450
+            },
+            "outside": {
+              "byMonth": [
+                225,
+                1050,
+                214.06249999999997,
+                0,
+                0
+              ],
+              "toDate": 618.75,
+              "total": 1489.0625
+            },
+            "sales": {
+              "byMonth": [
+                9000,
+                0,
+                21521.15,
+                0,
+                0
+              ],
+              "toDate": 9000,
+              "total": 30521.15
+            },
+            "staff": {
+              "byMonth": [
+                19156.25,
+                13094.4375,
+                3833.0625,
+                0,
+                0
+              ],
+              "toDate": 25074.4375,
+              "total": 36083.75
+            }
+          },
+          "people": {
+            "eva": {
+              "toDate": 8550,
+              "total": 15950
+            },
+            "max": {
+              "toDate": 12107.4375,
+              "total": 14711.1875
+            }
+          },
+          "tasks": {
+            "guard": {
+              "cost": {
+                "toDate": 2062.5,
+                "total": 4963.541666666666
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "rent": {
+              "cost": {
+                "toDate": 1930,
+                "total": 1930
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "show": {
+              "cost": {
+                "toDate": 0,
+                "total": 1041.5
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 1041.5
+              }
+            },
+            "site": {
+              "cost": {
+                "toDate": 24455.6875,
+                "total": 35755.4375
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "site.hall": {
+              "cost": {
+                "toDate": 15882.9375,
+                "total": 15882.9375
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "site.lamps": {
+              "cost": {
+                "toDate": 0,
+                "total": 2202.25
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "site.prep": {
+              "cost": {
+                "toDate": 3214.75,
+                "total": 3214.75
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "site.wiring": {
+              "cost": {
+                "toDate": 2658,
+                "total": 11755.5
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 0
+              }
+            },
+            "sold": {
+              "cost": {
+                "toDate": 0,
+                "total": 0
+              },
+              "revenue": {
+                "toDate": 9000,
+                "total": 30000.4
+              }
+            },
+            "sold.down": {
+              "cost": {
+                "toDate": 0,
+                "total": 0
+              },
+              "revenue": {
+                "toDate": 9000,
+                "total": 9000
+              }
+            },
+            "sold.rest": {
+              "cost": {
+                "toDate": 0,
+                "total": 0
+              },
+              "revenue": {
+                "toDate": 0,
+                "total": 21000.4
+              }
+            }
+          },
+          "withoutAccount": [
+            "tidy",
+            "lent"
+          ]
+        }
+      }
+    },
+    "messages": [],
+    "ok": true,
+    "project": {
+      "dailyWorkingHours": 8,
+      "end": "2026-05-01T00:00:00Z",
+      "id": "costs31",
+      "leaves": [],
+      "monthlyWorkingDays": 21.726166666666668,
+      "name": "Costs by account",
+      "now": "2026-02-11T11:00:00Z",
+      "scenarios": [
+        {
+          "active": true,
+          "id": "plan",
+          "name": "Plan",
+          "parent": null
+        },
+        {
+          "active": true,
+          "id": "slow",
+          "name": "Slow",
+          "parent": "plan"
+        }
+      ],
+      "start": "2026-01-04T00:00:00Z",
+      "timezone": "Europe/Berlin",
+      "timingResolutionMin": 60,
+      "trackingScenario": null,
+      "version": null,
+      "weekStartsMonday": true,
+      "weeklyWorkingDays": 5,
+      "workingTime": [
+        [
+          1920,
+          2400
+        ],
+        [
+          3360,
+          3840
+        ],
+        [
+          4800,
+          5280
+        ],
+        [
+          6240,
+          6720
+        ],
+        [
+          7680,
+          8160
+        ],
+        [
+          12000,
+          12480
+        ],
+        [
+          13440,
+          13920
+        ],
+        [
+          14880,
+          15360
+        ],
+        [
+          16320,
+          16800
+        ],
+        [
+          17760,
+          18240
+        ],
+        [
+          22080,
+          22560
+        ],
+        [
+          23520,
+          24000
+        ],
+        [
+          24960,
+          25440
+        ],
+        [
+          26400,
+          26880
+        ],
+        [
+          27840,
+          28320
+        ],
+        [
+          32160,
+          32640
+        ],
+        [
+          33600,
+          34080
+        ],
+        [
+          35040,
+          35520
+        ],
+        [
+          36480,
+          36960
+        ],
+        [
+          37920,
+          38400
+        ],
+        [
+          42240,
+          42720
+        ],
+        [
+          43680,
+          44160
+        ],
+        [
+          45120,
+          45600
+        ],
+        [
+          46560,
+          47040
+        ],
+        [
+          48000,
+          48480
+        ],
+        [
+          52320,
+          52800
+        ],
+        [
+          53760,
+          54240
+        ],
+        [
+          55200,
+          55680
+        ],
+        [
+          56640,
+          57120
+        ],
+        [
+          58080,
+          58560
+        ],
+        [
+          62400,
+          62880
+        ],
+        [
+          63840,
+          64320
+        ],
+        [
+          65280,
+          65760
+        ],
+        [
+          66720,
+          67200
+        ],
+        [
+          68160,
+          68640
+        ],
+        [
+          72480,
+          72960
+        ],
+        [
+          73920,
+          74400
+        ],
+        [
+          75360,
+          75840
+        ],
+        [
+          76800,
+          77280
+        ],
+        [
+          78240,
+          78720
+        ],
+        [
+          82560,
+          83040
+        ],
+        [
+          84000,
+          84480
+        ],
+        [
+          85440,
+          85920
+        ],
+        [
+          86880,
+          87360
+        ],
+        [
+          88320,
+          88800
+        ],
+        [
+          92640,
+          93120
+        ],
+        [
+          94080,
+          94560
+        ],
+        [
+          95520,
+          96000
+        ],
+        [
+          96960,
+          97440
+        ],
+        [
+          98400,
+          98880
+        ],
+        [
+          102720,
+          103200
+        ],
+        [
+          104160,
+          104640
+        ],
+        [
+          105600,
+          106080
+        ],
+        [
+          107040,
+          107520
+        ],
+        [
+          108480,
+          108960
+        ],
+        [
+          112800,
+          113280
+        ],
+        [
+          114240,
+          114720
+        ],
+        [
+          115680,
+          116160
+        ],
+        [
+          117120,
+          117600
+        ],
+        [
+          118560,
+          119040
+        ],
+        [
+          122820,
+          123300
+        ],
+        [
+          124260,
+          124740
+        ],
+        [
+          125700,
+          126180
+        ],
+        [
+          127140,
+          127620
+        ],
+        [
+          128580,
+          129060
+        ],
+        [
+          132900,
+          133380
+        ],
+        [
+          134340,
+          134820
+        ],
+        [
+          135780,
+          136260
+        ],
+        [
+          137220,
+          137700
+        ],
+        [
+          138660,
+          139140
+        ],
+        [
+          142980,
+          143460
+        ],
+        [
+          144420,
+          144900
+        ],
+        [
+          145860,
+          146340
+        ],
+        [
+          147300,
+          147780
+        ],
+        [
+          148740,
+          149220
+        ],
+        [
+          153060,
+          153540
+        ],
+        [
+          154500,
+          154980
+        ],
+        [
+          155940,
+          156420
+        ],
+        [
+          157380,
+          157860
+        ],
+        [
+          158820,
+          159300
+        ],
+        [
+          163140,
+          163620
+        ],
+        [
+          164580,
+          165060
+        ],
+        [
+          166020,
+          166500
+        ],
+        [
+          167460,
+          167940
+        ]
+      ],
+      "yearlyWorkingDays": 260.714
+    },
+    "resources": [
+      {
+        "group": true,
+        "id": "crewmen",
+        "name": "Crew",
+        "parent": null,
+        "scenarios": {
+          "plan": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": []
+          },
+          "slow": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": []
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 39
+        }
+      },
+      {
+        "group": false,
+        "id": "max",
+        "name": "Max",
+        "parent": "crewmen",
+        "scenarios": {
+          "plan": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          },
+          "slow": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 40
+        }
+      },
+      {
+        "group": false,
+        "id": "eva",
+        "name": "Eva",
+        "parent": "crewmen",
+        "scenarios": {
+          "plan": {
+            "efficiency": 0.8,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          },
+          "slow": {
+            "efficiency": 0.8,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 44
+        }
+      },
+      {
+        "group": false,
+        "id": "zoe",
+        "name": "Zoe",
+        "parent": null,
+        "scenarios": {
+          "plan": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          },
+          "slow": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 48
+        }
+      },
+      {
+        "group": false,
+        "id": "ralf",
+        "name": "Ralf",
+        "parent": null,
+        "scenarios": {
+          "plan": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          },
+          "slow": {
+            "efficiency": 1,
+            "leaves": [],
+            "limits": [],
+            "workingTime": null
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 52
+        }
+      }
+    ],
+    "tasks": [
+      {
+        "id": "site",
+        "milestone": false,
+        "name": "Site",
+        "parent": null,
+        "scenarios": {
+          "plan": {
+            "allocate": [],
+            "allocated": [
+              "max",
+              "eva"
+            ],
+            "complete": null,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 88800,
+            "expectedComplete": 58.888888888888886,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 78.47619047619047,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 1920
+          },
+          "slow": {
+            "allocate": [],
+            "allocated": [
+              "max",
+              "eva"
+            ],
+            "complete": null,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 97380,
+            "expectedComplete": 54.583333333333336,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 109.14285714285714,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 1920
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 56
+        }
+      },
+      {
+        "id": "site.prep",
+        "milestone": false,
+        "name": "Preparation",
+        "parent": "site",
+        "scenarios": {
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "max"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "max"
+            ],
+            "complete": null,
+            "criticalness": 13.142857142857144,
+            "depends": [],
+            "direction": "asap",
+            "end": 12480,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 78.47619047619047,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 1920
+          },
+          "slow": {
+            "allocate": [
+              {
+                "candidates": [
+                  "max"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "max"
+            ],
+            "complete": null,
+            "criticalness": 15.142857142857142,
+            "depends": [],
+            "direction": "asap",
+            "end": 12480,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 109.14285714285714,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 1920
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 60
+        }
+      },
+      {
+        "id": "site.hall",
+        "milestone": false,
+        "name": "Hall",
+        "parent": "site",
+        "scenarios": {
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "max"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              },
+              {
+                "candidates": [
+                  "eva"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "max",
+              "eva"
+            ],
+            "complete": null,
+            "criticalness": 60.57142857142857,
+            "depends": [
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "site.prep"
+              }
+            ],
+            "direction": "asap",
+            "end": 38100,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 65.33333333333333,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 13440
+          },
+          "slow": {
+            "allocate": [
+              {
+                "candidates": [
+                  "max"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              },
+              {
+                "candidates": [
+                  "eva"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "max",
+              "eva"
+            ],
+            "complete": null,
+            "criticalness": 88.57142857142857,
+            "depends": [
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "site.prep"
+              }
+            ],
+            "direction": "asap",
+            "end": 46680,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 94,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 13440
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 66
+        }
+      },
+      {
+        "id": "site.wiring",
+        "milestone": false,
+        "name": "Wiring",
+        "parent": "site",
+        "scenarios": {
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "eva"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "eva"
+            ],
+            "complete": null,
+            "criticalness": 51.42857142857143,
+            "depends": [
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "site.prep"
+              }
+            ],
+            "direction": "asap",
+            "end": 84480,
+            "expectedComplete": 35.55555555555556,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 58,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 38100
+          },
+          "slow": {
+            "allocate": [
+              {
+                "candidates": [
+                  "eva"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "eva"
+            ],
+            "complete": null,
+            "criticalness": 57.42857142857143,
+            "depends": [
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "site.prep"
+              }
+            ],
+            "direction": "asap",
+            "end": 93060,
+            "expectedComplete": 18.333333333333336,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 65,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 46680
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 72
+        }
+      },
+      {
+        "id": "site.lamps",
+        "milestone": false,
+        "name": "Lamps",
+        "parent": "site",
+        "scenarios": {
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "max"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "max"
+            ],
+            "complete": null,
+            "criticalness": 6.571428571428572,
+            "depends": [
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "site.wiring"
+              }
+            ],
+            "direction": "asap",
+            "end": 88800,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 6.571428571428572,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 85440
+          },
+          "slow": {
+            "allocate": [
+              {
+                "candidates": [
+                  "max"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "max"
+            ],
+            "complete": null,
+            "criticalness": 7.571428571428571,
+            "depends": [
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "site.wiring"
+              }
+            ],
+            "direction": "asap",
+            "end": 97380,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 7.571428571428571,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 93060
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 78
+        }
+      },
+      {
+        "id": "rent",
+        "milestone": false,
+        "name": "Crane",
+        "parent": null,
+        "scenarios": {
+          "plan": {
+            "allocate": [],
+            "allocated": [],
+            "complete": null,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "alap",
+            "end": 40260,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 0,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 21540
+          },
+          "slow": {
+            "allocate": [],
+            "allocated": [],
+            "complete": null,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "alap",
+            "end": 40260,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 0,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 21540
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 88
+        }
+      },
+      {
+        "id": "guard",
+        "milestone": false,
+        "name": "Guard",
+        "parent": null,
+        "scenarios": {
+          "plan": {
+            "allocate": [],
+            "allocated": [],
+            "complete": null,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 88800,
+            "expectedComplete": 41.55299055613851,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 0,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 31620
+          },
+          "slow": {
+            "allocate": [],
+            "allocated": [],
+            "complete": null,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 88800,
+            "expectedComplete": 41.55299055613851,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 0,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 31620
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 96
+        }
+      },
+      {
+        "id": "sold",
+        "milestone": false,
+        "name": "Sold",
+        "parent": null,
+        "scenarios": {
+          "plan": {
+            "allocate": [],
+            "allocated": [],
+            "complete": null,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 88800,
+            "expectedComplete": 50,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 1,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 37380
+          },
+          "slow": {
+            "allocate": [],
+            "allocated": [],
+            "complete": null,
+            "criticalness": 0,
+            "depends": [],
+            "direction": "asap",
+            "end": 97380,
+            "expectedComplete": 50,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 1,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 37380
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 103
+        }
+      },
+      {
+        "id": "sold.down",
+        "milestone": true,
+        "name": "Down payment",
+        "parent": "sold",
+        "scenarios": {
+          "plan": {
+            "allocate": [],
+            "allocated": [],
+            "complete": null,
+            "criticalness": 1,
+            "depends": [],
+            "direction": "asap",
+            "end": 37380,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 1,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 37380
+          },
+          "slow": {
+            "allocate": [],
+            "allocated": [],
+            "complete": null,
+            "criticalness": 1,
+            "depends": [],
+            "direction": "asap",
+            "end": 37380,
+            "expectedComplete": 100,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 1,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 37380
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 105
+        }
+      },
+      {
+        "id": "sold.rest",
+        "milestone": true,
+        "name": "Final payment",
+        "parent": "sold",
+        "scenarios": {
+          "plan": {
+            "allocate": [],
+            "allocated": [],
+            "complete": null,
+            "criticalness": 1,
+            "depends": [
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "site"
+              }
+            ],
+            "direction": "asap",
+            "end": 88800,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 1,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 88800
+          },
+          "slow": {
+            "allocate": [],
+            "allocated": [],
+            "complete": null,
+            "criticalness": 1,
+            "depends": [
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "site"
+              }
+            ],
+            "direction": "asap",
+            "end": 97380,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 1,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 97380
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 110
+        }
+      },
+      {
+        "id": "show",
+        "milestone": false,
+        "name": "Show",
+        "parent": null,
+        "scenarios": {
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "ralf"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              },
+              {
+                "candidates": [
+                  "max"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "max",
+              "ralf"
+            ],
+            "complete": null,
+            "criticalness": 4.761904761904763,
+            "depends": [
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "site"
+              }
+            ],
+            "direction": "asap",
+            "end": 94560,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 4.761904761904763,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 92640
+          },
+          "slow": {
+            "allocate": [
+              {
+                "candidates": [
+                  "ralf"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              },
+              {
+                "candidates": [
+                  "max"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "max",
+              "ralf"
+            ],
+            "complete": null,
+            "criticalness": 5.428571428571429,
+            "depends": [
+              {
+                "gapDurationMin": 0,
+                "gapLengthMin": 0,
+                "onEnd": true,
+                "task": "site"
+              }
+            ],
+            "direction": "asap",
+            "end": 103140,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 5.428571428571429,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 97380
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 117
+        }
+      },
+      {
+        "id": "tidy",
+        "milestone": false,
+        "name": "Tidy up",
+        "parent": null,
+        "scenarios": {
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "zoe"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "zoe"
+            ],
+            "complete": null,
+            "criticalness": 3.333333333333333,
+            "depends": [],
+            "direction": "asap",
+            "end": 58560,
+            "expectedComplete": 47.5,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 3.333333333333333,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 52320
+          },
+          "slow": {
+            "allocate": [
+              {
+                "candidates": [
+                  "zoe"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "zoe"
+            ],
+            "complete": null,
+            "criticalness": 3.333333333333333,
+            "depends": [],
+            "direction": "asap",
+            "end": 58560,
+            "expectedComplete": 47.5,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 3.333333333333333,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 52320
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 125
+        }
+      },
+      {
+        "id": "lent",
+        "milestone": false,
+        "name": "Lent out",
+        "parent": null,
+        "scenarios": {
+          "plan": {
+            "allocate": [
+              {
+                "candidates": [
+                  "zoe"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "zoe"
+            ],
+            "complete": null,
+            "criticalness": 1.3333333333333333,
+            "depends": [],
+            "direction": "asap",
+            "end": 94560,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 1.3333333333333333,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 92640
+          },
+          "slow": {
+            "allocate": [
+              {
+                "candidates": [
+                  "zoe"
+                ],
+                "mandatory": false,
+                "persistent": false,
+                "select": "minallocated"
+              }
+            ],
+            "allocated": [
+              "zoe"
+            ],
+            "complete": null,
+            "criticalness": 1.3333333333333333,
+            "depends": [],
+            "direction": "asap",
+            "end": 94560,
+            "expectedComplete": 0,
+            "gauge": "on",
+            "limits": [],
+            "pathCriticalness": 1.3333333333333333,
+            "precedes": [],
+            "recorded": [],
+            "scheduled": true,
+            "start": 92640
+          }
+        },
+        "source": {
+          "column": null,
+          "file": "plan.tjp",
+          "line": 131
+        }
+      }
+    ]
+  },
+  "schemaVersion": 5
+}
