@@ -134,6 +134,11 @@ jobs:
       - run: npx vitest run tests/engine/parser-tables.engine.test.ts
         env:
           ENGINE_EXTEND: '1'
+      # Result schema v5 (ADR-0029, ADR-0030): status notes and costs are the same on a full and a fast run,
+      # and the costs of a large plan equal the reports native TaskJuggler writes. Fails without the engine.
+      - run: npx vitest run tests/engine/journal-costs.engine.test.ts tests/engine/costs.native.test.ts
+        env:
+          ENGINE_V5: '1'
       # The last-schedule cache (ADR-0015 #6, A5): for every golden plan, a result written and read
       # back through the cache deep-equals a fresh run, on a new worker and on a warmed one. About 2
       # minutes. Fails without the engine.
