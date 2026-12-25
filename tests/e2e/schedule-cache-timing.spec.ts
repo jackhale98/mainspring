@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The last-schedule cache's main-thread cost (phase-4.md 35 A7; ADR-0015 #9), in the timing tier:
 // on `fedora-res` (a 549 KB result) at 4x CPU, the writer's key task (JSON.stringify and
-// TextEncoder in its idle task) and the tasks that read the entry back on a reload (IndexedDB's
-// deserialisation in the get's success task) stay within 50 ms, and the put's task (its structured
-// clone, the one idle-time save) within 65 ms (user, 2026-12-23: a nightly run took 64 ms). The read's
-// key runs in the app's start-up task, so that task is recorded, not asserted; when the database is
-// open by then, the get is asked for in that same task, and only the get call's own time is judged. Desktop asserts and
-// Pixel 7 records, both traced at 4x CPU; the iPhone (WebKit has neither tracing nor throttling)
-// runs the same steps unthrottled and records the put call and the read's hit only. Writes
+// TextEncoder in its idle task) stays within 50 ms, the tasks that read the entry back on a reload
+// (IndexedDB's deserialisation in the get's success task) within 70 ms (user, 2026-12-25: nightly
+// runs took 39 to 67 ms), and the put's task (its structured clone, the one idle-time save) within
+// 65 ms (user, 2026-12-23: a nightly run took 64 ms). The read's key runs in the app's start-up
+// task, so that task is recorded, not asserted; when the database is open by then, the get is asked
+// for in that same task, and only the get call's own time is judged. Desktop asserts and Pixel 7
+// records, both traced at 4x CPU; the iPhone (WebKit has neither tracing nor throttling) runs the
+// same steps unthrottled and records the put call and the read's hit only. Writes
 // test-results/schedule-cache-timing-<project>.json with the environment and prints the same.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,8 +21,9 @@ import { tasksOfMarks, type MarkedTask } from './lib/trace-max-task';
 
 test.setTimeout(READY_TIMEOUT_MS * 3);
 
-/** A7's limits: no main-thread task over 50 ms from the key or the read, nor over 65 ms from the put. */
-const LIMIT_MS = 50;
+/** A7's limits: no main-thread task over 50 ms from the key, 70 ms from the read or 65 ms from the put. */
+const KEY_LIMIT_MS = 50;
+const READ_LIMIT_MS = 70;
 const PUT_LIMIT_MS = 65;
 const KEY = 'mainspring:cache-key';
 const PUT = 'mainspring:cache-put';
@@ -111,7 +113,7 @@ async function traced(
 }
 
 test(
-	'the last-schedule cache on fedora-res at 4x CPU: its key and read tasks stay within 50 ms, its put within 65 ms (A7)',
+	'the last-schedule cache on fedora-res at 4x CPU: its key task stays within 50 ms, its read within 70 ms, its put within 65 ms (A7)',
 	{ tag: '@timing' },
 	async ({ page, browserName }, info) => {
 		const chromium = browserName === 'chromium';
@@ -165,9 +167,8 @@ test(
 		const getTaskMs = inStartUp ? getMs[0] : readTasks[0]?.taskMs;
 		const asserted = [...writeTasks, ...readTasks].map((t) => t?.taskMs ?? null);
 		const put = writeTasks[1]?.taskMs ?? null;
-		const others = [writeTasks[0]?.taskMs, getTaskMs, readTasks[1]?.taskMs].map(
-			(v) => v ?? Infinity,
-		);
+		const keyMs = writeTasks[0]?.taskMs ?? null;
+		const reads = [getTaskMs, readTasks[1]?.taskMs].map((v) => v ?? Infinity);
 		const report = {
 			environment: env,
 			note: 'taskMs: the main-thread task holding each mark (all it ran, not only the cache); putSyncMs: the put call alone (the structured clone). The read key shares the start-up task, so it is recorded, not asserted; so is a get asked for in it, where getSyncMs is judged instead.',
@@ -181,8 +182,10 @@ test(
 			},
 			putMs: put,
 			putLimitMs: PUT_LIMIT_MS,
-			maxOtherMs: chromium ? Math.max(...others) : null,
-			limitMs: LIMIT_MS,
+			keyMs,
+			readMs: chromium ? Math.max(...reads) : null,
+			keyLimitMs: KEY_LIMIT_MS,
+			readLimitMs: READ_LIMIT_MS,
 		};
 		recordFile(`schedule-cache-timing-${info.project.name}`, report);
 		console.log(`schedule-cache A7 ${info.project.name}`, JSON.stringify(report));
@@ -193,7 +196,8 @@ test(
 		).toBe(true);
 		if (!isTouch(info)) {
 			expect(report.putMs, 'the put task').toBeLessThanOrEqual(PUT_LIMIT_MS);
-			expect(report.maxOtherMs, 'the key and read tasks').toBeLessThanOrEqual(LIMIT_MS);
+			expect(report.keyMs, 'the key task').toBeLessThanOrEqual(KEY_LIMIT_MS);
+			expect(report.readMs, 'the read tasks').toBeLessThanOrEqual(READ_LIMIT_MS);
 		}
 	},
 );

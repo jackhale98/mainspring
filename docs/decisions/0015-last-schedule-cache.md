@@ -220,6 +220,8 @@ ADR-0017 and ADR-0020 (engine assets by content hash); ADR-0019 #5, #12 and #17.
      once, in the idle task. For `fedora-res` (549 KB as JSON) it took 39–52 ms at 4x CPU (median
      43 ms over 9 quiet desktop-emulation runs; 7 ms at 1x). Accepted with a 60 ms limit for that
      task (65 ms since 2026-12-23: a nightly run took 64 ms, and the user accepted it), measured by the timing tier; the write stays on the main thread.
+     Reading the entry back, once when a plan opens, may take 70 ms (user, 2026-12-25; nightly runs
+     took 39 to 67 ms; it was 50 ms).
 
 10. **What the UI says.**
     - The status line is unchanged ("Scheduled", or as the result says): it is the engine's schedule
