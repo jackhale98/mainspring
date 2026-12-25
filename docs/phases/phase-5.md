@@ -273,6 +273,7 @@ function dateChanges(result: ScheduleResult, dates: Imported['dates']): readonly
 ### Release 8: OneDrive and Dropbox (ADR-0028)
 
 Agreed on 2026-12-23, after release 7 and before the gate. It goes live in two steps: **8a OneDrive**, **8b Dropbox**.
+**Dropbox goes first** (user, 2026-12-25): 8b goes live before 8a, and what both share is built with it.
 
 - Open a plan from a folder in OneDrive or Dropbox, or save a plan there. Phone and desktop alike.
 - The app saves by itself, looks for other people's changes, and merges them with the merge and conflict view that exist.
@@ -430,10 +431,11 @@ Button names may differ a little. The redirect addresses are the same for both, 
 
 **Dropbox** ([guide](https://docs.dropboxapi.com/dropbox-api/docs/get-started/tutorial/app-console)):
 
-- [ ] `https://www.dropbox.com/developers/console/apps`, Create app. Access: **Full Dropbox**; we found no page that says it can be changed later.
+- [ ] `https://www.dropbox.com/developers/console/apps`, Create app. Access: **Full Dropbox**. It cannot be changed later: the [developer guide](https://docs.dropboxapi.com/dropbox-api/docs/developer-resources/developer-guide) says to delete the app and create a new one.
 - [ ] Settings: add both redirect addresses. Leave **Allow public clients** on.
 - [ ] Permissions: `account_info.read`, `files.metadata.read`, `files.content.read`, `files.content.write`. Save changes.
 - [ ] Copy the **App key** into the repository variable `PUBLIC_DROPBOX_APP_KEY`.
+- [ ] Before it goes live, not for the trial: Settings, Development users, **Enable additional users**. Until then only the owner's own account can connect. It allows 500 people, and within two weeks of the 50th the app must be sent in for approval.
 
 Then run the "Pages preview" workflow again. Both ids are public. If the app moves to its own domain, the new address is added at both.
 
@@ -451,6 +453,7 @@ Then run the "Pages preview" workflow again. Both ids are public. If the app mov
 | T40 | Help ("one of three places" is no longer true), changelog, landing copy | `docs-writer` | S | `docs/help/`, `src/lib/landing-copy*.ts` | T38, T37 |
 
 Order, at most two tracks: T33's interface and page; then T35, which needs no service; T34 once the trial has shown the hosts; then T36; then T38 and T39 (**8a live**); then T37 with its tests (**8b live**).
+With Dropbox first (2026-12-25), T37 and T36 change places: T37 needs only T34, T38 and T39 follow it (**8b live**), then T36 with its tests (**8a live**).
 
 #### Tests, sizes and risks
 
