@@ -106,6 +106,8 @@ export interface MarkedTask {
 	mark: string;
 	/** The holding event's name (`RunTask`, a microtask checkpoint, ...); null when none holds it. */
 	task: string | null;
+	/** Trace timestamp (microseconds) of the task: marks with the same one share a task. */
+	startUs: number | null;
 	/** Wall-clock milliseconds of the task; null when no main-thread task holds the mark. */
 	taskMs: number | null;
 	/** Thread CPU time of the task in milliseconds; null without `tdur`. */
@@ -152,6 +154,7 @@ export function tasksOfMarks(trace: unknown, names: readonly string[]): MarkedTa
 		return {
 			mark: m.name ?? '',
 			task: t?.name ?? null,
+			startUs: t?.ts ?? null,
 			taskMs: t ? (t.dur ?? 0) / 1000 : null,
 			taskCpuMs: t?.tdur === undefined ? null : t.tdur / 1000,
 			what: best

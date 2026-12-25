@@ -367,8 +367,10 @@ for (const scheme of ['light', 'dark'] as const) {
 			await check(page, 'a cell focused');
 			await page.keyboard.press('Enter');
 			await check(page, 'a task opened');
-			// The details (a sheet on a phone) are closed again: they cover the status strip.
+			// The details (a sheet on a phone) are closed again: they cover the status strip, and the
+			// tabs until the sheet has slid away.
 			await page.keyboard.press('Escape');
+			await expect(page.locator('dialog[open]')).toHaveCount(0);
 			// The grid is a treegrid to a screen reader, with no stray roles.
 			const names = await page.getByTestId('gantt-treegrid').evaluate((g) => ({
 				rowgroups: g.querySelectorAll('[role="rowgroup"]').length,

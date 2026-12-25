@@ -4,7 +4,8 @@
 // TextEncoder in its idle task) and the tasks that read the entry back on a reload (IndexedDB's
 // deserialisation in the get's success task) stay within 50 ms, and the put's task (its structured
 // clone, the one idle-time save) within 65 ms (user, 2026-12-23: a nightly run took 64 ms). The read's
-// key runs in the app's start-up task, so that task is recorded, not asserted. Desktop asserts and
+// key runs in the app's start-up task, so that task is recorded, not asserted; when the database is
+// open by then, the get is asked for in that same task, and only the get call's own time is judged. Desktop asserts and
 // Pixel 7 records, both traced at 4x CPU; the iPhone (WebKit has neither tracing nor throttling)
 // runs the same steps unthrottled and records the put call and the read's hit only. Writes
 // test-results/schedule-cache-timing-<project>.json with the environment and prints the same.
@@ -30,9 +31,9 @@ const GOT = 'mainspring:cache-got';
 /** Before the page loads: a mark where the cache hashes, puts and gets, and the put's own time. */
 function marks(): void {
 	const w = window as unknown as {
-		__cache: { puts: number[]; gets: boolean[]; keys: number[]; done: number };
+		__cache: { puts: number[]; gets: boolean[]; getMs: number[]; keys: number[]; done: number };
 	};
-	w.__cache = { puts: [], gets: [], keys: [], done: 0 };
+	w.__cache = { puts: [], gets: [], getMs: [], keys: [], done: 0 };
 	const mark = (n: string): void => void performance.mark(n);
 	const digest = crypto.subtle.digest.bind(crypto.subtle);
 	crypto.subtle.digest = (alg: AlgorithmIdentifier, data: BufferSource) => {
@@ -54,7 +55,9 @@ function marks(): void {
 	IDBObjectStore.prototype.get = function (this: IDBObjectStore, q: IDBValidKey | IDBKeyRange) {
 		if (this.name !== 'last') return get.call(this, q);
 		mark('mainspring:cache-get');
+		const t0 = performance.now();
 		const r = get.call(this, q);
+		w.__cache.getMs.push(performance.now() - t0);
 		r.addEventListener('success', () => {
 			mark('mainspring:cache-got');
 			w.__cache.gets.push(r.result !== undefined);
@@ -68,7 +71,13 @@ const cache = (page: Page) =>
 		() =>
 			(
 				window as unknown as {
-					__cache: { puts: number[]; gets: boolean[]; keys: number[]; done: number };
+					__cache: {
+						puts: number[];
+						gets: boolean[];
+						getMs: number[];
+						keys: number[];
+						done: number;
+					};
 				}
 			).__cache,
 	);
@@ -132,10 +141,11 @@ test(
 
 		// The read: a reload opens the copy, and its start run is answered from the cache.
 		let hit: boolean[] = [];
+		let getMs: number[] = [];
 		const read = await traced(page, async () => {
 			await page.reload();
 			await expect.poll(async () => (await cache(page)).gets.length, { timeout: 120_000 }).toBe(1);
-			hit = (await cache(page)).gets;
+			({ gets: hit, getMs } = await cache(page));
 			await expect(strip(page)).toContainText('Scheduled', { timeout: READY_TIMEOUT_MS });
 		}, [KEY, GET, GOT]);
 
@@ -149,17 +159,25 @@ test(
 			write[p],
 		];
 		const readTasks = [read.find((t) => t.mark === GET), read.find((t) => t.mark === GOT)];
+		// Asked for in the start-up task (the one with the read's key): that task is not the cache's.
+		const readKey = read.find((t) => t.mark === KEY) ?? null;
+		const inStartUp = readKey !== null && readKey.startUs === readTasks[0]?.startUs;
+		const getTaskMs = inStartUp ? getMs[0] : readTasks[0]?.taskMs;
 		const asserted = [...writeTasks, ...readTasks].map((t) => t?.taskMs ?? null);
 		const put = writeTasks[1]?.taskMs ?? null;
-		const others = [writeTasks[0], ...readTasks].map((t) => t?.taskMs ?? Infinity);
+		const others = [writeTasks[0]?.taskMs, getTaskMs, readTasks[1]?.taskMs].map(
+			(v) => v ?? Infinity,
+		);
 		const report = {
 			environment: env,
-			note: 'taskMs: the main-thread task holding each mark (all it ran, not only the cache); putSyncMs: the put call alone (the structured clone). The read key shares the start-up task, so it is recorded, not asserted.',
+			note: 'taskMs: the main-thread task holding each mark (all it ran, not only the cache); putSyncMs: the put call alone (the structured clone). The read key shares the start-up task, so it is recorded, not asserted; so is a get asked for in it, where getSyncMs is judged instead.',
 			write: { tasks: write, putSyncMs: putMs[1] ?? null },
 			read: {
 				tasks: read,
 				hit: hit[0] ?? null,
-				readKeyTask: read.find((t) => t.mark === KEY) ?? null,
+				readKeyTask: readKey,
+				getInStartUp: inStartUp,
+				getSyncMs: getMs[0] ?? null,
 			},
 			putMs: put,
 			putLimitMs: PUT_LIMIT_MS,

@@ -132,8 +132,15 @@ describe('tasksOfMarks', () => {
 			['key', 'put'],
 		);
 		expect(r).toEqual([
-			{ mark: 'key', task: 'RunTask', taskMs: 10, taskCpuMs: 9, what: 'none' },
-			{ mark: 'put', task: 'RunTask', taskMs: 48, taskCpuMs: 47, what: 'FunctionCall 45.0 ms' },
+			{ mark: 'key', task: 'RunTask', startUs: 0, taskMs: 10, taskCpuMs: 9, what: 'none' },
+			{
+				mark: 'put',
+				task: 'RunTask',
+				startUs: 20_000,
+				taskMs: 48,
+				taskCpuMs: 47,
+				what: 'FunctionCall 45.0 ms',
+			},
 		]);
 	});
 
@@ -142,7 +149,9 @@ describe('tasksOfMarks', () => {
 			[main(1, 1), task(1, 1, 0, 1_000), mark(1, 1, 5_000, 'put'), mark(2, 2, 500, 'put')],
 			['put'],
 		);
-		expect(r).toEqual([{ mark: 'put', task: null, taskMs: null, taskCpuMs: null, what: 'none' }]);
+		expect(r).toEqual([
+			{ mark: 'put', task: null, startUs: null, taskMs: null, taskCpuMs: null, what: 'none' },
+		]);
 	});
 
 	it('takes a microtask checkpoint that runs outside any task as the holder', () => {
@@ -160,6 +169,7 @@ describe('tasksOfMarks', () => {
 			{
 				mark: 'put',
 				task: 'BlinkScheduler_PerformMicrotaskCheckpoint',
+				startUs: 2_000,
 				taskMs: 58,
 				taskCpuMs: null,
 				what: 'FunctionCall 50.0 ms',
