@@ -19,6 +19,7 @@ One gate at the end of the phase; each release goes live by itself. Each release
 | 9. Status notes | Live since 2026-12-24 (`f56277d`, CI green); evidence below |
 | 10. Freeze | Live since 2026-12-24 (`0eff733`, CI green); evidence below |
 | 11. Costs | Live since 2026-12-24 (`12ca78d`, CI green: 44 passed, 1 skipped); evidence below. Tried on the live site: a plan opened from a file, costs turned on, the view opened, 18 days at €400 give €7,200 |
+| 12. Reports, calendar and print | Live since 2026-12-26 (`1e28e14`, CI green: 44 passed, 1 skipped); evidence below. Open: printing from a real iPhone and from the installed app, and the calendar file in the three calendars |
 
 ## Release 1: Board and My work (ADR-0022)
 
@@ -477,3 +478,36 @@ listed as having no account. Not tried: two tabs on one plan's costs at once, an
 **Loading.** The cost edits are fetched at the first touch or key in a plan that has costs, and every edit waits for them. So a plan
 with costs opens as light as any other: first loads 364,188 and 474,906 bytes, within their limits. The People views are
 184,055 (guard raised to 185,000: a person's rate and costs) and the whole app 1,077,911 (guard 1,080,000).
+
+## Release 12: Reports, calendar and print (ADR-0031)
+
+| Done when | Evidence |
+| --- | --- |
+| 1. The plan's own reports and the ready-made ones | `reports.spec.ts`, "shows the plan's own reports and ready-made ones, and runs nothing"; on the live site a plan without reports shows the ready-made ones only |
+| 2. A press shows the report; text and schedule do not change | The same test |
+| 3. Every report equals native's | `reports.native.test.ts`: 187 reports of the golden plans and of TaskJuggler's examples |
+| 4. Pages without a cut row, wide ones on landscape, the heading on each | `reports.spec.ts`, "prints a page laid out for paper"; `print.test.ts`; the paper in `reports-paper.png` |
+| 5. One HTML file that opens by itself, or the CSV | `reports.spec.ts`, "downloads one page that opens by itself", on desktop and iPhone 14 |
+| 6. "Add to plan" is one edit and one Undo; native makes the same report | `reports.spec.ts`, "adds a ready-made report"; `reports-add.engine.test.ts` |
+| 7. A calendar file with each milestone on the day the app shows | `reports.spec.ts`, "gives a calendar file". **Open:** the import into Outlook, Google Calendar and Apple Calendar |
+| 8. No script of a plan runs, on screen or downloaded | `reports.spec.ts` with a hostile plan; `page.test.ts`; the reviews' 48 attacks in Chromium and WebKit |
+| 9. Progress and Cancel; the schedule goes on | `reports.spec.ts`, "can be cancelled" |
+
+Pictures, phone and desktop: `screenshots/phase-5/reports-*`.
+
+**Review.** One review of the engine's part and the edit, and two of the view. The first of the view found three faults that blocked,
+all fixed: another plan's report could be shown after a switch; a downloaded page could run a script in Safari's engine; on paper some
+columns stood under the wrong heading. A report is now copied into a new page that takes only what is on a list. The second compared
+15,912 cells of 91 new reports on screen and on paper, all under their own heading, and found four small faults, fixed in `1e28e14`.
+
+**Speed** (desktop Chromium): a small plan's first report 1.6 s; with 1,000 tasks the first takes 15 s, reading the plan included, and
+the others at most 5.4 s. Making reports takes up to 560 MB for such a plan, given back 30 s after leaving the view.
+
+Known: a table wider than 2,757 px loses its right end on paper, and the app says so before it prints. A weekly report of every task for
+every person of a large plan took 60 s. The reports are in TaskJuggler's English.
+
+Sizes: first loads 364,686 and 475,394 bytes, within their limits. The view loads when it is opened; the whole app is 1,093,542 (guard
+1,095,000).
+
+**With it, for the Plan tab** (user, 2026-12-26): on a phone another tap on a task closes what the first one opened, and its details.
+`plan-tab-actions.spec.ts` on Pixel 7 and iPhone 14; pictures `plan-tab-task-open` and `plan-tab-task-closed`.
