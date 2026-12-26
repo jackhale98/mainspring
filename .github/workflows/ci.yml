@@ -139,6 +139,11 @@ jobs:
       - run: npx vitest run tests/engine/journal-costs.engine.test.ts tests/engine/costs.native.test.ts
         env:
           ENGINE_V5: '1'
+      # TaskJuggler's own reports, made in this engine (ADR-0031): every one equals native's, from hashes
+      # recorded once. About a minute. Fails without the engine.
+      - run: npx vitest run tests/engine/reports.native.test.ts
+        env:
+          ENGINE_REPORTS: '1'
       # The last-schedule cache (ADR-0015 #6, A5): for every golden plan, a result written and read
       # back through the cache deep-equals a fresh run, on a new worker and on a warmed one. About 2
       # minutes. Fails without the engine.

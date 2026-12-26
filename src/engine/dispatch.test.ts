@@ -3,9 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { startDispatcher, checkScheduleRequest, handleMessage, type EngineLike } from './dispatch';
 import { EngineFailure } from './failure';
 import type { FromWorker, ScheduleRequest, ScheduleResult, SyntaxDocs } from './protocol';
+import type { ReportMade, ReportsOpened, ReportsRequest } from './reports-protocol';
 
 const versions = { tj: '3.8.4', tjCommit: 'c'.repeat(40), rubyWasm: '2.10.1', bundleHash: 'b'.repeat(64) } as const;
 const docs: SyntaxDocs = { tjVersion: '3.8.4', keywords: [] };
+const opened: ReportsOpened = { ok: true, reports: [], messages: [], ms: 1 };
+const made: ReportMade = { files: [], messages: [], ms: 1 };
 
 function resultFor(request: ScheduleRequest): ScheduleResult {
 	return {
@@ -31,6 +34,8 @@ function fakeEngine(overrides: Partial<EngineLike> = {}): EngineLike & { seen: n
 			return resultFor(request);
 		},
 		syntax: () => docs,
+		openReports: () => opened,
+		report: () => made,
 		...overrides,
 	};
 }
@@ -129,12 +134,48 @@ describe('handleMessage', () => {
 		});
 	});
 
+	it('opens the reports of a plan and makes one, each by its id', () => {
+		const asked: unknown[] = [];
+		const engine = fakeEngine({
+			openReports: (r: ReportsRequest) => (asked.push(r), opened),
+			report: (r) => (asked.push(r), made),
+		});
+		const { revision: _, ...plan } = request(1);
+		const open = { ...plan, extra: 'taskreport "x" {}', ignored: true };
+		expect(handleMessage(engine, { type: 'reports', id: 4, request: open })).toEqual({
+			type: 'reports',
+			id: 4,
+			result: opened,
+		});
+		const one = { report: 'overview', formats: ['html'] };
+		expect(handleMessage(engine, { type: 'report', id: 5, request: one })).toEqual({
+			type: 'report',
+			id: 5,
+			result: made,
+		});
+		expect(asked).toEqual([{ ...plan, extra: 'taskreport "x" {}' }, one]);
+	});
+
+	it.each([
+		['reports', { files: 'x', entry: 'plan.tjp' }],
+		['reports', { ...request(1), extra: 5 }],
+		['report', { formats: ['html'] }],
+		['report', null],
+	])('answers a malformed %s request by its id', (type, bad) => {
+		expect(handleMessage(fakeEngine(), { type, id: 6, request: bad })).toMatchObject({
+			type: 'failed',
+			id: 6,
+			error: { kind: 'invalid-request' },
+		});
+	});
+
 	it('ignores cancel, unknown types and non-objects', () => {
 		const engine = fakeEngine();
 		expect(handleMessage(engine, { type: 'cancel', revision: 1 })).toBeNull();
 		expect(handleMessage(engine, { type: 'future' })).toBeNull();
 		expect(handleMessage(engine, null)).toBeNull();
 		expect(handleMessage(engine, { type: 'syntax', id: 'x' })).toBeNull();
+		expect(handleMessage(engine, { type: 'report', request: { report: 'a' } })).toBeNull();
 	});
 });
 
@@ -168,12 +209,14 @@ describe('startDispatcher', () => {
 		handle({ type: 'schedule', request: request(5) });
 		handle({ type: 'syntax', id: 9 });
 		handle({ type: 'cancel', revision: 5 });
+		handle({ type: 'report', id: 10, request: { report: 'a' } });
 		await settle();
 		const error = { kind: 'boot', message: 'no manifest', detail: 'HTTP 404' };
 		expect(posted).toEqual([
 			{ type: 'failed', error },
 			{ type: 'failed', revision: 5, error },
 			{ type: 'failed', id: 9, error },
+			{ type: 'failed', id: 10, error },
 		]);
 	});
 

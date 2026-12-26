@@ -32,6 +32,8 @@
  */
 
 /** Strictly increasing per EngineClient. */
+import type { ReportMade, ReportRequest, ReportsOpened, ReportsRequest } from './reports-protocol';
+
 export type Revision = number;
 /** Integer minutes since ProjectInfo.start (a UTC instant). See 11.14. */
 export type Minutes = number;
@@ -640,6 +642,9 @@ export interface EngineError {
 export type ToWorker =
 	| { type: 'schedule'; request: ScheduleRequest }
 	| { type: 'syntax'; id: number }
+	/** Only to the worker that makes reports (reports-client.ts; reports-protocol.ts). */
+	| { type: 'reports'; id: number; request: ReportsRequest }
+	| { type: 'report'; id: number; request: ReportRequest }
 	/**
 	 * Never posted by the current client: it keeps pending requests itself and sends one schedule
 	 * at a time, so the worker may treat `cancel` as a no-op. A worker that does skip a request
@@ -652,11 +657,13 @@ export type FromWorker =
 	| { type: 'ready'; versions: EngineVersions; bootMs: number }
 	| { type: 'scheduled'; result: ScheduleResult }
 	| { type: 'syntax'; id: number; result: SyntaxDocs }
+	| { type: 'reports'; id: number; result: ReportsOpened }
+	| { type: 'report'; id: number; result: ReportMade }
 	/** `revision` or `id` names the request that failed; see EngineErrorKind for the rules. */
 	| { type: 'failed'; revision?: Revision; id?: number; error: EngineError }
 	/**
 	 * The request the worker is running has advanced (engine/bridge/progress.rb), at most about
-	 * once a second. Only sent while a `schedule` or `syntax` runs, and never answers anything:
+	 * once a second. Only sent while a request runs, and never answers anything:
 	 * the client restarts its reply timeout on it (client.ts `timeoutMs`), so a slow run is not
 	 * taken for a hung one. Added after spec 3.2; a client that does not know it ignores it.
 	 */

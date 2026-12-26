@@ -294,6 +294,25 @@ What the reports need, for whoever writes another one: `monthly` shows an accoun
 column has `celltext 1 "<-query attribute='turnover'->"`, and the `cost` column of a person reads the
 person's own `chargeset`, which plans normally do not have.
 
+### Reports against native reports
+
+The Reports view shows pages that TaskJuggler writes in the browser (`engine/bridge/reports.rb`, ADR-0031). They
+have to be the pages native TaskJuggler writes. `record-reports.mjs` records native's, as hashes, and
+`tests/engine/reports.native.test.ts` compares the engine's with them in CI, without Ruby. From the repository
+root, with the setup above:
+
+```
+node engine/golden/record-reports.mjs
+```
+
+It takes the plans of `REPORT_PLANS` in `reports-plan.mjs`: every golden plan with reports of its own, and the
+ready-made definitions (`src/lib/reports/ready.ts`) on six of them. Each plan runs once for its own reports and
+once for the ready-made ones, with every report `selfcontained` as in the app. The hashes are in
+`tests/fixtures/reports/native.json`; `reportHash` leaves out TaskJuggler's object numbers, the time of writing
+and the folder. About half a minute. Run it again when one of the plans or a ready-made definition changes; the
+test says so. When a report differs, `--keep <dir>` leaves native's pages to compare with. Committed now: Ruby
+3.4.1, 2026-12-26, 187 reports.
+
 ### `now`
 
 A plan's own `now` line always wins. When the plan has none, the manifest's `now` is used

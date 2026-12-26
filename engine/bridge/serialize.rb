@@ -198,6 +198,16 @@ module MainspringBridge
       new(workspace_root).result(ok, project, header, meta, messages)
     end
 
+    # Messages, and one place in the text, for a reply that is no ScheduleResult (reports.rb).
+    def self.messages(messages, workspace_root)
+      s = new(workspace_root)
+      messages.map { |m| s.send(:message, m) }
+    end
+
+    def self.source(source_file_info, workspace_root)
+      new(workspace_root).send(:source_ref, source_file_info)
+    end
+
     def initialize(workspace_root)
       @root = workspace_root.chomp('/')
       @rootPrefix = @root + '/'

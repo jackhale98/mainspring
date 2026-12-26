@@ -34,6 +34,7 @@ import {
 	type ResponseLoader,
 } from './manifest.ts';
 import type { EngineVersions, ScheduleRequest, ScheduleResult, SyntaxDocs, Timings } from './protocol';
+import type { ReportMade, ReportRequest, ReportsOpened, ReportsRequest } from './reports-protocol';
 import type { TokenOracleResult } from './token-oracle';
 import { BUNDLE_ROOT, WORKSPACE_ROOT, clearDirectory, createEngineFs, type LogFn } from './wasi-fs.ts';
 
@@ -65,6 +66,9 @@ export interface Engine {
 	/** Never throws for TaskJuggler errors (they are messages); see the module comment. */
 	schedule(request: ScheduleRequest, onProgress?: ProgressFn): ScheduleResult;
 	syntax(onProgress?: ProgressFn): SyntaxDocs;
+	/** TaskJuggler's own reports (reports-protocol.ts); a `schedule` afterwards closes the plan. */
+	openReports(request: ReportsRequest, onProgress?: ProgressFn): ReportsOpened;
+	report(request: ReportRequest, onProgress?: ProgressFn): ReportMade;
 }
 
 /** The engine as Node tools see it: `Engine` plus the token oracle, which the worker never exposes. */
@@ -271,6 +275,22 @@ class WasmEngine implements NodeEngine {
 			this.#syntax = reply as unknown as SyntaxDocs;
 		}
 		return this.#syntax;
+	}
+
+	openReports(request: ReportsRequest, onProgress?: ProgressFn): ReportsOpened {
+		const { files, entry, options, extra } = request;
+		const json = JSON.stringify({ files, entry, options, extra });
+		const run = (): string => {
+			this.#clearWorkspace();
+			return this.#bridge.call('open_reports', this.#vm.wrap(json)).toString();
+		};
+		return this.#reply(this.#call(run, onProgress)) as unknown as ReportsOpened;
+	}
+
+	report(request: ReportRequest, onProgress?: ProgressFn): ReportMade {
+		const json = JSON.stringify(request);
+		const run = (): string => this.#bridge.call('report', this.#vm.wrap(json)).toString();
+		return this.#reply(this.#call(run, onProgress)) as unknown as ReportMade;
 	}
 
 	tokens(text: string): TokenOracleResult {

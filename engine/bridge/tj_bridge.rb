@@ -16,6 +16,9 @@
 #   TJBridge.tokens(text) -> String (JSON), Node only (see below)
 #   TJBridge.connect_progress(host, interval_ms) -> nil
 #
+#   TJBridge.open_reports(request_json) -> String (JSON)
+#   TJBridge.report(request_json) -> String (JSON)
+#
 # connect_progress hands the bridge a JS object with a `beat()` method, which
 # schedule and syntax call at most once per interval_ms while they advance
 # (progress.rb; the beat sites inside TaskJuggler are wasm/tj_progress.rb).
@@ -33,6 +36,10 @@
 # TJBridge.syntax returns SyntaxDocs (syntax.rb, required on first use so that
 # booting does not pay for it) or the same { "error": ... } shape. The result
 # is cached for the life of the VM.
+#
+# TJBridge.open_reports and report make TaskJuggler's own reports (reports.rb,
+# required on first use). The app calls them in a worker of their own
+# (src/engine/reports-client.ts); a schedule in the same VM closes them.
 #
 # TJBridge.tokens is the token oracle of phase-1 T19 (tokens.rb, required on
 # first use): TaskJuggler's own scanner tokens for one text, or the same
@@ -134,6 +141,7 @@ module TJBridge
 
     begin
       clear_process_caches
+      MainspringBridge::Reports.close if defined?(MainspringBridge::Reports)
       fast = fast_run(req, now)
       result, timings = fast.is_a?(Array) ? fast : full_run(req, files, entry, now, options)
       timings['fastFallback'] = fast if fast.is_a?(String)
@@ -190,6 +198,37 @@ module TJBridge
       require_relative 'syntax'
       JSON.generate(MainspringBridge::SyntaxDocs.build)
     end
+  rescue NoMemoryError, SystemStackError => e
+    exception_failure('crash', e)
+  rescue StandardError, ScriptError => e
+    exception_failure('internal', e)
+  end
+
+  def open_reports(request_json)
+    reports_reply do
+      req = JSON.parse(request_json.to_s)
+      raise MainspringBridge::InvalidRequest, 'request must be an object' unless req.is_a?(Hash)
+
+      MainspringBridge.validate!(req['files'], req['entry'])
+      now = MainspringBridge.parse_now((req['options'] || {})['now'])
+      clear_process_caches
+      MainspringBridge::Reports.open(files: req['files'], entry: req['entry'], now: now,
+                                     extra: req['extra'])
+    end
+  end
+
+  def report(request_json)
+    reports_reply do
+      req = JSON.parse(request_json.to_s)
+      MainspringBridge::Reports.make(req['report'], req['formats'])
+    end
+  end
+
+  def reports_reply
+    require_relative 'reports'
+    reply(JSON.generate(yield))
+  rescue JSON::ParserError, MainspringBridge::InvalidRequest => e
+    failure('invalid-request', e.message)
   rescue NoMemoryError, SystemStackError => e
     exception_failure('crash', e)
   rescue StandardError, ScriptError => e

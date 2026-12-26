@@ -8,8 +8,9 @@
  * - Messages are handled one at a time, in arrival order; messages that arrive while booting wait.
  *   Ruby runs synchronously, so a schedule in progress cannot be interrupted.
  * - `schedule` replies `scheduled`, or `failed` with the request's revision. `syntax` replies
- *   `syntax`, or `failed` with its id. Error kinds follow failure.ts.
- * - While a `schedule` or `syntax` runs, each progress beat of the engine (runtime.ts, at most one
+ *   `syntax`, or `failed` with its id. `reports` and `report` (reports-protocol.ts) answer the same
+ *   way, by id. Error kinds follow failure.ts.
+ * - While a request runs, each progress beat of the engine (runtime.ts, at most one
  *   a second) is posted as `progress`, so the client's reply watchdog sees a slow run advancing
  *   and still terminates a run that stops advancing. Beats after the request returned, and a
  *   `progress` that cannot be posted, are dropped.
@@ -28,6 +29,7 @@ import type {
 	ScheduleResult,
 	SyntaxDocs,
 } from './protocol';
+import type { ReportMade, ReportRequest, ReportsOpened, ReportsRequest } from './reports-protocol';
 
 /** The part of runtime.ts `Engine` the dispatcher uses. */
 export interface EngineLike {
@@ -36,6 +38,8 @@ export interface EngineLike {
 	/** `onProgress` is called synchronously, during the call, whenever the run advances. */
 	schedule(request: ScheduleRequest, onProgress?: () => void): ScheduleResult;
 	syntax(onProgress?: () => void): SyntaxDocs;
+	openReports(request: ReportsRequest, onProgress?: () => void): ReportsOpened;
+	report(request: ReportRequest, onProgress?: () => void): ReportMade;
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -78,6 +82,22 @@ export function checkScheduleRequest(request: unknown): ScheduleRequest {
 	return request as unknown as ScheduleRequest;
 }
 
+/** As `checkScheduleRequest`, for the request that opens a plan's reports. */
+function checkReportsRequest(request: unknown): ReportsRequest {
+	const { files, entry, options } = checkScheduleRequest(
+		isRecord(request) ? { ...request, revision: 0 } : request,
+	);
+	const extra = (request as Record<string, unknown>)['extra'];
+	if (extra !== undefined && typeof extra !== 'string')
+		throw invalid('The ready-made reports are not text.');
+	return {
+		files,
+		entry,
+		...(options === undefined ? {} : { options }),
+		...(extra === undefined ? {} : { extra }),
+	};
+}
+
 /**
  * The single reply to one incoming message, or null when there is nothing to answer. The engine
  * calls `onProgress` while it runs a `schedule` or `syntax`.
@@ -104,6 +124,29 @@ export function handleMessage(
 			if (!isNumber(id)) return null;
 			try {
 				return { type: 'syntax', id, result: engine.syntax(onProgress) };
+			} catch (error) {
+				return failed(toEngineError(error), { id });
+			}
+		}
+		case 'reports':
+		case 'report': {
+			const id = message['id'];
+			if (!isNumber(id)) return null;
+			try {
+				const request = message['request'];
+				if (message['type'] === 'reports')
+					return {
+						type: 'reports',
+						id,
+						result: engine.openReports(checkReportsRequest(request), onProgress),
+					};
+				if (!isRecord(request) || typeof request['report'] !== 'string')
+					throw invalid('The report request names no report.');
+				return {
+					type: 'report',
+					id,
+					result: engine.report(request as unknown as ReportRequest, onProgress),
+				};
 			} catch (error) {
 				return failed(toEngineError(error), { id });
 			}
@@ -174,7 +217,7 @@ function deliver(reply: FromWorker, post: (message: FromWorker) => void): void {
 		const target =
 			reply.type === 'scheduled'
 				? { revision: reply.result.revision }
-				: reply.type === 'syntax'
+				: reply.type === 'syntax' || reply.type === 'reports' || reply.type === 'report'
 					? { id: reply.id }
 					: null;
 		if (target === null) return;
@@ -193,6 +236,7 @@ function bootFailureReply(message: unknown, error: EngineError): FromWorker | nu
 	if (message['type'] === 'schedule' && isRecord(request) && isNumber(request['revision'])) {
 		return failed(error, { revision: request['revision'] });
 	}
-	if (message['type'] === 'syntax' && isNumber(message['id'])) return failed(error, { id: message['id'] });
+	const byId = ['syntax', 'reports', 'report'].includes(message['type'] as string);
+	if (byId && isNumber(message['id'])) return failed(error, { id: message['id'] });
 	return null;
 }

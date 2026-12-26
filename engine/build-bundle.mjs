@@ -7,7 +7,7 @@
 //                                [--ruby-wasm <file> --ruby-wasm-version <label>]
 //   (npm run build:engine; npm run build runs it before astro build)
 //
-// Inputs: the .rb files under engine/tj/lib, engine/stubs/**, engine/bridge/** except
+// Inputs: the .rb files under engine/tj/lib, engine/tj/data/css/tjreport.css, engine/stubs/**, engine/bridge/** except
 // engine/bridge/native/, engine/tj/COPYING (so the bundle carries TaskJuggler's license), the
 // OpenSSL-free interpreter pinned in engine/ruby-wasm/release/ (phase-4 T13: its SHA-256 and size
 // must be the ones pin.json names, and its NOTICE.txt goes into NOTICES.txt; see
@@ -23,7 +23,7 @@
 //   manifest.json                EngineManifest (not hashed), with the docs as the optional `docs`
 //   NOTICES.txt                  licenses of everything above and of the worker's JS libraries
 // The bundle keeps the source layout the bridge's require_relative calls need:
-//   /tj/lib/** (TaskJuggler), /tj/stubs/**, /tj/bridge/** with /tj/bridge/wasm/**, /tj/COPYING.
+//   /tj/lib/** and /tj/data/css (TaskJuggler), /tj/stubs/**, /tj/bridge/** with /tj/bridge/wasm/**, /tj/COPYING.
 // <hash12> is the first 12 hex digits of SHA-256 over the uncompressed bytes, which is also
 // what the manifest's sha256 covers (the worker verifies after gunzip). Hashed assets from
 // earlier builds are removed. Any input that is not UTF-8 fails the build.
@@ -89,6 +89,8 @@ function bundleFiles() {
 	add(path.join(ENGINE, 'tj', 'lib'), '/tj/lib', (rel) => rel.endsWith('.rb'));
 	add(path.join(ENGINE, 'stubs'), '/tj/stubs', () => true);
 	add(path.join(ENGINE, 'bridge'), '/tj/bridge', (rel) => !rel.startsWith('native/'));
+	// The stylesheet of a selfcontained report (bridge/reports.rb), where TaskJuggler looks for it.
+	add(path.join(ENGINE, 'tj', 'data', 'css'), '/tj/data/css', (rel) => rel === 'tjreport.css');
 	files['/tj/COPYING'] = readText(path.join(ENGINE, 'tj', 'COPYING'));
 	return files;
 }
@@ -134,8 +136,9 @@ tj-bundle.*.json.gz
   version 2 only. The license text is below and inside the bundle as
   /tj/COPYING. The bundle also holds Mainspring's bridge (/tj/bridge) and
   stubs (/tj/stubs), GPL-2.0-or-later, except /tj/bridge/wasm/tj_wasm_time.rb,
-  /tj/bridge/wasm/tj_wasm_jumps.rb and /tj/bridge/fast_path_procs.rb, which
-  are GPL-2.0-only because they re-implement TaskJuggler code.
+  /tj/bridge/wasm/tj_wasm_jumps.rb, /tj/bridge/fast_path_procs.rb and
+  /tj/bridge/reports_perf.rb, which are GPL-2.0-only because they re-implement
+  TaskJuggler code.
 
 tj-docs.*.json.gz
   TaskJuggler's keyword documentation, as the engine in tj-bundle.*.json.gz
