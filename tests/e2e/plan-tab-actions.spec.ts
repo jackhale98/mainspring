@@ -73,6 +73,55 @@ test('the actions open under the tapped task; move and delete are one undo step 
 	await expect(item('task:design')).toBeVisible();
 });
 
+test('another tap on the task closes them again, and the sheet with them', async ({
+	page,
+}, info) => {
+	const { rig, item, bar } = await plan(page, info);
+	const before = await rig.text();
+	const row = item('task:design');
+	const height = (await row.boundingBox())!.height;
+	const words = row.locator('.words');
+	await words.tap();
+	await expect(bar).toBeVisible();
+	await expect(row).toHaveAttribute('aria-selected', 'true');
+	await words.tap();
+	await expect(bar).toHaveCount(0);
+	await expect(row).toHaveAttribute('aria-selected', 'false');
+	await expect.poll(async () => (await row.boundingBox())!.height).toBe(height);
+	// It looks like the others again: no shade is left where the finger was.
+	const shade = (key: string) => item(key).evaluate((e) => getComputedStyle(e).backgroundColor);
+	await expect.poll(() => shade('task:design')).toBe(await shade(LEAF));
+	// It stays closed in the other tabs and back, and opens again.
+	await page.getByRole('tab', { name: 'Gantt', exact: true }).tap();
+	await page.getByRole('tab', { name: 'Plan', exact: true }).tap();
+	await expect(row).toHaveAttribute('aria-selected', 'false');
+	await expect(bar).toHaveCount(0);
+	await words.tap();
+	await expect(bar).toBeVisible();
+	// A tap on another task moves them there.
+	await item(LEAF).locator('.words').tap();
+	await expect(item(LEAF)).toHaveAttribute('aria-selected', 'true');
+	await expect(bar).toHaveCount(1);
+	await words.tap();
+
+	const sheet = page.getByRole('dialog', { name: 'Task details' });
+	await bar.getByRole('button', { name: 'Details', exact: true }).tap();
+	await expect(sheet).toBeVisible();
+	await words.tap();
+	await expect(sheet).toBeHidden();
+	await expect(bar).toHaveCount(0);
+
+	// The name of a new task being typed there is not lost to a tap.
+	await words.tap();
+	await page.locator('#panel-plan').getByTestId('add-task').tap();
+	await page.getByRole('menuitem', { name: 'Add task after', exact: true }).tap();
+	const name = page.locator('#panel-plan').getByRole('textbox');
+	await name.fill('Half a na');
+	await words.tap();
+	await expect(name).toHaveValue('Half a na');
+	expect(await rig.text()).toBe(before);
+});
+
 test('the buttons stay under the finger while the task moves, in a long plan', async ({
 	page,
 }, info) => {

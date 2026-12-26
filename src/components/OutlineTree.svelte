@@ -432,8 +432,11 @@
 		white-space: nowrap;
 		border-inline-start: 3px solid transparent;
 	}
-	.row:hover {
-		background: var(--color-row-hover);
+	/* A finger leaves its hover behind: a row it has just let go would look half selected. */
+	@media (hover: hover) {
+		.row:hover {
+			background: var(--color-row-hover);
+		}
 	}
 	/* Selection: a brass wash and a thin blued-steel edge (ADR-0009). */
 	.row.selected {

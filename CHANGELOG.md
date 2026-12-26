@@ -89,6 +89,7 @@ All notable changes to Mainspring are recorded here. The format follows
 - On a phone, the Plan tab adds tasks in the list: type a name, then the next one. The first person of a plan is also
   named before they are added.
 - On a phone, a task can be dragged to a new place on the Plan tab: tap it, then hold its grip.
+- On a phone, another tap on a task of the Plan tab closes what the first one opened under it.
 - On a phone, the Plan tab can be filtered to one person's tasks or one flag, together with the Gantt.
 - Plan health is one tap away on a phone, marks the tasks it is about in the task tree, and shows a task's own
   findings in its details. Each finding is one line that opens to its fixes.

@@ -3,8 +3,8 @@
 	The phone's Plan tab: the task tree with when, how big and how far along (outline-facts.ts), the
 	selected task's actions under it (PlanActions.svelte), its grip (plan-drag.svelte.ts), the filter
 	(PlanFilter.svelte) and Add task in place (PlanAddTask.svelte). People have their own tab (user,
-	2026-11-18). A tap on a task only selects it, so that + can add after it or under it; "Show in text" is
-	the selected row's own button. A lazy chunk, with everything the tab uses: a first load has none
+	2026-11-18). A tap on a task only selects it, so that + can add after it or under it, and another tap
+	lets it go and closes what was under it (user, 2026-12-26); "Show in text" is the selected row's own button. A lazy chunk, with everything the tab uses: a first load has none
 	of it, and a desktop never fetches it.
 -->
 <script lang="ts">
@@ -68,6 +68,14 @@
 		// The next one goes after the one just added, a subtask's sibling too.
 		if (key !== null) adding = 'after';
 		return key;
+	}
+	/** A tap on a task opens its actions under it; on the open one it closes them, and its details. */
+	function pick(node: OutlineNode): void {
+		if (node.key !== app.selectedTask) return app.selectTask(node.key);
+		// The name being typed under it would be lost: that form has its own Cancel.
+		if (adding) return;
+		app.inspector.hide();
+		app.selection.clear();
 	}
 	// The form of a selected task that went away has no place.
 	$effect(() => {
@@ -145,7 +153,7 @@
 			errors={app.errors}
 			emptyText={filtered ? F.empty : strings.outline.noTasks}
 			ontoggle={(k) => (filtered ? app.ganttFilter.toggle(k) : app.toggleNode(k))}
-			onselect={(n) => app.selectTask(n.key)}
+			onselect={pick}
 			onreveal={(n) => app.revealNode(n)}
 			selected={app.selectedTask}
 			{facts}
