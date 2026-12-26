@@ -82,6 +82,10 @@ export function checkScheduleRequest(request: unknown): ScheduleRequest {
 	return request as unknown as ScheduleRequest;
 }
 
+/** Absent, or names; the bridge knows which there are. */
+const isFormats = (f: unknown): boolean =>
+	f === undefined || (Array.isArray(f) && f.length > 0 && f.every((x) => typeof x === 'string'));
+
 /** As `checkScheduleRequest`, for the request that opens a plan's reports. */
 function checkReportsRequest(request: unknown): ReportsRequest {
 	const { files, entry, options } = checkScheduleRequest(
@@ -142,6 +146,7 @@ export function handleMessage(
 					};
 				if (!isRecord(request) || typeof request['report'] !== 'string')
 					throw invalid('The report request names no report.');
+				if (!isFormats(request['formats'])) throw invalid('The report request has no usable formats.');
 				return {
 					type: 'report',
 					id,

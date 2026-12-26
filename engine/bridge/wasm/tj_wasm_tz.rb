@@ -37,7 +37,8 @@
 #   offset Time gives nil and "" where native gives "EST", "CEST" or
 #   "+0545". TaskJuggler reads them only in TjTime.checkTimeZone (replaced
 #   below), and %Z only appears if a plan's own `timeformat` asks for it
-#   (${today}, report and journal text).
+#   (${today}, journal text and the reports of ADR-0031, where the name is
+#   empty and native's is not; %z is right).
 # - Time.now / Time.new / Time.at: used only as instants (TjTime.new, the
 #   default `now`, which the bridge replaces with options.now, and
 #   MessageHandler#log, which needs a log file the bridge never sets); every

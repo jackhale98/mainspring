@@ -18,8 +18,15 @@
 # - Every report is `selfcontained` (TaskJuggler's own attribute): the
 #   stylesheet is in the page, and there is no script, no tooltip and no icon
 #   beside the names. Embedded reports read their own attribute, so all get it.
+#   The flags of status notes stay links to image files, as in native's pages;
+#   the app draws them (src/lib/reports/page.ts).
 # - Every file goes into OUT under its last name, also one with folders or an
 #   absolute path in its name, and nothing is copied beside it.
+# - No report depends on the ones made before it. TaskJuggler keeps a completion
+#   it has worked out as the task's own `complete`, and an export then writes it
+#   as if the plan had said so; and an error leaves the reports around it open.
+#   So both are put back before each report. One native run, which makes them in
+#   the plan's order and ends at the first error, can differ in that.
 # - A report can be asked for in a format its definition does not name: a
 #   table defined for CSV can be shown as a page.
 #
@@ -48,6 +55,17 @@ module MainspringBridge
       def absoluteFileName(name)
         File.join(OUT, File.basename(name))
       end
+
+      private
+
+      # The one writer that goes by @name alone; the working directory is OUT.
+      def generateTJP
+        name = @name
+        @name = File.basename(name)
+        super
+      ensure
+        @name = name
+      end
     end
 
     # A row is made, then written: both can take long, so both send a progress
@@ -66,6 +84,7 @@ module MainspringBridge
 
     @project = nil
     @extra = {}
+    @complete = []
 
     class << self
       def open(files:, entry:, now:, extra: nil)
@@ -79,7 +98,10 @@ module MainspringBridge
         list << EXTRA if extra
         project, ok, messages = scheduled(root, list, now)
         @project = project if ok
-        { 'ok' => ok, 'reports' => ok ? reports : [], 'messages' => messages,
+        @complete = ok ? completions : []
+        listed = ok ? reports : []
+        messages += nameless if ok
+        { 'ok' => ok, 'reports' => listed, 'messages' => messages,
           'ms' => (MainspringBridge.clock_ms - t0).round(1) }
       end
 
@@ -97,6 +119,11 @@ module MainspringBridge
         raise InvalidRequest, "unknown format #{unknown.first}" unless unknown.empty?
 
         out = generate(report, wanted, mh)
+        if out.empty? && mh.messages.length == before
+          MainspringBridge.guarded(mh) do
+            mh.error('report_failed', 'TaskJuggler wrote no file for this report.', report.sourceFileInfo)
+          end
+        end
         { 'files' => out, 'messages' => told(mh.messages[before..]),
           'ms' => (MainspringBridge.clock_ms - t0).round(1) }
       end
@@ -105,6 +132,7 @@ module MainspringBridge
       def close
         @project = nil
         @extra = {}
+        @complete = []
         ReportsPerf.stop
       end
 
@@ -154,6 +182,27 @@ module MainspringBridge
         end
       end
 
+      # Native tj3 ends with this error when it comes to such a report.
+      def nameless
+        mh = TaskJuggler::MessageHandlerInstance.instance
+        before = mh.messages.length
+        @project.reports.to_ary.each do |r|
+          next unless r.name == '' && !r.get('formats').empty?
+
+          mh.warning('report_without_name',
+                     "Report #{r.fullId} has output formats requested, but the file name is empty.",
+                     r.sourceFileInfo)
+        end
+        told(mh.messages[before..])
+      end
+
+      # What the plan says of each task's completion, before any report asks for it.
+      def completions
+        @project.tasks.to_ary.flat_map do |task|
+          task.data.compact.map { |s| [s, s.instance_variable_get(:@complete)] }
+        end
+      end
+
       def generate(report, wanted, mh)
         FileUtils.rm_rf(OUT)
         FileUtils.mkdir_p(OUT)
@@ -162,15 +211,18 @@ module MainspringBridge
         Dir.chdir(OUT)
         zone = TaskJuggler::TjTime.timeZone
         ReportsPerf.start(@project)
+        @complete.each { |scenario, value| scenario.instance_variable_set(:@complete, value) }
         MainspringBridge.guarded(mh) do
           @project.reportContexts.push(TaskJuggler::ReportContext.new(@project, report))
           begin
             report.generate(wanted.map(&:to_sym))
-          rescue TaskJuggler::TjException => e
-            # A condition TaskJuggler cannot evaluate has no message of its own.
+          rescue TaskJuggler::TjException, StandardError => e
+            # A condition TaskJuggler cannot evaluate has no message of its own, and some
+            # definitions end in a Ruby error ("comparison of String with 3 failed").
             mh.error('report_failed', e.message, report.sourceFileInfo) if e.message.to_s != ''
           ensure
-            @project.reportContexts.pop
+            # Not `pop`: an error in an embedded report leaves the ones around it here.
+            @project.reportContexts.clear
           end
           true
         end

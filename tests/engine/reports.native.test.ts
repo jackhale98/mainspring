@@ -109,11 +109,17 @@ describe.runIf(ON)('reports of the browser engine', () => {
 
 	it('writes inside its own folder, whatever a report is called', () => {
 		const opened = engine.openReports(
-			small('taskreport a1 "/tj/lib/taskjuggler/Over" { formats csv }\ntaskreport b1 "../../Up" { formats csv }'),
+			small(`taskreport a1 "/tj/lib/taskjuggler/Over" { formats csv }
+taskreport b1 "../../Up" { formats csv }
+export e1 "/tj/Evil" { definitions tasks }
+export e2 "sub/In" { definitions * }`),
 		);
-		expect(opened.reports.map((r) => r.id)).toEqual(['a1', 'b1']);
+		expect(opened.reports.map((r) => r.id)).toEqual(['a1', 'b1', 'e1', 'e2']);
 		const names = opened.reports.flatMap((r) => engine.report({ report: r.id }).files.map((f) => f.name));
-		expect(names).toEqual(['Over.csv', 'Up.csv']);
+		expect(names).toEqual(['Over.csv', 'Up.csv', 'Evil.tji', 'In.tjp']);
+		const next = small('');
+		const files = { 'plan.tjp': `${next.files['plan.tjp']}include "/tj/Evil.tji"` };
+		expect(engine.openReports({ ...next, files }).ok).toBe(false);
 	});
 
 	it('reports an error in one report and goes on with the next', () => {
@@ -124,5 +130,33 @@ describe.runIf(ON)('reports of the browser engine', () => {
 		const bad = engine.report({ report: 'a1' });
 		expect(bad.messages.length).toBeGreaterThan(0);
 		expect(engine.report({ report: 'b1' }).files).toHaveLength(1);
+	});
+
+	it('gives a message for a definition that ends in a Ruby error, and for one without a name', () => {
+		const opened = engine.openReports(
+			small('taskreport a1 "Bad" { formats html hidetask plan.name > 3 }\ntaskreport n1 "" { formats csv }'),
+		);
+		expect(opened.reports.map((r) => r.id)).toEqual(['a1']);
+		expect(opened.messages).toMatchObject([{ id: 'report_without_name', file: 'plan.tjp', line: 5 }]);
+		const { files, messages } = engine.report({ report: 'a1' });
+		expect(files).toEqual([]);
+		expect(messages).toMatchObject([{ id: 'report_failed', file: 'plan.tjp', line: 4 }]);
+	});
+
+	it('makes a report the same whatever was made or has failed before it', () => {
+		const plan = small(`taskreport k1 "K" { formats csv columns name, complete }
+export e1 "Plain" { definitions * taskattributes * }
+taskreport ok "OK" { formats html columns name, start, chart }
+taskreport bad "Bad" { formats html hidetask plan.nosuch > 1 }
+textreport outer "Outer" { formats html center '<[report id="bad"]>' }`);
+		const files = { 'plan.tjp': `${plan.files['plan.tjp']}`.replace('+1m {}', '+1m { now 2026-01-07 }') };
+		const text = (id: string) => engine.report({ report: id }).files[0]?.text ?? '';
+		expect(engine.openReports({ ...plan, files }).ok).toBe(true);
+		const first = text('e1');
+		expect(first).not.toContain('complete');
+		expect(text('k1')).toMatch(/\d%/);
+		expect(text('e1')).toBe(first);
+		for (let i = 0; i < 3; i++) expect(engine.report({ report: 'outer' }).messages).not.toEqual([]);
+		expect(text('ok')).toContain('Dynamic Report ID: 0 ');
 	});
 });

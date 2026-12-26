@@ -160,6 +160,8 @@ describe('handleMessage', () => {
 		['reports', { files: 'x', entry: 'plan.tjp' }],
 		['reports', { ...request(1), extra: 5 }],
 		['report', { formats: ['html'] }],
+		['report', { report: 'a', formats: 'html' }],
+		['report', { report: 'a', formats: [] }],
 		['report', null],
 	])('answers a malformed %s request by its id', (type, bad) => {
 		expect(handleMessage(fakeEngine(), { type, id: 6, request: bad })).toMatchObject({
