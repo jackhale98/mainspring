@@ -61,6 +61,7 @@
 	when={asked}
 	load={() => import('./PlanChooser.svelte')}
 	props={{ app, sheet, id: popoverId, panel, phone: title }}
+	onfail={() => app.edits?.say(strings.keep.loadFailed, true)}
 />
 
 <style>

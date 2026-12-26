@@ -167,9 +167,10 @@
 	$effect(() => {
 		if (health.open || settings) untrack(() => (app.scenarios.open = false));
 	});
+	const sheetFailed = () => app.edits?.say(strings.keep.loadFailed, true);
 	function movedFailed(): void {
 		app.scenarios.open = false;
-		app.edits?.say(strings.keep.loadFailed, true);
+		sheetFailed();
 	}
 	/** Settings closes; what was open before it is there again. The focus goes back to its button. */
 	function closeSettings(): void {
@@ -275,7 +276,7 @@
 		props={{ theme, updates }}
 		onfail={() => {
 			inspector.projectOpen = false;
-			app.edits?.say(strings.keep.loadFailed, true);
+			sheetFailed();
 		}}
 	/>
 {/snippet}
@@ -376,7 +377,12 @@
 	/>
 {/if}
 {#if layout === 'phone'}
-	<LazyMount when={inspector.projectOpen} load={() => import('./ProjectSheet.svelte')} props={{}} />
+	<LazyMount
+		when={inspector.projectOpen}
+		load={() => import('./ProjectSheet.svelte')}
+		props={{}}
+		onfail={sheetFailed}
+	/>
 {:else if !desktop}
 	<Sheet
 		open={settings}
@@ -391,11 +397,13 @@
 	when={app.inspector.source !== null}
 	load={() => import('./SourceSheet.svelte')}
 	props={{}}
+	onfail={sheetFailed}
 />
 <LazyMount
 	when={app.inspector.moving !== null}
 	load={() => import('./MoveFileSheet.svelte')}
 	props={{}}
+	onfail={sheetFailed}
 />
 
 <style>

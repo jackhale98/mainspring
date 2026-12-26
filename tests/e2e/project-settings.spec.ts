@@ -7,6 +7,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test';
 import { costsViewStrings as costs } from '../../src/lib/strings-costs-view';
 import { PROJECT_MAIN, PROJECT_OTHER } from '../../src/lib/inspector/project-rows';
+import { strings } from '../../src/lib/strings';
 import { projectSheetStrings as P } from '../../src/lib/strings-project-sheet';
 import { detailStrings as D } from '../../src/lib/strings-details';
 import { settingsStrings as S } from '../../src/lib/strings-settings';
@@ -172,5 +173,26 @@ test.describe('the project settings', () => {
 		await box.getByLabel(P.timezone, { exact: true }).fill('America/New_York');
 		await box.getByLabel(P.timezone, { exact: true }).press('Enter');
 		await expect.poll(() => text(page, 'plan.tjp')).toContain('timezone "America/New_York"');
+	});
+
+	test('says so when its code does not load, and opens once it does', async ({
+		page,
+		browserName,
+	}, info) => {
+		test.skip(!phone(info), 'the panel of a desktop closes itself and can be pressed again');
+		let refused = 0;
+		await page.route(/\/ProjectSheet\.[^/]*\.js(\?|$)/, (route) =>
+			refused++ === 0 ? route.fulfill({ status: 503, body: '' }) : route.continue(),
+		);
+		await openPlan(page, 'ui-multifile');
+		await show(page, info, 'gantt');
+		const button = page.getByRole('button', { name: strings.inspector.projectSettings });
+		await button.tap();
+		await expect(page.getByText(strings.keep.loadFailed)).toBeVisible();
+		// WebKit keeps an answer of 503 for as long as the tab lives: there the message is all there is.
+		if (browserName === 'webkit') return;
+		await expect(page.getByTestId('project-settings').getByLabel(P.name)).toBeVisible({
+			timeout: READY_TIMEOUT_MS,
+		});
 	});
 });

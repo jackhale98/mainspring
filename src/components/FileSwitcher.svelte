@@ -83,6 +83,7 @@
 		when={asked}
 		load={() => import('./NewFileDialog.svelte')}
 		props={{ app, sheet, id: popoverId, panel }}
+		onfail={() => app.edits?.say(strings.keep.loadFailed, true)}
 	/>
 {/snippet}
 

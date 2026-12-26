@@ -7,9 +7,10 @@
 	`when` turns true the first time the piece is wanted; the chunk is fetched then, and the piece
 	mounts with `props` as soon as it arrives, so it sees the state that asked for it. Nothing shows
 	until then (a few milliseconds from the cache, longer on a slow network). If the import fails,
-	nothing is mounted and `onfail` runs; the next time `when` turns true the import is tried again,
-	so going online and asking again works. A piece that is waiting on a person (the move question)
-	passes `onfail` to let the person's action fall back instead of hanging.
+	nothing is mounted and `onfail` runs, once; as long as `when` stays true the import is tried again,
+	later each time, since another press changes nothing for an owner that already says it is open. A
+	piece that is waiting on a person (the move question) passes `onfail` to let the person's action
+	fall back instead of hanging: `when` turns false, and the next time begins anew.
 -->
 <script lang="ts">
 	import type { Component } from 'svelte';
@@ -30,9 +31,10 @@
 
 	let View = $state.raw<Piece | null>(null);
 	let loading = false;
+	/** How often the import has failed since the piece was asked for. */
+	let failed = $state(0);
 
-	$effect(() => {
-		if (!when || View !== null || loading) return;
+	function fetch(): void {
 		loading = true;
 		load().then(
 			(m) => {
@@ -41,9 +43,18 @@
 			},
 			() => {
 				loading = false;
-				onfail?.();
+				if (failed++ === 0) onfail?.();
 			},
 		);
+	}
+	$effect(() => {
+		const n = failed;
+		if (!when) failed = 0;
+		else if (View === null && !loading) {
+			if (n === 0) return fetch();
+			const timer = setTimeout(fetch, Math.min(500 * 2 ** n, 15_000));
+			return () => clearTimeout(timer);
+		}
 	});
 </script>
 

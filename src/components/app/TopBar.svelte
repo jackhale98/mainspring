@@ -99,6 +99,7 @@
 			when={app.historyOpen}
 			load={() => import('./HistorySheet.svelte')}
 			props={{ app }}
+			onfail={() => app.edits?.say(strings.keep.loadFailed, true)}
 		/>
 	{:else}
 		<div class="plan"><PlanChip {app} sheet={layout === 'tablet'} /></div>

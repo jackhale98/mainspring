@@ -857,11 +857,17 @@
 			app.edits?.say(strings.keep.loadFailed, true);
 		}}
 	/>
-	<LazyMount when={app.docsOpen} load={() => import('./DocsSheet.svelte')} props={{ app }} />
+	<LazyMount
+		when={app.docsOpen}
+		load={() => import('./DocsSheet.svelte')}
+		props={{ app }}
+		onfail={treeFailed}
+	/>
 	<LazyMount
 		when={app.newPlanOpen}
 		load={() => import('./app/NewPlanSheet.svelte')}
 		props={{ app }}
+		onfail={treeFailed}
 	/>
 	<!-- "Which plan?" and "save anyway?" (T15): asked by a folder or file open, Save to… and Export. -->
 	<LazyMount

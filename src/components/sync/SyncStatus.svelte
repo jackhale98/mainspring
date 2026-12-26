@@ -118,6 +118,7 @@
 	when={asked}
 	load={() => import('./SyncPanel.svelte')}
 	props={{ app, sheet, id: popoverId, panel }}
+	onfail={() => app.edits?.say(strings.keep.loadFailed, true)}
 />
 <!-- The Commit sheet (T14 part two): opened by the panel's Commit, by Ctrl or Cmd+S on a GitHub plan, and by the conflict view's Commit merge. -->
 <LazyMount

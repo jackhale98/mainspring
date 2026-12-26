@@ -63,6 +63,7 @@
 		when={open}
 		load={() => import('./ScenarioCard.svelte')}
 		props={{ app, close: () => (open = false) }}
+		onfail={() => app.edits?.say(strings.keep.loadFailed, true)}
 	/>
 </Popover>
 
