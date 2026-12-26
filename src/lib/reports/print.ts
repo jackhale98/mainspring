@@ -68,6 +68,8 @@ export function forPaper(doc: Document): void {
 		const rows = ownRows(table);
 		const n = rows.findIndex((r) => !r.classList.contains('tabhead'));
 		const head = n < 0 ? rows : rows.slice(0, n);
+		// TaskJuggler makes none without a heading; an author's own HTML can have one.
+		if (head.length === 0) continue;
 		const lines = rows.filter((r) => r.classList.contains('tabline'));
 		columns(head, lines);
 		// The row under a calendar was the place of its scroll bar.
@@ -87,7 +89,7 @@ function unframe(doc: Document, frame: HTMLTableElement): void {
 	out.className = 'ms_frame';
 	for (const row of ownRows(frame)) {
 		const part = doc.createElement('div');
-		part.append(...(row.cells[0]?.childNodes ?? []));
+		part.append(...[...row.cells].flatMap((c) => [...c.childNodes]));
 		if (!part.querySelector('table.tj_table')) part.className = 'ms_keep';
 		out.append(part);
 	}

@@ -147,7 +147,9 @@
 	}
 	async function download(format: ReportFormat): Promise<void> {
 		const id = chosen;
-		if (id === null || !(await session.make(id, [format]))) return;
+		if (id === null) return;
+		// Also when another report was chosen since: the file was asked for all the same.
+		await session.make(id, [format]);
 		const file = session.file(id, format);
 		if (!file) return;
 		const { blob, ending } = reportFile(file, opts);
@@ -206,7 +208,10 @@
 	);
 	const listed = $derived(!narrow || chosen === null);
 	const detail = $derived(!narrow || chosen !== null);
-	const problem = $derived(session.problem);
+	const problem = $derived.by(() => {
+		const p = session.problem;
+		return p && (p.report === null || p.report === chosen) ? p : null;
+	});
 	/** Why the plan's own reports are not listed. */
 	const note = $derived.by(() => {
 		if (problem?.kind === 'engine') return S.loadFailed;

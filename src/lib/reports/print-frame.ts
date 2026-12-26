@@ -32,7 +32,7 @@ export async function paperFrame(
 	document.body.append(frame);
 	await loaded;
 	const inside = frame.contentDocument;
-	const style = inside?.getElementById(STYLE);
+	const style = inside?.querySelector(`head > style#${STYLE}`);
 	if (!inside || !style) throw new Error('the frame for printing has no document');
 	const paper = paperFor(inside.documentElement.scrollWidth);
 	frame.style.width = `${paper.width}px`;

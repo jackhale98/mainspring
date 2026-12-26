@@ -167,11 +167,11 @@ describe('the session of the Reports view', () => {
 		] as unknown as ReportsOpened['messages'];
 		clients[0]?.opens[0]?.answer({ ok: false, reports: [], names: [], messages, ms: 1 });
 		await settle();
-		expect(session.problem).toEqual({ kind: 'plan', message: 'Unexpected token' });
+		expect(session.problem).toEqual({ kind: 'plan', report: null, message: 'Unexpected token' });
 		// Its reports are not none, but unknown; and asking again gets the same answer.
 		expect(session.reports).toBeNull();
 		expect(await session.make('a', ['html'])).toBe(false);
-		expect(session.problem).toEqual({ kind: 'plan', message: 'Unexpected token' });
+		expect(session.problem).toEqual({ kind: 'plan', report: null, message: 'Unexpected token' });
 		expect(clients[0]?.opens).toHaveLength(1);
 
 		session.update(plan('2'));
@@ -181,7 +181,7 @@ describe('the session of the Reports view', () => {
 		await settle();
 		clients[0]?.makes[0]?.answer({ files: [], messages, ms: 1 });
 		expect(await wish).toBe(false);
-		expect(session.problem).toEqual({ kind: 'report', message: 'Unexpected token' });
+		expect(session.problem).toEqual({ kind: 'report', report: 'a', message: 'Unexpected token' });
 
 		const again = session.make('a', ['html']);
 		await settle();
@@ -285,7 +285,51 @@ describe('the session of the Reports view', () => {
 		expect([session.reports, session.info('x')?.kind]).toEqual([null, 'export']);
 	});
 
-	it('takes an error away with the report it was about', async () => {
+	it('goes on with a file while another report is looked at that is there already', async () => {
+		session.enter(plan('1'));
+		const light = session.make('light', ['html']);
+		await settle();
+		clients[0]?.opens[0]?.answer(opened(info('light'), info('heavy')));
+		await settle();
+		clients[0]?.makes[0]?.answer(made('L'));
+		await light;
+		const file = session.make('heavy', ['csv']);
+		await settle();
+		expect(await session.make('light', ['html'])).toBe(true);
+		expect(session.making?.id).toBe('heavy');
+		clients[0]?.makes[1]?.answer(made('1;2', 'csv'));
+		expect(await file).toBe(true);
+		expect([session.file('heavy', 'csv')?.text, session.making]).toEqual(['1;2', null]);
+	});
+
+	it('knows a report without an id by its name when another one takes its number', async () => {
+		const numbered = (id: string, name: string): ReportInfo => ({ ...info(id), name });
+		session.enter(plan('1'));
+		await settle();
+		clients[0]?.opens[0]?.answer(
+			opened(numbered('report1', 'Light'), numbered('report2', 'Heavy')),
+		);
+		await settle();
+		session.chosen = 'report1';
+		session.update(plan('2'));
+		const wish = session.make('report1', ['html']);
+		await settle();
+		clients[0]?.opens[1]?.answer(
+			opened(
+				numbered('report1', 'Fresh'),
+				numbered('report2', 'Light'),
+				numbered('report3', 'Heavy'),
+			),
+		);
+		await settle();
+		expect([session.chosen, session.making?.id]).toEqual(['report2', 'report2']);
+		expect(clients[0]?.makes[0]?.what).toEqual({ report: 'report2', formats: ['html'] });
+		clients[0]?.makes[0]?.answer(made('L'));
+		expect(await wish).toBe(true);
+		expect(session.file('report2', 'html')?.text).toBe('L');
+	});
+
+	it('says which report an error is about', async () => {
 		session.enter(plan('1'));
 		const good = session.make('a', ['html']);
 		await settle();
@@ -296,7 +340,8 @@ describe('the session of the Reports view', () => {
 		const bad = session.make('b', ['html']);
 		await settle();
 		clients[0]?.makes[1]?.answer({ files: [], messages: [], ms: 1 });
-		expect([await bad, session.problem?.kind]).toEqual([false, 'report']);
-		expect([await session.make('a', ['html']), session.problem]).toEqual([true, null]);
+		expect(await bad).toBe(false);
+		// The view shows it with that one only.
+		expect(session.problem).toEqual({ kind: 'report', report: 'b', message: null });
 	});
 });

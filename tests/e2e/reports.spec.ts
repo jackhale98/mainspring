@@ -163,8 +163,9 @@ async function openView(page: Page, info: TestInfo): Promise<void> {
 
 /** From the list or from another report, on a phone through Back. */
 async function openReport(page: Page, info: TestInfo, id: string): Promise<void> {
-	if (phone(info) && !(await row(page, id).isVisible()))
-		await press(info, page.getByTestId('reports-back'));
+	// From the list itself Back leads out of the view, also while the list is still filling.
+	const list = view(page).getByRole('heading', { name: S.title, exact: true });
+	if (phone(info) && !(await list.isVisible())) await press(info, page.getByTestId('reports-back'));
 	await press(info, row(page, id));
 }
 
@@ -297,8 +298,11 @@ test.describe('reports', () => {
 		// With room beside the list, the first ready-made report is there by itself.
 		if (phone(info)) await openReport(page, info, READY('status'));
 		await expect(report(page).getByText('Wood is late')).toBeVisible({ timeout: READY_TIMEOUT_MS });
+		// A desktop goes to the new plan's Gantt; a phone stays where it is.
 		const reached = async (): Promise<void> => {
-			if (!(await view(page).isVisible())) await openView(page, info);
+			if (phone(info)) return expect(view(page)).toBeVisible();
+			await expect(view(page)).toBeHidden({ timeout: READY_TIMEOUT_MS });
+			await openView(page, info);
 		};
 
 		const other = `project q "Shed" 2026-02-02 +1m\ntask open "Paint the shed" { duration 3d }

@@ -36,6 +36,8 @@ export interface ReportsPlan {
 
 export interface ReportsProblem {
 	readonly kind: 'plan' | 'report' | 'engine';
+	/** The report it is about; null: about all of them. */
+	readonly report: string | null;
 	/** TaskJuggler's own words, where it said something. */
 	readonly message: string | null;
 }
@@ -153,11 +155,12 @@ export class ReportsSession {
 	 * a report that has none, which only TaskJuggler's reading of the plan tells.
 	 */
 	async make(id: string, formats: readonly ReportFormat[]): Promise<boolean> {
-		const wish = ++this.#wish;
-		this.problem = null;
-		this.making = null;
 		const missing = formats.filter((f) => !this.file(id, f));
+		// What is being made for another one, a download say, goes on.
 		if (missing.length === 0) return true;
+		const wish = ++this.#wish;
+		const before = this.reports === null ? this.info(id) : null;
+		this.problem = null;
 		this.making = { id, since: performance.now() };
 		const key = this.key;
 		let made: ReportMade | null = null;
@@ -165,6 +168,11 @@ export class ReportsSession {
 		const open = await this.#open();
 		if (wish !== this.#wish) return false;
 		if (open) {
+			const now = this.#same(before);
+			if (now !== null && now !== id) {
+				id = now;
+				this.making = { ...this.making, id };
+			}
 			const info = this.info(id);
 			const none = !info || (missing.includes('html') && !hasPageOf(info));
 			if (none) {
@@ -174,7 +182,7 @@ export class ReportsSession {
 			try {
 				made = (await this.#client?.make({ report: id, formats: missing })) ?? null;
 				if (made && made.files.length === 0)
-					problem = { kind: 'report', message: firstError(made.messages) };
+					problem = { kind: 'report', report: id, message: firstError(made.messages) };
 			} catch (e) {
 				problem = this.#broken(e);
 			}
@@ -185,6 +193,15 @@ export class ReportsSession {
 		this.making = null;
 		if (problem) this.problem = problem;
 		return missing.every((f) => this.file(id, f));
+	}
+
+	/**
+	 * The id a report of the plan has now. TaskJuggler numbers those without one by their place, so
+	 * another report before it in the text takes its id over; its name stays.
+	 */
+	#same(before: ReportInfo | null | undefined): string | null {
+		if (!before || before.extra) return null;
+		return this.reports?.find((r) => !r.extra && r.name === before.name)?.id ?? null;
 	}
 
 	/** Reads the plan in the worker, once for each state of it; false when there are no reports to be had. */
@@ -205,7 +222,8 @@ export class ReportsSession {
 			if (opened.ok) {
 				this.reports = opened.reports;
 				this.names = opened.names;
-			} else this.#refused = { kind: 'plan', message: firstError(opened.messages) };
+				this.chosen = this.#same(this.#was.find((r) => r.id === this.chosen)) ?? this.chosen;
+			} else this.#refused = { kind: 'plan', report: null, message: firstError(opened.messages) };
 			this.problem = this.#refused;
 			return opened.ok;
 		} catch (e) {
@@ -220,7 +238,11 @@ export class ReportsSession {
 		console.error('the reports worker failed', e);
 		this.#opened = null;
 		if (this.#client?.ended) this.#client = null;
-		return { kind: 'engine', message: e instanceof EngineRequestError ? e.message : null };
+		return {
+			kind: 'engine',
+			report: null,
+			message: e instanceof EngineRequestError ? e.message : null,
+		};
 	}
 }
 

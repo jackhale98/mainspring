@@ -92,6 +92,12 @@ describe('HTML that another reading would make something else of', () => {
 		const own = `<table class="tj_table" cellspacing="1"><tbody><tr class="tabline" style="height:21px;"><td rowspan="2" colspan="3" style="background-color:#fff">A</td></tr></tbody></table><h2 id="Deliveries">Deliveries</h2><svg width="20" height="10"><g stroke="#000" stroke-width="1"><line x1="1" y1="2" x2="3" y2="4"></line><polyline points="1,2 3,4"></polyline><text x="1" y="2" fill="black" font-size="13">May</text></g></svg><hr class="tj_h">`;
 		expect(read(savedPage(page(own))).body.innerHTML).toBe(own);
 	});
+	it('has the ids of the app to itself', () => {
+		const doc = read(
+			savedPage(page('<html id="ms_paper"><p id="ms_paper">a</p><p id="mine">b</p>')),
+		);
+		expect([...doc.querySelectorAll('[id]')].map((e) => e.id)).toEqual(['mine']);
+	});
 	it('keeps the styles in order, those of the body too, and none can end early', () => {
 		const doc = read(
 			savedPage(

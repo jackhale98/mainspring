@@ -154,6 +154,11 @@ describe('a calendar and a chart between other columns', () => {
 			['Sow', 'Plan', '', '4 May'],
 		]);
 	});
+	it('leaves a table without a heading, which only an author’s own HTML has', () => {
+		const doc = read('<table class="tj_table"><tr><td>important</td></tr></table>');
+		forPaper(doc);
+		expect(doc.querySelector('table.tj_table')?.textContent).toBe('important');
+	});
 	it('leaves a table without either as it is', () => {
 		expect([text(plain?.tHead?.rows), text(plain?.tBodies[0]?.rows)]).toEqual([
 			[['A', 'B']],

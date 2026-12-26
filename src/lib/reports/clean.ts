@@ -122,5 +122,10 @@ export function cleanPage(html: string, picture: Picture): Document {
 
 function attributes(from: Element, to: Element, known: ReadonlySet<string>): void {
 	for (const { name, value } of from.attributes)
-		if (known.has(name) || name.startsWith('aria-')) to.setAttribute(name, value);
+		// `ms_…` are the app's own ids.
+		if (
+			(known.has(name) && !(name === 'id' && value.startsWith('ms_'))) ||
+			name.startsWith('aria-')
+		)
+			to.setAttribute(name, value);
 }
