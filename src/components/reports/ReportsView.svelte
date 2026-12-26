@@ -22,6 +22,7 @@
 		readyId,
 		readyKindOf,
 		readyKinds,
+		type ReadyKind,
 		type ReadyOptions,
 	} from '../../lib/reports/ready';
 	import { shownScenario } from '../../lib/schedule/finish';
@@ -75,7 +76,11 @@
 	const errors = $derived(app.run?.status === 'errors' || app.run?.status === 'failed');
 
 	let width = $state(0);
-	const narrow = $derived(phone || (width > 0 && width < 640));
+	// The status with its notes needs some 660 pixels: a narrower place shows the list or the report.
+	const narrow = $derived(phone || (width > 0 && width < 760));
+	const slim = $derived(width > 0 && width < 640);
+	const tight = (kind: ReadyKind) =>
+		slim ? { notes: 190, hides: PHONE_HIDES[kind] } : narrow ? { notes: 250, hides: [] } : null;
 
 	// On screen with a plan that has run: read it, unless what is here is of just this state of it.
 	let entered = $state<string | null>(null);
@@ -132,10 +137,7 @@
 	const html = $derived(chosen === null ? null : (session.file(chosen, 'html')?.text ?? null));
 	const page = $derived.by(() => {
 		if (html === null) return null;
-		return screenPage(
-			html,
-			kind ? { ...opts, look: screenLook(narrow ? PHONE_HIDES[kind] : null) } : opts,
-		);
+		return screenPage(html, kind ? { ...opts, look: screenLook(tight(kind)) } : opts);
 	});
 	const files = $derived.by((): readonly ReportFormat[] => {
 		if (chosen === null || chosen === CALENDAR_FILE) return [];
@@ -194,9 +196,10 @@
 		if (narrow) void focus('.back');
 	}
 	async function back(): Promise<void> {
-		if (chosen !== null) {
+		const from = chosen;
+		if (from !== null) {
 			session.chosen = null;
-			return focus(`[data-report="${CSS.escape(chosen)}"]`);
+			return focus(`[data-report="${CSS.escape(from)}"]`);
 		}
 		app.phoneTab = reportsFrom.tab;
 		await tick();

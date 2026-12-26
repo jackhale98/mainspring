@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 const COLUMN = '.tj_table_frame > tbody > tr > td > .tj_table > tbody > tr > td';
 
-/** A ready-made report on screen: its name stands above the page already, and a phone has fewer columns. */
-export function screenLook(phoneHides: readonly number[] | null): string {
-	const hidden = (phoneHides ?? []).map((n) => `${COLUMN}:nth-child(${n})`).join(', ');
+/**
+ * A ready-made report on screen: its name stands above the page already. With little room it goes nearer
+ * to the edges and its notes, which TaskJuggler makes 292 pixels wide, are narrower; a phone has fewer columns.
+ */
+export function screenLook(
+	tight: { readonly notes: number; readonly hides: readonly number[] } | null = null,
+): string {
+	const hidden = (tight?.hides ?? []).map((n) => `${COLUMN}:nth-child(${n})`).join(', ');
+	const notes = `min-width: ${tight?.notes}px !important; max-width: ${tight?.notes}px !important;`;
 	return `
 .tj_table_headline { display: none; }
-${phoneHides ? '.tj_page { margin: 8px; }\n.tj_table_cell_label[style*="min-width: 292px"] { min-width: 190px !important; max-width: 190px !important; }' : ''}
+${tight ? `.tj_page { margin: 8px; }\n.tj_table_cell_label[style*="min-width: 292px"] { ${notes} }` : ''}
 ${hidden === '' ? '' : `${hidden} { display: none; }`}
 `;
 }

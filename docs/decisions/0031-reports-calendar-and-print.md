@@ -51,8 +51,12 @@ D7 of the build plan (TaskJuggler's report generator is not used in v1).
   at that five times a second.
 - **Paper.** The app works out no pages. For print, every table becomes a plain one that the browser breaks between rows, with a heading that repeats: a chart is
   cut at the rows, and a calendar's cells go into the rows they belong to. A table wider than an upright page turns the paper, and a wider one still is made smaller.
-- **Speed.** With the two lookups kept, 1,000 tasks take at most 10 s for each ready-made report. A chart is by week, and by month from 400 tasks or 400 days on.
-- **A phone** hides some columns of the ready-made reports on screen. Print and download have them all.
+- **Speed.** With the two lookups kept, a plan of 1,000 tasks takes 15 s until its first report, which includes scheduling it again, and then at most 5.4 s for each
+  (in the app, desktop Chromium). A small plan's first report takes 1.6 s. A chart is by week, and by month from 400 tasks or 400 days on.
+- **Memory.** The second engine takes about 140 MB for a small plan and up to 560 MB for 1,000 tasks. It is let go 30 s after the view is left, and all of it comes back.
+  On a phone such a big plan can come near what the browser allows a page; that needs a try on a real one.
+- **A phone** hides some columns of the ready-made reports on screen. Print and download have them all. Below 760 pixels, which includes a tablet held upright and Split on a
+  laptop, the view shows the list or the report, not both.
 - **One report does not change another.** TaskJuggler keeps a completion it has worked out as if the plan had said so, and an export made later writes it into the file.
   Here each report starts from what the plan says, so an export after a table with `complete` differs from a native run's in that.
 - **`%Z` in a `timeformat` is empty,** because browsers have no names like "CET" to give. `%z` is right.

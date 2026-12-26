@@ -148,8 +148,8 @@ async function openView(page: Page, info: TestInfo): Promise<void> {
 		await openChooser(page);
 		await press(info, chooserPanel(page).locator('[data-action="reports"]'));
 	} else {
-		if (!(await page.locator('[data-choice="reports"]').isVisible()))
-			await show(page, info, 'gantt');
+		// With the whole width: in Split a window of this size shows the list or the report, as a phone does.
+		await show(page, info, 'gantt');
 		await press(info, page.locator('[data-choice="reports"]'));
 	}
 	await expect(view(page)).toBeVisible({ timeout: READY_TIMEOUT_MS });
@@ -208,6 +208,10 @@ test.describe('reports', () => {
 		const page1 = report(page);
 		await expect(page1.getByText('Wood is late')).toBeVisible({ timeout: READY_TIMEOUT_MS });
 		await both(page, info, 'status');
+		if (phone(info)) {
+			await press(info, page.getByTestId('reports-back'));
+			await expect(row(page, READY('status'))).toBeFocused();
+		}
 		await openReport(page, info, READY('gantt'));
 		await expect(page1.getByText('Opening day')).toBeVisible({ timeout: 30_000 });
 		await both(page, info, 'gantt');
