@@ -51,6 +51,7 @@ export const reportsStrings = {
 	loadFailed: 'Reports could not start. Try again.',
 	retry: 'Try again',
 	noFile: 'The file could not be made.',
+	wide: 'This report is very wide. On paper its right end may be missing.',
 	noPrint: 'Printing did not start. Download the web page and print that.',
 	downloaded: (name: string) => `Saved ${name}.`,
 	/** The accessible name of the report's frame. */

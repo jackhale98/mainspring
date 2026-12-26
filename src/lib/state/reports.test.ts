@@ -40,6 +40,7 @@ const info = (id: string, extra = false): ReportInfo =>
 const opened = (...reports: ReportInfo[]): ReportsOpened => ({
 	ok: true,
 	reports,
+	names: [...reports.map((r) => r.name), 'No file'],
 	messages: [],
 	ms: 1,
 });
@@ -103,11 +104,16 @@ describe('the session of the Reports view', () => {
 
 	it('shows the newest wish, and keeps what an older one still brings', async () => {
 		session.enter(plan('1'));
+		const early = session.make('b', ['html']);
 		const first = session.make('a', ['html']);
-		const second = session.make('b', ['html']);
 		await settle();
 		clients[0]?.opens[0]?.answer(opened(info('a'), info('b')));
+		// Not begun when the next wish came, so it never is.
+		expect(await early).toBe(false);
 		await settle();
+		const second = session.make('b', ['html']);
+		await settle();
+		expect(clients[0]?.makes).toHaveLength(2);
 		clients[0]?.makes[0]?.answer(made('A'));
 		expect(await first).toBe(false);
 		expect(session.making?.id).toBe('b');
@@ -159,7 +165,7 @@ describe('the session of the Reports view', () => {
 		const messages = [
 			{ level: 'error', id: 'x', text: 'Unexpected token' },
 		] as unknown as ReportsOpened['messages'];
-		clients[0]?.opens[0]?.answer({ ok: false, reports: [], messages, ms: 1 });
+		clients[0]?.opens[0]?.answer({ ok: false, reports: [], names: [], messages, ms: 1 });
 		await settle();
 		expect(session.problem).toEqual({ kind: 'plan', message: 'Unexpected token' });
 		// Its reports are not none, but unknown; and asking again gets the same answer.
@@ -204,5 +210,93 @@ describe('the session of the Reports view', () => {
 		await vi.advanceTimersByTimeAsync(31_000);
 		expect(clients[0]?.ended).toBe(true);
 		expect(session.file('a', 'html')?.text).toBe('A');
+	});
+
+	it('has nothing of a plan once another is open, and lets a report for it go', async () => {
+		session.enter(plan('1'));
+		const wish = session.make('a', ['html']);
+		await settle();
+		clients[0]?.opens[0]?.answer(opened(info('a')));
+		await settle();
+		clients[0]?.makes[0]?.answer(made('A'));
+		await wish;
+		session.chosen = 'a';
+		const long = session.make('a', ['csv']);
+		await settle();
+		// The next plan has errors, say: nothing else happens but this.
+		session.forget();
+		expect(await long).toBe(false);
+		expect(clients[0]?.ended).toBe(true);
+		const { of, key, chosen, reports, making, problem } = session;
+		expect([of, key, chosen, reports, making, problem]).toEqual(Array(6).fill(null));
+		expect([session.file('a', 'html'), session.info('a'), session.names]).toEqual([null, null, []]);
+		// Opened again, its reports are made again: the text may be another by now.
+		session.enter(plan('1'));
+		await settle();
+		expect(clients[1]?.opens).toHaveLength(1);
+	});
+
+	it('goes on reading the plan when a report is cancelled before that is done', async () => {
+		session.enter(plan('1'));
+		const wish = session.make('a', ['html']);
+		await settle();
+		session.cancel();
+		expect(session.making).toBeNull();
+		clients[0]?.opens[0]?.answer(opened(info('a')));
+		expect(await wish).toBe(false);
+		expect([session.reports?.length, clients[0]?.ended]).toEqual([1, false]);
+		expect(session.names).toEqual(['a', 'No file']);
+		const next = session.make('a', ['html']);
+		await settle();
+		session.cancel();
+		expect(await next).toBe(false);
+		expect(clients[0]?.ended).toBe(true);
+	});
+
+	it('tries again when the view comes back after the worker did not start', async () => {
+		session.enter(plan('1'));
+		await settle();
+		clients[0]?.dispose();
+		await settle();
+		expect([session.problem?.kind, session.reports]).toEqual(['engine', null]);
+		session.enter(plan('1'));
+		await settle();
+		clients[1]?.opens[0]?.answer(opened(info('a')));
+		await settle();
+		expect([session.problem, session.reports?.length]).toEqual([null, 1]);
+	});
+
+	it('asks for no page of a report that is only a file, also before the plan has been read', async () => {
+		const file = { ...info('x'), kind: 'export', formats: ['tjp'] } as unknown as ReportInfo;
+		session.enter(plan('1'));
+		const page = session.make('x', ['html']);
+		const gone = session.make('gone', ['html']);
+		await settle();
+		clients[0]?.opens[0]?.answer(opened(file));
+		expect([await page, await gone, session.problem, session.making]).toEqual([
+			false,
+			false,
+			null,
+			null,
+		]);
+		expect(clients[0]?.makes).toHaveLength(0);
+		// Until it is read again, what is known of it holds.
+		session.update(plan('2'));
+		expect([session.reports, session.info('x')?.kind]).toEqual([null, 'export']);
+	});
+
+	it('takes an error away with the report it was about', async () => {
+		session.enter(plan('1'));
+		const good = session.make('a', ['html']);
+		await settle();
+		clients[0]?.opens[0]?.answer(opened(info('a'), info('b')));
+		await settle();
+		clients[0]?.makes[0]?.answer(made('A'));
+		await good;
+		const bad = session.make('b', ['html']);
+		await settle();
+		clients[0]?.makes[1]?.answer({ files: [], messages: [], ms: 1 });
+		expect([await bad, session.problem?.kind]).toEqual([false, 'report']);
+		expect([await session.make('a', ['html']), session.problem]).toEqual([true, null]);
 	});
 });

@@ -39,6 +39,75 @@ describe('what could run or fetch', () => {
 		});
 });
 
+describe('HTML that another reading would make something else of', () => {
+	const load = '<img src=x onerror=steal()>';
+	const PAGES = {
+		'a form and a picture with the names of the page’s own parts': `<form name="head"></form><img name="body">
+			<form name="querySelectorAll"></form><form name="createTreeWalker"></form><form name="documentElement"></form>`,
+		'fields with the names of the form’s own': `<form><input name="attributes"><input name="localName">
+			<input name="childNodes"><input name="nodeType"><b onclick="steal()">B</b></form>`,
+		'a part of the page in a template': `<div><template shadowrootmode="open">${load}</template></div>`,
+		'an address to go to, which the first reading takes for a style': `<form><math><mtext></form><form><mglyph>
+			<style></math><meta http-equiv=refresh content="0;url=https://bad.example">`,
+		'a picture, the same way': `<form><math><mtext></form><form><mglyph><style></math>${load}`,
+		'HTML in a drawing': `<svg><foreignObject>${load}</foreignObject><desc>${load}</desc><style>${load}</style></svg>`,
+		'text that is none': `<xmp>${load}</xmp><textarea>${load}</textarea><noembed>${load}</noembed><plaintext>${load}`,
+	};
+	it.each(Object.entries(PAGES))('%s', (_, html) => {
+		for (const out of [
+			savedPage(page(`<p>Before</p>${html}`)),
+			screenPage(page(`<p>Before</p>${html}`)),
+		]) {
+			const doc = read(out);
+			expect(doc.head.firstElementChild?.matches(POLICY)).toBe(true);
+			expect(doc.body.textContent).toContain('Before');
+			// Read once more, it is the same: nothing was hidden in it.
+			expect(read(read(out).documentElement.outerHTML).documentElement.outerHTML).toBe(
+				doc.documentElement.outerHTML,
+			);
+			const all = [...doc.querySelectorAll('*')];
+			expect(
+				all.flatMap((e) => e.getAttributeNames()).filter((n) => /^(on|name$|src$)/.test(n)),
+			).toEqual([]);
+			expect(
+				new Set(all.map((e) => e.localName)).difference(
+					new Set([
+						'html',
+						'head',
+						'meta',
+						'title',
+						'style',
+						'body',
+						'p',
+						'b',
+						'div',
+						'span',
+						'svg',
+					]),
+				).size,
+			).toBe(0);
+		}
+	});
+	it('keeps what TaskJuggler writes: its drawing, spans over rows, and places in the page', () => {
+		const own = `<table class="tj_table" cellspacing="1"><tbody><tr class="tabline" style="height:21px;"><td rowspan="2" colspan="3" style="background-color:#fff">A</td></tr></tbody></table><h2 id="Deliveries">Deliveries</h2><svg width="20" height="10"><g stroke="#000" stroke-width="1"><line x1="1" y1="2" x2="3" y2="4"></line><polyline points="1,2 3,4"></polyline><text x="1" y="2" fill="black" font-size="13">May</text></g></svg><hr class="tj_h">`;
+		expect(read(savedPage(page(own))).body.innerHTML).toBe(own);
+	});
+	it('keeps the styles in order, those of the body too, and none can end early', () => {
+		const doc = read(
+			savedPage(
+				page('<style media="print">.a{}</style>x', '<style>.b::after{content:"<b>"}</style>'),
+			),
+		);
+		const styles = [...doc.querySelectorAll('head > style')];
+		expect(styles.slice(0, 3).map((s) => s.textContent)).toEqual([
+			'.tabback{color:red}',
+			'.b::after{content:"<b>"}',
+			'.a{}',
+		]);
+		expect(styles[2]?.getAttribute('media')).toBe('print');
+	});
+});
+
 describe('links', () => {
 	const LINKS =
 		page(`<a id="web" href="https://taskjuggler.org/x">w</a><a id="mail" href="mailto:a@b.c">m</a>

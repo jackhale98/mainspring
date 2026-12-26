@@ -7,7 +7,7 @@ import type { ReportMade, ReportsOpened, ReportsRequest } from './reports-protoc
 
 const versions = { tj: '3.8.4', tjCommit: 'c'.repeat(40), rubyWasm: '2.10.1', bundleHash: 'b'.repeat(64) } as const;
 const docs: SyntaxDocs = { tjVersion: '3.8.4', keywords: [] };
-const opened: ReportsOpened = { ok: true, reports: [], messages: [], ms: 1 };
+const opened: ReportsOpened = { ok: true, reports: [], names: [], messages: [], ms: 1 };
 const made: ReportMade = { files: [], messages: [], ms: 1 };
 
 function resultFor(request: ScheduleRequest): ScheduleResult {

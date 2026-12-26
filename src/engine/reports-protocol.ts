@@ -51,6 +51,8 @@ export interface ReportsOpened {
 	readonly ok: boolean;
 	/** In the plan's order. */
 	readonly reports: readonly ReportInfo[];
+	/** Of all the plan's own reports, also those that write no file: TaskJuggler refuses a second one of a name. */
+	readonly names: readonly string[];
 	readonly messages: readonly EngineMessage[];
 	readonly ms: number;
 }

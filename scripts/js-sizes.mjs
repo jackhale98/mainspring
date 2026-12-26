@@ -303,8 +303,8 @@ export const CHUNK_CAPS = [
 	{ name: 'costs-read', pattern: /^costs-read\./, cap: 5_400, lazy: true },
 	{ name: 'costs-edits', pattern: /^costs\./, cap: 5_200, lazy: true },
 	// Reports, calendar and print (ADR-0031; phase-5.md release 12): the view with its page, paper and calendar
-	// file (measured 13,056), and the edit (514). TaskJuggler's part is in the engine's bundle, as before.
-	{ name: 'reports-view', pattern: /^ReportsView\./, cap: 13_800, lazy: true },
+	// file (14,848: a page is written from what is allowed, clean.ts), and the edit (514). TaskJuggler's part is in the engine's bundle, as before.
+	{ name: 'reports-view', pattern: /^ReportsView\./, cap: 15_600, lazy: true },
 	{ name: 'reports-edit', pattern: /^add-report\./, cap: 700, lazy: true },
 	// Import from Microsoft Project (ADR-0027): the report with its copy, fetched when a file is chosen, and the
 	// reader and converter in a worker of their own (6,731 and 21,507 bytes on 2026-12-23, after the review).

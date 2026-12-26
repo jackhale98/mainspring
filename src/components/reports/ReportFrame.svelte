@@ -26,7 +26,12 @@
 	$effect(() => {
 		const timer = setInterval(() => {
 			const at = frame?.contentWindow?.location;
-			const id = at ? reportOfHash(at.hash) : null;
+			let id: string | null = null;
+			try {
+				id = at ? reportOfHash(at.hash) : null;
+			} catch {
+				// Not this app's page: nothing here leads to one, and it could not be read.
+			}
 			if (id === null || !at) return;
 			at.replace('about:srcdoc#');
 			onreport(id);

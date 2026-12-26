@@ -49,8 +49,14 @@ D7 of the build plan (TaskJuggler's report generator is not used in v1).
 
 - **Links between reports work, in both browsers.** The frame may not run anything and cannot tell of a press. A link changes the frame's own address, and the app looks
   at that five times a second.
+- **What a page may hold is a list of what is allowed.** A list of what is forbidden was not enough: in Safari a downloaded page could still run a script, and in any
+  browser lead to another site by itself (review, 2026-12-26). So the page is written anew from the elements and attributes TaskJuggler uses and other harmless ones
+  (`src/lib/reports/clean.ts`). Forms, video and MathML in a plan's own HTML do not appear; their words do.
 - **Paper.** The app works out no pages. For print, every table becomes a plain one that the browser breaks between rows, with a heading that repeats: a chart is
-  cut at the rows, and a calendar's cells go into the rows they belong to. A table wider than an upright page turns the paper, and a wider one still is made smaller.
+  cut at the rows, and a calendar's cells go into the rows they belong to. A table wider than an upright page turns the paper, and a wider one still is made smaller,
+  down to 35 %. One that is wider even then, such as a calendar by day over a year, may lose its right end, and the app says so before the print dialog opens.
+- **A report's name.** TaskJuggler refuses two reports of one name. "Add to plan" takes the names from the engine, also of reports that write no file.
+- **Events in a calendar** are known by the plan's name and the task's id. A plan that gets another name is another plan to the calendar: its old events stay there.
 - **Speed.** With the two lookups kept, a plan of 1,000 tasks takes 15 s until its first report, which includes scheduling it again, and then at most 5.4 s for each
   (in the app, desktop Chromium). A small plan's first report takes 1.6 s. A chart is by week, and by month from 400 tasks or 400 days on.
 - **Memory.** The second engine takes about 140 MB for a small plan and up to 560 MB for 1,000 tasks. It is let go 30 s after the view is left, and all of it comes back.

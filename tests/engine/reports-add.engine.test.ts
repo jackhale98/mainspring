@@ -25,6 +25,7 @@ task b "Out" { depends !a chargeset income charge 9000 onend }
 taskreport "Status" { formats html columns name }
 `;
 const options: ReadyOptions = { scenario: 'late', first: 'plan', days: 59, tasks: 2, costs: true };
+const options1: ReadyOptions = { scenario: null, first: 'plan', days: 59, tasks: 1, costs: false };
 
 describe.runIf(process.env['ENGINE_REPORTS'] === '1')('a report added to the plan', () => {
 	let engine: NodeEngine;
@@ -43,7 +44,7 @@ describe.runIf(process.env['ENGINE_REPORTS'] === '1')('a report added to the pla
 		expect(before.ok).toBe(true);
 		const shown = page(readyId(report));
 		const { snap, index } = setup(files);
-		const taken = before.reports.filter((r) => !r.extra).map((r) => r.name);
+		const taken = before.names;
 		const added = textsAfter(snap, applyIntent(snap, index, { type: 'addReport', report, options, taken }));
 		const after = engine.openReports({ files: added, entry: 'plan.tjp' });
 		expect(after.messages.filter((m) => m.level === 'error')).toEqual([]);
@@ -54,5 +55,26 @@ describe.runIf(process.env['ENGINE_REPORTS'] === '1')('a report added to the pla
 		const tasks = (f: Record<string, string>) =>
 			engine.schedule({ files: f, entry: 'plan.tjp', revision: 1 }).tasks.map((t) => t.scenarios);
 		expect(tasks(added as Record<string, string>)).toEqual(tasks(files));
+	}, 30_000);
+
+	// None of them writes a file, so the engine lists none; TaskJuggler refuses a second of the name all the same.
+	it.each([
+		"taskreport 'Status' { columns name }",
+		"textreport st 'Status' { center 'x' }",
+		'macro n [Status]\ntaskreport "${n}" { columns name }',
+		'taskreport /* the */ "Status" { columns name }',
+		"include 'more.tji'",
+	])('has a name of its own beside %s', (own) => {
+		const files = {
+			'plan.tjp': `project p "P" 2026-01-05 +2m\ntask a "A" { duration 5d }\n${own}\n`,
+			...(own.startsWith('include') && { 'more.tji': "taskreport 'Status' { columns name }\n" }),
+		};
+		const { reports, names } = engine.openReports({ files, entry: 'plan.tjp', extra: readyText(options1) });
+		expect([reports.filter((r) => !r.extra), names]).toEqual([[], ['Status']]);
+		const { snap, index } = setup(files);
+		const intent = { type: 'addReport', report: 'status', options: options1, taken: names } as const;
+		const added = textsAfter(snap, applyIntent(snap, index, intent));
+		const after = engine.openReports({ files: { ...files, ...added }, entry: 'plan.tjp' });
+		expect([after.ok, after.messages, after.reports.map((r) => r.name)]).toEqual([true, [], ['Status 2']]);
 	}, 30_000);
 });

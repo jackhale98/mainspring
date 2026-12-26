@@ -23,15 +23,14 @@
 		readyKindOf,
 		readyKinds,
 		type ReadyKind,
-		type ReadyOptions,
 	} from '../../lib/reports/ready';
 	import { shownScenario } from '../../lib/schedule/finish';
 	import type { AppState } from '../../lib/state/app.svelte';
 	import { reportsFrom } from '../../lib/state/reports-actions';
 	import { addReport } from '../../lib/state/reports-add';
-	import { reportsSession as session, type ReportsPlan } from '../../lib/state/reports.svelte';
+	import { openingOf, readyOf, reportsPlan } from '../../lib/state/reports-plan';
+	import { reportsSession as session } from '../../lib/state/reports.svelte';
 	import { reportsStrings as S } from '../../lib/strings-reports';
-	import { scheduleRequestOf } from '../../lib/workspace/workspace';
 	import Icon from '../Icon.svelte';
 	import CalendarFile from './CalendarFile.svelte';
 	import ReportActions from './ReportActions.svelte';
@@ -51,28 +50,9 @@
 
 	const result = $derived(app.run?.lastGood?.result ?? null);
 	const scenario = $derived(result ? shownScenario(result) : null);
-	const ready = $derived.by((): ReadyOptions | null => {
-		const project = result?.project;
-		const first = project?.scenarios[0]?.id;
-		if (!result || !project || first === undefined) return null;
-		return {
-			scenario: scenario === first ? null : scenario,
-			first,
-			days: (Date.parse(project.end) - Date.parse(project.start)) / 86_400_000,
-			tasks: result.tasks.length,
-			costs: !!result.costs,
-		};
-	});
-	const plan = $derived.by((): ReportsPlan | null => {
-		const ws = app.workspace;
-		if (!ws || !ready) return null;
-		return {
-			key: `${app.planKey}\n${app.run?.version ?? 0}\n${scenario ?? ''}`,
-			plan: app.planKey,
-			request: () => scheduleRequestOf(ws, 0),
-			ready,
-		};
-	});
+	const ready = $derived(readyOf(result));
+	const opening = $derived(openingOf(app));
+	const plan = $derived(reportsPlan(app, ready));
 	const errors = $derived(app.run?.status === 'errors' || app.run?.status === 'failed');
 
 	let width = $state(0);
@@ -82,13 +62,20 @@
 	const tight = (kind: ReadyKind) =>
 		slim ? { notes: 190, hides: PHONE_HIDES[kind] } : narrow ? { notes: 250, hides: [] } : null;
 
+	const chosen = $derived(session.chosen);
+	$effect.pre(() => {
+		if (session.of !== null && session.of !== opening) untrack(() => session.forget());
+	});
 	// On screen with a plan that has run: read it, unless what is here is of just this state of it.
 	let entered = $state<string | null>(null);
 	$effect(() => {
-		if (!plan || width === 0 || entered === plan.plan) return;
+		if (!plan || width === 0) return;
+		// With room for both, one of them is always on screen, also when the room came later.
+		const none = chosen === null && !narrow;
+		if (entered === plan.plan && !none) return;
 		untrack(() => {
+			if (entered !== plan.plan) session.enter(plan);
 			entered = plan.plan;
-			session.enter(plan);
 			if (session.chosen === null && !narrow) session.chosen = FIRST;
 			show();
 		});
@@ -101,7 +88,6 @@
 		show();
 	}
 
-	const chosen = $derived(session.chosen);
 	const info = $derived(chosen === null ? null : session.info(chosen));
 	const nameOf = (id: string): string => {
 		const kind = readyKindOf(id);
@@ -170,7 +156,10 @@
 	async function print(): Promise<void> {
 		if (html === null) return;
 		try {
-			await printReport(html, opts);
+			await printReport(html, opts, () => {
+				say(S.wide, true);
+				return tick();
+			});
 		} catch (error) {
 			console.error('printing a report failed', error);
 			say(S.noPrint, true);
@@ -180,7 +169,7 @@
 	/** The plan's text gets the definition; the list then shows it among the plan's own. */
 	async function add(): Promise<void> {
 		if (!kind || !ready) return;
-		if (!(await addReport(app, kind, ready, own?.map((r) => r.name) ?? [], phone))) return;
+		if (!(await addReport(app, kind, ready, session.names, phone))) return;
 		await tick();
 		update();
 	}
@@ -199,6 +188,7 @@
 		const from = chosen;
 		if (from !== null) {
 			session.chosen = null;
+			if (plan && session.reports === null) session.enter(plan);
 			return focus(`[data-report="${CSS.escape(from)}"]`);
 		}
 		app.phoneTab = reportsFrom.tab;
@@ -217,6 +207,12 @@
 	const listed = $derived(!narrow || chosen === null);
 	const detail = $derived(!narrow || chosen !== null);
 	const problem = $derived(session.problem);
+	/** Why the plan's own reports are not listed. */
+	const note = $derived.by(() => {
+		if (problem?.kind === 'engine') return S.loadFailed;
+		if (problem) return S.errors;
+		return plan ? S.reading : errors ? S.errors : S.waiting;
+	});
 </script>
 
 <section
@@ -234,7 +230,7 @@
 			{kinds}
 			{chosen}
 			titleId={narrow ? `${uid}-title` : undefined}
-			note={!plan || problem ? (errors || problem ? S.errors : S.waiting) : S.reading}
+			{note}
 			onback={phone ? back : null}
 			onchoose={choose}
 		/>
@@ -282,7 +278,7 @@
 					made={html !== null || chosen === null}
 					onupdate={update}
 					onmake={show}
-					oncancel={() => session.close()}
+					oncancel={() => session.cancel()}
 				/>
 				{#if page !== null && chosen !== null}
 					<div class="paper">

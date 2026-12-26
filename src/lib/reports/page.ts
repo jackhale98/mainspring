@@ -6,13 +6,15 @@
  * - The page is shown in a frame with `sandbox` and without `allow-scripts`, which alone stops every
  *   script (SANDBOX). A saved page has no frame, so it forbids them itself: a policy as its first
  *   element, which also stops anything from being fetched.
- * - Scripts, handlers and addresses of scripts are taken out as well: nothing rests on one wall.
+ * - The page is written anew from the elements and attributes known to be harmless (clean.ts), so there
+ *   are no scripts, handlers, frames or addresses of scripts either: nothing rests on one wall.
  *
  * TaskJuggler's numbers and words are not touched. What changes is what cannot work here: its flags
  * are image files beside the page (drawn here as a sign in the level's color), other pictures are not
  * part of the plan's text (their description stays), and links to other reports become addresses inside the
  * frame, which the view reads (`reportOfHash`): a frame without scripts tells nobody of a press.
  */
+import { cleanPage } from './clean';
 import { LOOK } from './look';
 
 /** `allow-same-origin` lets the app read the page's size and links, `allow-popups` a link open a tab. */
@@ -92,36 +94,37 @@ function reportName(href: string): string {
 	}
 }
 
-/** What runs, loads or leads away by itself; TaskJuggler's self-contained pages have none of it. */
-const REMOVED =
-	'script, noscript, base, link, iframe, frame, frameset, embed, portal, meta[http-equiv="refresh" i]';
-
-/** Reads the page without running anything of it, takes out what could run, and puts in policy and look. */
+/** Reads the page without running anything of it, keeps what is known to be harmless, and puts in policy and look. */
 function readPage(html: string, levels?: ReadonlyMap<string, string>): Document {
-	const doc = new DOMParser().parseFromString(html, 'text/html');
-	for (const e of doc.querySelectorAll(REMOVED)) e.remove();
-	for (const e of doc.querySelectorAll('*'))
-		for (const { name, value } of [...e.attributes])
-			// Browsers read past spaces and line ends in an address: "java\nscript:" is one, too.
-			if (/^on/i.test(name) || /^javascript:/i.test(value.replace(/[\s\u0000-\u001f]/g, '')))
-				e.removeAttribute(name);
-	for (const e of doc.querySelectorAll('object, img')) picture(doc, e, levels);
+	const doc = cleanPage(html, (out, from) => picture(out, from, levels));
+	const charset = doc.createElement('meta');
+	charset.setAttribute('charset', 'utf-8');
 	const policy = doc.createElement('meta');
 	policy.httpEquiv = 'Content-Security-Policy';
 	policy.content = POLICY;
 	const look = doc.createElement('style');
 	look.textContent = LOOK;
-	doc.head.prepend(policy);
+	doc.head.prepend(policy, charset);
 	doc.head.append(look);
 	return doc;
 }
 
-function picture(doc: Document, e: Element, levels?: ReadonlyMap<string, string>): void {
-	const from = e.getAttribute(e.localName === 'object' ? 'data' : 'src') ?? '';
-	if (e.localName === 'img' && /^data:image\//i.test(from)) return;
-	const flag = /(?:^|\/)icons\/flag-([\w-]+)\.png$/.exec(from)?.[1];
-	const words = doc.createElement('span');
+function picture(out: Document, e: Element, levels?: ReadonlyMap<string, string>): Element {
+	const image = e.localName === 'img';
+	const from = e.getAttribute(image ? 'src' : 'data') ?? '';
 	const alt = (e.getAttribute('alt') ?? '').replace(/^\[(.*)\]$/, '$1');
+	if (image && /^data:image\//i.test(from)) {
+		const to = out.createElement('img');
+		to.src = from;
+		to.alt = alt;
+		for (const name of ['width', 'height', 'style', 'class']) {
+			const value = e.getAttribute(name);
+			if (value !== null) to.setAttribute(name, value);
+		}
+		return to;
+	}
+	const flag = /(?:^|\/)icons\/flag-([\w-]+)\.png$/.exec(from)?.[1];
+	const words = out.createElement('span');
 	if (flag === undefined) words.textContent = alt;
 	else {
 		words.className = 'ms_flag';
@@ -129,5 +132,5 @@ function picture(doc: Document, e: Element, levels?: ReadonlyMap<string, string>
 		const color = levels?.get(flag) ?? '';
 		if (/^#[0-9a-f]{3,8}$/i.test(color)) words.setAttribute('style', `color:${color}`);
 	}
-	e.replaceWith(words);
+	return words;
 }

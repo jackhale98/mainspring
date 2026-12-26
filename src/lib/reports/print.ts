@@ -14,7 +14,7 @@ export const PORTRAIT = 703;
 export const LANDSCAPE = 965;
 /** Down to this scale a table stays upright, where more rows fit. */
 const UPRIGHT = 0.8;
-/** The smallest a wide report is made; a wider one loses its right end, as on any printer. */
+/** The smallest a wide report is made: under it nobody reads it. A wider one loses its right end (`cut`). */
 const SMALLEST = 0.35;
 /** The line between two rows, `cellspacing="1"`. */
 const RULE = 1;
@@ -44,10 +44,11 @@ const px = (e: Element | null | undefined, property: string): number => {
 };
 
 /** The paper for a report that turned out `wide` pixels wide when it was laid out `PORTRAIT` wide. */
-export function paperFor(wide: number): { width: number; scale: number } {
-	if (wide <= PORTRAIT + 2) return { width: PORTRAIT, scale: 1 };
-	if (wide <= PORTRAIT / UPRIGHT) return { width: PORTRAIT, scale: PORTRAIT / wide };
-	return { width: LANDSCAPE, scale: Math.max(SMALLEST, Math.min(1, LANDSCAPE / wide)) };
+export function paperFor(wide: number): { width: number; scale: number; cut: boolean } {
+	if (wide <= PORTRAIT + 2) return { width: PORTRAIT, scale: 1, cut: false };
+	if (wide <= PORTRAIT / UPRIGHT) return { width: PORTRAIT, scale: PORTRAIT / wide, cut: false };
+	const scale = Math.max(SMALLEST, Math.min(1, LANDSCAPE / wide));
+	return { width: LANDSCAPE, scale, cut: wide * scale > LANDSCAPE + 2 };
 }
 
 /** The rules for paper; before the paper is chosen, without its size. */
@@ -68,13 +69,7 @@ export function forPaper(doc: Document): void {
 		const n = rows.findIndex((r) => !r.classList.contains('tabhead'));
 		const head = n < 0 ? rows : rows.slice(0, n);
 		const lines = rows.filter((r) => r.classList.contains('tabline'));
-		for (const cell of head.flatMap((r) => [...r.cells])) {
-			const inner = cell.querySelector<HTMLElement>(':scope > div.tabback > div');
-			if (!inner) continue;
-			const calendar = inner.querySelector<HTMLTableElement>(':scope > table.tj_table');
-			if (calendar) mergeCalendar(cell, calendar, head, lines);
-			else cutChart(cell, inner, lines);
-		}
+		columns(head, lines);
 		// The row under a calendar was the place of its scroll bar.
 		for (const r of rows) if (!head.includes(r) && !lines.includes(r)) r.remove();
 		const top = doc.createElement('thead');
@@ -99,33 +94,91 @@ function unframe(doc: Document, frame: HTMLTableElement): void {
 	frame.replaceWith(out);
 }
 
-function mergeCalendar(
-	cell: HTMLTableCellElement,
-	calendar: HTMLTableElement,
-	head: HTMLTableRowElement[],
-	lines: readonly HTMLTableRowElement[],
-): void {
-	const rows = ownRows(calendar);
-	const dates = rows.filter((r) => r.classList.contains('tabhead'));
-	const row = head[0] as HTMLTableRowElement;
+/** What a heading's cell holds instead of a plain title: a calendar's or a chart's own box. */
+const boxOf = (cell: Element): HTMLElement | null =>
+	cell.querySelector<HTMLElement>(':scope > div.tabback > div');
+const calendarOf = (box: Element): HTMLTableElement | null =>
+	box.querySelector<HTMLTableElement>(':scope > table.tj_table');
+const datesOf = (calendar: HTMLTableElement): HTMLTableRowElement[] =>
+	ownRows(calendar).filter((r) => r.classList.contains('tabhead'));
+
+/**
+ * Puts what stands in one cell beside all the rows into the rows, column by column, so that every row's
+ * cells stay in the order of the heading's: a plan may name a column after its calendar or chart.
+ */
+function columns(head: HTMLTableRowElement[], lines: readonly HTMLTableRowElement[]): void {
+	const cells = head.flatMap((r) => [...r.cells]);
+	const calendars = cells.map((c) => boxOf(c)).map((box) => (box ? calendarOf(box) : null));
 	// Months over weeks: the heading gets a second row, and what is beside it spans both.
-	while (head.length < dates.length) {
-		const more = row.cloneNode(false) as HTMLTableRowElement;
-		for (const c of head.at(-1)?.cells ?? []) if (c !== cell) c.rowSpan = head.length + 1;
+	const deep = Math.max(1, ...calendars.map((c) => (c ? datesOf(c).length : 1)));
+	while (head.length < deep) {
+		const more = (head[0] as HTMLTableRowElement).cloneNode(false) as HTMLTableRowElement;
 		(head.at(-1) as HTMLTableRowElement).after(more);
 		head.push(more);
 	}
+	const column = columnsOf(
+		lines,
+		cells.flatMap((c, n) => (boxOf(c) ? [] : [n])),
+	);
+	cells.forEach((cell, n) => {
+		const put: Put = (i, content) => {
+			const line = lines[i];
+			const next = [...(line?.cells ?? [])].find((c) => (column.get(c) ?? -1) > n) ?? null;
+			for (const c of content) line?.insertBefore(c, next);
+		};
+		const box = boxOf(cell);
+		const calendar = calendars[n];
+		if (box && calendar) mergeCalendar(cell, calendar, head, put);
+		else {
+			if (box) cutChart(cell, box, lines, put);
+			cell.rowSpan = head.length;
+		}
+	});
+}
+
+/** Puts cells into a row, at the column the box stands in. */
+type Put = (line: number, content: readonly Element[]) => void;
+
+/** The heading each cell stands under. With several scenarios a name spans their rows, so the later ones have fewer cells. */
+function columnsOf(
+	lines: readonly HTMLTableRowElement[],
+	plain: readonly number[],
+): Map<Element, number> {
+	const found = new Map<Element, number>();
+	/** For each plain column, the first row a cell from above does not reach. */
+	const free = plain.map(() => 0);
+	lines.forEach((line, i) => {
+		let k = 0;
+		for (const c of line.cells) {
+			while (k < plain.length && (free[k] as number) > i) k++;
+			found.set(c, plain[k] ?? Infinity);
+			for (let n = 0; n < c.colSpan && k < plain.length; n++) free[k++] = i + c.rowSpan;
+		}
+	});
+	return found;
+}
+
+function mergeCalendar(
+	cell: HTMLTableCellElement,
+	calendar: HTMLTableElement,
+	head: readonly HTMLTableRowElement[],
+	put: Put,
+): void {
+	const dates = datesOf(calendar);
 	dates.forEach((from, i) => {
 		const small = from.getAttribute('style') ?? '';
 		const to = head[i] as HTMLTableRowElement;
 		to.style.height = `${px(from, 'height')}px`;
 		for (const c of [...from.cells]) {
 			c.style.cssText += small;
+			if (i === dates.length - 1) c.rowSpan = head.length - i;
 			if (i === 0) cell.before(c);
 			else to.append(c);
 		}
 	});
-	rows.filter((r) => !dates.includes(r)).forEach((from, i) => lines[i]?.append(...from.cells));
+	ownRows(calendar)
+		.filter((r) => !dates.includes(r))
+		.forEach((from, i) => put(i, [...from.cells]));
 	cell.remove();
 }
 
@@ -133,6 +186,7 @@ function cutChart(
 	cell: HTMLTableCellElement,
 	inner: HTMLElement,
 	lines: readonly HTMLTableRowElement[],
+	put: Put,
 ): void {
 	const doc = cell.ownerDocument;
 	const width = px(inner, 'width');
@@ -171,11 +225,11 @@ function cutChart(
 			span.content.push(copy);
 		}
 	}
-	lines.forEach((line, i) => {
-		const span = spans[i] as (typeof spans)[number];
-		line.insertCell().append(part(span.to - span.from, span.content));
-		(line.lastElementChild as HTMLElement).className = 'ms_cut';
+	spans.forEach((span, i) => {
+		const own = doc.createElement('td');
+		own.className = 'ms_cut';
+		own.append(part(span.to - span.from, span.content));
+		put(i, [own]);
 	});
-	cell.rowSpan = 1;
 	cell.replaceChildren(part(px(dates, 'height') + RULE, dates ? [dates] : []));
 }

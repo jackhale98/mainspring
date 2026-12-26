@@ -103,13 +103,74 @@ describe('a table with a calendar', () => {
 	});
 });
 
+describe('a calendar and a chart between other columns', () => {
+	const box = (inside: string): string =>
+		`<td rowspan="4"><div class="tabback" style="width:120px;"><div style="height:80px; width:90px; position:relative;">${inside}</div></div></td>`;
+	const both = (a: string, b: string): string => `<tr class="tabline" style="height:21px; ">
+		<td>${a}</td><td>${b}</td></tr>`;
+	const doc = read(
+		frame(`<table class="tj_table"><tbody>
+		<tr class="tabhead" style="height:39px; "><td>Name</td>${box(`<table class="tj_table"><tbody>
+			<tr class="tabhead" style="height:19px; "><td colspan="2">May</td></tr>
+			<tr class="tabhead" style="height:19px; "><td>1</td><td>2</td></tr>
+			<tr class="tabline"><td>5.0</td><td>1.0</td></tr><tr class="tabline"><td>4.0</td><td>2.0</td></tr></tbody></table>`)}
+		<td>End</td>${box(`<div class="dates" style="top:0px;height:39px;">weeks</div>
+			${at('position:absolute; top:44px; height:12px; ', 'one')}`)}<td>Cost</td></tr>
+		<tr class="tabline" style="height:21px; "><td>ann</td><td>3 May</td><td>70</td></tr>
+		<tr class="tabline" style="height:21px; "><td>bob</td><td>4 May</td><td>80</td></tr></tbody></table>
+		<table class="tj_table"><tbody><tr class="tabhead"><td>A</td><td>B</td></tr>${both('a', 'b')}</tbody></table>`),
+	);
+	forPaper(doc);
+	const [table, plain] = [...doc.querySelectorAll<HTMLTableElement>('table.tj_table')];
+	const text = (rows: Iterable<HTMLTableRowElement> = []) =>
+		[...rows].map((r) => [...r.cells].map((c) => c.textContent?.trim()));
+
+	it('leaves every cell under its own heading', () => {
+		expect(text(table?.tHead?.rows)).toEqual([
+			['Name', 'May', 'End', 'weeks', 'Cost'],
+			['1', '2'],
+		]);
+		expect([...(table?.tHead?.rows[0]?.cells ?? [])].map((c) => c.rowSpan)).toEqual([
+			2, 1, 2, 2, 2,
+		]);
+		expect(text(table?.tBodies[0]?.rows)).toEqual([
+			['ann', '5.0', '1.0', '3 May', '', '70'],
+			['bob', '4.0', '2.0', '4 May', '', '80'],
+		]);
+		expect(table?.querySelector('tbody tr:first-child td.ms_cut .one')).not.toBeNull();
+	});
+	it('counts a name that spans the rows of two scenarios', () => {
+		const doc = read(
+			frame(`<table class="tj_table"><tbody>
+			<tr class="tabhead" style="height:39px; "><td>Name</td><td>Scenario</td>${box(`<div class="dates" style="top:0px;height:39px;">weeks</div>`)}<td>End</td></tr>
+			<tr class="tabline" style="height:21px; "><td rowspan="2">Dig</td><td>Plan</td><td>3 May</td></tr>
+			<tr class="tabline" style="height:21px; "><td>Late</td><td>9 May</td></tr>
+			<tr class="tabline" style="height:21px; "><td rowspan="2">Sow</td><td>Plan</td><td>4 May</td></tr></tbody></table>`),
+		);
+		forPaper(doc);
+		expect(text(doc.querySelector<HTMLTableElement>('table.tj_table')?.tBodies[0]?.rows)).toEqual([
+			['Dig', 'Plan', '', '3 May'],
+			['Late', '', '9 May'],
+			['Sow', 'Plan', '', '4 May'],
+		]);
+	});
+	it('leaves a table without either as it is', () => {
+		expect([text(plain?.tHead?.rows), text(plain?.tBodies[0]?.rows)]).toEqual([
+			[['A', 'B']],
+			[['a', 'b']],
+		]);
+	});
+});
+
 describe('the paper', () => {
 	it('stays upright where that is enough, turns for a wide table, and shrinks a wider one to fit', () => {
-		expect(paperFor(500)).toEqual({ width: 703, scale: 1 });
+		expect(paperFor(500)).toEqual({ width: 703, scale: 1, cut: false });
 		expect(paperFor(800).width).toBe(703);
-		expect(paperFor(950)).toEqual({ width: 965, scale: 1 });
-		expect(paperFor(1930)).toEqual({ width: 965, scale: 0.5 });
-		expect(paperFor(9000).scale).toBe(0.35);
+		expect(paperFor(950)).toEqual({ width: 965, scale: 1, cut: false });
+		expect(paperFor(1930)).toEqual({ width: 965, scale: 0.5, cut: false });
+		// Too wide even at the smallest size: the view says so.
+		expect(paperFor(2757).cut).toBe(false);
+		expect(paperFor(9000)).toEqual({ width: 965, scale: 0.35, cut: true });
 		expect(paperStyle(paperFor(500))).toMatch(/^@page \{ size: portrait; margin: 12mm; \}/);
 		expect(paperStyle(paperFor(500))).not.toContain('zoom');
 		expect(paperStyle(paperFor(1930))).toMatch(/size: landscape[^]*zoom: 0.5000/);

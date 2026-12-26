@@ -7,7 +7,7 @@ import type { ReportMade, ReportsOpened } from './reports-protocol';
 import { FakeWorker, FakeWorkerFactory, VERSIONS } from './testing/fake-worker';
 
 const plan = { files: { 'plan.tjp': 'x' }, entry: 'plan.tjp' };
-const opened: ReportsOpened = { ok: true, reports: [], messages: [], ms: 1 };
+const opened: ReportsOpened = { ok: true, reports: [], names: [], messages: [], ms: 1 };
 const made: ReportMade = { files: [], messages: [], ms: 1 };
 
 let factory: FakeWorkerFactory;

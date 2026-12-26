@@ -54,7 +54,8 @@ task open "Opening day" {
 textreport "Overview" {
   formats html
   header '== Garden =='
-  center '[[Wood]] <html><img src=x onerror="document.title=\\'ran\\'"><script>document.title="ran"</script></html>'
+  center '[[Wood]] <html><img src=x onerror="document.title=\\'ran\\'"><script>document.title="ran"</script>
+    <form name="head"></form><div><template shadowrootmode="open"><img src=x onerror="document.title=\\'ran\\'"></template></div></html>'
   rawhtmlhead '<script>parent.document.title = "ran"; document.title = "ran"</script>'
 }
 taskreport "Wood" {
@@ -125,16 +126,21 @@ async function both(page: Page, info: TestInfo, name: string): Promise<void> {
 	await page.emulateMedia({ colorScheme: 'light' });
 }
 
-/** The plan above (or `plan`), open and scheduled, in Text. */
-async function open(page: Page, plan = PLAN): Promise<void> {
-	await withoutShare(page);
-	await openWithHooks(page, 'ui-basic', 'files,edits');
+/** Opens a plan from a file, beside the one that is open. */
+async function pick(page: Page, plan: string): Promise<void> {
 	const [chooser] = await Promise.all([
 		page.waitForEvent('filechooser'),
 		pressFileButton(page, 'open-files'),
 	]);
 	await chooser.setFiles({ name: 'plan.tjp', mimeType: 'text/plain', buffer: Buffer.from(plan) });
 	await expect.poll(() => text(page, 'plan.tjp'), { timeout: READY_TIMEOUT_MS }).toBe(plan);
+}
+
+/** The plan above (or `plan`), open and scheduled, in Text. */
+async function open(page: Page, plan = PLAN): Promise<void> {
+	await withoutShare(page);
+	await openWithHooks(page, 'ui-basic', 'files,edits');
+	await pick(page, plan);
 	await expect
 		.poll(async () => (await result(page))?.tasks.some((t) => t.id === 'open') ?? false, {
 			timeout: READY_TIMEOUT_MS,
@@ -251,8 +257,9 @@ test.describe('reports', () => {
 		expect(one.text).not.toMatch(/<script|onerror|ran"/);
 		const path = info.outputPath('saved.html');
 		fs.writeFileSync(path, one.text);
-		if (info.project.name === 'desktop') {
-			// From the disk, with no connection: whole, and nothing in it runs or loads.
+		if (info.project.name !== 'pixel-7') {
+			// From the disk, with no connection: whole, and nothing in it runs or loads. Safari's engine takes
+			// more for a page's own head, and opens a template as a part of the page.
 			const other = await page.context().newPage();
 			const asked: string[] = [];
 			other.on('request', (r) => asked.push(r.url()));
@@ -280,6 +287,38 @@ test.describe('reports', () => {
 		);
 		expect(plan.name).toMatch(/Snapshot\.tjp$/);
 		expect(plan.text).toContain('project p "Garden"');
+	});
+
+	test('has nothing of a plan once another one is open, also one with errors', async ({
+		page,
+	}, info) => {
+		await open(page);
+		await openView(page, info);
+		// With room beside the list, the first ready-made report is there by itself.
+		if (phone(info)) await openReport(page, info, READY('status'));
+		await expect(report(page).getByText('Wood is late')).toBeVisible({ timeout: READY_TIMEOUT_MS });
+		const reached = async (): Promise<void> => {
+			if (!(await view(page).isVisible())) await openView(page, info);
+		};
+
+		const other = `project q "Shed" 2026-02-02 +1m\ntask open "Paint the shed" { duration 3d }
+taskreport "Shed plan" { formats html columns name }\n`;
+		await pick(page, other);
+		await reached();
+		if (phone(info)) await openReport(page, info, READY('status'));
+		await expect(report(page).getByText('Paint the shed')).toBeVisible({
+			timeout: READY_TIMEOUT_MS,
+		});
+		await expect(report(page).getByText('Clear the ground')).toHaveCount(0);
+		if (phone(info)) await press(info, page.getByTestId('reports-back'));
+		await expect(row(page, 'Shed plan')).toBeVisible();
+		await expect(row(page, 'Overview')).toHaveCount(0);
+
+		await pick(page, `${other}task late "Late" { depends !nobody }\n`);
+		await reached();
+		await expect(view(page).getByText(S.errors).first()).toBeVisible({ timeout: READY_TIMEOUT_MS });
+		await expect(row(page, 'Shed plan')).toHaveCount(0);
+		await expect(page.getByTestId('report-frame')).toHaveCount(0);
 	});
 
 	test('prints a page laid out for paper: a heading on each sheet, and no row in two', async ({

@@ -101,7 +101,9 @@ module MainspringBridge
         @complete = ok ? completions : []
         listed = ok ? reports : []
         messages += nameless if ok
-        { 'ok' => ok, 'reports' => listed, 'messages' => messages,
+        # TaskJuggler refuses a second report of a name, also where the first writes no file and is not listed.
+        names = ok ? @project.reports.to_ary.map(&:name).reject(&:empty?).uniq : []
+        { 'ok' => ok, 'reports' => listed, 'names' => names, 'messages' => messages,
           'ms' => (MainspringBridge.clock_ms - t0).round(1) }
       end
 
