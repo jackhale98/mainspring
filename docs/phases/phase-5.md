@@ -875,9 +875,9 @@ Order, at most two tracks here beside release 8: T41, T42; then T43 to T45 (**re
 | Rates reach people who should not see them | Said when costs are turned on |
 | Notes make long tasks hard to read in the text | One line for a short note; `details` only when there is more |
 
-### Release 12: Reports, calendar and print (ADR-0031, proposed)
+### Release 12: Reports, calendar and print (ADR-0031)
 
-**Proposed 2026-12-26, waits for the user's approval.** It does not depend on release 8.
+Agreed on 2026-12-26. It does not depend on release 8 and is built beside it, before the gate.
 
 Done when:
 
@@ -909,7 +909,7 @@ in reports, time sheets and status sheets as forms.
 
 Limits: the first load does not change. 1,000 tasks at most 10 s for each ready-made report after the run; missing that goes to the user before T60.
 
-**To decide:**
+**Decisions (user, 2026-12-26: every recommendation agreed):**
 
 1. **Release 12 of this phase, before the gate, or Phase 6?** Recommended: here, beside release 8. It fills the time until the services are registered.
 2. **PDF through the print dialog, without a library?** Recommended: yes. If printing from the installed app on an iPhone fails in T56, the app says to open the
@@ -922,8 +922,8 @@ Limits: the first load does not change. 1,000 tasks at most 10 s for each ready-
 
 ### 3.1 In
 
-Releases 1 to 11, and ADR-0022 (board and My work), ADR-0023 (tracking, scenarios, schema v4) and ADR-0024 (ask for updates) and ADR-0025 (the desktop layout) and ADR-0027 (import from Microsoft Project). ADR-0021 is accepted
-with the details of 5.2. Release 8 (ADR-0028) is accepted. So are ADR-0029 (status notes and freeze) and ADR-0030 (costs). Release 12 (ADR-0031, reports, calendar and print) is proposed. The next free ADR number is 0032.
+Releases 1 to 12, and ADR-0022 (board and My work), ADR-0023 (tracking, scenarios, schema v4) and ADR-0024 (ask for updates) and ADR-0025 (the desktop layout) and ADR-0027 (import from Microsoft Project). ADR-0021 is accepted
+with the details of 5.2. Release 8 (ADR-0028) is accepted. So are ADR-0029 (status notes and freeze) and ADR-0030 (costs). Release 12 (ADR-0031, reports, calendar and print) is accepted. The next free ADR number is 0032.
 
 ### 3.2 Already there, so not built again
 

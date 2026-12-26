@@ -1,6 +1,6 @@
 # ADR-0031: Reports, calendar and print
 
-Status: **Proposed**, 2026-12-26. The user asked for a proposal for a reports, calendar and PDF release. Nothing is built. If accepted, it amends
+Status: **Accepted**, 2026-12-26. The user asked for a reports, calendar and PDF release and agreed to the four recommendations ("I agree"). Amends
 D7 of the build plan (TaskJuggler's report generator is not used in v1).
 
 ## Context

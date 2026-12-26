@@ -25,7 +25,7 @@ The plan reuses Mycelium's proven stack and sync code, keeps the `.tjp` text as 
 | D4 | Scheduler | Unmodified TaskJuggler 3.8.4 on ruby.wasm, in a Web Worker, plus the PoC's bridge and shims | Identical results to native; UI never freezes |
 | D5 | Source of truth | The `.tjp`/`.tji` files. Every visual edit is a minimal text patch | Clean diffs; text and visual views can never disagree |
 | D6 | Rendering | Custom Gantt, resource and workload views on canvas + SVG overlays, written in Svelte | No Gantt library covers TaskJuggler's model, two-way text patching and touch gestures together |
-| D7 | Reports | The app draws its own views from the scheduled model; TaskJuggler's HTML report generator is not used in v1 | Faster, themeable, interactive; reports can come later as an export |
+| D7 | Reports | The app draws its own views from the scheduled model; TaskJuggler's HTML report generator is not used in v1 (amended by ADR-0031: a Reports view shows TaskJuggler's own reports) | Faster, themeable, interactive; reports can come later as an export |
 | D8 | Hosting | Static build on Cloudflare (like my-celium.org) with a GitHub Pages mirror | No server code; free tier is enough |
 | D9 | Collaboration | Through the storage provider (commits, cloud sync), not real-time co-editing | Matches plans-as-code; avoids running a server |
 
