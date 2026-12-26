@@ -56,7 +56,7 @@ test.describe('New plan', () => {
 
 	test('the chooser lists New plan… first, then the Open and save group and the Samples', async ({
 		page,
-	}) => {
+	}, info) => {
 		await open(page);
 		await openChooser(page);
 		// The buttons and group headings in the order they are listed.
@@ -67,7 +67,13 @@ test.describe('New plan', () => {
 					: ((e.querySelector('.name') ?? e).textContent?.trim() ?? ''),
 			),
 		);
-		expect(order.slice(0, 2)).toEqual(['New plan…', 'group:Open and save']);
+		// A phone has the way to Reports above it: there is no tab for them (ADR-0031).
+		const views = info.project.name === 'desktop' ? [] : ['Reports'];
+		expect(order.slice(0, views.length + 2)).toEqual([
+			...views,
+			'New plan…',
+			'group:Open and save',
+		]);
 		expect(order).toContain('group:Samples');
 		expect(order.indexOf('group:Samples')).toBeGreaterThan(order.indexOf('group:Open and save'));
 		expect(order.at(order.indexOf('group:Samples') + 1)).toBe('Proof-of-concept plan');
