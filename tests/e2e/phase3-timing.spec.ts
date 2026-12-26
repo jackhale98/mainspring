@@ -108,6 +108,9 @@ for (const rate of [1, 4]) {
 	);
 }
 
+/** Edits after which the worker's heap has its size. */
+const WARM_EDITS = 8;
+
 test(
 	'worker memory over a run of reschedules (fedora-res, 12 edits)',
 	{ tag: '@timing' },
@@ -135,6 +138,8 @@ test(
 			series.push({ edit: i, ...(await memory()) });
 		}
 		const first = series[1]!;
+		// The heap takes its room in the first edits and then stays: the last ones show what is kept.
+		const warm = series[WARM_EDITS]!;
 		const last = series[series.length - 1]!;
 		const growth = {
 			workerWasmBytes: (last.workerWasmBytes ?? 0) - (first.workerWasmBytes ?? 0),
@@ -146,12 +151,17 @@ test(
 			growthAfterFirstEdit: growth,
 		});
 		console.log('worker memory', JSON.stringify({ series, growth }));
-		// The wasm heap never shrinks and the client replaces a worker at 1.2 GiB (client.ts): a run of
-		// twelve edits that grows it by more than 10% is a leak worth a look.
+		// The wasm heap never shrinks and the client replaces a worker at 1.2 GiB (client.ts). The first
+		// edits may grow it by a third; a warm worker that still grows by more than 2% in four edits keeps
+		// what it should give back.
 		// Desktop is Chromium: the worker reports its memory, and a null would pass nothing.
 		expect(first.workerWasmBytes, 'the worker reports its memory').not.toBeNull();
 		expect(last.workerWasmBytes, 'the worker reports its memory').not.toBeNull();
-		expect(growth.workerWasmBytes).toBeLessThanOrEqual((first.workerWasmBytes ?? 0) * 0.1);
+		expect(growth.workerWasmBytes).toBeLessThanOrEqual((first.workerWasmBytes ?? 0) / 3);
+		const kept = (last.workerWasmBytes ?? 0) - (warm.workerWasmBytes ?? 0);
+		expect(kept, 'grown since the eighth edit').toBeLessThanOrEqual(
+			(warm.workerWasmBytes ?? 0) * 0.02,
+		);
 	},
 );
 

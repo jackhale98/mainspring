@@ -5,7 +5,8 @@
  * runs again in a fresh page. Every result must equal its golden (revision and timings aside).
  * Writes test-results/golden-report.{md,json} for the gate document.
  *
- * Run with `npm run test:golden` (Chromium only; the page needs MAINSPRING_DEV_PAGES=1).
+ * Run with `npm run test:golden` (the page needs MAINSPRING_DEV_PAGES=1). Chromium gates; the nightly run
+ * takes Firefox and WebKit with `--browser=<name>`, so nothing here may skip by browser.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -32,8 +33,6 @@ const SEED = Number(process.env['GOLDEN_SEED'] ?? 20261111);
 // A cold boot is several seconds; syn-20 takes 7 to 9 s; CI is slower than a dev machine.
 const BOOT_TIMEOUT_MS = 180_000;
 const PLAN_TIMEOUT_MS = 120_000;
-
-test.skip(({ browserName }) => browserName !== 'chromium', 'Golden parity gates on Chromium only');
 
 const corpus = loadCorpus();
 const rows: PlanRow[] = [];
