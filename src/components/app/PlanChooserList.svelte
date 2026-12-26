@@ -34,8 +34,10 @@
 		onfile: (action: FileAction) => void;
 		/** Opens the Costs view; given only where this list is the way there (a phone with costs on). */
 		oncosts?: (() => void) | undefined;
+		/** Opens the Reports view; given on a phone, which has no tab for it. */
+		onreports?: (() => void) | undefined;
 	}
-	let { app, caps, share = false, onplan, onnew, onfile, oncosts }: Props = $props();
+	let { app, caps, share = false, onplan, onnew, onfile, oncosts, onreports }: Props = $props();
 	/** Open folder, Save to… and Export need a lazy part loaded, so that their tap reaches the picker. */
 	const needsFiles = (a: FileAction): boolean =>
 		a === 'open-folder' || a === 'save-to' || a === 'export';
@@ -109,6 +111,11 @@
 	{#if oncosts}
 		<button type="button" class="row new" data-action="costs" onclick={oncosts}>
 			<Icon name="costs" size={16} /><span class="name">{C.costs}</span>
+		</button>
+	{/if}
+	{#if onreports}
+		<button type="button" class="row new" data-action="reports" onclick={onreports}>
+			<Icon name="file" size={16} /><span class="name">{C.reports}</span>
 		</button>
 	{/if}
 

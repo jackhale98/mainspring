@@ -207,7 +207,8 @@ export type LateIntent =
 	| 'setFixedCost'
 	| 'setPayment'
 	| 'setTaskAccount'
-	| 'addAccount';
+	| 'addAccount'
+	| 'addReport';
 
 /** Edits while a scenario below the plan's top one is on screen (gantt/intents-scenario.ts). */
 export const scenarioEditStrings = {
@@ -675,6 +676,7 @@ export const strings = {
 			workload: 'Workload',
 			resources: 'People',
 			calendar: 'Calendar',
+			reports: 'Reports',
 			costs: 'Costs',
 		},
 		/** The segmented control of the phone's People tab (a tablist). */

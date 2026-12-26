@@ -88,8 +88,10 @@ import zlib from 'node:zlib';
  * 1,046,718 (the accounts and amounts of the whole merged plan, 5,283, in the merge chunk); a first load has 65 less.
  * Raised from 1,050,000 to 1,080,000 (2026-12-24; phase-5.md decision 10): with the screens of costs it measured
  * 1,076,469 (the edits and their reads, Settings, the two details and the Costs view, none in a first load).
+ * Raised from 1,080,000 to 1,095,000 (2026-12-26; phase-5.md decision 10): with reports, calendar and print it
+ * measured 1,091,617 (the Reports view and the edit behind "Add to plan"; a first load has only the way there).
  */
-export const TOTAL_CAP = 1_080_000;
+export const TOTAL_CAP = 1_095_000;
 /**
  * Raised from 360,000 and 470,000 by the user (2026-12-23): scenarios measured 363,219 and 476,463. The edits per
  * scenario and the scenario on screen are part of every edit and every view, so they are in the first load.
@@ -300,6 +302,10 @@ export const CHUNK_CAPS = [
 	{ name: 'costs-actions', pattern: /^costs-actions\./, cap: 2_600, lazy: true },
 	{ name: 'costs-read', pattern: /^costs-read\./, cap: 5_400, lazy: true },
 	{ name: 'costs-edits', pattern: /^costs\./, cap: 5_200, lazy: true },
+	// Reports, calendar and print (ADR-0031; phase-5.md release 12): the view with its page, paper and calendar
+	// file (measured 13,056), and the edit (514). TaskJuggler's part is in the engine's bundle, as before.
+	{ name: 'reports-view', pattern: /^ReportsView\./, cap: 13_800, lazy: true },
+	{ name: 'reports-edit', pattern: /^add-report\./, cap: 700, lazy: true },
 	// Import from Microsoft Project (ADR-0027): the report with its copy, fetched when a file is chosen, and the
 	// reader and converter in a worker of their own (6,731 and 21,507 bytes on 2026-12-23, after the review).
 	{ name: 'import-sheet', pattern: /^ImportSheet\./, cap: 7_400, lazy: true },

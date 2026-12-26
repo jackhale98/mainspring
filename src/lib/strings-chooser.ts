@@ -11,6 +11,7 @@ export const chooserStrings = {
 	/** Opens the New plan sheet, so the dots. */
 	newPlan: 'New plan…',
 	costs: 'Costs',
+	reports: 'Reports',
 	/** The plans kept in this browser, most recently changed first. */
 	yourPlans: 'Your plans',
 	/** Built-in plans: they open unstored and keep a copy at the first change (18.7). */

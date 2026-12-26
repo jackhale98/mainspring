@@ -36,7 +36,15 @@ const blocked: PrefStorage = {
 
 describe('people preferences', () => {
 	it('names the five views and the four phone segments, Gantt and Load first', () => {
-		expect(VIEWS).toEqual(['gantt', 'work', 'workload', 'resources', 'calendar', 'costs']);
+		expect(VIEWS).toEqual([
+			'gantt',
+			'work',
+			'workload',
+			'resources',
+			'calendar',
+			'reports',
+			'costs',
+		]);
 		expect(SEGMENTS).toEqual(['load', 'lanes', 'calendar', 'team']);
 		expect(DEFAULT_VIEW).toBe('gantt');
 		expect(DEFAULT_SEGMENT).toBe('load');

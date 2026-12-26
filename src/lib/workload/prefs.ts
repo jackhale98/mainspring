@@ -22,6 +22,7 @@ export const VIEWS: readonly View[] = [
 	'workload',
 	'resources',
 	'calendar',
+	'reports',
 	'costs',
 ];
 export const SEGMENTS: readonly PeopleSegment[] = ['load', 'lanes', 'calendar', 'team'];

@@ -122,6 +122,7 @@ test.describe('the desktop layout', () => {
 			['l', 'Workload'],
 			['p', 'People'],
 			['c', 'Calendar'],
+			['r', 'Reports'],
 			['g', 'Gantt'],
 		] as const) {
 			await keys(page, 'g', key);

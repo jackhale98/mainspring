@@ -29,6 +29,7 @@
 	import Popover from '../ui/Popover.svelte';
 	import PlanChooserList from './PlanChooserList.svelte';
 	import { openCosts } from '../../lib/state/costs-actions';
+	import { openReports } from '../../lib/state/reports-actions';
 
 	interface Props {
 		app: AppState;
@@ -77,6 +78,10 @@
 				}
 			: undefined,
 	);
+	function reports(): void {
+		panel.open = false;
+		openReports(app);
+	}
 	function onnew(): void {
 		panel.open = false;
 		app.newPlanOpen = true;
@@ -139,7 +144,16 @@
 		ondetent={(d) => (detent = d)}
 		onclose={() => (panel.open = false)}
 	>
-		<PlanChooserList {app} {caps} {share} {onplan} {onnew} {onfile} oncosts={costs} />
+		<PlanChooserList
+			{app}
+			{caps}
+			{share}
+			{onplan}
+			{onnew}
+			{onfile}
+			oncosts={costs}
+			onreports={phone ? reports : undefined}
+		/>
 	</Sheet>
 {:else}
 	<Popover

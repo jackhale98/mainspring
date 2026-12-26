@@ -32,8 +32,8 @@
 		{ id: 'text', label: strings.panels.text, icon: 'code' },
 	];
 
-	/** The tab stop: the chosen tab, or the Gantt's where what shows has no tab (Costs). */
-	const stop = $derived(app.phoneTab === 'costs' ? 'gantt' : app.phoneTab);
+	/** The tab stop: the chosen tab, or the Gantt's where what shows has no tab (Costs, Reports). */
+	const stop = $derived(TABS.some((t) => t.id === app.phoneTab) ? app.phoneTab : 'gantt');
 
 	async function onkeydown(event: KeyboardEvent): Promise<void> {
 		const at = TABS.findIndex((t) => t.id === app.phoneTab);

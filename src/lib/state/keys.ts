@@ -27,6 +27,7 @@ export const APP_KEYS: Readonly<Record<AppCommand, readonly string[]>> = {
 	workload: ['G', 'L'],
 	resources: ['G', 'P'],
 	calendar: ['G', 'C'],
+	reports: ['G', 'R'],
 	health: ['G', 'H'],
 	settings: ['G', 'S'],
 	add: ['N'],

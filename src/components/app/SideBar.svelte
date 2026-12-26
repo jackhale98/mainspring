@@ -42,6 +42,7 @@
 		workload: 'grid',
 		resources: 'users',
 		calendar: 'calendar',
+		reports: 'file',
 		costs: 'costs',
 	};
 	/** Costs is in the bar only while the plan has them (ADR-0030), or while it is what shows. */

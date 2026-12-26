@@ -30,6 +30,7 @@
  * `replacePerson` and `setResourceFlag`; those of release 9, status notes (ADR-0029); and those of
  * release 11, costs (ADR-0030; costs-types.ts says how a view uses them).
  */
+import type { ReadyKind, ReadyOptions } from '../../reports/ready';
 import type { ChangeSet } from '@codemirror/state';
 import type { BaselineTask } from '../../baselines/file';
 import type { WorkspaceEdit, WorkspaceSnapshot } from '../../workspace/workspace';
@@ -400,6 +401,13 @@ export type EditIntent =
 	| { type: 'setTaskAccount'; task: TaskId; account: string | null }
 	/** An account in another one; without `id` it is made from the name. */
 	| { type: 'addAccount'; id?: string; name: string; parent: string }
+	/** A ready-made report's definition, under a name none of `taken` nor of the text has (add-report.ts). */
+	| {
+			type: 'addReport';
+			report: ReadyKind;
+			options: ReadyOptions;
+			taken: readonly string[];
+	  }
 	/** Several intents as one edit and one undo step, in this order (batch.ts). */
 	| { type: 'batch'; intents: readonly BatchIntent[] }
 	/** Produced by formatFile only. */

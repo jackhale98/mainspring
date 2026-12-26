@@ -144,8 +144,8 @@ import type { GitHubOpen } from './plan-files-github';
 import type { PastVersion } from './plan-versions';
 import type { FolderLocation, GitHubLocation, Location } from '../storage/types';
 
-/** `costs` has no tab: the plan's menu and Settings open it. */
-export type PhoneTab = 'plan' | 'gantt' | 'work' | 'people' | 'text' | 'costs';
+/** `costs` and `reports` have no tab: the plan's menu opens them (and Settings the costs). */
+export type PhoneTab = 'plan' | 'gantt' | 'work' | 'people' | 'text' | 'costs' | 'reports';
 export type Phase = 'loading' | 'ready' | 'failed';
 
 /** A request to put the cursor on a range of a file; `nonce` makes repeats distinct. */
@@ -169,7 +169,7 @@ export interface Shell {
 	/** Brings the editor on screen, then reveals the range in it. */
 	showInText(at: SourceRange): void;
 	/** Shows a chart view: the Gantt, the heatmap or the calendar (a phone: the tab or segment). */
-	showView?(view: 'gantt' | 'workload' | 'resources' | 'calendar' | 'costs'): void;
+	showView?(view: 'gantt' | 'workload' | 'resources' | 'calendar' | 'costs' | 'reports'): void;
 	/**
 	 * A person was picked in the outline: a desktop on the Gantt, which cannot show one, goes to the
 	 * Resources view; a view that follows the selected person (Workload, Calendar, Resources) stays.

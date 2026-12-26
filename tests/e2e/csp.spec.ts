@@ -13,8 +13,8 @@
 // The flows: a first visit from the landing page, the engine's boot, a schedule; the service worker:
 // ready offline, an update taken with Reload, and the app reopened offline; GitHub sign-in with a
 // token against the fake GitHub (and the device flow, in a build with a sign-in relay); Export of the
-// Gantt as PNG, the tasks as CSV and the plan files as a zip; the conflict view, from a sync to a
-// committed merge. Each test fails on any violation, console report or refused eval of the enforced
+// Gantt as PNG, the tasks as CSV and the plan files as a zip; a report on screen and on paper; the
+// conflict view, from a sync to a committed merge. Each test fails on any violation, console report or refused eval of the enforced
 // policy (lib/csp-watch.ts), and writes the counts per step to test-results/csp/.
 //
 // The fake GitHub answers `api.github.com`, which the shipped policy allows; Playwright routes the
@@ -36,7 +36,7 @@ import {
 } from './lib/csp-rig';
 import { download, openPlan, pngSize, withoutClipboardItem, withoutShare } from './lib/export-rig';
 import { goButton, openSheet, pickRepo, repoRow, seed, signIn, signInWith } from './lib/github-ui';
-import { asProjectDevice, currentPlan, pressFileButton } from './lib/plan-chooser';
+import { asProjectDevice, currentPlan, openChooser, pressFileButton } from './lib/plan-chooser';
 import { control, call, openPlan as openGitHubPlan, TOKEN_A } from './lib/sync-rig';
 import { pushTheirs, seedConflict, typeMine } from './lib/conflict-rig';
 import {
@@ -144,6 +144,29 @@ for (const delivery of DELIVERIES) {
 					Object.keys(unzipSync(new Uint8Array(await bytesOf(zipped)))).length,
 				).toBeGreaterThan(1);
 				csp.step('the plan files as a zip');
+			});
+
+			test('Reports: a second engine, the frame of a report, and printing it', async ({
+				page,
+				csp,
+			}, info) => {
+				await openPlan(page, info);
+				if (info.project.name === 'desktop') await page.locator('[data-choice="reports"]').click();
+				else {
+					await openChooser(page);
+					await page.locator('[data-action="reports"]').tap();
+				}
+				const reports = page.getByTestId('reports-view');
+				await reports.locator('[data-report="mainspring_gantt"]').click({ timeout: 60_000 });
+				await expect(
+					page.frameLocator('[data-testid="report-frame"]').locator('.taskbar').first(),
+				).toBeVisible({ timeout: 120_000 });
+				csp.step('a report on screen');
+				await reports.getByRole('button', { name: /^Print/ }).click();
+				await expect(
+					page.frameLocator('iframe.report-paper').locator('.ms_part .taskbar').first(),
+				).toBeAttached();
+				csp.step('the report on paper');
 			});
 
 			test('the conflict view: a sync with conflicts, Download both versions, Keep mine, Apply, Commit', async ({

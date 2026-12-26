@@ -18,6 +18,7 @@ export const keysStrings = {
 		workload: 'Go to Workload',
 		resources: 'Go to People',
 		calendar: 'Go to the Calendar',
+		reports: 'Go to Reports',
 		health: 'Open plan health',
 		settings: 'Open the settings',
 		add: 'Add a task, a person, an issue or leave, in the view that is open',

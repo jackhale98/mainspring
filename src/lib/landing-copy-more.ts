@@ -93,6 +93,10 @@ export const more = {
 				},
 			},
 			{
+				q: 'What do I give people who don’t use it?',
+				a: 'A report: status, task list, Gantt chart, milestones, who does what or costs. Print it, save it as a PDF, or send it as a web page. A calendar file puts the milestones in Outlook, Google Calendar or Apple Calendar.',
+			},
+			{
 				q: 'Is it free?',
 				a: 'Yes. Mainspring is open source under GPL-2.0-or-later. There is no sign-up, and no server of ours holds your plan.',
 			},

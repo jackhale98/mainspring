@@ -284,6 +284,7 @@ export function subjectsOf(i: EditIntent): Subjects {
 				| 'turnOffCosts'
 				| 'setDefaultRate'
 				| 'addAccount'
+				| 'addReport'
 				| 'format'
 			>;
 			return [[], []];

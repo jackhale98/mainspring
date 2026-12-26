@@ -42,4 +42,5 @@ export const lateEditNames = {
 	setPayment: 'set payment',
 	setTaskAccount: 'set account',
 	addAccount: 'add account',
+	addReport: 'add report',
 } as const satisfies Record<LateIntent, string>;

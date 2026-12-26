@@ -267,11 +267,15 @@
 	const showCosts = $derived(
 		phone ? app.phoneTab === 'costs' : showChart && people.view === 'costs',
 	);
+	/** So is Reports (ADR-0031). */
+	const showReports = $derived(
+		phone ? app.phoneTab === 'reports' : showChart && people.view === 'reports',
+	);
 	/** A People view is on screen: the phone's People tab, or a view of the bar. */
 	const showPeople = $derived(
 		phone
 			? app.phoneTab === 'people'
-			: showChart && !showGantt && people.view !== 'work' && !showCosts,
+			: showChart && !showGantt && people.view !== 'work' && !showCosts && !showReports,
 	);
 	/** Work is on screen: the phone's Work tab, or a view of the bar. */
 	const showWork = $derived(phone ? app.phoneTab === 'work' : showChart && people.view === 'work');
@@ -550,7 +554,7 @@
 	 */
 	function showView(view: View): void {
 		if (phone) {
-			if (view === 'gantt' || view === 'costs') app.phoneTab = view;
+			if (view === 'gantt' || view === 'costs' || view === 'reports') app.phoneTab = view;
 			else {
 				app.phoneTab = 'people';
 				people.setSegment(
@@ -710,13 +714,13 @@
 			{/if}
 			<!-- The chart panel: the Gantt, or on a desktop and a tablet the bar's other views; on a phone the
 			     Gantt alone, and People is its own tab (below). -->
-			{#if ganttSeen || showCosts || (!phone && showChart)}
+			{#if ganttSeen || showCosts || showReports || (!phone && showChart)}
 				<div
 					id="panel-gantt"
 					class="panel gantt"
-					role={phone && !showCosts ? 'tabpanel' : undefined}
-					aria-labelledby={phone && !showCosts ? 'tab-gantt' : undefined}
-					hidden={!showChart && !showCosts}
+					role={phone && !showCosts && !showReports ? 'tabpanel' : undefined}
+					aria-labelledby={phone && !showCosts && !showReports ? 'tab-gantt' : undefined}
+					hidden={!showChart && !showCosts && !showReports}
 				>
 					<div id="views-body" class="views-body">
 						{#if ganttSeen}
@@ -754,6 +758,14 @@
 								when
 								load={() => import('./costs/CostsView.svelte')}
 								props={{ app, phone, ondetails: openDetails }}
+								onfail={treeFailed}
+							/>
+						{/if}
+						{#if showReports}
+							<LazyMount
+								when
+								load={() => import('./reports/ReportsView.svelte')}
+								props={{ app, phone }}
 								onfail={treeFailed}
 							/>
 						{/if}

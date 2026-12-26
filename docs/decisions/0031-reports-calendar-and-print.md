@@ -19,7 +19,7 @@ D7 of the build plan (TaskJuggler's report generator is not used in v1).
 | Time, 1,225 tasks | Milestones 0.3 s, dates 3 s, status 4 s, who does what 24 s. **The Gantt by month took 43 s, and by week or with people in the task list it had not finished after 40 s** |
 | Why so slow? | It is TaskJuggler's own code: native needs 25 s for that Gantt. Two thirds go into looking up free time again for every task, or going through each person's calendar hour by hour |
 | Plans without reports? | Ready-made definitions can be given to the run as a second file. The plan's text does not change |
-| Is a report from a stranger's plan safe to show? | In a closed frame no script in it ran, in Chromium and in WebKit. In WebKit the app does not hear clicks inside the frame, so links between reports do nothing there |
+| Is a report from a stranger's plan safe to show? | In a closed frame no script in it ran, in Chromium and in WebKit. In WebKit the app does not hear clicks inside the frame, so links between reports need another way (see *As built*) |
 | PDF? | The browser's print dialog gives sharp pages with text that can be selected. Rows and legends need rules for where a page may break |
 | TaskJuggler's calendar file? | It writes to-dos, and no event for a milestone. Outlook 2007 to 2019 ignores to-dos (Microsoft's documentation), and so does Google Calendar (users' reports) |
 
@@ -33,17 +33,30 @@ D7 of the build plan (TaskJuggler's report generator is not used in v1).
 5. **A report downloads as one HTML file** without scripts, and as CSV where the report has it.
 6. **The app writes the calendar file itself,** from the schedule on screen: all-day events for milestones, all tasks or one person's tasks. A report of the
    plan's own that asks for TaskJuggler's calendar file still gets that one.
-7. **Reports are shown in a frame that runs no scripts,** and a downloaded one forbids them too. The way between reports is the app's list.
+7. **Reports are shown in a frame that runs no scripts,** and a downloaded one forbids them too. The way between reports is the app's list, and a link in one report to another.
 8. **The two slow lookups are answered once and kept,** by a patch in `engine/bridge/`. `engine/tj/` stays as it is. If 1,000 tasks still take over 10 s,
    the view says so before it starts, and can be cancelled.
 
 ## Consequences
 
-- The engine's file grows by the stylesheet and the icons of the alert levels; the trial's grew by 15 KB with everything. The tooltip script (LGPL) is not shipped, so a
-  report has no tooltips.
+- The engine's file grows by the stylesheet. The icons of the alert levels are not in it: the app draws a flag in the level's color. The tooltip script (LGPL) is not
+  shipped either, so a report has no tooltips.
 - A report is a run of the engine: the plan is scheduled once more, then each report takes its own time.
 - A calendar file is a copy. It does not follow the plan; importing it again should update the events, which the trial with real calendars has to show.
 - TaskJuggler's reports are made for wide screens. On a phone they scroll sideways, except the ready-made ones, which get fewer columns there.
+
+## As built (2026-12-26)
+
+- **Links between reports work, in both browsers.** The frame may not run anything and cannot tell of a press. A link changes the frame's own address, and the app looks
+  at that five times a second.
+- **Paper.** The app works out no pages. For print, every table becomes a plain one that the browser breaks between rows, with a heading that repeats: a chart is
+  cut at the rows, and a calendar's cells go into the rows they belong to. A table wider than an upright page turns the paper, and a wider one still is made smaller.
+- **Speed.** With the two lookups kept, 1,000 tasks take at most 10 s for each ready-made report. A chart is by week, and by month from 400 tasks or 400 days on.
+- **A phone** hides some columns of the ready-made reports on screen. Print and download have them all.
+- **One report does not change another.** TaskJuggler keeps a completion it has worked out as if the plan had said so, and an export made later writes it into the file.
+  Here each report starts from what the plan says, so an export after a table with `complete` differs from a native run's in that.
+- **`%Z` in a `timeformat` is empty,** because browsers have no names like "CET" to give. `%z` is right.
+- **Warnings native `tj3` gives about reports** (one without `balance` in a plan with accounts) are not shown.
 
 ## Rejected
 

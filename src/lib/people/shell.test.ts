@@ -12,6 +12,7 @@ describe('what a view or a segment shows', () => {
 			'resources',
 			'calendar',
 			null,
+			null,
 		]);
 	});
 

@@ -58,6 +58,7 @@ const QUIET: ReadonlySet<EditIntent['type']> = new Set([
 	'setPayment',
 	'setTaskAccount',
 	'addAccount',
+	'addReport',
 	'format',
 ]);
 

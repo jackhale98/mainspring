@@ -38,6 +38,19 @@ export const READY_NAMES: Readonly<Record<ReadyKind, string>> = {
 	costs: 'Costs',
 };
 
+/**
+ * The columns a phone leaves out on screen, counted from 1, so that what matters stands in 390 px: the
+ * notes, the bars, who does it. A saved or printed report has them all.
+ */
+export const PHONE_HIDES: Readonly<Record<ReadyKind, readonly number[]>> = {
+	status: [3, 4, 5],
+	tasks: [1, 3, 5],
+	gantt: [2, 3],
+	milestones: [],
+	people: [],
+	costs: [1],
+};
+
 type Scale = 'day' | 'week' | 'month' | 'quarter';
 
 /**
@@ -128,12 +141,18 @@ export function readyKinds(opts: ReadyOptions): ReadyKind[] {
 export function readyText(opts: ReadyOptions): string {
 	return readyKinds(opts)
 		.map((k) =>
-			definition(k, opts, `${PREFIX}${k} "${PREFIX}${k}"`, [`  title "${READY_NAMES[k]}"`]),
+			definition(k, opts, `${readyId(k)} "${readyId(k)}"`, [`  title "${READY_NAMES[k]}"`]),
 		)
 		.join('\n');
 }
 
+/** The calendar file (calendar.ts) in the view's list of reports; the engine knows nothing of it. */
+export const CALENDAR_FILE = 'calendar';
+
+/** The id of a ready-made report in the engine. */
+export const readyId = (kind: ReadyKind): string => PREFIX + kind;
+
 /** Which ready-made report an id from the engine is; null for one of the plan's own. */
 export function readyKindOf(id: string): ReadyKind | null {
-	return READY_KINDS.find((k) => PREFIX + k === id) ?? null;
+	return READY_KINDS.find((k) => readyId(k) === id) ?? null;
 }

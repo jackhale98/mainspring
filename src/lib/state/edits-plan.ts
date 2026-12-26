@@ -299,6 +299,7 @@ export const ID_CHANGES = {
 	setPayment: 0,
 	setTaskAccount: 0,
 	addAccount: 0,
+	addReport: 0,
 	addScenario: 0,
 	renameScenario: 0,
 	deleteScenario: 0,

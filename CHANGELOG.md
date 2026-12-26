@@ -54,6 +54,11 @@ All notable changes to Mainspring are recorded here. The format follows
   everyone who can read the plan can read them.
 - A baseline set while costs are on is a budget: Costs shows how far each task is over or under it.
 - Import from Microsoft Project brings rates and fixed costs along.
+- Reports: the plan's own TaskJuggler reports, and ready-made ones for status, tasks, Gantt, milestones, who does what and costs.
+  Print one or save it as a PDF, download it as a web page or a CSV table, or add a ready-made one to the plan. Reports are in the left
+  bar on a desktop and in the plan's menu on a phone. Nothing in a report can run scripts.
+- Calendar file: milestones, all tasks or one person's tasks as all-day events for Outlook, Google Calendar and Apple Calendar. It is
+  a copy that does not follow the plan.
 - Baselines: "Set baseline" in the plan's settings keeps the schedule's dates under a name, as often as you like. A baseline
   does not change with the plan, and it is saved to Git with it.
 - Scenarios for what-if: "Add scenario" makes a copy of the schedule to try other sizes, dates and priorities in. A button in

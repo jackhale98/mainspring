@@ -25,6 +25,8 @@ and `docs/phases/`.
   iPad.
 - **Export.** Download a plan as `.tjp`, or as a `.zip` when it has more than one file. Copy the
   Gantt as an image, or export the tasks as CSV.
+- **Reports.** Make TaskJuggler's own reports in the browser, or ready-made ones, and print them, save
+  them as PDF or download them. A calendar file has the milestones or tasks as all-day events.
 
 Where your plans live, in plain words, is in `docs/help/where-your-plans-live.md`.
 

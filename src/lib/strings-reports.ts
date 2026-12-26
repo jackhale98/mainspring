@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+/** The copy of the Reports view (ADR-0031), which loads with it. */
+export const reportsStrings = {
+	title: 'Reports',
+	back: 'Back',
+	list: 'All reports',
+	own: 'From your plan',
+	ready: 'Ready-made',
+	/** Until TaskJuggler has read the plan; then nothing, or the plan's own reports. */
+	reading: 'Reading the plan…',
+	name: {
+		status: 'Status',
+		tasks: 'Task list',
+		gantt: 'Gantt chart',
+		milestones: 'Milestones',
+		people: 'Who does what',
+		costs: 'Costs',
+	},
+	making: (name: string) => `Making “${name}”…`,
+	seconds: (n: number) => `${n} s`,
+	cancel: 'Cancel',
+	cancelled: 'Cancelled.',
+	make: 'Make report',
+	print: 'Print or save as PDF',
+	printShort: 'Print',
+	download: 'Download',
+	/** In a phone's menu, where nothing says what a press does with the format. */
+	downloadAs: (format: string) => `Download: ${format}`,
+	more: 'More actions',
+	formats: {
+		html: 'Web page',
+		csv: 'CSV table',
+		iCal: 'Calendar (to-dos)',
+		mspxml: 'Microsoft Project XML',
+		niku: 'Niku XML',
+		tjp: 'TaskJuggler plan',
+		ctags: 'Tag file',
+	},
+	/** A report without a page to show. */
+	fileOnly: (formats: string) => `This report is a file, not a page: ${formats}.`,
+	/** Writes a ready-made report into the plan's text. */
+	add: 'Add to plan',
+	added: 'Report added to the plan.',
+	addFailed: 'The report could not be added.',
+	stale: 'The plan has changed.',
+	update: 'Update',
+	waiting: 'The schedule is still running.',
+	/** The plan does not schedule: there is nothing to report on. */
+	errors: 'This plan has errors. Fix them to see its reports.',
+	failed: 'This report could not be made.',
+	loadFailed: 'Reports could not start. Try again.',
+	retry: 'Try again',
+	noFile: 'The file could not be made.',
+	noPrint: 'Printing did not start. Download the web page and print that.',
+	downloaded: (name: string) => `Saved ${name}.`,
+	/** The accessible name of the report's frame. */
+	frame: (name: string) => `Report: ${name}`,
+	calendar: {
+		title: 'Calendar file',
+		hint: 'All-day events for Outlook, Google Calendar and Apple Calendar.',
+		what: 'Include',
+		milestones: 'Milestones',
+		tasks: 'All tasks',
+		person: 'One person’s tasks',
+		who: 'Person',
+		count: (n: number) => (n === 1 ? '1 event' : `${n} events`),
+		none: 'No events.',
+		save: 'Download calendar file',
+	},
+} as const;

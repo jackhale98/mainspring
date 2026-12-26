@@ -89,7 +89,9 @@ test('opens from the chip with New plan… first, then Files and the samples, an
 			e.tagName === 'H3' ? `group:${e.textContent}` : e.getAttribute('data-action') || 'plan',
 		),
 	);
-	expect(order[0]).toBe('new-plan');
+	// A phone has the way to Reports above it: there is no tab for them (ADR-0031).
+	const views = info.project.name === 'desktop' ? [] : ['reports'];
+	expect(order.slice(0, views.length + 1)).toEqual([...views, 'new-plan']);
 	expect(order.indexOf('group:Open and save')).toBeGreaterThan(0);
 	expect(order.indexOf('group:Samples')).toBeGreaterThan(order.indexOf('group:Open and save'));
 	// The open plan is marked (a check, aria-current), once.

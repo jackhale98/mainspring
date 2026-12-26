@@ -909,6 +909,11 @@ in reports, time sheets and status sheets as forms.
 
 Limits: the first load does not change. 1,000 tasks at most 10 s for each ready-made report after the run; missing that goes to the user before T60.
 
+**As built (2026-12-26):** T56 to T63 but for what needs real devices: print from an iPhone and from the installed app, and the calendar file in the three calendars. Reports
+load with their view; the first load has only the way there (297 bytes, both caps hold, 311 left for Visual). On a desktop `G` then `R` opens them. ADR-0031 lists where
+the result differs from its plan. Checked in `tests/engine/reports.native.test.ts` (187 reports against native), `tests/engine/reports-add.engine.test.ts`
+and `tests/e2e/reports.spec.ts`.
+
 **Decisions (user, 2026-12-26: every recommendation agreed):**
 
 1. **Release 12 of this phase, before the gate, or Phase 6?** Recommended: here, beside release 8. It fills the time until the services are registered.

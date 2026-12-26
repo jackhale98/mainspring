@@ -146,6 +146,8 @@ describe('checkBudgets', () => {
 				'CostsView.a.js',
 				'money.a.js',
 				'costs-actions.a.js',
+				'ReportsView.a.js',
+				'add-report.a.js',
 				'costs-read.a.js',
 				'costs.a.js',
 				'compute.a.js',
