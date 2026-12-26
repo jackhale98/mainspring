@@ -9,6 +9,7 @@
 	import type { Snippet } from 'svelte';
 	import type { Section } from '../../lib/inspector/sections';
 	import { detailSections } from '../../lib/inspector/sections.svelte';
+	import { disclosure } from '../../lib/ui/disclosure.svelte';
 	import Icon from '../Icon.svelte';
 
 	interface Props {
@@ -25,8 +26,10 @@
 <details
 	class="section"
 	data-section={name}
-	{open}
-	ontoggle={(e) => detailSections.set(name, e.currentTarget.open)}
+	{@attach disclosure(
+		() => open,
+		(on) => detailSections.set(name, on),
+	)}
 >
 	<summary>
 		<h3>{label}</h3>

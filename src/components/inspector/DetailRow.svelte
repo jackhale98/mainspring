@@ -10,6 +10,7 @@
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { disclosure } from '../../lib/ui/disclosure.svelte';
 	import Icon from '../Icon.svelte';
 
 	interface Props {
@@ -45,8 +46,10 @@
 	class="line"
 	class:setting
 	data-detail={name}
-	{open}
-	ontoggle={(e) => onopen(e.currentTarget.open)}
+	{@attach disclosure(
+		() => open,
+		(on) => onopen(on),
+	)}
 >
 	<summary>
 		<svelte:element this={setting ? 'h4' : 'h3'} class="name">{label}</svelte:element>

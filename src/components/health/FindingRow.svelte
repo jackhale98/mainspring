@@ -23,6 +23,7 @@
 	import { inspectorStrings } from '../../lib/strings-inspector';
 	import { healthStrings as H } from '../../lib/strings-health-panel';
 	import type { ResourceId } from '../../lib/tjp/index';
+	import { disclosure } from '../../lib/ui/disclosure.svelte';
 	import Icon from '../Icon.svelte';
 	import StatusGlyph from '../app/StatusGlyph.svelte';
 	import Select from '../ui/Select.svelte';
@@ -153,7 +154,12 @@
 	data-task={task ?? undefined}
 	aria-current={current ? 'true' : undefined}
 >
-	<details {open} ontoggle={(e) => onopen(e.currentTarget.open)}>
+	<details
+		{@attach disclosure(
+			() => open,
+			(on) => onopen(on),
+		)}
+	>
 		<summary>
 			<span class="glyph" aria-hidden="true"><StatusGlyph kind={glyph} size={18} /></span>
 			<span class="line">
