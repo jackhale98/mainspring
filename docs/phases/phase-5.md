@@ -875,12 +875,55 @@ Order, at most two tracks here beside release 8: T41, T42; then T43 to T45 (**re
 | Rates reach people who should not see them | Said when costs are turned on |
 | Notes make long tasks hard to read in the text | One line for a short note; `details` only when there is more |
 
+### Release 12: Reports, calendar and print (ADR-0031, proposed)
+
+**Proposed 2026-12-26, waits for the user's approval.** It does not depend on release 8.
+
+Done when:
+
+1. "Reports" lists the plan's own reports under their names and the ready-made ones. A plan without reports shows the ready-made ones only.
+2. A press shows the report; the plan's text and schedule do not change.
+3. Every report of the golden plans and of TaskJuggler's examples equals native `tj3`'s, apart from internal numbers and times.
+4. "Print or save as PDF" gives pages where no row is cut in two, wide ones on landscape, with the table's heading on each page.
+5. "Download" gives one HTML file that opens without the app and without a connection, or the CSV.
+6. "Add to plan" is one edit and one Undo, and native `tj3` makes the same report from it.
+7. "Calendar" gives a file that Outlook, Google Calendar and Apple Calendar import, with each milestone on the day the app shows.
+8. A report from a plan with scripts in it runs none of them, on screen and downloaded.
+9. A report that takes long shows its progress and can be cancelled; the schedule and the views keep working after it.
+
+**Where:** on a desktop in the left bar, on a phone in the plan's menu, like Costs. The Gantt's picture and CSV stay where they are.
+
+**Waits:** export to Microsoft Project, a column picker for reports, sending a report by mail, reports in a language other than TaskJuggler's English, tooltips
+in reports, time sheets and status sheets as forms.
+
+| Task | What | Who | Size | Needs |
+| --- | --- | --- | --- | --- |
+| T56 | **Trial:** the two slow lookups; memory of a kept plan; print on a real iPhone, from the installed app too; the calendar file in the three calendars | `engine-specialist`; main session with the user | S | Approval |
+| T57 | **Interface:** the request for a report, its answer, limits; the list of reports from the text | `engine-specialist` | S | T56 |
+| T58 | Reports in the bridge, stylesheet in the bundle, the patch; compared with native | `engine-specialist`; `reviewer` with native | M | T57 |
+| T59 | The ready-made definitions, and "Add to plan" | `grammar-specialist`; `reviewer` | S | T57 |
+| T60 | The view, the closed frame, print rules, download | `ui-builder`; one review | M | T58, T59 |
+| T61 | The calendar file and its choice | main session | S | T57 |
+| T62 | End-to-end tests, sizes, speed, accessibility, security of the frame | `test-writer`; `perf-a11y-auditor` | S | T60, T61 |
+| T63 | Help, changelog, landing copy | `docs-writer` | S | T60, T61 |
+
+Limits: the first load does not change. 1,000 tasks at most 10 s for each ready-made report after the run; missing that goes to the user before T60.
+
+**To decide:**
+
+1. **Release 12 of this phase, before the gate, or Phase 6?** Recommended: here, beside release 8. It fills the time until the services are registered.
+2. **PDF through the print dialog, without a library?** Recommended: yes. If printing from the installed app on an iPhone fails in T56, the app says to open the
+   downloaded file and print that.
+3. **Our own calendar file with events, milestones first?** Recommended: yes.
+4. **Export to Microsoft Project now?** TaskJuggler can write its XML. Read back by our own import, one plan of 11 tasks kept every date; one of 13 kept 6, and
+   the others moved by less than a day. Nobody has opened such a file in Project. Recommended: later, once somebody with Project has tried one.
+
 ## 3. Scope
 
 ### 3.1 In
 
 Releases 1 to 11, and ADR-0022 (board and My work), ADR-0023 (tracking, scenarios, schema v4) and ADR-0024 (ask for updates) and ADR-0025 (the desktop layout) and ADR-0027 (import from Microsoft Project). ADR-0021 is accepted
-with the details of 5.2. Release 8 (ADR-0028) is accepted. So are ADR-0029 (status notes and freeze) and ADR-0030 (costs). The next free ADR number is 0031.
+with the details of 5.2. Release 8 (ADR-0028) is accepted. So are ADR-0029 (status notes and freeze) and ADR-0030 (costs). Release 12 (ADR-0031, reports, calendar and print) is proposed. The next free ADR number is 0032.
 
 ### 3.2 Already there, so not built again
 
