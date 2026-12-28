@@ -12,6 +12,9 @@
  * - at an end, mirrored: children's ends; a leaf's own start only backward for ALAP or a
  *   milestone; end successors, else the parent's end.
  *
+ * Crossing a leaf sets the direction for the rest of the walk: forward from its start to its end,
+ * backward from its end to its start. Only a milestone turns it round, as it is crossed both ways.
+ *
  * The forward pass starts at every top-level task's start, the backward pass, with fresh flags,
  * at every top-level task's end. Reaching a pair already on the path is a loop.
  *
@@ -116,13 +119,14 @@ export function hasLoop(nodes: ReadonlyMap<TaskId, LoopNode>): boolean {
 			const preds = g.startpreds[i] ?? [];
 			if (outside) {
 				if (children > 0) loop = kids(false);
-				else if ((forward && own) || milestone) loop = visit(i, true, false, forward);
+				// On from a leaf in its own direction, whichever pass came here (:701, :755).
+				else if ((forward && own) || milestone) loop = visit(i, true, false, true);
 			} else if (preds.length === 0) {
 				loop = parent >= 0 && visit(parent, false, false, forward);
 			} else loop = each(preds);
 		} else if (outside) {
 			if (children > 0) loop = kids(true);
-			else if ((!forward && !own) || milestone) loop = visit(i, false, false, forward);
+			else if ((!forward && !own) || milestone) loop = visit(i, false, false, false);
 		} else {
 			const succs = g.endsuccs[i] ?? [];
 			if (succs.length === 0) loop = parent >= 0 && visit(parent, true, false, forward);

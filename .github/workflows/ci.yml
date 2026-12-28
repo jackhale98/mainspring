@@ -119,6 +119,11 @@ jobs:
         env:
           TJP_EDIT_ENGINE: '1'
           FC_SEED: '20261112'
+      # The edit API's loop check answers as TaskJuggler's on random small plans; same flags.
+      - run: npx vitest run src/lib/tjp/edit/dep-loops.engine.test.ts
+        env:
+          TJP_EDIT_ENGINE: '1'
+          FC_SEED: '20261112'
       # The small UI fixtures (tests/fixtures/ui) schedule with no error and no warning: they have
       # no native goldens, so this is their engine check (ADR-0016 change 4).
       - run: npx vitest run src/lib/workspace/ui-fixtures.engine.test.ts

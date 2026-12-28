@@ -133,6 +133,8 @@ All notable changes to Mainspring are recorded here. The format follows
   says near the top that a Microsoft Project plan can be brought in, and it is about a third shorter on a phone.
 - Fixed: with the app set to dark on a light system (or the other way round), the landing page mixed the two themes and
   could not be read.
+- Fixed: a dependency type could be changed between two milestones although TaskJuggler reads the result as a loop and
+  stops the plan. The change is now refused with the reason.
 
 ### Security
 

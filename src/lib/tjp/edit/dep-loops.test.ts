@@ -72,6 +72,32 @@ describe('hasLoop', () => {
 	});
 });
 
+describe('hasLoop at milestones', () => {
+	// Nightly 2026-12-28: docs.qa after the start of audit, data.qa after the end of audit, all in
+	// design. TaskJuggler enters qa backward from design's end, turns round at audit and comes back
+	// to design's end through data.
+	const design = (qaMilestone: boolean, auditMilestone: boolean): Map<string, LoopNode> =>
+		graph({
+			design: { children: ['audit', 'docs', 'data'] },
+			audit: { parent: 'design', milestone: auditMilestone, endsuccs: [['dqa', false]] },
+			docs: { parent: 'design', children: ['qa'] },
+			qa: { parent: 'docs', milestone: qaMilestone, startpreds: [['audit', false]] },
+			data: { parent: 'design', children: ['dqa'] },
+			dqa: { parent: 'data', startpreds: [['audit', true]] },
+		});
+
+	it('goes on in the direction it crossed the milestone', () => {
+		expect(hasLoop(design(true, true))).toBe(true);
+		// There is no cycle in time: only TaskJuggler's walk refuses it.
+		expect(hasCycle(design(true, true))).toBe(false);
+	});
+
+	it('does not turn round at a task with work', () => {
+		expect(hasLoop(design(true, false))).toBe(false);
+		expect(hasLoop(design(false, true))).toBe(false);
+	});
+});
+
 describe('hasCycle', () => {
 	it('finds every loop hasLoop finds, and the ones its walk misses', () => {
 		const mixed = graph({

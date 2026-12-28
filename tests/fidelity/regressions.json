@@ -186,6 +186,22 @@
 			},
 			"reason": "Model bug in the suite, fixed (nightly, 2026-12-17): removing `managers r1` from Team 1 also empties the managers of r2 and r3, which inherit their parent's managers when they are created (PropertyTreeNode.rb:218 inheritAttributes, 15.22), and the index reads them so. The model (families/resources.ts) recomputed only the edited resource; it now recomputes its whole subtree.",
 			"found": "2026-12-17"
+		},
+		{
+			"source": "generated",
+			"seed": 1326468213,
+			"type": "setLinkEnds",
+			"attempt": 0,
+			"intent": {
+				"type": "setLinkEnds",
+				"task": "design.setup.docs.qa",
+				"target": "design.setup.audit",
+				"from": "start"
+			},
+			"status": "refused",
+			"answer": "cycle",
+			"reason": "Edit API bug, fixed (nightly, 2026-12-28): `depends !!audit` became `depends !!audit { onstart }` between two milestones, and TaskJuggler refused the plan (loop_detected, loop_end). Its walk goes on in the direction it crossed a milestone (TaskScenario.rb:701 and :755 pass `true` and `false`, not the pass's own direction), so it enters qa backward from the end of design, turns round at audit and comes back to the end of design through data.qa. dep-loops.ts kept the direction of the pass, and so did its reference copy; dep-loops.engine.test.ts now compares it with the engine.",
+			"found": "2026-12-28"
 		}
 	]
 }

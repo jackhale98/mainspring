@@ -24,13 +24,13 @@ export function referenceHasLoop(nodes: ReadonlyMap<TaskId, LoopNode>): boolean 
 		if (!atEnd) {
 			if (outside) {
 				if (t.children.length > 0) loop = kids(false);
-				else if ((forward && t.forward) || t.milestone) loop = visit(id, true, false, forward);
+				else if ((forward && t.forward) || t.milestone) loop = visit(id, true, false, true);
 			} else if (t.startpreds.length === 0) {
 				loop = t.parent !== null && visit(t.parent, false, false, forward);
 			} else loop = each(t.startpreds);
 		} else if (outside) {
 			if (t.children.length > 0) loop = kids(true);
-			else if ((!forward && !t.forward) || t.milestone) loop = visit(id, false, false, forward);
+			else if ((!forward && !t.forward) || t.milestone) loop = visit(id, false, false, false);
 		} else if (t.endsuccs.length === 0) {
 			loop = t.parent !== null && visit(t.parent, true, false, forward);
 		} else loop = each(t.endsuccs);
