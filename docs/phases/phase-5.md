@@ -410,7 +410,7 @@ report to copy, without names, addresses or tokens. It is `scripts/cloud-check/`
 | Does the simple upload refuse an old eTag, on a personal and a work account? | Upload session, and its hosts in the CSP |
 | Does the history show a text that a save replaced, and may a page read it? Neither service says so for pages | The fallback above for that service; a lost answer can then look like a conflict with oneself |
 | Which hosts serve downloads and uploads? The examples show `*.1drv.com`; for work accounts we expect `*.sharepoint.com` | The CSP lists what was seen |
-| Does Dropbox accept the token and arguments as headers from a page, in Chrome and Safari? Its preflight says yes | 8b stops; the user decides |
+| Does Dropbox accept the token and arguments as headers from a page, in Chrome and Safari? Chromium: yes for all six addresses the trial calls, asked from the published page with a token that is none (2026-12-29, `invalid_access_token`, readable). Safari: the trial | 8b stops; the user decides |
 | Does `Files.ReadWrite` open a shared folder? Microsoft's pages disagree for personal accounts | `Files.ReadWrite.All` is asked for |
 | Do a colleague's shared folder and a team folder open with full Dropbox? | A path-root header, or named as a limit |
 | Does the home-screen app on an iPhone come back from the sign-in page? | Dropbox can show a code to copy; for Microsoft the sheet says to use Safari |
@@ -431,10 +431,10 @@ Button names may differ a little. The redirect addresses are the same for both, 
 
 **Dropbox** ([guide](https://docs.dropboxapi.com/dropbox-api/docs/get-started/tutorial/app-console)):
 
-- [ ] `https://www.dropbox.com/developers/console/apps`, Create app. Access: **Full Dropbox**. It cannot be changed later: the [developer guide](https://docs.dropboxapi.com/dropbox-api/docs/developer-resources/developer-guide) says to delete the app and create a new one.
-- [ ] Settings: add both redirect addresses. Leave **Allow public clients** on.
+- [x] `https://www.dropbox.com/developers/console/apps`, Create app ("Mainspring Planner", 2026-12-29). Access: **Full Dropbox**. It cannot be changed later: the [developer guide](https://docs.dropboxapi.com/dropbox-api/docs/developer-resources/developer-guide) says to delete the app and create a new one.
+- [x] Settings: add both redirect addresses. Leave **Allow public clients** on.
 - [ ] Permissions: `account_info.read`, `files.metadata.read`, `files.content.read`, `files.content.write`. Save changes.
-- [ ] Copy the **App key** into the repository variable `PUBLIC_DROPBOX_APP_KEY`.
+- [x] Copy the **App key**: it is the default of `PUBLIC_DROPBOX_APP_KEY` in `pages.yml`; a repository variable of that name goes before it.
 - [ ] Before it goes live, not for the trial: Settings, Development users, **Enable additional users**. Until then only the owner's own account can connect. It allows 500 people, and within two weeks of the 50th the app must be sent in for approval.
 
 Then run the "Pages preview" workflow again. Both ids are public. If the app moves to its own domain, the new address is added at both.

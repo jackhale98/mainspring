@@ -57,7 +57,8 @@ jobs:
       - run: node scripts/cloud-check/build.mjs dist/cloud-check
         env:
           PUBLIC_MICROSOFT_CLIENT_ID: ${{ vars.PUBLIC_MICROSOFT_CLIENT_ID }}
-          PUBLIC_DROPBOX_APP_KEY: ${{ vars.PUBLIC_DROPBOX_APP_KEY }}
+          # Mainspring Planner, registered 2026-12-29. The App key, which every page shows; never the App secret.
+          PUBLIC_DROPBOX_APP_KEY: ${{ vars.PUBLIC_DROPBOX_APP_KEY || 'jy52rmqgtrdix09' }}
       # No .nojekyll: a Pages site deployed from an Actions artifact is published as is, without
       # Jekyll, so _astro/ is served; upload-pages-artifact also leaves dotfiles out. The engine's
       # .gz files are served as plain application/gzip; the worker gunzips them (manifest.ts).
