@@ -392,6 +392,7 @@ The control, the panel and the conflict view stay as they are. Only the location
 | Errors | Fix errors | "Not sent, because the plan has errors." | Show in text; Save anyway (not for a merge) |
 | Signed out | Sign in | "Sign in to keep syncing." | Reconnect |
 | No permission | No access | "This account cannot change this folder." or "Your organization has to approve Mainspring." | Use another account; Copy the request |
+| Account full | Sync failed | "There is no room left there. Your text is safe in this browser." | Try again. Dropbox says `insufficient_space` (409, seen 2026-12-30); OneDrive 507 or `quotaLimitReached`: both are `quota`, and nothing is sent again by itself |
 | Folder or main file gone | Sync failed | "The plan is no longer in this folder. Your text is safe in this browser." | Save again; Choose a folder |
 
 - A main file that is missing is looked for once more after 10 seconds, because some editors delete and rename when they save.
@@ -410,7 +411,7 @@ report to copy, without names, addresses or tokens. It is `scripts/cloud-check/`
 | Does the simple upload refuse an old eTag, on a personal and a work account? | Upload session, and its hosts in the CSP |
 | Does the history show a text that a save replaced, and may a page read it? Neither service says so for pages | The fallback above for that service; a lost answer can then look like a conflict with oneself |
 | Which hosts serve downloads and uploads? The examples show `*.1drv.com`; for work accounts we expect `*.sharepoint.com` | The CSP lists what was seen |
-| Does Dropbox accept the token and arguments as headers from a page, in Chrome and Safari? Chromium: yes for all six addresses the trial calls, asked from the published page with a token that is none (2026-12-29, `invalid_access_token`, readable). Safari: the trial | 8b stops; the user decides |
+| Does Dropbox accept the token and arguments as headers from a page, in Chrome and Safari? Chromium: yes for all six addresses the trial calls, asked from the published page with a token that is none (2026-12-29, `invalid_access_token`, readable). Safari on an iPhone: yes, with a real token; sign-in and its renewal work there too (2026-12-30) | 8b stops; the user decides |
 | Does `Files.ReadWrite` open a shared folder? Microsoft's pages disagree for personal accounts | `Files.ReadWrite.All` is asked for |
 | Do a colleague's shared folder and a team folder open with full Dropbox? | A path-root header, or named as a limit |
 | Does the home-screen app on an iPhone come back from the sign-in page? | Dropbox can show a code to copy; for Microsoft the sheet says to use Safari |

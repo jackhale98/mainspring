@@ -42,6 +42,23 @@ export async function contentHash(text) {
 	return [...hash].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** What an upload that had to be refused left behind. @param {string | null} now @param {string} before @param {string} sent */
+const left = (now, before, sent) =>
+	`the text ${now === before ? 'kept' : now === sent ? 'REPLACED' : 'not readable'}`;
+
+/**
+ * Without its first file the trial has nothing to work on: every line after it would say no.
+ * @param {Report} report @param {string} service @param {string} said
+ */
+const stop = (report, service, said) =>
+	report.add(
+		'the other checks',
+		null,
+		/insufficient_space|insufficientStorage|quotaLimitReached|^507/.test(said)
+			? `not tried: this ${service} is full. Make some room in it, then start again`
+			: 'not tried, as the first file could not be saved',
+	);
+
 /** Collects the lines; a check that throws is a line too, and the next one goes on. */
 export class Report {
 	/** @param {(l: Line) => void} [shown] */
@@ -141,6 +158,7 @@ export async function checkMicrosoft({ fetch, token, link, report }) {
 	const only = '?@microsoft.graph.conflictBehavior=fail';
 	const first = await put('plan.tjp', A, {}, only);
 	report.add('new file', first.status === 201, first.said);
+	if (!first.ok) return stop(report, 'OneDrive', first.said);
 	await report.check('new file over one that is there is refused', async () => {
 		const r = await put('plan.tjp', B, {}, only);
 		return [r.status === 409 && (await read('plan.tjp')) === A, r.said];
@@ -159,10 +177,7 @@ export async function checkMicrosoft({ fetch, token, link, report }) {
 	await report.check('simple upload with an old eTag is refused', async () => {
 		const r = await put('plan.tjp', C, { 'if-match': old });
 		const now = await read('plan.tjp');
-		return [
-			r.status === 412 && now === B,
-			`${r.said}, the text ${now === B ? 'kept' : 'REPLACED'}`,
-		];
+		return [r.status === 412 && now === B, `${r.said}, ${left(now, B, C)}`];
 	});
 	await report.check('simple upload with an old cTag', async () => {
 		const r = await put('ctag.tjp', A);
@@ -203,10 +218,7 @@ export async function checkMicrosoft({ fetch, token, link, report }) {
 		const other = await put('plan.tjp', A);
 		const r = await send(s.json.uploadUrl, C);
 		const text = await read('plan.tjp');
-		return [
-			other.ok && !r.ok && text === A,
-			`${r.said}, the text ${text === A ? 'kept' : 'REPLACED'}`,
-		];
+		return [other.ok && !r.ok && text === A, `${r.said}, ${left(text, A, C)}`];
 	});
 
 	await report.check('listing with versions and download addresses', async () => {
@@ -319,6 +331,7 @@ export async function checkDropbox({ fetch, token, report }) {
 
 	const first = await put('plan.tjp', A, 'add');
 	report.add('new file, the token as a header', first.ok, first.said);
+	if (!first.ok) return stop(report, 'Dropbox', first.said);
 	/** @type {string} */
 	const old = first.json?.rev ?? '';
 	await report.check('download, the token as a header', async () => {
@@ -345,10 +358,7 @@ export async function checkDropbox({ fetch, token, report }) {
 	await report.check('upload with an old version is refused', async () => {
 		const r = await put('plan.tjp', C, update(old));
 		const now = await read('plan.tjp');
-		return [
-			r.status === 409 && now === B,
-			`${r.said}, the text ${now === B ? 'kept' : 'REPLACED'}`,
-		];
+		return [r.status === 409 && now === B, `${r.said}, ${left(now, B, C)}`];
 	});
 	await report.check('the cursor shows the change', async () => {
 		const r = await api('files/list_folder/continue', { cursor });

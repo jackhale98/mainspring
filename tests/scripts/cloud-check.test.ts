@@ -207,6 +207,19 @@ describe('the OneDrive and Dropbox trial', () => {
 		expect(report.text()).toContain('ok the cursor shows the change');
 	});
 
+	// 2026-12-30: a full Dropbox gave ten lines of "NO", one of them "the text REPLACED".
+	it('stops at a service that is full, and says so', async () => {
+		const real = dropbox();
+		const report = new Report();
+		const full: Fetch = (url, init) =>
+			url.endsWith('files/upload')
+				? Promise.resolve(json(409, { error_summary: 'path/insufficient_space/..' }))
+				: real(url, init);
+		await checkDropbox({ fetch: full, token: TOKEN, report });
+		expect(failed(report)).toEqual(['new file, the token as a header']);
+		expect(report.lines.at(-1)?.got).toContain('this Dropbox is full');
+	});
+
 	it('makes the fingerprint as Dropbox does', async () => {
 		// sha256(sha256('')), by hand: the published rule for one block.
 		expect(await contentHash('')).toBe(
