@@ -15,7 +15,8 @@ import { contextOf, filesOf } from './testing';
 
 const SEED = process.env['FC_SEED'] === undefined ? {} : { seed: Number(process.env['FC_SEED']) };
 const RUNS = Number(process.env['MERGE_RUNS'] ?? 60);
-const seeds = fc.integer({ min: 1, max: 0x7fffffff });
+// Even draws: fast-check prefers small and large numbers, and as seeds those are the same few plans again.
+const seeds = fc.noBias(fc.integer({ min: 1, max: 0x7fffffff }));
 
 const wordsOf = (t: string): Set<string> => new Set(t.split(/[\s{}]+/).filter((w) => w !== ''));
 

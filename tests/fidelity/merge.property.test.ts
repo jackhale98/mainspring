@@ -150,7 +150,7 @@ describe('merged plans schedule (13.1)', () => {
 		// Seeds are drawn until this shard has merged its share of RUNS clean merges (a draw may
 		// offer no case, or merge with a conflict, which this property does not schedule).
 		const share = Math.ceil(RUNS / CONFIG.shard.count);
-		const seeds = fc.sample(fc.integer({ min: 1, max: 0x7fffffff }), {
+		const seeds = fc.sample(fc.noBias(fc.integer({ min: 1, max: 0x7fffffff })), {
 			numRuns: RUNS * 8,
 			seed: CONFIG.seed + 4242,
 		});

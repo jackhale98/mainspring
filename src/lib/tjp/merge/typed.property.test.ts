@@ -44,7 +44,7 @@ describe(
 		it('merge as the keyword table says, in every layout', () => {
 			const seen: Record<string, number> = {};
 			fc.assert(
-				fc.property(fc.integer({ min: 1, max: 0x7fffffff }), (seed) => {
+				fc.property(fc.noBias(fc.integer({ min: 1, max: 0x7fffffff })), (seed) => {
 					const t = seed % 2 === 0 ? typedSides(seed) : blockSides(seed);
 					fc.pre(t !== null);
 					if (!t) return;

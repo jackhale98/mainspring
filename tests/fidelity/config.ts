@@ -56,8 +56,9 @@ function nightlyPin(n: number): string | undefined {
 
 /** The cases of this run: seeds come from fast-check, so a run is a function of FIDELITY_SEED. */
 export function plannedCases(kind: 'generated' | 'corpus' | 'all' = 'all'): PlannedCase[] {
+	// Even draws: with fast-check's preference for small and large numbers a fifth of the plans were repeats.
 	const draw = (count: number, seed: number): number[] =>
-		fc.sample(fc.integer({ min: 1, max: 0x7fffffff }), { numRuns: count, seed });
+		fc.sample(fc.noBias(fc.integer({ min: 1, max: 0x7fffffff })), { numRuns: count, seed });
 	if (CONFIG.only) {
 		const [source, seed, type, ...extra] = CONFIG.only.split(':') as [
 			PlannedCase['source'],
