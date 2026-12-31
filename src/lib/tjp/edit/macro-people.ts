@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
  * Where a macro puts a person on a task, which no edit can change (replace-person.ts). A macro call is
- * expanded as TaskJuggler does (MacroTable#resolve): `${name "a"}` with `${1}` in the body, calls inside
- * it, `$${` for a plain `${`. A call counts when its text allocates the person, or names them inside
- * an `allocate` statement, as a person or an alternative; one that names them as a manager or in a
- * note does not, nor does a macro nobody calls.
+ * expanded as TaskJuggler does (macro-text.ts). A call counts when its text allocates the person, or
+ * names them inside an `allocate` statement, as a person or an alternative; one that names them as a
+ * manager or in a note does not, nor does a macro nobody calls.
  *
  * What cannot be known counts inside an `allocate` statement: a macro that is not defined, `$(NAME)` of
  * the environment, or macros nested too deep. Of a macro defined twice every definition is tried.
@@ -14,8 +13,9 @@
  */
 import type { SyntaxNode } from '@lezer/common';
 import { isTrivia, tokenizeTjp } from '../grammar/tokens';
-import type { ResourceId, SourceRange, SymbolIndex, TextOnlyReason } from '../index';
+import type { ResourceId, SourceRange, TextOnlyReason } from '../index';
 import { enclosingStatement } from '../tree';
+import { CALL, expand, UNKNOWN } from './macro-text';
 import type { EditContext, RefusalReason } from './types';
 
 /** Something an edit cannot change, and why. */
@@ -23,29 +23,6 @@ export interface Place {
 	readonly reason: RefusalReason;
 	readonly at: SourceRange;
 	readonly textOnly?: TextOnlyReason;
-}
-
-const CALL = /\$\{\s*(\??)([A-Za-z_]\w*)((?:\s*"(?:\\"|[^"])*")*)\s*\}|\$\([A-Za-z_]\w*\)|\$\{/g;
-const DEEP = 10;
-/** Stands for text that cannot be known; no token of TaskJuggler holds it. */
-const UNKNOWN = '\u0001';
-
-/** `text` with its macro calls expanded, by the `nth` definition of each macro. */
-function expand(index: SymbolIndex, text: string, nth: number, depth = 0): string {
-	return text.replace(CALL, (_all, maybe?: string, name?: string, args?: string) => {
-		const defs = name === undefined ? undefined : index.macros.get(name);
-		const def = defs?.[Math.min(nth, defs.length - 1)];
-		if (!def) return maybe ? '' : UNKNOWN;
-		if (depth >= DEEP) return UNKNOWN;
-		const given = [name, ...[...(args ?? '').matchAll(/"((?:\\"|[^"])*)"/g)].map((m) => m[1])];
-		const body = def.text
-			.replace(/(^|[^$])\$\{(\d+)\}/g, (all: string, before: string, n: string) => {
-				const arg = given[Number(n)];
-				return arg === undefined ? all : before + arg;
-			})
-			.replace(/\$\$\{/g, () => '${');
-		return expand(index, body, nth, depth + 1);
-	});
 }
 
 /** How often the `allocate` statements of a text name `id`, or something unknown. */
@@ -100,7 +77,7 @@ export function hiddenPlaces(ctx: EditContext, id: ResourceId): Place[] {
 			const plain = named(text.replace(CALL, '_'), id);
 			let hit: string | null = null;
 			for (let nth = 0; nth < tries && hit === null; nth++) {
-				const full = expand(index, text, nth);
+				const full = expand(index, text, (defs) => defs[Math.min(nth, defs.length - 1)]);
 				if (named(full, id) > plain) hit = full;
 			}
 			if (hit === null) continue;

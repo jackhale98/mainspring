@@ -9,7 +9,8 @@
  * - `Xref` (:166-180): a `depends` item of S naming P (default `onend`) adds (P, onEnd) to S's
  *   start predecessors and S to P's end (or start) successors; a `precedes` item of P naming S
  *   (default `onstart`) adds (S, onEnd) to P's end successors and P to S's start predecessors
- *   when it targets S's start.
+ *   when it targets S's start. An item written with a macro counts for each task it names
+ *   (dep-macros.ts).
  * - `checkForLoops` (:628-787) over those nodes: dep-loops.ts.
  * - Per scenario: a prefixed attribute applies to its scenario and the ones derived from it.
  * - The scheduling direction (`forward`) is the last write in reading order of `start`,
@@ -37,6 +38,7 @@ import type {
 	TaskSymbol,
 } from '../index';
 import { hasCycle, hasLoop, type LoopNode } from './dep-loops';
+import { macroDeps } from './dep-macros';
 import { depOnEnd, itemNode, orphanDeps, type OrphanDep } from './dep-orphans';
 
 /** A dependency the edit would add, read at `at` (the statement it lands in, or its insertion). */
@@ -198,9 +200,13 @@ class Graph {
 				for (const d of this.#deps.get(key(a.statement)) ?? []) {
 					if ((form === 'depends' ? d.succ : d.pred) !== sym.id) continue;
 					const target = form === 'depends' ? d.pred : d.succ;
-					if (target === null || seen.has(key(d.item))) continue;
+					if (seen.has(key(d.item))) continue;
 					seen.add(key(d.item));
-					out.push({ ...base, kind: 'dep', form, dep: { target, onEnd: depOnEnd(this.ws, d) } });
+					const deps =
+						target === null
+							? macroDeps(this.ws, this.index, d, sym.id)
+							: [{ target, onEnd: depOnEnd(this.ws, d) }];
+					for (const dep of deps) out.push({ ...base, kind: 'dep', form, dep });
 				}
 				out.push(fwd(form === 'depends'));
 				return out;

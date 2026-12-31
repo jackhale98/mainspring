@@ -48,7 +48,8 @@ import { changeSetOf, type TjpFile } from '../document';
 import type { SourceRange, TaskId } from '../index';
 import { statementAt, statementsIn } from '../tree';
 import { printValue } from '../values';
-import type { IntentHandler } from './apply';
+import { lateEditNames } from '../../strings-edit-names';
+import { addHandlers } from './apply';
 import { itemNode, taskState } from './dep-graph';
 import { itemOps } from './deps-gap';
 import {
@@ -262,6 +263,5 @@ function fillTask(
 	return out;
 }
 
-export const GAP_TASK_HANDLERS: { readonly gapToTask: IntentHandler<'gapToTask'> } = {
-	gapToTask: { plan: planGapToTask, sameInEveryVisit: false },
-};
+// Loads with the fixes of Plan health (health/run-fix.ts), the only place that offers it.
+addHandlers({ gapToTask: { plan: planGapToTask, sameInEveryVisit: false } }, lateEditNames);

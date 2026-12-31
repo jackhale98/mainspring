@@ -15,6 +15,7 @@
  * purpose (CLAUDE.md): every case shares the plan builders and the status helper here.
  */
 import '../../src/lib/tjp/edit/file-move';
+import '../../src/lib/tjp/edit/gap-task';
 import '../../src/lib/tjp/edit/calendar';
 import fs from 'node:fs';
 import path from 'node:path';

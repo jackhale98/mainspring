@@ -3,6 +3,7 @@
 // before the successor, lasting the gap (gaplength -> length, gapduration -> duration) and depending on the
 // target; the item then names the new task, without its gap. The new block may go where addTask puts
 // child number `index` of the parent; the item may change in place.
+import '../../../src/lib/tjp/edit/gap-task';
 import type { EditIntent } from '../../../src/lib/tjp/edit/types';
 import {
 	effectiveIdsIn,

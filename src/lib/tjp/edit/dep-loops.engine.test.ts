@@ -26,7 +26,7 @@ const EARLY = /^(task_depend|milestone_|container_|task_underspecified|onstart_|
 interface Drawn {
 	readonly parents: number[];
 	readonly kinds: string[];
-	readonly links: { from: number; to: number; mixed: boolean; onEnd: boolean }[];
+	readonly links: { from: number; to: number; mixed: boolean; onEnd: boolean; macro: boolean }[];
 }
 
 const KINDS = ['milestone', 'milestone', 'milestone', 'duration 1d', 'duration 1d scheduling alap'];
@@ -46,6 +46,8 @@ const drawn: fc.Arbitrary<Drawn> = fc.integer({ min: 3, max: 9 }).chain((n) =>
 				// Both forms on one task are often refused before the loop check: one in eight links mixes.
 				mixed: fc.nat(7).map((x) => x === 0),
 				onEnd: fc.boolean(),
+				// Written through a macro, which the index gives no target (dep-macros.ts).
+				macro: fc.nat(3).map((x) => x === 0),
 			}),
 			{ minLength: 2, maxLength: n + 3, selector: (l) => `${l.from} ${l.to} ${l.mixed}` },
 		),
@@ -60,22 +62,24 @@ function planText(d: Drawn): string {
 	};
 	const within = (a: number, b: number): boolean =>
 		id(b) === id(a) || id(b).startsWith(`${id(a)}.`);
+	const macros: string[] = [];
+	const target = (l: Drawn['links'][number]): string => {
+		const ref = `${id(l.to)} { ${l.onEnd ? 'onend' : 'onstart'} }`;
+		return l.macro ? `\${M${macros.push(`macro M${macros.length} [ ${ref} ]\n`) - 1}}` : ref;
+	};
 	const task = (i: number, pad: string): string => {
 		const kids = d.parents.flatMap((p, j) => (p === i ? [j] : []));
 		// Links come after the children, which would inherit them.
 		const links = d.links
 			.filter((l) => l.from === i && !within(l.from, l.to) && !within(l.to, l.from))
 			.map((l) => ({ ...l, precedes: l.mixed !== (d.kinds[i] ?? '').includes('alap') }))
-			.map(
-				(l) =>
-					`${pad}  ${l.precedes ? 'precedes' : 'depends'} ${id(l.to)} { ${l.onEnd ? 'onend' : 'onstart'} }\n`,
-			);
+			.map((l) => `${pad}  ${l.precedes ? 'precedes' : 'depends'} ${target(l)}\n`);
 		const own =
 			kids.length > 0 ? kids.map((k) => task(k, `${pad}  `)) : [`${pad}  ${d.kinds[i]}\n`];
 		return `${pad}task t${i} "T${i}" {\n${[...own, ...links].join('')}${pad}}\n`;
 	};
 	const roots = d.parents.flatMap((p, i) => (p < 0 ? [task(i, '')] : []));
-	return `project p "P" 2026-01-05 +3m\n${roots.join('')}`;
+	return `project p "P" 2026-01-05 +3m\n${macros.join('')}${roots.join('')}`;
 }
 
 describe.skipIf(!REQUIRED && !fs.existsSync(ENGINE))('loop check against TaskJuggler', () => {

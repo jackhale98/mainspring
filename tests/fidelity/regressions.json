@@ -202,6 +202,35 @@
 			"answer": "cycle",
 			"reason": "Edit API bug, fixed (nightly, 2026-12-28): `depends !!audit` became `depends !!audit { onstart }` between two milestones, and TaskJuggler refused the plan (loop_detected, loop_end). Its walk goes on in the direction it crossed a milestone (TaskScenario.rb:701 and :755 pass `true` and `false`, not the pass's own direction), so it enters qa backward from the end of design, turns round at audit and comes back to the end of design through data.qa. dep-loops.ts kept the direction of the pass, and so did its reference copy; dep-loops.engine.test.ts now compares it with the engine.",
 			"found": "2026-12-28"
+		},
+		{
+			"source": "generated",
+			"seed": 380274166,
+			"type": "setLinkEnds",
+			"attempt": 0,
+			"intent": {
+				"type": "setLinkEnds",
+				"task": "polish.infra.plan",
+				"target": "polish.infra.demo.test",
+				"from": "start"
+			},
+			"status": "refused",
+			"answer": "cycle",
+			"reason": "Edit API bug, fixed (nightly, 2026-12-31): polish.infra.build has `depends ${DEPT}`, and the macro names polish.infra.demo.test. The index gives such an item no target, so the loop check did not see the link, and a start-to-start link from the same milestone closed a loop TaskJuggler refuses (loop_detected, loop_end). dep-macros.ts now reads the tasks a macro names.",
+			"found": "2026-12-31"
+		},
+		{
+			"source": "corpus",
+			"seed": 1546075100,
+			"type": "removeDepends",
+			"plan": "upstream-fedora-20",
+			"intent": {
+				"type": "removeDepends",
+				"task": "f20.LaunchPhase.rc.deliver_final",
+				"target": "f20.LaunchPhase.rc.start_final_compose"
+			},
+			"reason": "Oracle gap in the suite, fixed (nightly, 2026-12-31): without the link the launch moves to the project start, and tasks planned backwards from it no longer fit in the project (`runaway`, `unscheduled_task`, warnings). Only the schedule can tell. The suite allowed `sched_runaway` for that, but here TaskJuggler's error is `not_scheduled` for the group around those tasks; it is now allowed where tasks newly ran out of the project.",
+			"found": "2026-12-31"
 		}
 	]
 }

@@ -4,6 +4,8 @@
  * recorded engine result, its text indexed with engine hints and zone data, its demand marks), or
  * for an engine result over inline plan text. Node only (reads the repository's files).
  */
+// The edit of "Convert gap to task" loads with run-fix.ts; here, so that a test has it.
+import '../tjp/edit/gap-task';
 import type { ScheduleResult } from '../../engine/protocol';
 import { demandOf } from '../schedule/demand';
 import {

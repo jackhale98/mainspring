@@ -13,6 +13,7 @@ export const lateEditNames = {
 	removeLeave: 'remove leave',
 	clearLeave: 'clear leave',
 	moveToFile: 'move to file',
+	gapToTask: 'convert gap to task',
 	addBooking: 'record work',
 	removeBooking: 'remove recorded work',
 	addScenario: 'add scenario',

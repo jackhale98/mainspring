@@ -22,6 +22,7 @@ import type { GanttAction } from '../gantt/intents';
 import type { Edit } from '../inspector/edit';
 import type { DispatchOutcome } from '../state/edits.svelte';
 import { healthStrings } from '../strings-health-panel';
+import '../tjp/edit/gap-task'; // "Convert gap to task": its edit loads with the fixes.
 import type { ResourceId, SourceRange, TaskId } from '../tjp/index';
 import type { Finding, Fix } from './types';
 

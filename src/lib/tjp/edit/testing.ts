@@ -12,6 +12,7 @@ import { statementAt } from '../tree';
 import './calendar';
 import './calendar-leaves';
 import './file-move';
+import './gap-task';
 import './leave-clear';
 import { fileText } from './lines';
 import type { EditContext, EditOp, EditOptions, EditResult, Noop, Refused, Span } from './types';

@@ -130,6 +130,9 @@ function checkP4(c: Case, o: Outcome): string[] {
 	}
 	if (before.ok) stats.okBefore++;
 	const added = newErrors(before, after);
+	// Tasks that no longer fit in the project are warnings; the error then names the group they are in.
+	const has = (r: ScheduleResult, id: string): boolean => r.messages.some((m) => m.id === id);
+	const ranOut = has(after, 'runaway') && !has(before, 'runaway');
 	// Errors that depend on the computed schedule (15.19) are counted, not failed, for corpus plans.
 	const fine =
 		c.source === 'corpus' &&
@@ -138,6 +141,7 @@ function checkP4(c: Case, o: Outcome): string[] {
 			const id = k.split(':')[1] ?? '';
 			return (
 				SCHEDULE_DEPENDENT.has(id) ||
+				(id === 'not_scheduled' && ranOut) ||
 				(CALENDAR_DEPENDENT.has(id) && CALENDAR_INTENTS.has(intent.type))
 			);
 		});

@@ -42,7 +42,6 @@ import { ALLOCATION_HANDLERS } from './allocation';
 import { CUSTOM_ATTR_HANDLERS } from './custom-attr';
 import { topScenario } from './dep-graph';
 import { DEPENDENCY_HANDLERS } from './deps';
-import { GAP_TASK_HANDLERS } from './gap-task';
 import { INCLUDE_HANDLERS } from './include-add';
 import { PROJECT_HANDLERS } from './project';
 import { RESOURCE_ATTR_HANDLERS } from './resource-attrs';
@@ -108,7 +107,6 @@ export const HANDLERS: { -readonly [K in keyof IntentHandlers]: IntentHandlers[K
 	...PROJECT_HANDLERS,
 	...TASK_ATTR_HANDLERS,
 	...TASK_TREE_HANDLERS,
-	...GAP_TASK_HANDLERS,
 	...INCLUDE_HANDLERS,
 	...CUSTOM_ATTR_HANDLERS,
 };

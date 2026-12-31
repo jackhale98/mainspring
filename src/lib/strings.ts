@@ -179,6 +179,7 @@ export type LateIntent =
 	| 'removeLeave'
 	| 'clearLeave'
 	| 'moveToFile'
+	| 'gapToTask'
 	| 'addBooking'
 	| 'removeBooking'
 	| 'addScenario'
@@ -309,7 +310,6 @@ export const historyStrings = {
 		moveResource: 'move resource',
 		renameResource: 'rename resource',
 		setProjectHeader: 'edit project',
-		gapToTask: 'convert gap to task',
 		declareFlag: 'declare flag',
 		addInclude: 'include file',
 		format: 'format',
