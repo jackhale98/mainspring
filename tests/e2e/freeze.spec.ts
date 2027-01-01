@@ -405,7 +405,10 @@ test.describe('freeze', () => {
 		await at.getByTestId('freeze-date').fill(DAY);
 		await press(info, at.getByTestId('freeze-preview'));
 		await expect(at.getByTestId('freeze-confirm')).toBeVisible({ timeout: READY_TIMEOUT_MS });
-		await expect(at.getByTestId('freeze-summary')).toContainText(/Work before (Jan 19|19 Jan) is/);
+		// With its year once that is no longer this one.
+		await expect(at.getByTestId('freeze-summary')).toContainText(
+			/Work before (Jan 19|19 Jan)(,? 2026)? is/,
+		);
 
 		const other = PLAN.replace('"Freeze plan"', '"Another plan"').replace('effort 6d', 'effort 3d');
 		await chooser.setFiles({
