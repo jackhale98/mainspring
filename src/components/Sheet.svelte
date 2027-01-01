@@ -179,10 +179,19 @@
 		dialog?.style.removeProperty('--sheet-held');
 	}
 
-	/** `onleft`, once, after the focus has gone back to what held the keyboard. */
+	/**
+	 * Once per closing, in the task that closed the dialog: the focus goes back, then `onleft`. Not when the
+	 * `close` event comes, a moment later: a key pressed in between (Page Down in the list) had moved the
+	 * focus by then, and was undone.
+	 */
 	function leftOnce(): void {
 		if (left) return;
 		left = true;
+		// To where the owner says (the selected row), else to what was focused before the sheet opened, if it
+		// is still there; not when a tab change closed it.
+		if (!modal && !byProp && !onreturn?.() && opener instanceof HTMLElement && opener.isConnected) {
+			opener.focus({ preventScroll: true });
+		}
 		restoreFocus(blurred, dialog);
 		blurred = null;
 		onleft?.();
@@ -345,11 +354,6 @@
 		closing = false;
 		dragPx = null;
 		leftOnce();
-		// Focus goes back where the owner says (the selected row), else to what was focused before
-		// the sheet opened, if it is still there; not when a tab change closed it.
-		if (!modal && !byProp && !onreturn?.() && opener instanceof HTMLElement && opener.isConnected) {
-			opener.focus({ preventScroll: true });
-		}
 		byProp = false;
 		opener = null;
 		if (!told) onclose();

@@ -257,6 +257,28 @@ test.describe('the treegrid', () => {
 		await page.keyboard.press('PageDown');
 		await expect(spec).not.toBeFocused();
 		await expect(grid(page).locator('[role="row"]:focus')).toHaveCount(1);
+
+		// A key pressed the moment the focus is back counts: a phone's sheet must not take the focus to the
+		// row once more when its `close` event comes (nightly 2027-01-01).
+		await page.keyboard.press('Home');
+		await page.keyboard.press('ArrowDown');
+		await page.keyboard.press('Enter');
+		await expect(page.getByLabel('Name', { exact: true })).toBeFocused();
+		await spec.evaluate((el) =>
+			el.addEventListener(
+				'focus',
+				() => {
+					const down = { key: 'PageDown', bubbles: true, cancelable: true };
+					queueMicrotask(() => el.dispatchEvent(new KeyboardEvent('keydown', down)));
+				},
+				{ once: true },
+			),
+		);
+		await page.keyboard.press('Escape');
+		await expect(page.locator('dialog[open]')).toHaveCount(0);
+		await frames(page);
+		await expect(grid(page).locator('[role="row"]:focus')).toHaveCount(1);
+		await expect(spec).not.toBeFocused();
 	});
 
 	test('says what a reschedule moved, once, in a polite live region', async ({ page }, info) => {
